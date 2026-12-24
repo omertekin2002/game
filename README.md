@@ -300,7 +300,7 @@ handover and come back, and he naps: Use wakes him for his rematch.
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
 voice, her hum near by (`G.debug.wenna()` reads the state; `lanternGot` and `ch8` move her lines on). To see her wake (I.6), stand in the village on a bloomed
 save and `G.debug.setTime(17.3)`: the first dusk comes a moment later (`G.debug.scene.skip()` skips it, the Lore tab plays it again). `G.debug.flags.set('nellHome', true)` brings Nell to her door
-(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 1)` give her something to look at). One step on (`quest.set('mq-ch7', 2)`) Mayor Ribbit
+(`G.debug.standAt('nell')`; `G.debug.give('lantern')` and `G.debug.quest.set('mq-ch7', 4)` give her something to look at). One step on (`quest.set('mq-ch7', 5)`) Mayor Ribbit
 calls Pip to the beach, and `G.debug.warpTo('jetty')` starts his speech; `G.debug.flags.set('jettyOpen', true)` puts up Nell's Jetty without it (`G.debug.jetty()` reads what is in the picture,
 `G.debug.realm('home', 'jetty_end')` stands at its end, by the mooring post that opens the sea chart); `G.debug.realm('nook')` goes straight into Pip's Nook;
 `G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it and the lighthouse's door on the Sunny Shores

@@ -119,7 +119,7 @@ hide in dialogue, menus and cinematics.
   chests and one from the shop); the whole game will hold 14. Six **heart petals** make one more heart (S-072): a small pink
   heart that floats, turns, and chimes and glints when Pip comes within 8 m. Walked, rolled or swung into, it is held up with "You found a heart
   petal! Six petals make a whole heart.", then the count, `Heart petal 3/6`; the sixth adds a heart and fills them all ("✿ Your max
-  hearts grew by one!"). No petal is on the island yet: the first two come with home's Hollows (S-073). An enemy attack or a projectile takes half a heart; so does every big boss attack.
+  hearts grew by one!"). The first two wait in home's Hollows (S-073), which the Lantern of chapter 7 opens. An enemy attack or a projectile takes half a heart; so does every big boss attack.
   Being hurt gives 1 s of invulnerability. At 0, "Pip got dizzy!": he wakes up by the Great Tree with full hearts, his
   gems kept, the fight reset, the nearby enemies gone and 1.5 s of grace.
 - **Potions** (R): refill every heart; carry up to 3.
@@ -631,7 +631,7 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 
-**Pinch's Lighthouse** (S-075b; built, not yet open to players). Once Pip has the Lantern, the striped lighthouse's blue door reads
+**Pinch's Lighthouse** (S-075b; open from the moment chapter 7 gives the Lantern, S-067). Once Pip has it, the striped lighthouse's blue door reads
 `Enter · Pinch's Lighthouse` ("Mind the stairs"); until then it only has Pinch's chalk marks (still there to read afterwards: look up at them). Inside is his round Keeper's Room:
 a hammock ("A hammock with a crab-shaped dent in it. Pinch naps here between shifts."), a tiny ship in a bottle, a coil of rope,
 his table under a ship's lantern and a porthole. `Climb · Stairs` fades up the spiral stair to the Lamp Room. The great lamp there burns when it does

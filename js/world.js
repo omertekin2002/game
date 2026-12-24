@@ -2157,7 +2157,7 @@ export class World {
   }
 
   /** the root door to Pip's Nook (S-056a; docs/roadmap/bible/atlas-home.md#pips-nook, pass row 4): W.rootDoor = { id:
-   *  'rootDoor', x, y, z, rot: π, portal }, its portal record (content/portals.js ROOT_DOOR, the last of W.portals) and
+   *  'rootDoor', x, y, z, rot: π, portal }, its portal record (content/portals.js ROOT_DOOR, on W.portals after the anchors') and
    *  the back spawn W.spawns.nook_door before it, ROOT_BACK_D (2.7 m) out (on the apron, BACK_D, where that is no ground). It stands at (0, −8) on the Great Tree's north
    *  side, facing north, jittered ≤ 0.6 m along x: the stream's first draw is the jitter, its second is reserved (drawn,
    *  unused), then the nearest x in 0.1 m steps from the drawn one whose apron is dry, walkable, slope < 0.5, ≥ 1 m from
@@ -2185,7 +2185,7 @@ export class World {
 
   /** the Hollow doors (S-073; docs/roadmap/bible/atlas-home.md#hollows, pass row 7): W.hollowDoors = [{ id, kind: 'hollowdoor', x, y, z,
    *  rot, portal }] in HOLLOW_DOORS order (js/content/portals.js), each a bark panel PANEL_D out from the middle of a fairy ring's
-   *  stump, facing `rot`; its portal records follow the root door's on W.portals, and its back spawn is W.spawns[hollow_<n>],
+   *  stump, facing `rot`; its portal records come last on W.portals, and its back spawn is W.spawns[hollow_<n>],
    *  BACK_D (1.5 m) before the panel. Which ring: the nearest to the entry's `ring`, one door a ring. Which side: one of the two
    *  quarters that face the ring's game trail (0-90° to its left or its right), picked by the pass's one draw a door when both are
    *  clear; when neither is, the clear bearing nearest the trail's. In a quarter it looks out between two mushrooms of the ring,
@@ -2277,7 +2277,7 @@ export class World {
 
   /** Nell's Jetty on the beach below the lighthouse (S-068b; docs/roadmap/bible/atlas-home.md #placeJetty, pass row 5; its measures: content/jetty.js):
    *  W.jetty = { id: 'home:jetty', x, y, z (the root: where the deck begins on the sand), head: { x, y, z } (the middle of the T-head), items, boat,
-   *    stage (where the speech has everybody stand, js/content/scenes/home.js), portal (content/portals.js JETTY_PORTAL, the last of W.portals) } and the spawn W.spawns.jetty_end on
+   *    stage (where the speech has everybody stand, js/content/scenes/home.js), portal (content/portals.js JETTY_PORTAL, on W.portals after the root door's) } and the spawn W.spawns.jetty_end on
    *    the T-head, facing the island.
    *   items: [{ id, kind, x, y, z, rot?, when, deck?, solid? }], append-only: the ramp from the sand, the run and the T-head (`deck`: { ax, az, bx, bz, w, h0, h1, rails? }), the pilings
    *    every 3 m down both sides (`old`: the three on the east that still stand of the jetty before), the T-head's corners (the south-east one is the mooring post Sail hangs on) and the deck's mouth, the old

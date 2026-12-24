@@ -1992,5 +1992,5 @@ CANON left these open; this file decides them. A later writer who needs a differ
     §5A.2), on the main path's steps (the knot-holes, the Old Sluice) and at the finds an atlas table gates, so a gated find is 5.5 min; (d) a region is one find, its card and its landmark; benches, curios, shops and villagers' talk count
     nothing; (e) Act I is the home island as it shipped, its chests, keepsakes, errands and rematches included, since CANON's 4.0 h is that game and its exploration row lists only what later tools open; (f) vistas are 1.5 min and only under Activities, as in CANON;
     (g) a rematch is a fight, in the post-game (CANON's mop-up; its other hours there are not modelled); (h) a side story counts whole at the step that begins it; (i) lines that wait for a press are read at 12 characters a second, which puts the built scenes at the lengths story.md gives;
-    (j) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (5.4 h today, 81 gems, 145.2 %) and no longer INDEX's budget.
+    (j) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (5.8 h with chapter 7 in, 87 gems, 146.2 %) and no longer INDEX's budget.
 

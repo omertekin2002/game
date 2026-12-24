@@ -28,11 +28,11 @@ export const HOME_PORTALS = [
 ];
 
 /** the root door of the Great Tree (S-056a, pass row 4: js/world.js placeRootDoor puts it on W.rootDoor and its record
- *  last on W.portals). Its realm stays `hidden` until Wenna wakes: REALMS.nook.hiddenTill is the same flag */
+ *  on W.portals after the nine above). Its realm stays `hidden` until Wenna wakes: REALMS.nook.hiddenTill is the same flag */
 export const ROOT_DOOR = { id: 'home:rootdoor', verb: 'Enter', name: 'Pip\'s Nook', to: { realm: 'nook', spawn: 'entry' }, needs: 'flag:wennaAwake', back: 'nook_door' };
 
 /** the Hollow doors in the stumps of the Woods' fairy rings (S-073, pass row 7: js/world.js placeHollowDoors puts them on
- *  W.hollowDoors and their records after the root door's on W.portals). ring: about where its ring lies on the island (the
+ *  W.hollowDoors and their records last on W.portals). ring: about where its ring lies on the island (the
  *  nearest one is it; the third ring stays plain, atlas-home.md#hollows). Each is offered once its panel is open: the flag
  *  js/hollow-mod.js sets when the lit Lantern comes near. Append-only */
 export const HOLLOW_DOORS = [
