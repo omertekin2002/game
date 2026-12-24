@@ -1,0 +1,91 @@
+{
+  "v": 9,
+  "seed": 7151,
+  "hp": 6,
+  "maxHp": 6,
+  "coins": 0,
+  "potions": 0,
+  "swordLevel": 1,
+  "seeds": {
+    "woods": 2,
+    "peaks": 2,
+    "shores": 2
+  },
+  "chests": {},
+  "bosses": {
+    "woods": true,
+    "peaks": true,
+    "shores": true
+  },
+  "shopHeart": false,
+  "ending": true,
+  "tod": 0.813263888888889,
+  "visited": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+  },
+  "introDone": true,
+  "controlsSeen": false,
+  "playTime": 41.79999999999891,
+  "px": 0,
+  "pz": 10.5,
+  "facing": -3.131809181963918,
+  "errands": {},
+  "shells": {},
+  "plushies": {},
+  "rematches": {},
+  "secrets": {},
+  "flags": {
+    "calm:woods": 1,
+    "handover:woods": true,
+    "scene:handover-woods": true,
+    "inst:1": true,
+    "seen:home.shellby.inst1": true,
+    "calm:peaks": 2,
+    "handover:peaks": true,
+    "scene:handover-peaks": true,
+    "inst:2": true,
+    "seen:home.shellby.inst2": true,
+    "calm:shores": 3,
+    "handover:shores": true,
+    "scene:handover-shores": true,
+    "inst:3": true,
+    "seen:home.shellby.inst3": true,
+    "bloom": true,
+    "bloomDusk": true,
+    "nellHome": true,
+    "wennaAwake": true,
+    "scene:i6-wenna-wakes": true
+  },
+  "realm": {
+    "id": "home",
+    "spawn": null
+  },
+  "items": {},
+  "quests": {
+    "act-sledding": 0,
+    "mq-ch7": 0
+  },
+  "abilities": {},
+  "travel": {},
+  "bestiary": {
+    "woods": 1,
+    "peaks": 1,
+    "shores": 1
+  },
+  "dungeons": {},
+  "collect": {
+    "acorn": {},
+    "bottle": {},
+    "log": {},
+    "petal": {},
+    "vista": {},
+    "fish": {},
+    "hollow": {},
+    "dash": {},
+    "dream": {}
+  },
+  "pitch": -0.0475
+}

@@ -94,9 +94,13 @@ export class Notices {
   /** the card covers the upper centre, where flyers rise and wind up: it fades as soon as a fight starts around Pip (an
    *  enemy within TH.bannerThreat m has noticed him; telegraphs and hurts hide it from hud.js). Cheap: only while it is up */
   frame(g) {
-    if (!this.banner.classList.contains('show') || !g || !g.player) return;
+    if (this.banner.classList.contains('show') && g && g.player && this.threat(g)) this.hideBanner();
+  }
+  /** is such an enemy about? (no card is put up meanwhile that can wait: js/quests-mod.js) */
+  threat(g) {
     const p = g.player.pos, E = g.enemies, r2 = TH.bannerThreat * TH.bannerThreat;
-    for (let i = 0; i < E.length; i++) { const e = E[i]; if (e.alive && e.noticed && (e.pos.x - p.x) ** 2 + (e.pos.z - p.z) ** 2 < r2) { this.hideBanner(); return; } }
+    for (let i = 0; i < E.length; i++) { const e = E[i]; if (e.alive && e.noticed && (e.pos.x - p.x) ** 2 + (e.pos.z - p.z) ** 2 < r2) return true; }
+    return false;
   }
   /** boss lower-third: name, title, the boss's badge; appears after a short beat so the camera lands first (delay s; the
    *  boss intro passes 0: it times the beat on its own clock, which holds under the pause, fight.js) */

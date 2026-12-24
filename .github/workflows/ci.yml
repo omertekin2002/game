@@ -47,7 +47,8 @@ jobs:
           - { id: opening, run: 'node tests/opening.mjs' }
           - { id: sky ride, run: 'node tests/skyride.mjs' }
           # the chapters played from their start saves (tests/fixtures/chapters/GROUPS.json); they draw next to nothing
-          - { id: chapters, run: 'node tests/chapter.mjs --group act1' }
+          - { id: chapters 1, run: 'node tests/chapter.mjs --group act1 --shard 1/2' }
+          - { id: chapters 2, run: 'node tests/chapter.mjs --group act1 --shard 2/2' }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/browser

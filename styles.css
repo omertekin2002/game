@@ -176,6 +176,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .dist { display: none; }
 .cmk.obj .dist { display: block; left: calc(var(--r) + 3px); top: calc(var(--r) * -0.62); padding: 0 calc(5px * var(--u)); height: calc(var(--r) * 1.24); line-height: calc(var(--r) * 1.24 - 2px);
   border-radius: 9px; background: var(--gold); border: 1.5px solid var(--brown); color: var(--brown-d); font-size: calc(var(--r) * 0.85); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cmk.obj .dist:empty { display: none; }   /* (the way to another realm, S-067; or a kilometre and more) */
 .cmk.obj.offr .dist, .cmk.obj.flip .dist { left: auto; right: calc(var(--r) + 3px); }
 .cmk.offl:not(.obj), .cmk.offr:not(.obj) { filter: saturate(0.45) brightness(1.06); }   /* pinned outside the window */
 .cmk.offl::after, .cmk.offr::after { content: ''; position: absolute; top: calc(var(--r) * -0.4); border: calc(var(--r) * 0.4) solid transparent; }
@@ -1301,6 +1302,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* the scene skip ring (S-034, js/cutscenes.js skipRing): fills while {interact} is held on a skippable scene */
 #skip-ring { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px)); z-index: 60; display: none; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(42, 26, 18, 0.55); color: #fff8ea; font: 600 14px/1 system-ui, sans-serif; pointer-events: none; }
 #skip-ring.show { display: flex; }
+#ui.lay-port.skipping #toolslot { opacity: 0; transition: none; }   /* portrait: both are in the top right corner, so the slot is gone at once */
 #skip-ring i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#fff8ea calc(var(--k, 0) * 360deg), rgba(255, 248, 234, 0.25) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }
 
 /* A staged scene (S-066, js/cutscenes.js startScene): the picture without the play HUD; the feed's lines stay */

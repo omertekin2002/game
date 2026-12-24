@@ -190,6 +190,7 @@ export default {
   'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
   'ui.realm.under_roots': 'Under the Roots',
+  'ui.realm.nook': 'Pip\'s Nook',
 
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act; in an act without one the note of the act before it stays, js/hints.js marginNote)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',

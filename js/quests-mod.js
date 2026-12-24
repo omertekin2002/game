@@ -12,7 +12,7 @@
 //     clear) → the step, or false (unknown or adapter quest, bad step); advance(ev) → the QUEST results of an event (an
 //     EV key name or { type, ... }).
 //   chapter banners (S-067; story.md #act-cards): the first time a main quest of chapter 7 or later is active, the region card says "Chapter {n}" and its title for
-//     CHAPTER_T s, once nothing else is going on (chapterDue): no scene, box, menu, fade or other card. It counts as shown (flag seen:banner.<quest>) when
+//     CHAPTER_T s, once nothing else is going on (chapterDue): no scene, box, menu, fade, other card or critter after him. It counts as shown (flag seen:banner.<quest>) when
 //     its time is up: cut short by an enemy, a swap or a quit, it comes again.
 // The objective line asks js/quests.js through js/hud/nav.js objective().
 //   naps (S-045): on EV.REALM { prev }, every boss of the realm Pip left whose handover is done starts napping for its
@@ -73,7 +73,7 @@ export default {
     if ((this.lookT = (this.lookT || 0) - dt) > 0) return;
     this.lookT = 0.25;
     const q = chapterDue(S), pl = g.player;
-    if (!q || !g.playing || g.cutscene || g.fight || g.trans || g.ui.dlg || g.ui.menu || g.ui.shop || g.sceneQueue.length || pl.state !== 'normal' || (N.bannerUp && this.cardT < REGION_T) || N.bossUp || g.view.shotW > 0.01) return;
+    if (!q || !g.playing || g.cutscene || g.fight || g.trans || g.ui.dlg || g.ui.menu || g.ui.shop || g.sceneQueue.length || pl.state !== 'normal' || (N.bannerUp && this.cardT < REGION_T) || N.bossUp || g.view.shotW > 0.01 || N.threat(g)) return;
     if (N.showBanner(t('ui.chapter', { n: q.n }), t(q.title), { held: true })) this.banner = { id: q.id, t: CHAPTER_T };
   },
   onTitle() { this.banner = null; },

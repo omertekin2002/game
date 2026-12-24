@@ -12,7 +12,7 @@ import { ROOTS } from './props-dungeon.js';
 import { Ease } from './util.js';
 
 const SEG = 48, RS = 5, GOLD = 0xffd98a;
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), _c = new THREE.Vector3();
 
 export class RootLights {
   /** roots: W.dungeon.dress.roots; mat: the veins' */
@@ -54,6 +54,8 @@ export class RootLights {
     const fx = G.fx, was = o.u;
     if (!fx || was >= 1) return;
     o.path.getPoint(u, _p); o.u = u;
+    // (this side of the root, which would cut it in half: its sprite hangs upright and the root is thick)
+    const cam = G.game && G.game.camera; if (cam && u < 1) _p.addScaledVector(_c.subVectors(cam.position, _p).normalize(), o.R.r[0] + o.R.head / 2);
     if (!o.glow) o.glow = fx.glow(_p.x, _p.y, _p.z, GOLD, o.R.head, o.dur * 2);
     else { o.glow.x = _p.x; o.glow.y = _p.y; o.glow.z = _p.z; }
     if ((o.next -= dt) <= 0) { o.next = 0.06; fx.sparkle(_p.x, _p.y, _p.z, GOLD, 1, 0.08); }

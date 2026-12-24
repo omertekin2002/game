@@ -1,4 +1,4 @@
-{ "id": "sandbox", "start": "saves/sandbox-start.json", "realm": "home", "spawn": "tree",
+{ "id": "sandbox", "story": false, "start": "saves/sandbox-start.json", "realm": "home", "spawn": "tree",
   "steps": [
     { "do": "realm", "id": "sandbox", "spawn": "centre" },
     { "do": "flag", "key": "debug:sandboxVisited", "value": true },

@@ -1183,7 +1183,7 @@ data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes
   that GLB is exported in metres in the piece's frame. The kit reads no node of a GLB; `boss_rollo` (six nodes), `dimling` (`wick`) and
   `tool_lantern` (`bulb`) do, so those never go through the normaliser, which joins all meshes.
 - **Lit roots** (S-067, `dress.roots: [{ piece, ent }]`; `ROOTS` in `js/props-dungeon.js`, `RootLights` in `js/dungeon-roots.js`): a root placed at an entity and merged with the dressing (no draw call and no GLB slot of its own, because the light needs
-  its line), and over it a thin tube of the veins' material, hidden until `game.rootLight(piece, seconds)` lets a window of its draw range run from one end to the other with a spark at its head. `null` puts every light out.
+  its line), and over it a thin tube of the veins' material, hidden until `game.rootLight(piece, seconds)` lets a window of its draw range run from one end to the other with a spark at its head (its glow hangs on the camera's side of the root, which would cut it in half). `null` puts every light out.
 - **Dressings** (S-062, the data's `dress`): `wall_face` pieces lie a hair in front of a wall's own face (a round post is drawn in the set itself), and
   a plate among root walls keeps the kit's stone (`wallOf`); a set in `KIT_GLOW` shines
   where its painting is light (`toonMat` `glowLum`), one in `KIT_TINT` is tinted, because the warm lamps turn a brown painting
@@ -1243,7 +1243,7 @@ What differs:
     furniture `nook_shelf` with `land` and a Use record of kind `plaque` (in front of the shelf, `W.interact[].land`).
   - `js/shelves.js` is the rule, pure: `shelfState(S, shelf)` → `{ found, n, visited, lit, name }` and `plaqueOf(S, land)` → `{ verb,
     line, frame }` or null for a blank plaque. `targeting.js` labels and `interact.js` speaks from `plaqueOf`. S-067: nothing is `found`
-    before `keepsakesHome(S)` (scene `ch7-keepsakes`); a third argument overrides that, for the scene itself.
+    before `keepsakesHome(S)` (scene `ch7-keepsakes`); a third argument overrides that, for the scene itself. Until then the plaque of a shelf he has found keepsakes for has the land's name alone, no count.
   - `js/shelves-mod.js` (module `shelves`, after `dungeon`) draws what changes, in the dungeon module's kit: `secretModel(id)`
     fitted to 0.3 m on the niche's sill, else the dotted ring; the plaques, one canvas of eleven strips whose vertex colours
     and `glow` light a strip over 0.6 s once Pip has stepped into the Hollow. It looks at the save four times a second and at
@@ -2483,7 +2483,7 @@ disc with the initial) where a sprite would be, in third person or from afar as 
 is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock). The Catchers' three handovers
 (`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034).
 
-- **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }`. `start`
+- **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, eye?, seen? }`. `start`
   (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>` (`enter:w:<anchor>`: Pip steps within the scene's `r` m of it, 2 unless it says, on its floor; S-067: `enter:<realm>`, he is in it, just arrived or Continuing there, and `enter:room:<id>`, he is in that room of its dungeon; `walkIns()`, `sceneEntered`, asked every step). `cast` maps actor ids to anchors.
   **`chest`** (S-067, with `start: 'event:CHEST_OPEN'` and `whole: true`): the id of the chest whose gift the scene gives. `openChest` asks `chestScene(c)` as the lid's beat ends and starts it at once, whatever
   is about (nothing hurts Pip in a scene); `S.chests[id]` is set after the scene's opening save and gets into the stored save only with its end, so a quit in the middle leaves the chest shut. The chest's own reward is not given then.
@@ -2502,16 +2502,17 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   (`PERSIST_EVENTS`), and any emit marked `persist`, change the save.
 - **`calm`**: `canStart(def, S, ctx)` needs the scene's `when` and `ctx.calm`: no fight (a won one winding down is over),
   no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m; in a town, one that stands
-  outside it, cannot come in and is not attacking does not count, S-066), no fade. A scene with **`shoo: true`** (S-068b, `ch7-jetty`) is held up only by an enemy that is
+  outside it, cannot come in and is not attacking does not count, S-066, nor does one of a dungeon wave's while Pip is in another room than its own, S-067), no fade. A scene with **`shoo: true`** (S-068b, `ch7-jetty`) is held up only by an enemy that is
   attacking just then: it begins with a fade out, and in that dark `sceneShoo` sends every critter home (a replay only leaves them out of the picture). `playScene(id)` queues a scene (at most 2 waiting) until it can start.
 - **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. The touch buttons are hidden in a scene, so there a finger
   held still anywhere does it (S-066, `input.fingerHeld()`; one already down as the scene starts does not count), and the ring's label says "Hold to
   skip" for the first `SC.tip` s and after a tap with no line up. `SceneRun.skipRest(S)`
   applies every unrun `flag` step and then `after`; the runtime also plays any unrun `emit: 'item'`, so a skipped
-  scene leaves the save of a watched one.
+  scene leaves the save of a watched one. The last item-get stays on the screen until it is read (S-067: its box may be all that says how the thing is used); an item that `after`
+  gives as well is given there, once the scene is over. While an item-get of the scene's is up a hold does not count: it is read, not held away.
 - **Replay**: `replayScene(id)` (the journal's Lore tab, §15f) runs with `flag` steps, `after` and save-changing emits
   dropped, puts Pip back where he stood with his view, and saves nothing. `replayable(def)` is `replay: true` and not on
-  `NO_REPLAY`. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
+  `NO_REPLAY`. A `look` out of Pip's eye is taken from the scene's `eye` (an anchor, S-067) when he is in another room than what it looks at, and the journal has him back at once. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
   watched or skipped one (not a replay) also sets `scene:<id>` and saves.
 - **Whole** (S-066, `whole(def)`): a scene with `start: 'auto'`, one that starts where Pip steps (`enter:`, S-068b), or one that says `whole: true` (S-067) is all or nothing. `startScene` saves once before it, `game.save` does nothing while
   it runs (`cutscene.whole`: Save & Quit, `beforeunload`, a hidden tab), and its end saves. One that is cut off never happened: its `when` still
@@ -2596,7 +2597,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   (≤ 32 characters) and `short` the compass label (≤ 15). `target`: null, `{ npc }`, `{ spawn }`, `{ anchor }` (S-066: `W[anchor]`), `{ course }`
   (S-158a: its start in `W.courses`), `{ ent }` (S-067: a thing on a dungeon's map), `[x, z]` or `{ realm }` alone (somewhere in it: no point), each with an optional `realm`. While that is another realm than Pip's,
   `stepPos` gives the way there: `wayTo(W, S, realm, pos)` (`js/realms/route.js`), the nearest open portal of this world toward it, through houses and dungeons one inside the other (home, the Nook, Under the Roots); an isle is
-  reached by no such way. The objective line, the compass and the journal's `Show on map` all use it, and a main quest counts as in reach when there is one. `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
+  reached by no such way. The objective line, the compass and the journal's `Show on map` all use it (the line and the compass's pill without a distance, `way: true` on `questMarker`: it would be the door's), and a main quest counts as in reach when there is one. `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
   `QUEST_IDS`. Pure; unit-tested in `tests/quests.test.js`.
 - **Adapters**: `adapter: 'act1'` or `'errand:<id>'` makes a read-only quest derived from v6 fields: not started while
   `start` fails, else the number of leading steps whose `done` holds, `'done'` when all do. Adapters never write
@@ -2606,14 +2607,14 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   omitted) and its `done` holds, several steps at once if they all hold; past the last step it applies `reward`, then
   `set`, and is `'done'`. Never backwards, no fail state. A quest whose later steps ship later has `doneWhen` (S-066: `mq-ch7`, chapter 7, `flag:ch7`): stored
   `'done'` while that fails and a step's `done` does, it goes on at the first such step (`reopen`, on every session and before every `advance`). The `quests` module calls it on `TALK_END`, `ITEM_GET`,
-  `KILL`, `CHEST_OPEN`, `BOSS_DEFEATED`, `COLLECT`, `SKETCH` and `SCENE_END` (`ADVANCE_ON`; `REALM` and `PUZZLE` once those
-  events exist) and emits `EV.QUEST { id, step, done }` per moved quest, with the feed line "✿ {title}" (main) or "✿
+  `KILL`, `CHEST_OPEN`, `BOSS_DEFEATED`, `COLLECT`, `SKETCH`, `SCENE_END`, `REALM` and `PUZZLE` (`ADVANCE_ON`)
+  and emits `EV.QUEST { id, step, done }` per moved quest, with the feed line "✿ {title}" (main) or "✿
   Side story done: {title}" (side), the reward's item-get beats and a save. Data main quests whose `start` holds, and
   activities whose own `start` does (with the feed line "✿ New in the Field Notes: {title}"; not on an island without
   their place), start on each `EV.SAVE` and session start (`EV.QUEST { id, step: 0 }`). A **side story** (S-077, `ss-07`) starts by `game.quests.begin(id)`: the same feed line, and it is
   tracked when no active quest is. `gems:` in a finished quest's reward are counted out in the feed (`EV.COLLECT`).
 - **Chapter banners** (S-067, `chapterDue`, `CHAPTER_T`): the first time a main quest with n ≥ 7 is active the region card says "Chapter {n}" and its title for 3 s of the game's time, once nothing else is going on (no scene or one waiting, no box,
-  menu, fade, fight or other card). `seen:banner.<questId>` is set when the time is up, so one cut short (a scene, a realm swap, a quit, an enemy near) comes again. `ui.showBanner(title, sub, { held: true })` keeps a card up until
+  menu, fade, fight or other card, and no enemy near that has noticed him: `notices.threat`). `seen:banner.<questId>` is set when the time is up, so one cut short (a scene, a realm swap, a quit, an enemy near) comes again. `ui.showBanner(title, sub, { held: true })` keeps a card up until
   `notices.releaseBanner()`; a region's card that comes meanwhile waits for it.
 - **Objective order**: `objective(S, realm, ctx)`: (1) the active main quest whose step's target is in `realm`, or can
   be reached from it (`ctx.reachable`); `mq-act1` answers `{ legacy: true }` up to the bloom, so the HUD keeps its shipped Act I rules;
@@ -2624,6 +2625,10 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   journal's Track button sets it.
 - **Journal**: `journalQuests(S, waits)` → `{ main, side, activities, done }` (errands sit in `side`; with `waits`, `js/chart.js tbc`, the placeholders end `main` with the step `'tbc'`); `doneSteps(q, step, k)`
   → the last `k` step defs behind `step`. `journal: '<prefix>'` names Hoot's two summaries, `<prefix>.open` and `.done`, shown under the step (S-077). `G.debug.quest` lists, sets and advances quests.
+- **To add a chapter** (chapter 7 is the pattern; DESIGN §9b has the rules): (1) a main quest `mq-ch<n>` with `n` the chapter's number, which gives it its banner; `start` on what the chapter before it sets, `set: ['set:ch<n>']`, and
+  `doneWhen: 'flag:ch<n>'` if it ships in parts (new steps after the shipped ones: `S.quests` holds the step's number; conditions elsewhere ask with `atStep(id, step)`). (2) Its scenes in `js/content/scenes/<realm>.js` (§15c); a step a scene completes
+  has no `on`, because the event it comes with is over before the scene's flag is set. (3) People: a look record and a `FOLK` row (§10.6). (4) `tbc` and the placeholder quest move on or go. (5) An act's last chapter: a row in `js/content/cards.js` and
+  `ui.openEnding('<id>')`, in the release with what lies behind the card. (6) Its flags in `js/content/flags.js` and its chapter test (§18a).
 
 ## 15g. Activities: Sledding with Frostbun (`js/sled/`, S-158a) — bible: `docs/roadmap/bible/side-content.md#act-sledding`
 
@@ -2969,7 +2974,7 @@ flags in `js/content/flags.js`, and the lint checks every table against them:
 Each rule also has a planted-mistake test that must fail on the bad row and only there (`tests/fixtures/text/bad.js`
 for the text rules).
 
-Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI job `E2E chapters`) are §18a.
+Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI jobs `E2E chapters 1` and `2`) are §18a.
 
 Loaded only by `G.debug.test.run / list` (a dynamic import that needs `?debug=1`), so normal play never pays for them.
 Run them from the browser console on `http://localhost:8080/?debug=1`:
@@ -3029,6 +3034,8 @@ save. Numbered 18a so §19 - §20 keep their numbers.
 ```sh
 node tests/chapter.mjs <id>            # one chapter (bun run test:chapter <id>)
 node tests/chapter.mjs --group <g>     # every chapter of CI group g, in ORDER.json sequence; an empty group passes with a note
+node tests/chapter.mjs --group <g> --shard <k>/<n>   # every n-th of them, from the k-th on
+node tests/chapter.mjs --record        # plays the story's chapters in a row and writes the chain of saves anew (below)
 ```
 
 `ch0` is `tests/playthrough.mjs` (home's Act I, unchanged), run as a child process. Any other id reads its spec,
@@ -3046,14 +3053,16 @@ The runner puts the `start` save (relative to `tests/fixtures/`) in `localStorag
 
 | Verb | Does |
 |---|---|
-| `talk { npc }` | stands in front of the NPC (`G.debug.standAt`), waits until it is the Use target, presses interact and reads every box |
-| `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake, reason or chest id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through |
+| `talk { npc, boxes, says }` | stands in front of the NPC (`G.debug.standAt`), keeps the aim on its face until it is the Use target, presses interact and reads every box, or only `boxes` of them; a dialogue of its own that is open already (a new game's intro) goes on. `says`: the text id the first box must be |
+| `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake, reason or chest id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through. Starseeds put on the pedestal are waited for: up to the Tree's word, or to the ending |
 | `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, `tile:<col>,<row>` of a dungeon's or a house's map, a reason or thornvine id |
 | `realm { id, spawn }` | `G.debug.realm` |
 | `killBoss { key }` | `G.debug.killBoss(key)`: the fight, the win and, for a first win, the handover skipped |
 | `flag { key, value }` | `G.debug.flags.set` |
 | `wait { s }` | `s` seconds of sim time (`G.debug.advance`, no draws) |
 | `scene.skip` | waits up to 10 s for a skippable scene, skips it, reads what dialogue is left |
+| `card { es }` | waits up to 30 s for an act's card, whose second line must read `es`, and closes it with a press |
+| `see { boughs, layer, windows, hour }` | what the world shows: the Great Tree's boughs in blossom (these and no others), the music's layer, the isles' windows at that hour (`{ <land>: 1 lit, 0 dark }`; the clock is put back) |
 | `assert { cond }` | a `js/cond.js` condition (§12a) on the live save |
 | `give`, `tool`, `sail` | fail as not supported yet: the steps that need them add them |
 
@@ -3061,21 +3070,26 @@ At the end the game saves and the saved state is compared with `expect` (`flags`
 `collect`, `realm`, `lanterns`; `compareExpect`), one line per mismatch. A run fails on a mismatch, a failed step, a
 `game.modErrs` entry, a page or console error or a failed request; on failure `test-results/chapter-<id>.png` and
 `.json` hold the screenshot and the step log. A passing run writes its end save to
-`test-results/chapters/<id>-end.json`. One browser per run (the Machine invariant): a group's chapters share it, each in
+`test-results/chapters/<id>-end.json`, and fails if the committed end save differs from it in any field
+but `px`, `pz`, `facing`, `pitch`, `playTime` and `tod`, which vary from play to play (`saveDiff`, `PLAY_FIELDS`). One browser per run (the Machine invariant): a group's chapters share it, each in
 a fresh context.
 
+More fields of a spec (S-069): `new: true` (ch1): no save, Enter is New Game, and what that makes must be the start save (`freshState`) in every field. `runs: [{ id, steps, expect }]` in place of `steps` and
+`expect`: several plays from the one start save, each in a fresh context (`act1-orders`: Frost → Sea → Woods and Sea → Woods → Frost, so that with ch2-ch4 each Catcher is once the first,
+the second and the third; after the n-th Starseed `calm:<id>` is n, Shellby tells `inst:n`, that seed's own bough blossoms and the music is at layer n). `story: false`: no part of the chain. `startWith`: what
+the start save has instead of the end save it is a copy of (ch6: 18:30). A scene that starts by itself as the session begins, and a new game's intro, are left to the steps.
+
 **The chain rule** (`tests/chapters.test.js`, part of `bun test`): `ORDER.json` lists every chapter once, in play order,
-starting with `sandbox`, which is no part of the story and chains to nothing (`ch0` is not in it); `GROUPS.json` puts each in exactly one of the six CI groups (`act1`,
+starting with `sandbox` and `act1-orders`, which are no part of the story and chain to nothing (`ch0` is not in it); `GROUPS.json` puts each in exactly one of the six CI groups (`act1`,
 `act2a`, `act2b`, `act3`, `finale`, `post`); every spec is well formed and its start save loads; and for consecutive
 chapters the first one's committed end save (`tests/fixtures/chapters/<id>-end.json`) equals the next one's start save
-on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters chain into one game.
+on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters chain into one game, from New Game on. Each start save is that end save whole, but for its `startWith`.
+Whatever moves what a chapter leaves in the save (a new flag, a reward, a save version) fails a play or the chain (not yet what the last chapter leaves: its end save is committed once a chapter follows it): `node tests/chapter.mjs --record` writes every end and start save anew, and their diff is what to review.
 
-**To add a chapter**: (1) its start save in `tests/fixtures/saves/` (the previous chapter's end save, copied from
-`test-results/chapters/<prev>-end.json` into `tests/fixtures/chapters/<prev>-end.json` as well, so the chain holds;
-`tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too);
-(2) its spec `tests/fixtures/chapters/<id>.json`; (3) its id in `ORDER.json` in story order and in its act's group in
-`GROUPS.json`; (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's `E2E chapters` job runs group `act1`
-(S-067) and picks it up: a chapter never adds a CI job, the first chapter of another group adds a row.
+**To add a chapter**: (1) its spec `tests/fixtures/chapters/<id>.json`; (2) its id in `ORDER.json` in story order and in its act's group in
+`GROUPS.json`; (3) its start save in `tests/fixtures/saves/`: any save under that name, then `node tests/chapter.mjs --record` puts the previous chapter's end there and beside the specs
+(`tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too); (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's two `E2E chapters` jobs run group `act1` in two shards
+(S-067, S-069) and pick it up: a chapter never adds a CI job, the first chapter of another group adds a row (`tests/chapters.test.js` holds ci.yml to every chapter once).
 
 ## 19. Known limits
 

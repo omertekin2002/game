@@ -391,7 +391,7 @@ Puddle's Grotto interior ([atlas-home.md#puddles-grotto](./atlas-home.md#puddles
 **Unlock** `flag:lanternGot` · **Reward** 30 gems · **Time** 20 min
 
 Puddle is Ribbit's nephew. Under the well is a little grotto he has lived in alone since it went dark; his lily pad
-drifted off into the dark side-pool and he won't go after it.
+drifted off into the dark side-pool and he won't go after it. (His voice is cast.md's: R27, reconciled S-070.)
 
 1. `peek` · "Peek into the well with the Lantern" · `[E] Peek · Well` now plays "Puddle waves. Then he points down,
    very seriously." (by night: "The lily pad is empty. A tiny light glows far below."); a bucket rope appears; `[E] Enter · The well`.

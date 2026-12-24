@@ -1,0 +1,9 @@
+{ "id": "ch4", "start": "saves/ch4-start.json", "realm": "home", "spawn": "tree",
+  "steps": [
+    { "do": "killBoss", "key": "shores" },
+    { "do": "assert", "cond": ["flag:calm:shores=3", "flag:handover:shores", "carried>=1"] },
+    { "do": "assert", "cond": "!flag:inst:3" },
+    { "do": "talk", "npc": "shellby", "says": "home.npc.shellby.inst.3" },
+    { "do": "assert", "cond": "flag:inst:3" },
+    { "do": "see", "boughs": ["north", "east"], "layer": 2 } ],
+  "expect": { "flags": { "calm:woods": 1, "calm:peaks": 2, "calm:shores": 3, "handover:shores": true, "inst:3": true }, "seeds": { "woods": 2, "peaks": 2, "shores": 1 }, "quests": { "mq-act1": 1 }, "realm": { "id": "home" } } }
