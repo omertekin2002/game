@@ -371,7 +371,7 @@ export default function register(suite, testFn) {
         const row = D.portals.force('home:well', { realm: 'sandbox', spawn: 'north' });
         t.ok(row && row.state === 'open' && row.forced && row.to.realm === 'sandbox', 'G.debug.portals.force(home:well → sandbox · north) opens it', row);
         D.standAt('well'); t.frames(3);
-        t.eq(game.target && game.target.label, 'Enter · Puddle\'s Grotto', 'forced, the well\'s prompt is the portal\'s');
+        t.eq(game.target && game.target.label, 'Enter · The well', 'forced, the well\'s prompt is the portal\'s');
         t.ok(game.target && game.target.kind === 'portal' && game.target.o === well, 'the target is the portal record');
         t.frames(20);   // first sight is checked 4 times a second
         t.ok(seen.some((p) => p.id === 'home:well' && p.bundle === 'puddles_grotto'), 'EV.PORTAL_SEEN { id: home:well, bundle } once it is open and in view', seen.slice());

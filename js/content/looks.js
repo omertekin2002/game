@@ -4,6 +4,7 @@
 //  rig 'bird' (S-068a, js/models.js birdDef): beak 'pouch' | 'flat' | 'cone' | 'chisel' | 'parrot'; tall (1: how high the pear of the body
 //    is for its width), neck (m of neck between the shoulders and the head at rig scale, 0); acc: 'rainhat', 'scarf', 'jumper', 'patch', 'rod'.
 //    pal: body, bill, feet, and where it has them wingtip, pouch, hat, scarf, jumper, patch, rod.
+//  rig 'frog' (S-077, js/models.js frogDef): acc: 'acornCap', 'lilyPad' (the node `pad` under him). pal: skin, belly, cap, pad, flower.
 export const NPC_LOOKS = {
   // bible/cast.md#nell: the pelican of the "Gone fishing" cottage, skipper of the Dandelion
   nell: {
@@ -13,6 +14,8 @@ export const NPC_LOOKS = {
       scarf: '#c2563f', rod: '#9b7a52',
     },
   },
+  // bible/cast.md#puddle: the tiny frog in the village well, Mayor Ribbit's nephew
+  puddle: { rig: 'frog', h: 0.12, pal: { skin: '#9bd46a', belly: '#f4e8b0', cap: '#8a5a30', pad: '#3f8f5a', flower: '#f7b6c8' }, acc: ['acornCap', 'lilyPad'] },
   // the five Quackenbush ducks (S-136 names them; until then they are scene actors, S-068b)
   duck: { rig: 'bird', h: 0.5, beak: 'flat', tall: 0.6, pal: { body: '#f6f1e4', bill: '#f2b45a', feet: '#f2b45a' }, acc: [] },
 };

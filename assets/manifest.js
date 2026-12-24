@@ -71,6 +71,7 @@ window.ASSET_MANIFEST = {
     fx_atlas: { src: 'assets/textures/fx_atlas.webp', lo: 'assets/textures/fx_atlas_lo.webp', atlas: 'assets/textures/fx_atlas.json', loAtlas: 'assets/textures/fx_atlas_lo.json', wrap: 'clamp', deferred: true },
     fx_foam: { src: 'assets/textures/fx_foam.webp', deferred: true },                              // seamless white foam lace (shoreline)
     interiors: { src: 'assets/textures/interiors.jpg', atlas: 'assets/textures/interiors.json', wrap: 'clamp', deferred: true },   // 2×2 room cards behind windows
+    prop_home_hoots_board: { src: 'assets/textures/prop_home_hoots_board.webp', wrap: 'clamp', deferred: true },   // S-076 the cork of Hoot's Board: read by a canvas (js/vista-models.js), never uploaded itself
     surf_detail: { src: 'assets/textures/surf_detail.jpg', atlas: 'assets/textures/surf_detail.json', deferred: true, srgb: false }, // 6 greyscale 512² detail layers in a vertical strip (each tiles alone)
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
@@ -128,6 +129,8 @@ window.ASSET_MANIFEST = {
     npc_turtle: { src: 'assets/models/npc_turtle.glb', height: 1.15 },
     npc_cat: { src: 'assets/models/npc_cat.glb', height: 1.1 },
     // npc_nell: { src: 'assets/models/npc_nell.glb', height: 1.35 },   // S-068a: built in code until then (js/models.js birdDef)
+    // npc_puddle: { src: 'assets/models/npc_puddle.glb', height: 0.12 },   // S-077: built in code until then (js/models.js frogDef)
+    // npc_duck: { src: 'assets/models/npc_duck.glb', height: 0.5 },   // S-068b: the five of the Mayor's speech, built in code until then (js/models.js birdDef)
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
@@ -141,8 +144,10 @@ window.ASSET_MANIFEST = {
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
     // reason_scarf: { src: 'assets/models/reason_scarf.glb', height: 0.45 },
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
-    // S-068b Nell's boat (code-built in js/props.js dandelionModel until a GLB from the ART BRIEF in docs/roadmap/bible/systems.md #brief-boat lands here; its bow to +z, its waterline at y 0):
-    // model_dandelion: { src: 'assets/models/dandelion.glb', height: 6.0 },
+    // S-068b Nell's boat (code-built in js/props.js dandelionModel until a GLB from the ART BRIEF in docs/roadmap/bible/systems.md #brief-boat lands here; in metres, its bow to +z, its waterline at y 0):
+    // model_dandelion: { src: 'assets/models/dandelion.glb', height: 1 },
+    // ... and her jetty, all of it in one model (code-built from js/props-kit.js by js/jetty-mod.js; height 1: in metres, its origin the root at sea level, the deck to +z):
+    // home_jetty: { src: 'assets/models/home_jetty.glb', height: 1 },
     // S-158a the sled run (code-built in js/sled/models.js until a GLB from the ART BRIEF lands here):
     // prop_tea_tray: { src: 'assets/models/prop_tea_tray.glb', height: 0.09 },
     // prop_sled_flag: { src: 'assets/models/prop_sled_flag.glb', height: 1.8 },
@@ -238,6 +243,32 @@ window.ASSET_MANIFEST = {
     // nook_frame: { src: 'assets/models/nook_frame.glb', height: 1 },
     // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1 },
     // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1 },   // S-056b: its niches and plaque where SHELF has them
+    // S-076 Hoot's vista post and his Board (code-built in js/vista-models.js; ART BRIEFs: atlas-isles.md#kit-vista, atlas-home.md#vistas).
+    // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place. In metres:
+    // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1 },
+    // hoots_board: { src: 'assets/models/hoots_board.glb', height: 1 },
+    // S-077, Puddle's Grotto (js/props-grotto.js; height 1: in metres in the piece's own frame, not normalised)
+    // int_bud_curtain: { src: 'assets/models/int_bud_curtain.glb', height: 1 },
+    // int_shy_stone: { src: 'assets/models/int_shy_stone.glb', height: 1 },
+    // int_lily_pad: { src: 'assets/models/int_lily_pad.glb', height: 1 },
+    // int_mushroom_stool: { src: 'assets/models/int_mushroom_stool.glb', height: 1 },
+    // int_treasure_box: { src: 'assets/models/int_treasure_box.glb', height: 1 },
+    // int_bucket_rope: { src: 'assets/models/int_bucket_rope.glb', height: 1 },
+    // S-075b Pinch's Lighthouse inside (js/props-interior-lighthouse.js, ART BRIEF lighthouse_inside in atlas-home.md#lighthouse; the briefs of this and of
+    // S-068a to S-077's: docs/roadmap/briefs/batch-03.md. height 1: in metres in the piece's own frame, not normalised (S-079: what hangs, has a back or a well)):
+    // lh_hammock: { src: 'assets/models/lh_hammock.glb', height: 1.48 },
+    // lh_ship: { src: 'assets/models/lh_ship.glb', height: 1 },
+    // lh_lantern: { src: 'assets/models/lh_lantern.glb', height: 1 },
+    // lh_rope: { src: 'assets/models/lh_rope.glb', height: 0.4 },
+    // lh_corner: { src: 'assets/models/lh_corner.glb', height: 1 },
+    // lh_porthole: { src: 'assets/models/lh_porthole.glb', height: 1 }, // the pane is the game's own card
+    // lh_stair: { src: 'assets/models/lh_stair.glb', height: 2.9 },
+    // lh_well: { src: 'assets/models/lh_well.glb', height: 1 },
+    // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.6 },          // its glass stays the game's own: it turns and is lit
+    // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1 },       // its niches where BOTTLE_SLOTS has them
+    // S-073 the Hollow door in a fairy ring's stump (code-built in js/props.js hollowDoorBuilt; ART BRIEF: dungeons.md#hollows): in metres, facing +z,
+    // the panel's front at z = 0; its node `panel` is the part that sinks; the Spirals stay the game's own cards (HOLLOW_DOOR)
+    // kit_spiral_door_stump: { src: 'assets/models/kit_spiral_door_stump.glb', height: 1 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
@@ -254,6 +285,7 @@ window.ASSET_MANIFEST = {
     ui_vignette_hurt: { src: 'assets/ui/ui_vignette_hurt.webp' },
     ui_wenna_glow: { src: 'assets/ui/ui_wenna_glow.webp' },               // S-065: round the screen while Wenna speaks (js/ui.js loadWennaArt)
     portrait_nell: { src: 'assets/ui/portraits/portrait_nell.webp' },    // S-068a (js/hud/portraits.js)
+    portrait_puddle: { src: 'assets/ui/portraits/portrait_puddle.webp' },   // S-077
     ui_frame_wenna_corner: { src: 'assets/ui/ui_frame_wenna_corner.webp' },   // S-065: the curl of leaves on her frame's corner
     ui_cursor: { src: 'assets/ui/ui_cursor.png' },
     ui_paper: { src: 'assets/textures/ui_paper.jpg' },               // seamless parchment
@@ -287,9 +319,15 @@ window.ASSET_MANIFEST = {
     // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
     icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
     ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
+    // S-075a the letter card's papers (js/hud/letter.js; 768 × 1024): a bottle's letter, cut out along its torn edge, and a
+    // page of the Lamplighters' Book, whose rules styles.css sets the lines on (fallback: plain CSS sheets)
+    ui_letter_paper: { src: 'assets/ui/ui_letter_paper.webp' },
+    ui_logpage: { src: 'assets/ui/ui_logpage.webp' },
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
+    // S-074 the collectible kinds (8 × 2 cells of 128²): the Field Notes' Completion tab, the heart petal's item-get
+    icons_collect: { src: 'assets/ui/icons_collect.webp', atlas: 'assets/ui/icons_collect.json' },
     // S-046 the Bestiary's painted cards (384², core; js/hud/journal-best.js; fallback: a cream disc with the sprite)
     card_slime: { src: 'assets/ui/cards/card_slime.webp' },
     card_mushroom: { src: 'assets/ui/cards/card_mushroom.webp' },
@@ -306,5 +344,10 @@ window.ASSET_MANIFEST = {
     portrait_rollo: { src: 'assets/ui/portraits/portrait_rollo.webp' },
     // S-062 loading cards (js/ui.js showRealmCard; fallback: loading_bg)
     load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', realm: 'under_roots' },
+    // S-076 Hoot's vistas (512 × 288, core; js/hud/sketches.js, js/vistas-mod.js; fallback: a cream page with the view's name)
+    sketch_home_1: { src: 'assets/ui/sketches/sketch_home_1.webp' },
+    sketch_home_2: { src: 'assets/ui/sketches/sketch_home_2.webp' },
+    sketch_home_3: { src: 'assets/ui/sketches/sketch_home_3.webp' },
+    sketch_home_4: { src: 'assets/ui/sketches/sketch_home_4.webp' },   // (its post: S-248)
   },
 };

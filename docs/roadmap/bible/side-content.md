@@ -391,17 +391,18 @@ Puddle's Grotto interior ([atlas-home.md#puddles-grotto](./atlas-home.md#puddles
 **Unlock** `flag:lanternGot` · **Reward** 30 gems · **Time** 20 min
 
 Puddle is Ribbit's nephew. Under the well is a little grotto he has lived in alone since it went dark; his lily pad
-drifted off into the dark side-pool and he won't go after it. (His voice is cast.md's: R27, reconciled S-070.)
+drifted off into the dark side-pool and he won't go after it. (His voice is cast.md's: R27, reconciled S-070 and S-079.)
 
 1. `peek` · "Peek into the well with the Lantern" · `[E] Peek · Well` now plays "Puddle waves. Then he points down,
-   very seriously."; a ladder appears; `[E] Enter · Well`.
-2. `light` · "Light Puddle's grotto (n/4)" · `[E] Kindle · Wall lantern` at 4 glowbud wall-lanterns.
+   very seriously." (by night: "The lily pad is empty. A tiny light glows far below."); a bucket rope appears; `[E] Enter · The well`.
+2. `light` · "Light Puddle's grotto (n/4)" · `[E] Kindle · Lantern` at 4 glowbud wall-lanterns.
 3. `pad` · "Find Puddle's lily pad" · through a glowbud door into the side-pool; the lily pad floats by the far wall;
    `[E] Pick up · Lily pad`. The Lantern shows two Dimlings (the only enemies, in the side-pool only; the grotto's
    main room is a safe zone).
 4. `return` · "Give Puddle his lily pad" · `[E] Give · Lily pad`.
 
-Key lines (every line of Puddle's begins "(tiny voice)"; he croaks once, in `puddle.3`):
+Key lines (every line of Puddle's begins "(tiny voice)"; he croaks once, in `puddle.3`; the first Talk begins with `puddle.1` and `puddle.2`, also when Pip
+already has the pad, which lies on the way to him):
 - `puddle.1` "Oh! Hello. You waved back, once. ...Nobody waves back."
 - `puddle.2` "It's very dark down here. Uncle Ribbit says frogs don't mind the dark. Uncle Ribbit sleeps with a lamp."
 - `puddle.3` (done) "My lily pad! It's the best one. It's got a notch where I sit. ...Thank you, Pip. ...RIBBIT. Oh. That was loud."
@@ -1909,7 +1910,8 @@ Pinewhistle 3, Archwater 3, Threemills 3, Rootdeep 2, Glassway 3, Kettle 3, Salt
 Tiers: **every 10 sketches** a Field Notes chapter (10: "I. Near Shores", 20: "II. High Places", 30: "III. Far
 Lights", each a Lore page of Hoot's prose); **each sketch** 5 gems (150 in all); **all 30** a framed print of all
 thirty sketches for Pip's Nook (gift `nook_gift_print`). S-076 builds the gems and the three pages generically;
-S-302a hangs the print. The pages' prose (one text id each, `lore.vista.ch1`..`ch3`):
+S-302a hangs the print. (As built: the look stays the player's own and the sketch is drawn on a card in the lower right,
+steps/M09-M12.md S-076; the rest is atlas-home.md decision 52.) The pages' prose (one text id each, `lore.vista.ch1`..`ch3`):
 I. Near Shores "Chapter I: Near Shores. Ten views, all within a good flap of home. A view, I have decided, is a place that agrees to hold still while you look at it." · II. High Places "Chapter II: High Places. Twenty views. Pip climbs; I stay below and imagine. From up high, the paths must look like doodles. I suspect the Lamplighters doodled them." · III. Far Lights "Chapter III: Far Lights. Thirty views, and a small light far off in every one: a beacon, a window, a star. The Wide Blue is mostly water, Pip. Lights hold it together."
 
 Lines: `hoot.vista.1` "A view! Sketch it, Pip, and I'll pin it up. I'll add the wrong caption myself." · `hoot.vista.2`
@@ -2142,14 +2144,14 @@ from this file; this table is what the tables must contain.
 
 | Sink in this file | Gems | Detail |
 |---|---|---|
-| 24 Nook furnishings | **1,920** | 24 × 80 ([§8](#nook)) |
+| 16 bought Nook furnishings | **1,280** | 16 × 80 ([§8](#nook)); the other 8 are found in prize chests |
 | 13 new plushies | **1,300** | 13 × 100 ([§9](#plushies)); the 3 shipped plushies (3 × 80) are in "home today" |
 | Village Works | **2,000** | 8 × 250 ([§10](#village-works)) |
 | Starsteel forging | **600** | [ss-38](#ss-38) |
 
 Items and unlocks this file hands out (definitions in [systems.md#items-tools](./systems.md#items-tools)): the Chime
-Bell (ss-10), the Starsteel Sword (ss-38), the Snowdrift hood trim (ss-12, free; it is not one of the six 80-gem
-trims), Nell's spare rod (act-fishing), the herald's horn (ss-27, key item, kept as a keepsake of the festival), the
+Bell (ss-10), the Starsteel Sword (ss-38), the Snowdrift hood trim (ss-12, free, as every
+trim is), Nell's spare rod (act-fishing), the herald's horn (ss-27, key item, kept as a keepsake of the festival), the
 Sling quick-draw discount (act-sling-gallery). Key items used inside a story are removed from the Items tab when the
 story ends, except the horn and the rod.
 
@@ -2169,7 +2171,8 @@ in chapter 7 with a plain moss bed, a round west window and three empty shelves.
   is built (or at once if Pip is inside, with a soft poof). No arranging, no moving: fixed slots keep it testable.
 - Miso's twelve are in stock from `flag:lanternGot`. Kinako's four (#21-#24): each appears in his stock once its land
   is visited (`realm:<id>.visited`), at whichever jetty the bazaar is docked. A found piece's item-get line is its
-  sale line with "LIMITED!!" replaced by "Found it!" (Kinako, met later: "You FOUND one?! That's my stock!! ...Keep it!!").
+  sale line said calmly, without "!!" (Kinako's alone) and "LIMITED": the eight lines are in `CHEST_PRIZES`, `js/content/prizes.js`
+  ([systems.md](./systems.md) decision 48). Kinako, met later: "You FOUND one?! That's my stock!! ...Keep it!!"
 - **Gifts** are earned, not bought, and also have fixed slots. They never cost gems.
 - Budget: the Nook is an interior realm; with every furnishing and gift present it stays ≤ 120 draw calls and
   ≤ 150 k triangles, ≤ 6 point lights (the Little Star counts as one); textures ≤ 512 px webp.
@@ -2573,6 +2576,11 @@ CANON leaves these open; this file decides them. A later owner call or a CANON e
 24. **A tier's beats are never lost** (2026-12-22, S-158a). A tier is saved as Pip crosses the line, a second before the
     plaque is held up and Frostbun says his word. `act.sled.told` counts the tiers whose beats were shown, and a player who
     quit in between gets the rest at the next calm moment on the island.
+25. **The first side story as built** (2026-12-24, S-077). The Peek starts ss-07 (feed: "New in the Field Notes: ..."), and a side story that begins is the **tracked** quest when nothing else is, so that the
+    objective line says what to do; the journal's Track button is as it was. The pad can be found before the last lantern is lit: then `Talk · Puddle` asks for the light first ("(tiny voice) You found it, big friend! ...Could you light the last
+    lanterns first? I want to see it properly.", `puddle.pad`), and `Give · Lily pad` comes with the step `return`; `pad` therefore moves on with any event. After the story he says "(tiny voice) Look, big friend. I can see my own feet."
+    (`puddle.4`). Mayor Ribbit's `ribbit.1` is one box **before** what he has to say, once: as a main line of the SIDE band it would have waited behind every beat of Act II. The 30 gems are counted out in the feed. The lily pad is a
+    `delivery` item, since a key item is never taken back. A quest's `journal` prefix (`side.ss07`) names Hoot's two summaries, `.open` and `.done`, which the Field Notes show under the step.
 
 <a id="cross-anchors"></a>
 ## 14. Anchors this file links in other bible files

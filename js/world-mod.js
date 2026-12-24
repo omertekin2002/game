@@ -1271,18 +1271,18 @@ const mod = {
   buildFrog(game) {
     const W = game.world, well = (W.props || []).find((p) => p.type === 'well');
     if (!well) return;
-    const GR = 0x8cbf4a, body = new GB(), arm = new GB();
+    const GR = 0x8cbf4a, body = new GB(), arm = new GB(), leaf = new GB();   // (the pad by itself: by night it may be empty, S-077)
     // Cut a real notch so the water shows through at any light level.
     const pad = new THREE.Shape();
     pad.moveTo(0.072, 0);
     pad.absarc(0, 0, 0.32, 0.29, TAU - 0.29, false);
     pad.closePath();
-    body.shape(pad, 0.013, 0x7cc048, { rx: -Math.PI / 2, bevel: 0.003, curve: 12, outline: false });
+    leaf.shape(pad, 0.013, 0x7cc048, { rx: -Math.PI / 2, bevel: 0.003, curve: 12, outline: false });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU;
-      body.sphere(0.042, i % 2 ? 0xffb0c8 : 0xffdeeb, { x: -0.18 + Math.sin(a) * 0.042, y: 0.04, z: 0.1 + Math.cos(a) * 0.042, sx: 0.65, sy: 0.52, ry: a, rx: -0.42, order: 'YXZ', ws: 6, hs: 4, outline: false });
+      leaf.sphere(0.042, i % 2 ? 0xffb0c8 : 0xffdeeb, { x: -0.18 + Math.sin(a) * 0.042, y: 0.04, z: 0.1 + Math.cos(a) * 0.042, sx: 0.65, sy: 0.52, ry: a, rx: -0.42, order: 'YXZ', ws: 6, hs: 4, outline: false });
     }
-    body.sphere(0.026, 0xffc04c, { x: -0.18, y: 0.059, z: 0.1, ws: 6, hs: 4, outline: false });
+    leaf.sphere(0.026, 0xffc04c, { x: -0.18, y: 0.059, z: 0.1, ws: 6, hs: 4, outline: false });
     body.sphere(0.1, GR, { y: 0.09, sy: 0.75, ws: 12, hs: 9 });
     body.sphere(0.07, 0xf4e8b0, { y: 0.07, z: 0.04, sy: 0.6, ws: 10, hs: 7, outline: false });
     for (const sd of [-1, 1]) {
@@ -1292,26 +1292,33 @@ const mod = {
       body.sphere(0.022, 0xff9f9f, { x: sd * 0.075, y: 0.1, z: 0.07, sz: 0.4, ws: 6, hs: 4, outline: false });
       body.sphere(0.035, GR, { x: sd * 0.07, y: 0.025, z: 0.07, sy: 0.4, sz: 1.4, ws: 8, hs: 5 });
     }
+    // his acorn cap (cast.md#puddle, S-077)
+    body.sphere(0.074, 0x8a5a30, { y: 0.163, z: -0.012, sy: 0.62, rx: -0.2, t1: Math.PI * 0.56, ws: 10, hs: 6, outline: false });
+    body.capsule(0.009, 0.02, 0x6a4424, { y: 0.216, z: -0.024, rz: -0.35, outline: false });
     body.torus(0.025, 0.006, 0x2a1a12, { y: 0.11, z: 0.083, arc: Math.PI, rz: Math.PI, ts: 8, rs: 3, outline: false });
     arm.capsule(0.016, 0.07, GR, { y: 0.045 });
     arm.sphere(0.024, GR, { y: 0.09, ws: 8, hs: 6 });
     const g = new THREE.Group();
     g.position.set(well.x, well.y + WELL.water + 0.012, well.z);
     g.rotation.y = well.rot;
-    g.add(meshPair(geoOnly(body), this.mats.solid, null, { cast: false }));   // in the well's own shadow anyway (no outline)
+    const who = meshPair(geoOnly(body), this.mats.solid, null, { cast: false });
+    g.add(meshPair(geoOnly(leaf), this.mats.solid, null, { cast: false }), who);   // in the well's own shadow anyway (no outline)
     const piv = new THREE.Group();
     piv.position.set(-0.08, 0.1, 0.02);
     piv.add(meshPair(geoOnly(arm), this.mats.solid, null, { cast: false }));
     g.add(piv);
     this.moving.add(g).add(piv);
     this.root.add(cullTag(g, 30));
-    this.frog = { g, arm: piv, waveT: 0 };
+    // away: he is down in his grotto (js/grotto-mod.js); pointT: after a wave he points down; TWICE: s of waveT that are two waves
+    this.frog = { g, arm: piv, who, waveT: 0, pointT: 0, away: false, TWICE: 4.6 };
     this.anim.push((t, dt) => {
       const f = this.frog, cp = game.camera.position;
       f.waveT = Math.max(0, f.waveT - dt);
+      if (!f.waveT) f.pointT = Math.max(0, f.pointT - dt);
+      who.visible = piv.visible = !f.away;
       // a 20 cm frog inside a well: not drawn beyond its C10 distance (the same 30 m WP7's culler will use)
       g.visible = len2(cp.x - well.x, cp.z - well.z) < 30;
-      piv.rotation.z = f.waveT > 0 ? 1.9 + Math.sin(t * 14) * 0.45 : 0.25;
+      piv.rotation.z = f.waveT > 0 && !(f.waveT > 2.1 && f.waveT < 2.5) ? 1.9 + Math.sin(t * 14) * 0.45 : f.pointT > 0 ? 2.75 + Math.sin(t * 5) * 0.12 : 0.25;
       g.position.y = well.y + WELL.water + 0.012 + Math.sin(t * 1.3) * 0.006;
       // turn toward Pip when he is close (the frog notices you)
       const pl = game.player.pos;

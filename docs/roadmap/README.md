@@ -65,7 +65,7 @@ Hoot's Field Notes: Quests, Items, Bestiary, Lore, Map, Completion).
 (band 84-112). Exploring every land fully takes 28-34 h; just setting foot in every region and seeing every landmark
 once takes 10-12 h. `tools/hours.mjs` and `tests/hours.test.js` (S-078b) prove the figure from the content tables.
 
-**Build.** 416 steps in 35 milestones, from `main` at `b79d73d` (save v6). Engine first (realms,
+**Build.** 417 steps in 35 milestones, from `main` at `b79d73d` (save v6). Engine first (realms,
 saves, story systems, combat and dungeon frameworks), then lands in story order. Main stays releasable after every
 PR: unbuilt isles are fog banks on the chart ("Nell won't risk the fog yet."), unfinished realms stay `hidden: true`,
 and an act card ships only with the content behind it. Main story complete at M32, true ending at M33, 100 % at M34,
@@ -310,47 +310,48 @@ use, is the owner's call and never blocks a step.
 
 ## 9. Milestones
 
-The **#** column is the filing order ([INDEX](INDEX.md) has one table per milestone). "Play added" is the milestone's
-budget, written before the 2026-11-22 playtime model; the model (CANON §11) puts the finished game at about 95 h for
-100 % and 40 h for the main story. From S-078b, close-outs record modelled hours and the vision quotes those.
+The **#** column is the filing order ([INDEX](INDEX.md) has one table per milestone). "Play added" and "Cumulative
+play" are modelled by `node tools/hours.mjs` (S-078b) from the content tables and, for the steps still to come, from the bible;
+the last column is the budget written before the model. Close-outs record the modelled hours and the vision quotes
+those. The table is copied from INDEX.md's overview: copy it again when that changes (`tests/docs.test.js` compares the two).
 
-| Milestone | Act | Title | Steps | # | Count | Step file | Play added | Cumulative play (h) |
-|---|---|---|---|---|---|---|---|---|
-| [M01](INDEX.md#m01) | I | Canon in the repo; the Catchers hand over | S-001 - S-007 | 1-9 | 9 | [M01-M04](steps/M01-M04.md) | +0.3 h (Act I 3.0 -> 3.3 h) | 3.3 |
-| [M02](INDEX.md#m02) | I | Act I deepened | S-008 - S-015 | 10-18 | 9 | [M01-M04](steps/M01-M04.md) | +0.7 h (Act I -> 4.0 h) | 4.0 |
-| [M03](INDEX.md#m03) | engine | Realm engine I: many lands, one at a time | S-016 - S-023 | 34-41 | 8 | [M01-M04](steps/M01-M04.md) | 0 h | 4.0 |
-| [M04](INDEX.md#m04) | engine | Realm engine II: saves, conditions, portals, palettes, bundles, chapters | S-024 - S-031 | 19-48 | 9 | [M01-M04](steps/M01-M04.md) | 0 h | 4.0 |
-| [M05](INDEX.md#m05) | engine | Story systems: dialogue, scenes, items, quests and Hoot's Field Notes | S-032a - S-039 | 21-33 | 13 | [M05-M08](steps/M05-M08.md) | 0 h (quality of life) | 4.0 |
-| [M06](INDEX.md#m06) | engine | Combat frameworks: archetypes, bosses, bestiary | S-040 - S-047 | 49-56 | 8 | [M05-M08](steps/M05-M08.md) | 0 h | 4.0 |
-| [M07](INDEX.md#m07) | engine | Abilities and the dungeon engine | S-048 - S-158a | 57-65 | 9 | [M05-M08](steps/M05-M08.md), [M18-M20](steps/M18-M20.md) | 0 h | 4.0 |
-| [M08](INDEX.md#m08) | Interlude | The Interlude I: Pip's Nook and Under the Roots | S-056a - S-063 | 66-76 | 11 | [M05-M08](steps/M05-M08.md) | 0 h visible (+3 h built, shipped in M09) | 4.0 |
-| [M09](INDEX.md#m09) | Interlude | The Interlude II: Wenna wakes (Act I's turn ships) | S-064 - S-070 | 77-84 | 8 | [M09-M12](steps/M09-M12.md) | +3 h (Interlude 2.0 h + home finds) | 7.0 |
-| [M10](INDEX.md#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 85-95 | 11 | [M09-M12](steps/M09-M12.md) | +1 h | 8.0 |
-| [M11](INDEX.md#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 96-106 | 11 | [M09-M12](steps/M09-M12.md) | 0 h visible | 8.0 |
-| [M12](INDEX.md#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 107-116 | 10 | [M09-M12](steps/M09-M12.md) | +2 h | 10.0 |
-| [M13](INDEX.md#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 117-140 | 24 | [M13-M14](steps/M13-M14.md) | +5 h | 15.0 |
-| [M14](INDEX.md#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 141-148 | 8 | [M13-M14](steps/M13-M14.md) | +3 h | 18.0 |
-| [M15](INDEX.md#m15) | II | Archwater and the midpoint | S-117 - S-130 | 149-170 | 22 | [M15-M17](steps/M15-M17.md) | +4.5 h | 22.5 |
-| [M16](INDEX.md#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 171-179 | 9 | [M15-M17](steps/M15-M17.md) | +3.5 h | 26.0 |
-| [M17](INDEX.md#m17) | II | Threemills; the Tower unlocks | S-138 - S-151 | 180-199 | 20 | [M15-M17](steps/M15-M17.md) | +4.5 h | 30.5 |
-| [M18](INDEX.md#m18) | II | Threemills side stories and Village Works | S-152a - S-159 | 200-210 | 11 | [M18-M20](steps/M18-M20.md) | +3.5 h | 34.0 |
-| [M19](INDEX.md#m19) | II | The Lamplighters' Tower and the end of Act II | S-160 - S-166 | 211-222 | 12 | [M18-M20](steps/M18-M20.md) | +4 h | 38.0 |
-| [M20](INDEX.md#m20) | II | Act II aftercare: Duskwick stories, old beacons, Wenna and the Catchers | S-167a - S-173 | 223-231 | 9 | [M18-M20](steps/M18-M20.md) | +2.5 h | 40.5 |
-| [M21](INDEX.md#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 232-248 | 17 | [M21-M23](steps/M21-M23.md) | 0 h visible (+3.5 h shipped with chapter 13) | 40.5 |
-| [M22](INDEX.md#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 249-261 | 13 | [M21-M23](steps/M21-M23.md) | +6 h | 46.5 |
-| [M23](INDEX.md#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 262-272 | 11 | [M21-M23](steps/M21-M23.md) | +2 h | 48.5 |
-| [M24](INDEX.md#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 273-285 | 13 | [M24-M26](steps/M24-M26.md) | +5 h | 53.5 |
-| [M25](INDEX.md#m25) | III | Glassway stories, the Merry Mabel and Moonmere | S-214a - S-221 | 286-297 | 12 | [M24-M26](steps/M24-M26.md) | +4 h | 57.5 |
-| [M26](INDEX.md#m26) | III | Kettle Isle: the forge, the Belly and Starsteel | S-222 - S-235 | 298-318 | 21 | [M24-M26](steps/M24-M26.md) | +5 h | 62.5 |
-| [M27](INDEX.md#m27) | III | Kettle stories, the Snowglobe and the parcel chain | S-236a - S-242 | 319-328 | 10 | [M27-M29](steps/M27-M29.md) | +4.5 h | 67.0 |
-| [M28](INDEX.md#m28) | III | Saltglass Flats and the third stone | S-243 - S-257 | 329-350 | 22 | [M27-M29](steps/M27-M29.md) | +5 h | 72.0 |
-| [M29](INDEX.md#m29) | III | Saltglass stories and the road to the sky | S-258a - S-261 | 351-355 | 5 | [M27-M29](steps/M27-M29.md) | +2 h | 74.0 |
-| [M30](INDEX.md#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 356-369 | 14 | [M30-M33](steps/M30-M33.md) | +4.5 h | 78.5 |
-| [M31](INDEX.md#m31) | IV | The Starmeadow | S-274 - S-279 | 370-378 | 9 | [M30-M33](steps/M30-M33.md) | +2 h | 80.5 |
-| [M32](INDEX.md#m32) | IV | The Ladder of Lights, the Crown and the Second Sneeze | S-280 - S-287 | 379-387 | 9 | [M30-M33](steps/M30-M33.md) | +5.5 h | 86.0 |
-| [M33](INDEX.md#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 388-398 | 11 | [M30-M33](steps/M30-M33.md) | +4.5 h | 90.5 |
-| [M34](INDEX.md#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 399-411 | 13 | [M34-M35](steps/M34-M35.md) | +4 h | 94.5 |
-| [M35](INDEX.md#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 412-416 | 5 | [M34-M35](steps/M34-M35.md) | 0 h (quality) | 94.5 |
+| Milestone | Act | Title | Steps | # | Count | Step file | Play added | Cumulative play (h) | Budget (CANON §11) |
+|---|---|---|---|---|---|---|---|---|---|
+| [M01](INDEX.md#m01) | I | Canon in the repo; the Catchers hand over | S-001 - S-007 | 1-9 | 9 | [M01-M04](steps/M01-M04.md) | +0.1 h | 2.9 | +0.3 h (Act I 3.0 -> 3.3 h) |
+| [M02](INDEX.md#m02) | I | Act I deepened | S-008 - S-015 | 10-18 | 9 | [M01-M04](steps/M01-M04.md) | +0.3 h | 3.2 | +0.7 h (Act I -> 4.0 h) |
+| [M03](INDEX.md#m03) | engine | Realm engine I: many lands, one at a time | S-016 - S-023 | 34-41 | 8 | [M01-M04](steps/M01-M04.md) | 0 h | 3.2 | 0 h |
+| [M04](INDEX.md#m04) | engine | Realm engine II: saves, conditions, portals, palettes, bundles, chapters | S-024 - S-031 | 19-48 | 9 | [M01-M04](steps/M01-M04.md) | 0 h | 3.2 | 0 h |
+| [M05](INDEX.md#m05) | engine | Story systems: dialogue, scenes, items, quests and Hoot's Field Notes | S-032a - S-039 | 21-33 | 13 | [M05-M08](steps/M05-M08.md) | 0 h | 3.2 | 0 h (quality of life) |
+| [M06](INDEX.md#m06) | engine | Combat frameworks: archetypes, bosses, bestiary | S-040 - S-047 | 49-56 | 8 | [M05-M08](steps/M05-M08.md) | 0 h | 3.2 | 0 h |
+| [M07](INDEX.md#m07) | engine | Abilities and the dungeon engine | S-048 - S-158a | 57-66 | 10 | [M05-M08](steps/M05-M08.md), [M18-M20](steps/M18-M20.md) | +0.5 h | 3.7 | 0 h |
+| [M08](INDEX.md#m08) | Interlude | The Interlude I: Pip's Nook and Under the Roots | S-056a - S-063 | 67-77 | 11 | [M05-M08](steps/M05-M08.md) | +1.3 h | 5.1 | 0 h visible (+3 h built, shipped in M09) |
+| [M09](INDEX.md#m09) | Interlude | The Interlude II: Wenna wakes (Act I's turn ships) | S-064 - S-070 | 78-85 | 8 | [M09-M12](steps/M09-M12.md) | +0.4 h | 5.5 | +3 h (Interlude 2.0 h + home finds) |
+| [M10](INDEX.md#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 86-96 | 11 | [M09-M12](steps/M09-M12.md) | +0.7 h | 6.2 | +1 h |
+| [M11](INDEX.md#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | +1.7 h | 7.9 | 0 h visible |
+| [M12](INDEX.md#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +1.4 h | 9.2 | +2 h |
+| [M13](INDEX.md#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 118-141 | 24 | [M13-M14](steps/M13-M14.md) | +5.6 h | 14.8 | +5 h |
+| [M14](INDEX.md#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 142-149 | 8 | [M13-M14](steps/M13-M14.md) | +3.2 h | 18.0 | +3 h |
+| [M15](INDEX.md#m15) | II | Archwater and the midpoint | S-117 - S-130 | 150-171 | 22 | [M15-M17](steps/M15-M17.md) | +5.6 h | 23.6 | +4.5 h |
+| [M16](INDEX.md#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 172-180 | 9 | [M15-M17](steps/M15-M17.md) | +4.0 h | 27.6 | +3.5 h |
+| [M17](INDEX.md#m17) | II | Threemills; the Tower unlocks | S-138 - S-151 | 181-200 | 20 | [M15-M17](steps/M15-M17.md) | +5.7 h | 33.3 | +4.5 h |
+| [M18](INDEX.md#m18) | II | Threemills side stories and Village Works | S-152a - S-159 | 201-211 | 11 | [M18-M20](steps/M18-M20.md) | +2.9 h | 36.2 | +3.5 h |
+| [M19](INDEX.md#m19) | II | The Lamplighters' Tower and the end of Act II | S-160 - S-166 | 212-223 | 12 | [M18-M20](steps/M18-M20.md) | +2.6 h | 38.8 | +4 h |
+| [M20](INDEX.md#m20) | II | Act II aftercare: Duskwick stories, old beacons, Wenna and the Catchers | S-167a - S-173 | 224-232 | 9 | [M18-M20](steps/M18-M20.md) | +2.3 h | 41.1 | +2.5 h |
+| [M21](INDEX.md#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 233-249 | 17 | [M21-M23](steps/M21-M23.md) | +4.9 h | 46.0 | 0 h visible (+3.5 h shipped with chapter 13) |
+| [M22](INDEX.md#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 250-262 | 13 | [M21-M23](steps/M21-M23.md) | +3.0 h | 49.0 | +6 h |
+| [M23](INDEX.md#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 263-273 | 11 | [M21-M23](steps/M21-M23.md) | +2.8 h | 51.8 | +2 h |
+| [M24](INDEX.md#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 274-286 | 13 | [M24-M26](steps/M24-M26.md) | +4.9 h | 56.6 | +5 h |
+| [M25](INDEX.md#m25) | III | Glassway stories, the Merry Mabel and Moonmere | S-214a - S-221 | 287-298 | 12 | [M24-M26](steps/M24-M26.md) | +3.8 h | 60.5 | +4 h |
+| [M26](INDEX.md#m26) | III | Kettle Isle: the forge, the Belly and Starsteel | S-222 - S-235 | 299-319 | 21 | [M24-M26](steps/M24-M26.md) | +6.2 h | 66.7 | +5 h |
+| [M27](INDEX.md#m27) | III | Kettle stories, the Snowglobe and the parcel chain | S-236a - S-242 | 320-329 | 10 | [M27-M29](steps/M27-M29.md) | +3.6 h | 70.3 | +4.5 h |
+| [M28](INDEX.md#m28) | III | Saltglass Flats and the third stone | S-243 - S-257 | 330-351 | 22 | [M27-M29](steps/M27-M29.md) | +6.6 h | 76.9 | +5 h |
+| [M29](INDEX.md#m29) | III | Saltglass stories and the road to the sky | S-258a - S-261 | 352-356 | 5 | [M27-M29](steps/M27-M29.md) | +0.9 h | 77.8 | +2 h |
+| [M30](INDEX.md#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 357-370 | 14 | [M30-M33](steps/M30-M33.md) | +4.0 h | 81.8 | +4.5 h |
+| [M31](INDEX.md#m31) | IV | The Starmeadow | S-274 - S-279 | 371-379 | 9 | [M30-M33](steps/M30-M33.md) | +1.8 h | 83.6 | +2 h |
+| [M32](INDEX.md#m32) | IV | The Ladder of Lights, the Crown and the Second Sneeze | S-280 - S-287 | 380-388 | 9 | [M30-M33](steps/M30-M33.md) | +2.8 h | 86.5 | +5.5 h |
+| [M33](INDEX.md#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 389-399 | 11 | [M30-M33](steps/M30-M33.md) | +2.1 h | 88.5 | +4.5 h |
+| [M34](INDEX.md#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 400-412 | 13 | [M34-M35](steps/M34-M35.md) | +3.0 h | 91.5 | +4 h |
+| [M35](INDEX.md#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 413-417 | 5 | [M34-M35](steps/M34-M35.md) | 0 h | 91.5 | 0 h (quality) |
 
 <a id="hours"></a>
 
@@ -381,7 +382,9 @@ pickups, a scene at its length × 1.2, an overworld quest step 5-10 min.
 | Exploring every land fully (every point of interest) | 28-34 |
 
 **The model is a test.** `tests/hours.test.js` (S-078b) fails if an act's modelled main path is outside ±20 % of the
-table or the planned 100 % is under 90 h. If it models under 95 h, CANON §11 names the two levers: one 6-room optional
+table or the planned 100 % is under 90 h. **The Interlude is measured against 1.5 h, not the table's 1.25**: Under the Roots got two more
+rooms (S-060b) after CANON §11 was written (`steps/M09-M12.md` R42; the owner has still to confirm it or change §11). At 1.6 h it is 27 % over the 1.25.
+As first modelled (2026-12-24) the whole game comes to 91.5 h and its main story to 35.4 h: under the table, inside its band (`bible/systems.md` decision 52). If it models under 95 h, CANON §11 names the two levers: one 6-room optional
 mini-dungeon per Act II land (+0.75 h each), and 2-room Dream arenas (+1.5 h). The depth additions A1-A8 (CANON §11.1:
 deeper dungeons, two-stage and Deep Hollows, one set piece per land, Mote's traces, present-day Mote, playable
 memories, longer act-closer bosses) are already in the steps.
@@ -392,8 +395,11 @@ memories, longer act-closer bosses) are already in the steps.
 
 - `sh docs/roadmap/tools/build-step-index.sh` regenerates INDEX.md and fails if INDEX.md and the step files' headings
   disagree, a dependency names no step, or the order is not dependency-safe. Run it after any step-file edit and
-  commit the result; `tests/docs.test.js` (S-001, S-002a-c) checks anchors, CANON references and the generator.
+  commit the result; `tests/docs.test.js` checks that the play columns here and in INDEX.md are the model's.
+- The hours are the model's. A step that builds something moves its rows out of `PLANNED_HOURS` in `tools/hours.mjs` and runs
+  `node tools/hours.mjs --json > docs/roadmap/hours.json` and the index build above. **Every close-out runs `node tools/hours.mjs` and
+  records the modelled hours per bucket in `progress.md`.**
 - Each milestone's close-out step copies that milestone's **Bible reconciliations** into the bible file that lost,
   updates DESIGN.md and ARCHITECTURE.md, adds the `progress.md` entry, writes the art brief batch when one is due, and
   runs the full local suite ([close-out checklist](bible/charter.md#close-out)).
-- A doc edit that changes an anchor keeps `bun test tests/docs.test.js` green.
+- A doc edit that changes an anchor changes every link to it (the test that checked them went with the test clean-up of December 2026).

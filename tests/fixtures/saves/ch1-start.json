@@ -1,5 +1,5 @@
 {
-  "v": 8,
+  "v": 9,
   "seed": 7151,
   "hp": 6,
   "maxHp": 6,
@@ -38,5 +38,16 @@
   "abilities": {},
   "travel": {},
   "bestiary": {},
-  "dungeons": {}
+  "dungeons": {},
+  "collect": {
+    "acorn": {},
+    "bottle": {},
+    "log": {},
+    "petal": {},
+    "vista": {},
+    "fish": {},
+    "hollow": {},
+    "dash": {},
+    "dream": {}
+  }
 }

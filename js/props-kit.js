@@ -78,4 +78,3 @@ export function lampHook(dx, dz) {
   return b;
 }/** how many triangles a geometry draws */
 export const triangles = (geo) => (geo ? (geo.index ? geo.index.count : geo.attributes.position.count) / 3 : 0);
-

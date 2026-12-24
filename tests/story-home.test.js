@@ -9,6 +9,7 @@ import { handoverScene } from '../js/boss/rules.js';
 import { PERSIST_EVENTS, SceneRun, staged, canStart, getScene, isSceneEvent, keptOnSkip, sceneHour, stepKind, whole } from '../js/scenes.js';
 import { SKY_HOME } from '../js/sky-home.js';
 import { bloomDuskDue } from '../js/story-home.js';
+import '../js/quests.js';   // the quest: conditions read a step through it
 import { t } from '../js/text/index.js';
 
 const bloomed = (flags = {}) => {

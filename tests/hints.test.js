@@ -4,9 +4,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
-import { HINT_VOICES, askCtx, askHint, hintVoice, mainInReach, marginNote, registerHintSource } from '../js/hints.js';
+import { HINT_VOICES, askCtx, askHint, emptiest, hintVoice, mainInReach, marginNote, registerHintSource } from '../js/hints.js';
 import { addQuests, removeQuests } from '../js/quests.js';
 import { has, t } from '../js/text/index.js';
+import { finishSave } from './lib/finished-save.js';
 
 const FIXTURES = new URL('./fixtures/saves/', import.meta.url);
 const fixture = (name) => loadSave(JSON.parse(readFileSync(new URL(name + '.json', FIXTURES), 'utf8')), CFG.seed);
@@ -168,9 +169,39 @@ describe('asking is free', () => {
       expect(JSON.stringify(S)).toBe(before);
     }
   });
-  test('askCtx: the realm from the save and complete from completion(W, S)', () => {
+  test('askCtx: the realm from the save; complete and the emptiest land from the Completion page', () => {
     const S = freshState(CFG.seed);
     expect(askCtx(S, null, 'mq-act1', 2)).toEqual({ questId: 'mq-act1', level: 2, realm: 'home', complete: false });
     expect(askCtx({ ...S, realm: { id: 'cc' } }, { chests: [] }, undefined, 1)).toEqual({ questId: undefined, level: 1, realm: 'cc', complete: false });
+  });
+  test('S-074: all done in the lands Pip has been to is complete, whatever realm he asks in and with no World', () => {
+    const S = finishSave({ ...freshState(CFG.seed), introDone: true, ending: true, flags: { wennaAwake: true } });   // (I.6 is over: no quest to ask about)
+    expect(askCtx(S, null, undefined, 1).complete).toBe(true);
+    expect(askCtx({ ...S, realm: { id: 'under_roots', spawn: null } }, null, undefined, 1).complete).toBe(true);
+    delete S.visited['cloudbell:cloudbell'];
+    expect(askCtx(S, null, undefined, 1).complete).toBe(true);         // Cloudbell, where he has not been, is no unfinished business of his
+    expect(askCtx({ ...S, plushies: {} }, null, undefined, 1)).toMatchObject({ complete: false, land: undefined });   // nor does it say all is found while a row is short
+    delete S.chests.coin_3;
+    expect(askCtx(S, null, undefined, 1)).toMatchObject({ complete: false, land: undefined });   // home, and he is there
+    expect(ask(S, undefined, 1, askCtx(S, null, undefined, 1)).id).toBe('ui.ask.nothing.home.wenna');
+    // asked from the gardens, whose one row is full: home, where the chest is
+    expect(askCtx({ ...S, realm: { id: 'cloudbell', spawn: null }, visited: { ...S.visited, 'cloudbell:cloudbell': true } }, null, undefined, 1).land).toBe('home');
+  });
+  test('S-074: of two lands with things left to find, the emptier one', () => {
+    const g = (id, found, total) => ({ id, found, total, full: found >= total }), id = (...gs) => { const e = emptiest(gs); return e && e.id; };
+    expect([id(g('a', 5, 10), g('b', 1, 10)), id(g('b', 1, 10), g('a', 5, 10))]).toEqual(['b', 'b']);
+    expect(id(g('a', 3, 30), g('b', 2, 4), g('c', 4, 5))).toBe('a');   // by its share, not by what is left
+    expect(id(g('a', 1, 2), g('b', 0, 1), g('c', 9, 9))).toBe('b');
+    expect([id(g('a', 1, 2), g('b', 2, 4)), id(g('c', 9, 9)), id()]).toEqual(['a', null, null]);   // alike: the first
+    // standing in the gardens with nothing found there and half of home done: they are the emptiest, so no other land is named
+    const S = finishSave({ ...freshState(CFG.seed), introDone: true, ending: true });
+    delete S.chests.coin_3; delete S.visited['cloudbell:cloudbell']; S.realm = { id: 'cloudbell', spawn: null };
+    expect(askCtx(S, null, undefined, 1)).toMatchObject({ complete: false, land: undefined });
+  });
+  test('S-074: the "nothing" line names the emptiest land when it is another one', () => {
+    const S = quiet();
+    expect(ask(S, undefined, 1, { land: 'cloudbell' })).toMatchObject({ voice: 'wenna', id: 'ui.ask.nothing.land', text: 'There\'s a lot still sleeping on Cloudbell Gardens.', source: 'nothing' });
+    expect(ask(S, undefined, 1, { realm: 'cloudbell', land: 'home' }).id).toBe('ui.ask.nothing.home.wenna');   // home has its own words, and hers
+    expect(ask(S, undefined, 1, { land: 'cloudbell', complete: true }).id).toBe('ui.ask.done.home.wenna');
   });
 });

@@ -180,6 +180,34 @@ export default {
   'home.wenna.prompt': 'the Great Tree',   // 'Talk · the Great Tree', the whole game (charter.md #name-use)
   'home.hint.wenna.open': 'My roots reach a long way, little sprout.',   // Ask the Tree in her voice (js/hints.js)
 
+  // ---- Hoot's vistas (S-076): their names (the prompt, the Board), his captions (at most 100 characters), and his notes
+  'home.vista.v1': 'The Isle from the Bridge',
+  'home.vista.v1.caption': 'The village from the bridge. The Tree is the large green thing. I am fairly sure.',
+  'home.vista.v2': 'The Lighthouse from Islet 1',
+  'home.vista.v2.caption': 'The lighthouse from the islet. Stripes: many. Crabs: one, waving.',
+  'home.vista.v3': 'Where the River Starts',
+  'home.vista.v3.caption': 'Where the river starts. It is very small here. Rivers, like owls, start small.',
+  'home.vista.v4': 'From Wenna\'s Crown',   // (its post: S-248)
+  'home.vista.v4.caption': 'From the Crown. Everything is tiny and I am, for once, tall.',
+  'home.hoot.board.none': 'A view! Sketch it, Pip, and I\'ll pin it up. I\'ll add the wrong caption myself.',   // on his Board before the first sketch, and with all thirty up
+  'home.hoot.board.all': 'Thirty views. The whole Wide Blue on one board. I have run out of pins. I have used a fork.',
+  'home.hoot.sketch.10': 'Ten sketches! I have started a second sketchbook. It is mostly owls.',
+  'home.hoot.sketch.20': 'Twenty! My board is full of places I have never been. I have been to none of them.',
+  'home.hoot.sketch.30': 'Thirty. Every view in the Wide Blue. I shall frame them. And then I shall frame the frames.',
+
+  // ---- Pinch's Lighthouse inside (S-075b)
+  'home.lh.hammock.name': 'Hammock',
+  'home.lh.hammock': 'A hammock with a crab-shaped dent in it. Pinch naps here between shifts.',
+  // Puddle's Grotto (S-077): the rest of its words are the side story's (side-home.js)
+  'home.grotto.box.name': 'Puddle\'s treasure box',
+  'home.grotto.box': 'Puddle\'s treasures: one shiny pebble, a beetle wing, and a very small spoon.',
+  'home.lh.ship.name': 'Ship in a bottle',
+  'home.lh.ship': 'A tiny ship in a bottle. The ship has a tiny crab on it. Of course it does.',
+
+  // ---- the panels in the fairy rings' stumps (S-073), shut and with no light near
+  'home.hollow.name': 'Spiral panel',
+  'home.hollow.shut': 'A spiral, carved deep in the bark. The little mushrooms all lean in, as if they were waiting for some lantern light.',
+
   // ---- Under the Roots, the first dungeon (S-059)
   'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
 

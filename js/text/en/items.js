@@ -6,6 +6,10 @@ export default {
   'item.lantern.name': 'Glowbud Lantern',
   'item.lantern.desc': 'A little bud with the Great Tree\'s light inside. It lights the dark, opens glowbud doors and Kindles lanterns.',
   'item.lantern.stat': 'Light: 6 m',
+  'item.lily_pad.name': 'Lily pad',
+  'item.lily_pad.desc': 'Round, green, with a notch just right for a very small somebody.',
+  'item.get.lily_pad.1': 'You found Puddle\'s lily pad!',
+  'item.get.lily_pad.2': 'It has a notch just right for a very small somebody.',
   'item.get.lantern.1': 'You got the Glowbud Lantern! It glows with the Great Tree\'s own light. Hold it up with {tool}.',   // (one page: S-067)
   'item.potion.name': 'Potion',
   'item.potion.desc': 'Heals every heart. Carry up to 3.',
@@ -22,6 +26,11 @@ export default {
   'item.seed_woods.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_peaks.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_shores.desc': 'Bring it to the pedestal by the Great Tree.',
+  // S-075a: the two pages of the Lamplighters' Book that Granny Wick hands over
+  'item.log_1.name': 'Lamp Log 1',
+  'item.log_1.desc': 'The first page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
+  'item.log_2.name': 'Lamp Log 2',
+  'item.log_2.desc': 'The second page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
   // S-158a: Sledding with Frostbun
   'item.tea_tray.name': 'Tea Tray',
   'item.tea_tray.desc': 'Frostbun\'s frosty tea tray. It has never seen tea, only hills.',

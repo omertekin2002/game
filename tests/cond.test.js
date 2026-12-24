@@ -286,10 +286,27 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
     apply(S, 'quest:mq-ch8.next');
     expect(S.quests['mq-ch8']).toBe(1);
   });
-  test('collect:<kind>:<key> is a no-op with an event until save v9', () => {
-    const S = save(), snap = JSON.stringify(S);
-    expect(apply(S, 'collect:acorn:saltglass:a7')).toEqual([{ ev: 'collect', kind: 'acorn', key: 'saltglass:a7' }]);
-    expect(JSON.stringify(S)).toBe(snap);
+  test('collect:<kind>:<key> marks it once (save v9): a second time does and says nothing', () => {
+    const S = save(), none = structuredClone(S.collect);
+    expect(apply(S, ['collect:acorn:saltglass:a7', 'collect:acorn:saltglass:a7', 'collect:petal:act-spore-rally', 'collect:dream:dream_grumble'])).toEqual([
+      { ev: 'collect', kind: 'acorn', key: 'saltglass:a7' }, { ev: 'collect', kind: 'petal', key: 'act-spore-rally', n: 1, heart: false }, { ev: 'collect', kind: 'dream', key: 'dream_grumble' }]);
+    expect(S.collect).toEqual({ ...none, acorn: { 'saltglass:a7': true }, petal: { 'act-spore-rally': true }, dream: { dream_grumble: true } });
+    expect([holds(S, 'collect:acorn>=1'), holds(S, 'collect:acorn>=2'), holds(S, 'collect:vista>=1')]).toEqual([true, false, false]);
+  });
+  test('collect:petal: every sixth one is a heart as well (S-072), a repeated one never', () => {
+    const S = save({ hp: 3, maxHp: 10 }), six = ['act-dash', 'act-fishing', 'act-dash', 'act-juggling', 'snowglobe:p1', 'act-steam-hop', 'act-steam-hop', 'hundred_lamps:p1'];
+    const evs = apply(S, six.map((k) => 'collect:petal:' + k));
+    expect(evs.map((e) => e.n)).toEqual([1, 2, 3, 4, 5, 6, undefined]);
+    expect(evs.slice(-2)).toEqual([{ ev: 'collect', kind: 'petal', key: 'hundred_lamps:p1', n: 6, heart: true }, { ev: 'heart', maxHp: 12 }]);
+    expect([S.hp, S.maxHp]).toEqual([12, 12]);
+    expect(apply(S, 'collect:petal:hundred_lamps:p1')).toEqual([]);   // the sixth again: no second heart
+    expect(S.maxHp).toBe(12);
+  });
+  test('collect: an unknown kind, a key its map would not keep, or a kind that takes a number is an unknown effect', () => {
+    for (const e of ['collect:spoon:home:s1', 'collect:acorn:home:1', 'collect:hollow:archwater:1', 'collect:petal:act:juggling', 'collect:fish:fish:skyfin', 'collect:dash:dash:home', 'collect:acorn']) {
+      expect(() => apply(save(), e)).toThrow('cond: unknown effect ' + e);
+    }
+    for (const a of ['collect:spoon>=1', 'collect:acorn', 'collect:>=1', 'collect:constructor>=1']) expect(() => holds(save(), a)).toThrow('cond: unknown atom ' + a);
   });
   test('travel:<key>', () => {
     const S = save();

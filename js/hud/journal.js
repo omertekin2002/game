@@ -4,7 +4,7 @@
 //  Frame: .jhead (the title, the tab strip .jtabs), .jbody (.jlist on the left, .jdetail on the right with Hoot's margin
 //    note .jmargin at its foot), .cfoot (key hints, Back). Two paper pages over a 2 px gutter (styles.css #journal).
 //  Tabs: registerTab({ id, order, label, icon, glyph, render(S, el, journal), select(row, el, S, journal),
-//    visible?(S, journal), pick?(row, S, journal), input?(nav, journal) }). visible, when given, answers cheaply whether
+//    visible?(S, journal), pick?(row, S, journal), input?(nav, journal), margin?(row, S) }). visible, when given, answers cheaply whether
 //    the tab shows for S (the strip is built without rendering every tab); without it the tab renders into a scratch
 //    element and shows unless render gives null. render fills the list element and returns the rows (an array; []
 //    shows the tab's empty state), or null when the tab has nothing to show yet: then it is hidden. select fills the
@@ -13,7 +13,7 @@
 //    true when it acted (then {ok} does not move the focus to the buttons). input, when given, sees the menu edges first
 //    and returns true to take them. Order: TAB_ORDER (Quests 10, Items 20, Bestiary 30, Lore 40, Map 50, Completion 60);
 //    Quests ships here, Items in js/hud/journal-items.js (S-037b), Bestiary in js/hud/journal-best.js (S-046), Lore in
-//    js/hud/journal-lore.js (S-038a).
+//    js/hud/journal-lore.js (S-038a), Completion in js/hud/journal-completion.js (S-074).
 //  Tab icons (S-037b): `icon` is an icons_journal atlas cell ('icons_journal:tab_quests', js/hud/icons.js); `glyph` is
 //    its fallback when the sheet is absent (?noassets, a 404).
 //  Cover (S-037b): the ui_journal_cover painting is the card's background with the pages inset 64 u (class .jcover, set
@@ -23,8 +23,9 @@
 //    picks (the list → the first button; a button → presses it); {back}, Esc, the journal key and pad Start close
 //    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
 //    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
-//    scrolls natively.
-//  Hoot's margin note: js/hints.js marginNote, hoot.margin.<tab>.<act> or the act's before it; none for a tab that never had one.
+//    scrolls natively. A detail too long for its page with no button on it is scrolled by left / right, and the hints say so.
+//  Hoot's margin note: the tab's margin(row, S) when it has one to give, else js/hints.js marginNote: hoot.margin.<tab>.<act> or the
+//    act's before it; none for a tab that never had one. It stands at the page's foot while the detail fits above it, else it follows the detail's text (fitPage).
 //  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
 //    (.jask: the voice's portrait and name, its `pre` line, the nudge; a 0.8 s flutter-down skipped under #ui.calm) and
 //    the button reads Ask again; the second shows the answer too and drops the map marker on the step's target (when it
@@ -41,6 +42,7 @@ import { BOSSES, NPCS } from '../data.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepPos, stepText, stepVars, tracked } from '../quests.js';
 import { HINT_VOICES, askCtx, askHint, hintVoice, marginNote } from '../hints.js';
 import { has, t } from '../text/index.js';
+import { faceHtml, isFace } from './portraits.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
 import { tbc } from '../chart.js';
@@ -75,6 +77,8 @@ const leafPortrait = () => `<span class="jpor">${leafHtml()}</span>`;
 function portrait(owner) {
   if (!owner) return '<span class="jpor nop"></span>';
   if (owner === 'wenna') return leafPortrait();
+  const face = 'portrait_' + owner;
+  if (isFace(face)) return `<span class="jpor">${faceHtml(face)}</span>`;   // S-077: a painted one (js/hud/portraits.js)
   const npc = NPCS.find((n) => n.id === owner) || Object.values(BOSSES).find((b) => b.name.toLowerCase().split(' ').includes(owner)), name = npc ? npc.name : owner;
   const ini = esc((String(name).split(' ').pop() || '?')[0].toUpperCase());
   const u = (npc && spriteUrl(npc.key)) || spriteUrl('npc_' + owner);
@@ -91,8 +95,8 @@ let fly = null;   // the key just asked: its card plays the flutter once (a redr
 function asked(S) { let m = ASKED.get(S); if (!m) ASKED.set(S, (m = new Map())); return m; }
 /** forget every asked level (the in-page tests start clean) */
 export function forgetAsked() { ASKED = new WeakMap(); fly = null; }
-/** the ctx the journal asks with: the "nothing left" count is home's, whichever realm Pip is in (game.homeFinds) */
-const ctxOf = (S, q, level) => askCtx(S, (G.game && G.game.homeFinds) || G.world, q.id, level);
+/** the ctx the journal asks with (what is left is the whole game's, S-074: no World is counted) */
+const ctxOf = (S, q, level) => askCtx(S, G.world, q.id, level);
 /** the key quest q's asked level at step is kept under: a hint source's hint has its own (see the header) */
 function askKey(S, q, step) {
   const h = askHint(S, ctxOf(S, q, 1));
@@ -143,6 +147,7 @@ registerTab({
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
     // a target belongs to its own realm's map; from another realm it is the way there (S-067: the root door, a stair), or nothing: a village
     // errand is never projected onto another isle's chart
+    const sum = q.journal && has(`${q.journal}.${done ? 'done' : 'open'}`) ? t(`${q.journal}.${done ? 'done' : 'open'}`) : '', note = sum ? `<p class="jsum">${esc(sum)}</p>` : '';   // S-077: Hoot's own words on it (side-content.md: <journal>.open, .done)
     const here = G.world?.realm || 'home', where = () => stepPos(q, st, here, { W: G.world, npcs: G.game && G.game.npcs, way: (id) => wayTo(G.world, S, id, G.game && G.game.player.pos) });
     const pos = st && st.target ? where() : null;
     const on = !done && tracked(S) === q.n;
@@ -150,7 +155,7 @@ registerTab({
     for (const k of A.keys()) if (k !== at && k.startsWith(q.id + ':') && !k.startsWith(at + ':')) A.delete(k);   // the step moved on: reset
     const card = lv ? askCard(S, q, r.step, lv, key) : '';
     fly = null;
-    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(stepText(S, st, 'text'), stepVars(S, st))))}</p>` : ''}${past ? `<ul class="jpast">${past}</ul>` : ''}
+    el.innerHTML = `<h3 class="jdt">${esc(t(q.title))}</h3>${st ? `<p class="jstep">${esc(fmtKeys(t(stepText(S, st, 'text'), stepVars(S, st))))}</p>` : ''}${note}${past ? `<ul class="jpast">${past}</ul>` : ''}
       ${done ? '' : `<div class="jbtns"><button class="btn sm jtrack${on ? ' on' : ''}" data-a="track">${esc(t(on ? 'ui.journal.tracking' : 'ui.journal.track'))}</button>${pos ? `<button class="btn sm" data-a="showmap">${esc(t('ui.journal.showmap'))}</button>` : ''}<button class="btn sm jaskb" data-a="ask">${iconHtml('icons_journal:ask_tree', '✿', 'jbico')}<span class="jbl">${esc(t(lv ? 'ui.ask.again' : 'ui.ask.button'))}</span></button></div>`}${card}`;
     const b = el.querySelector('[data-a="track"]');
     if (b) b.addEventListener('click', () => { setTracked(S, tracked(S) === q.n ? 0 : q.n); uiSfx(tracked(S) ? 'waypoint' : 'uiBack'); J.changed(); });
@@ -181,7 +186,7 @@ export class Journal {
     this.tabsEl = card.querySelector('.jtabs'); this.listEl = card.querySelector('.jlist');
     this.detEl = card.querySelector('.jdbody'); this.marginEl = card.querySelector('.jmargin'); this.footEl = card.querySelector('.fkeys');
     card.querySelector('h2').textContent = t('ui.journal.title');
-    this.tab = 'quests'; this.sel = 0; this.f = -1; this.rows = []; this.btns = []; this.open = false; this.from = 'play';
+    this.tab = 'quests'; this.sel = 0; this.f = -1; this.rows = []; this.btns = []; this.open = false; this.from = 'play'; this.long = false;
     this.tabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b && b.dataset.t !== this.tab) { this.setTab(b.dataset.t); uiSfx('uiTab'); } });
     // hover selects only when the pointer really moved (rows re-rendered under a resting cursor get synthetic events)
     this.listEl.addEventListener('mousemove', (e) => {
@@ -214,7 +219,7 @@ export class Journal {
     this._cover = u ? 'loading' : 'none';
     if (!u) return;
     const im = new Image();
-    im.onload = () => { this._cover = 'ok'; this.card.style.setProperty('--jcover', `url("${u}")`); this.card.classList.add('jcover'); };
+    im.onload = () => { this._cover = 'ok'; this.card.style.setProperty('--jcover', `url("${u}")`); this.card.classList.add('jcover'); this.fitTabs(); };
     im.onerror = () => { this._cover = 'none'; Assets.missing.push('ui.ui_journal_cover (failed)'); };
     im.src = u;
   }
@@ -234,11 +239,38 @@ export class Journal {
     this.loadCover();
     this.open = true; this.S = S; this.from = from; this.mx = this.my = null;
     this.tabs = this.visibleTabs(S);
-    this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}">${d.icon ? iconHtml(d.icon, d.glyph || '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
+    this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}" title="${esc(t(d.label))}">${d.icon ? iconHtml(d.icon, d.glyph || '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
     this.setTab(this.tabs.some((d) => d.id === tab) ? tab : (this.tabs[0] ? this.tabs[0].id : tab));
     this.foot();
   }
   hide() { this.open = false; }
+  /** the tab strip in the room there is: beside the title, or across the card under it on an upright phone. When the labels do
+   *  not fit only the open tab keeps its own and the others are their icons (.jtight); then the tabs stand closer (.jclose), and
+   *  last the open one is its icon too (.jbare). Measured with the longest name open, so the strip is the same on every tab */
+  fitTabs() {
+    const el = this.tabsEl, head = el.parentNode, h2 = head.querySelector('h2'), tabs = [...el.children];
+    const steps = ['jtight', 'jclose', 'jbare'], beside = innerWidth > 640 || innerWidth > innerHeight;
+    el.classList.remove(...steps);
+    if (!this.open || !el.offsetWidth) return;
+    const name = (b) => b.lastElementChild.offsetWidth, long = tabs.reduce((a, b) => (name(b) > name(a) ? b : a));
+    const show = (on) => tabs.forEach((b) => b.classList.toggle('on', on(b)));
+    show((b) => b === long);
+    for (const c of steps) {
+      if (el.offsetWidth <= head.clientWidth && !(beside && el.offsetTop >= h2.offsetTop + h2.offsetHeight)) break;
+      el.classList.add(c);
+    }
+    show((b) => b.dataset.t === this.tab);
+    this.fitPage();
+  }
+  /** the detail in the room there is: Hoot's note stands at the page's foot, unless the text then runs under it: it follows
+   *  the text instead. `long`: the page still does not fit and has nothing to press, so left / right scroll it (input) */
+  fitPage() {
+    const d = this.detEl, over = () => d.scrollHeight > d.clientHeight + 1, was = this.long;
+    if (d.nextSibling !== this.marginEl) d.after(this.marginEl);
+    if (over()) d.append(this.marginEl);
+    this.long = !this.btns.length && over();
+    if (was !== this.long) this.foot();
+  }
   get def() { return TABS.find((d) => d.id === this.tab) || null; }
   setTab(id) {
     this.tab = id; this.sel = 0; this.f = -1;
@@ -251,7 +283,6 @@ export class Journal {
     const d = this.def, S = this.S;
     this.rows = d ? d.render(S, this.listEl, this) || [] : [];
     this.select(Math.min(this.sel, Math.max(0, this.rows.length - 1)));
-    this.marginEl.textContent = marginNote(S, this.tab);
     this.card.classList.toggle('jnone', !this.rows.length);
   }
   /** a detail button changed the save (Track): redraw, keep the row and the focus, refresh the HUD's way-finding */
@@ -262,12 +293,15 @@ export class Journal {
     const moved = i !== this.sel;
     this.sel = i;
     const d = this.def, r = this.rows[i];
+    this.detEl.after(this.marginEl);
     this.detEl.innerHTML = '';
     if (moved) this.detEl.scrollTop = 0;
     if (d && r) d.select(r, this.detEl, this.S, this);
+    this.marginEl.textContent = (d && r && d.margin && d.margin(r, this.S)) || marginNote(this.S, this.tab);
     this.btns = [...this.detEl.querySelectorAll('button.btn')];
     if (this.f >= this.btns.length) this.f = this.btns.length - 1;
     this.mark();
+    this.fitPage();
     const row = this.listEl.querySelector(`.jrow[data-i="${i}"]`);
     if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
   }
@@ -276,9 +310,9 @@ export class Journal {
     this.btns.forEach((b, i) => b.classList.toggle('sel', i === this.f));
   }
   foot() {
-    const dev = deviceKind();
-    this.footEl.innerHTML = fmtKeys(dev === 'touch' ? '' : dev === 'pad' ? '↑↓ choose · ◂▸ buttons · {ok} pick · {tabPrev} {tabNext} tabs · {back} close'
-      : '↑↓ choose · ←→ buttons · {ok} pick · {tabPrev} {tabNext} tabs · {journal} close', { html: true });
+    const dev = deviceKind(), side = this.long ? 'scroll' : 'buttons';
+    this.footEl.innerHTML = fmtKeys(dev === 'touch' ? '' : dev === 'pad' ? `↑↓ choose · ◂▸ ${side} · {ok} pick · {tabPrev} {tabNext} tabs · {back} close`
+      : `↑↓ choose · ←→ ${side} · {ok} pick · {tabPrev} {tabNext} tabs · {journal} close`, { html: true });
   }
   /** one frame of menu input → 'close' (back, the journal key: UI closes it), 'map' ({tabPrev} on the first tab, opened
    *  from the map card) or null */
@@ -297,6 +331,7 @@ export class Journal {
     if (o.x) {
       const f = Math.max(-1, Math.min(this.btns.length - 1, this.f + o.x));
       if (f !== this.f) { this.f = f; this.mark(); uiSfx('uiMove'); }
+      if (this.long) this.detEl.scrollTop += o.x * 60;
     }
     if (o.ok) {
       if (this.f < 0) {

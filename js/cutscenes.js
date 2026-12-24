@@ -48,6 +48,7 @@ import { SKY_HOME } from './sky-home.js';
 import { walkableNear } from './realms/place.js';
 import { MARGIN, TILE } from './realms/dungeon-compile.js';
 import { apply, test } from './cond.js';
+import { beatKey } from './tool-run.js';
 import { wennaName } from './content/wenna.js';
 import { t } from './text/index.js';
 import { makeModel } from './assets.js';
@@ -1208,13 +1209,13 @@ export const SceneMixin = {
     if (now || !cine) { back(); return; }
     cine.lids.play([[1, 0.2, Ease.inOutSine]], () => { back(); cine.lids.blink(); });
   },
-  /** the events a scene's effects returned → their item-get beats (tool-run.js itemBeats), each item at most once per
-   *  scene: a skip that applies the unrun steps, or a give: and an emit: item of the same item, never shows it twice */
+  /** the events a scene's effects returned → their item-get beats (tool-run.js itemBeats), each item (or petal) at most once
+   *  per scene: a skip that applies the unrun steps, or a give: and an emit: item of the same item, never shows it twice */
   sceneBeats(c, evs) {
     const seen = c ? (c.beats || (c.beats = new Set())) : new Set();
     for (const e of evs || []) if (e && e.ev === 'quest') this.events.emit(EV.QUEST, { id: e.id, step: e.step, done: e.step === 'done' });   // S-066: a chapter it starts
-    const list = (evs || []).filter((e) => e && e.ev === 'ITEM_BEAT' && !seen.has(e.id));
-    for (const e of list) seen.add(e.id);
+    const list = (evs || []).filter((e) => { const k = beatKey(e); return k && !seen.has(k); });
+    for (const e of list) seen.add(beatKey(e));
     return list.length ? this.itemBeats(list) : 0;
   },
   /** skip (Use held, G.debug.scene.skip): close the open line, apply every unrun flag step and `after` in order, give the

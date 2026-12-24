@@ -62,7 +62,7 @@ What lives elsewhere (link, never copy):
    places a text in a land must check that the land's earliest reachable beat is at or after the text's class.
 6. **First person.** Reading is a full-screen paper card (the `letter` frame), never a 3D object held up to the
    camera. Every pickup has a sound cue that works without looking (listed per channel), and the HUD toast names the
-   channel and number ("✿ Lamp Log 14 of 30").
+   channel and number ("✿ Lamp Log 14 (n/N)", N the ones the game has so far; formats: [systems.md#collectibles](./systems.md#collectibles), R35, reconciled S-079).
 
 <a id="spoiler-ladder"></a>
 
@@ -635,8 +635,8 @@ hankies, and a frog's croak.
 - **Collect key** `collect.bottle['<realm>:<n>']` with `n` the global number below ([systems.md](./systems.md)).
 - **Pickup.** A bottle bobs and glints at the waterline or lies in sand (the `kit_bottle` model,
   [art-audio.md](./art-audio.md)). Prompt `[E] Open · A bottle` (the shipped verb and label). Sound: a glass clink and
-  a small wave wash on approach within 6 m; on open, a cork pop and paper rustle. Toast "✿ A letter from the Bottle
-  Chain! (n of 12)". The card shows `.head`, then `.body`, then `.sign`, in the writer's hand.
+  a small wave wash on approach within 6 m; on open, a cork pop and paper rustle. Toast "✿ A letter in a
+  bottle! (n/N)" (R35, reconciled S-079). The card shows `.head`, then `.body`, then `.sign`, in the writer's hand.
 - **Home.** Found bottles stand on the shelf in the lighthouse lamp room ([atlas-home.md](./atlas-home.md)); the Lore
   tab lists them in number order with empty numbered slots for the missing ones.
 - **Return to Sender** (ss-34): Postmistress Pell copies each found letter and Pip carries the copy to the place the
@@ -845,7 +845,7 @@ the Book's own order, by subject, not by date; each page is signed by the keeper
   pages Granny Wick hands over ([story.md#ch8](./story.md#ch8), [story.md#beacon-1](./story.md#beacon-1)).
 - **Pickup.** A rolled page in a Lamp Log niche (`kit_log_niche`, [atlas-isles.md#kit-log-niche](./atlas-isles.md#kit-log-niche));
   prompt `[E] Read · Lamp Log`; the niche's spiral chimes three soft notes within 8 m (once per approach). Toast
-  "✿ Lamp Log n of 30". The card shows `.title`, `.body`, `.sign` in the `letter` frame, ink `#3d2f22` on `#f3e7c9`,
+  "✿ Lamp Log <number> (n/N)" (R35, reconciled S-079). The card shows `.title`, `.body`, `.sign` in the `letter` frame, ink `#3d2f22` on `#f3e7c9`,
   upright print (Lamplighters write like printers; no hand style).
 - **Home.** Granny Wick's Library in Wickhaven ([side-content.md#ss-16](./side-content.md#ss-16)): each found page
   appears on its shelf slot. The Lore tab lists all thirty by number with empty numbered slots.
@@ -2274,3 +2274,14 @@ this list.
     people gives light at once.
 33. **New flags** for [systems.md](./systems.md)'s dictionary: `moteLetter:<n>` (read), `dormyNight` (day number of the
     last new story), and `seen:dormy.<n>`. No save version bump.
+34. **Bottles and Lamp Logs at play** (2026-12-23, S-075a). A letter is marked and saved as it is opened and its toast comes when the
+    card is folded up, so quitting with the card up loses nothing. A letter counts as one to find (the N of "(n/N)") once its text is in
+    the game. The Lamp Logs section of the Lore tab waits for the first page there is to find; the Bottles section shows from the start,
+    because Bottle 12 is there. An opened bottle is gone; a read niche stays, empty, its spiral dark. A cue is ready again once Pip is 3 m beyond
+    its reach. The letter paper is cut out along its torn edge and washed toward the bottle's paper colour; a log's lines stand
+    on the painted rules. A hand falls back on the game's own rounded font, not the browser's `cursive`, which on some phones is a
+    script a child cannot read. Pressing Use turns a long page down before it closes, and the
+    key hint says so ("read on"). The painted page is drawn on to the end of a longer page, its lower corner always last. A log's chime has a light
+    and sparks at the keystone as its visual twin, and the keystone is darker than the niche, so the spiral shows by day. The pickup feed waits
+    while a card is up. A cue that starts close to Pip plays as soft as it was written. `lore.log.1.body` does not exist: the first page's paragraphs are
+    `lore.myth.1`-`.8` themselves.

@@ -30,10 +30,16 @@ import dungeon from './dungeon-mod.js';       // S-050 dungeon realms: the place
 import shelves from './shelves-mod.js';       // S-056b the Keepsake Hollow's shelves: keepsakes, dotted rings, plaques
 import lantern from './tools/lantern.js';     // S-057 the Glowbud Lantern: game.lantern, its light, Kindle
 import sled from './sled/sled.js';            // S-158a Sledding with Frostbun: the run, the ride, the Sledding Times board
+import collect from './collect-mod.js';       // S-072 W.pickups: the heart petals in the world, their chime and glint
+import vistas from './vistas-mod.js';         // S-076 Hoot's vista posts and his Board: sketching a view, the sheet they show
+import letters from './letters-mod.js';       // S-075a the Bottle Chain and the Lamp Logs in the world: cues, opening one, G.debug.collect
+import lighthouse from './lighthouse-mod.js'; // S-075b inside Pinch's Lighthouse: the bottle shelf's bottles, the great lamp
+import hollow from './hollow-mod.js';         // S-073 the Hollows: their doors in the fairy rings, the prize on its pedestal
+import grotto from './grotto-mod.js';         // S-077 Puddle's side story: the well's rope, plip and gold water, the light in his grotto
 import wenna from './wenna-mod.js';            // S-065 Wenna awake: the glow and the music while she speaks, her hum by the pedestal
 import jetty from './jetty-mod.js';            // S-068b Nell's Jetty and the Dandelion: what is left of the old one, the new one
 import storyHome from './story-home.js';       // S-066 the first dusk after the bloom (flag bloomDusk), which I.6 waits for
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, wenna, storyHome, jetty];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, collect, vistas, letters, lighthouse, hollow, grotto, wenna, storyHome, jetty];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

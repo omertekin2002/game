@@ -1,7 +1,7 @@
 // Chapter 7 "Under the Roots" (S-067; docs/roadmap/bible/story.md#ch7): its scenes against the bible's words and the runner's rules, what watching, skipping
 // and quitting leave in the save, the three quest steps and the way to them from every realm on it, the chapter's banner, the act card and the roots
 // Wenna's light runs along. The staging is the in-page suite `wenna`; the chapter played through is tests/chapter.mjs ch7. Run with `bun test`.
-import { describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG } from '../js/data.js';
 import { apply, test as cond } from '../js/cond.js';
@@ -18,9 +18,19 @@ import { nextRealm, wayTo } from '../js/realms/route.js';
 import { portalState } from '../js/portals.js';
 import { compile } from '../js/realms/dungeon-compile.js';
 import UNDER_ROOTS from '../js/realms/dungeons/under_roots.js';
-import { ROOTS, ROOT_PIECES } from '../js/props-dungeon.js';
-import { layoutDungeon, pieceTris } from '../js/props-interior.js';
 import { has, t } from '../js/text/index.js';
+
+// js/props-interior.js loads js/core.js, which needs a window (as tests/props-interior.test.js does it)
+const NAMES = ['window', 'location'];
+let before = [], layoutDungeon, pieceTris, ROOTS, ROOT_PIECES;
+beforeAll(async () => {
+  before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+  if (!globalThis.location) globalThis.location = { search: '' };
+  if (!globalThis.window) globalThis.window = {};
+  ({ layoutDungeon, pieceTris } = await import('../js/props-interior.js'));
+  ({ ROOTS, ROOT_PIECES } = await import('../js/props-dungeon.js'));
+});
+afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const ch7 = (flags = {}, more = {}) => { const S = loadSave(JSON.parse(read('tests/fixtures/saves/ch7-start.json')), CFG.seed); Object.assign(S.flags, flags); return Object.assign(S, more); };
@@ -105,6 +115,17 @@ describe('the quest and the way to its steps', () => {
     expect([nextRealm('home', 'under_roots'), nextRealm('nook', 'under_roots'), nextRealm('under_roots', 'home'), nextRealm('nook', 'home'), nextRealm('under_roots', 'nook')]).toEqual(['nook', 'under_roots', 'nook', 'home', 'nook']);
     expect([nextRealm('home', 'home'), nextRealm('sandbox', 'under_roots'), nextRealm('home', 'sandbox'), nextRealm('cloudbell', 'home'), nextRealm('home', 'nowhere')]).toEqual([null, null, null, null, null]);
   });
+  test('the Lantern\'s scene is what opens the lighthouse and the two Hollows (S-073, S-075b); from inside them the way to a step is out by their own door', () => {
+    const home = generateRealm('home', { seed: CFG.seed }), ids = ['home:lighthouse', 'home:fairyring1', 'home:fairyring2'], states = (S) => ids.map((id) => portalState(home.portals.find((p) => p.id === id), S, { realm: 'home' }));
+    const S = ch7({ 'gate:home:hollow1': true, 'gate:home:hollow2': true });   // (the panels down, as js/hollow-mod.js leaves them once the lit Lantern has come near)
+    expect(states(S)).toEqual(['hidden', 'hidden', 'hidden']);
+    apply(S, new SceneRun(LANTERN).skipRest(S));
+    expect(states(S)).toEqual(['open', 'open', 'open']);
+    for (const id of ['lighthouse', 'hollow_home_1', 'hollow_home_2']) {
+      const W = generateRealm(id), out = W.portals.find((p) => p.to.realm === 'home');
+      expect([id, nextRealm(id, 'under_roots'), wayTo(W, S, 'under_roots'), wayTo(W, S, 'home')]).toEqual([id, 'home', { x: out.x, z: out.z }, { x: out.x, z: out.z }]);
+    }
+  });
   test('the objective line points there from the island, the Nook and the dungeon, and back up to Nell from the bottom by the lift', () => {
     const home = generateRealm('home', { seed: CFG.seed }), nook = generateRealm('nook'), roots = generateRealm('under_roots');
     const at = (W, id, pos = { x: 0, z: 0 }, S = ch7({}, { quests: { 'mq-ch7': step(id) } })) => { const o = hudObjective(S, W.realm, { W, npcs: [], way: (r) => wayTo(W, S, r, pos) }); if (o) expect(!!o.way).toBe(W.realm !== (id === 'nell' ? 'home' : 'under_roots')); return o && [o.text, o.short, o.x, o.z]; };
@@ -128,7 +149,7 @@ describe('the quest and the way to its steps', () => {
     const p = generateRealm('nook').portals.find((q) => q.id === 'nook:stair'), door = { id: 'x', needs: null, how: 'use', to: { realm: 'under_roots', spawn: 'entry' } };
     expect([p.verb, p.name, portalState(p, ch7(), { realm: 'nook' }), portalState(door, ch7({ wennaAwake: false }), { realm: 'home' })]).toEqual(['Enter', 'Under the Roots', 'open', 'hidden']);
     expect(portalState({ ...door, to: { realm: 'sandbox', spawn: 'centre' } }, ch7(), { realm: 'home' })).toBe('hidden');
-    expect(Object.values(REALMS).filter((R) => !R.debug && (!R.hidden || cond(ch7(), R.hiddenTill ?? null))).map((R) => R.id).sort()).toEqual(['cloudbell', 'home', 'nook', 'under_roots']);
+    expect(Object.values(REALMS).filter((R) => !R.debug && (!R.hidden || cond(ch7(), R.hiddenTill ?? null))).map((R) => R.id).sort()).toEqual(['cloudbell', 'hollow_home_1', 'hollow_home_2', 'home', 'lighthouse', 'nook', 'puddles_grotto', 'under_roots']);
   });
 });
 

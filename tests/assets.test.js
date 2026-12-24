@@ -95,6 +95,15 @@ describe('the manifest\'s ui atlases', () => {
     const glyphs = FALLBACKS['ui.icons_items'].slice('F-glyph:'.length).trim().split(/\s+/);
     expect(glyphs).toEqual(Object.keys(j.cells).map((k) => CELL_GLYPH['icons_items:' + k]));
   });
+  test('icons_collect (S-074): the sixteen cells of 128² in a 1024 × 256 sheet, core, ≤ 90 KB, each with its glyph', () => {
+    const e = M.ui.icons_collect, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8')), cells = Object.keys(j.cells);
+    expect(e.realm).toBe(undefined);
+    expect(cells).toEqual(['acorn', 'keepsake', 'bottle', 'lamp_log', 'petal', 'vista', 'fish', 'plushie_shelf', 'hollow', 'region', 'bench', 'chest', 'gem_bag', 'crown_lantern', 'beacon', 'dream']);
+    expect(j.size).toEqual([1024, 256]);
+    expect(Object.values(j.cells).every((c, i) => c.w === 128 && c.h === 128 && c.x === (i % 8) * 128 && c.y === Math.floor(i / 8) * 128)).toBe(true);
+    expect(FALLBACKS['ui.icons_collect']).toBe('F-glyph:' + cells.map((k) => CELL_GLYPH['icons_collect:' + k]).join(' '));
+    expect(FALLBACKS['ui.icons_collect']).toBe('F-glyph:▣ ❖ ✉ ✎ ♥ ✐ ◓ ♡ ◎ ⚑ ⌂ ▣ ◈ ✺ ☼ ◡');
+  });
 });
 
 describe('size limits (art-audio.md: the generated keys of each art step)', () => {
@@ -102,7 +111,7 @@ describe('size limits (art-audio.md: the generated keys of each art step)', () =
   const CARDS = ['card_slime', 'card_mushroom', 'card_bat', 'card_bee', 'card_crab', 'card_snowpuff', 'card_boss_shroom', 'card_boss_crab', 'card_boss_frost',
     'card_dimling',   // S-058
     'card_boss_rollo'];   // S-062
-  const LIMITS = { icons_journal: 70 * 1024, ui_journal_cover: 160 * 1024, ui_frame_wenna_corner: 12 * 1024, ui_wenna_glow: 40 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
+  const LIMITS = { icons_journal: 70 * 1024, icons_collect: 90 * 1024, ui_journal_cover: 160 * 1024, ui_letter_paper: 90 * 1024, ui_logpage: 90 * 1024, ui_frame_wenna_corner: 12 * 1024, ui_wenna_glow: 40 * 1024, ...Object.fromEntries(CARDS.map((k) => [k, 40 * 1024])) };
   test('every generated key is in the manifest and within its byte limit', () => {
     const M = manifest();
     const over = Object.entries(LIMITS).flatMap(([k, max]) => {
@@ -132,6 +141,11 @@ test('S-068a: Nell\'s portrait: core, 512², ≤ 60 KB, a drawn disc in its plac
   expect(readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8')).toContain('<a id="portrait_nell"></a>');
   expect(readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8')).toMatch(/^ {4}\/\/ npc_nell: \{ src: 'assets\/models\/npc_nell\.glb', height: 1\.35 \},/m);
   expect(M.models.npc_nell).toBeUndefined();
+});
+
+test('S-075a: the letter card\'s two papers are core, 768 × 1024 each', () => {
+  const M = manifest();
+  for (const k of ['ui_letter_paper', 'ui_logpage']) expect([k, M.ui[k].realm, imageSize(join(ROOT, M.ui[k].src))]).toEqual([k, undefined, [768, 1024]]);
 });
 
 describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {

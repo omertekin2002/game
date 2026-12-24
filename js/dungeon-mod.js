@@ -73,7 +73,24 @@
 //   - a dry lantern and a bud that waits for its lanterns answer Use with a line (`wont`). A boss door's `when` is a second bar beside
 //     the Root Key: a clunk at the door and "A bar lifts" (or its own `lifts`) as it comes to hold (or "drops back"), its `say` to whoever has the key too
 //     soon. The flip's prop is turned by a hit or by Use (its `name`).
+//   - S-075b: a house's stair (js/realms/recipes/interior.js STAIRS) is one of these: Use · Climb, his steps on the treads, onto the tile it opens to,
+//     looking the way that end faces, or along its `look` (a solid piece at his back leaves the third-person camera no room). It has no lid:
+//     while its `when` does not hold it offers nothing.
 // - S-062: the data's `dress` (js/props-interior.js) and its drips (js/dungeon-drips.js). S-067: the light a scene lets run along its roots (js/dungeon-roots.js).
+// - S-073, Hollows (`kind: 'hollow'`; their prize and their name are js/hollow-mod.js's):
+//   - a `live` bridge follows its condition both ways: down again (creak) as its plate comes up, and then a pit at once. Its plate
+//     sends the vein. Its deck is never the last safe tile of R4.
+//   - in a Hollow the veins stay while what sent them holds, and one more runs over the bridge, with the buds at its ends, as far as that has
+//     risen: whoever turns round, or looks from the way in, sees whether it is up (R7).
+//   - a Hollow has no name card and no rooms in the save. A solved one (S.collect.hollow) starts no wave and rests as its solution
+//     leaves it: js/dungeon-puzzle.js dstate, restOf; settle (game.settleHollow) is the moment the prize is taken.
+// - S-077, for every dungeon (the data's fields: js/realms/dungeon-compile.js):
+//   - deep water `~` is drawn (js/dungeon-water.js), and lets go of Pip sooner than a pit (WATER_BELOW). A room's `back` is where he comes out.
+//   - a room's `bright`: once its condition holds the room is dark no more, for good, for Pip, his Lantern and the ghosts alike (dark(i)).
+//   - a `g` with `near`: the lit Lantern within HATCH_LIGHT m opens it, as it does a hatch. `name`: its prompt's own name.
+//   - an 'item' lies there until Pip picks it up (Pick up · its name): his for good (open[ent]), held up, in the save at once.
+//   - `litFlag` in the data: that flag counts the wall-lanterns Pip has lit (a quest's "n of 4"), written before the lantern's EV.PUZZLE.
+//   - a bridge's `piece` (stones that come up all at once) and `rise` (s).
 // - G.debug.dungeon: info(), fall() (drop Pip into the nearest pit tile), roomDark(v) (force the darkness at once; null:
 //   the rule's blend); S-052: state(), press(entId, on) (force a plate; null: the rule), open(entId) (a door or a hidden bridge, for good),
 //   give('key' | 'bigKey'), warp(roomId); S-052b: waves() (the live waves, the rooms cleared, the doors sealed); S-058:
@@ -89,19 +106,22 @@ import * as THREE from 'three';
 import { echo, sfx } from './core.js';
 import { EV } from './events.js';
 import { t as text } from './text/index.js';
-import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, condIds, now } from './realms/dungeon-compile.js';
+import { CELL_PIT, CELL_DEEP, TILE, STEP, FLOOR, WALL, DOOR, pushFrom, condIds, doorOpen, now } from './realms/dungeon-compile.js';
 import { INTERIOR, wallMount, propRot } from './realms/recipes/dungeon.js';
+import { STAIRS } from './realms/recipes/interior.js';
 import { standable } from './realms/place.js';
 import { drawRooms } from './terrain.js';
 import { InteriorKit, KIT, layoutDungeon } from './props-interior.js';
 import { Drips } from './dungeon-drips.js';
+import { Pond } from './dungeon-water.js';
 import { RootLights } from './dungeon-roots.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
+import './props-grotto.js';   // S-077: Puddle's Grotto's
 import { LID_TIP } from './props-dungeon.js';   // S-060: the dungeons' own pieces
 import { TOD_EDGES } from './cond.js';
 import { portalState } from './portals.js';
 import { dstate, mark, isOpen, forGood, query, doorWants, bridgeUp, staysOpen, keyShown, plateDown, snapshot, KEY_REACH, DOOR_NEAR, wavePlan, doorSealed, canSeal, clearMet, WAVE_ALIVE,
-  flipped, flipNow, hatchWants, barred, toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, holdsOn, onPlate, wayOut, BLOCK_HALF, PUSH_T } from './dungeon-puzzle.js';
+  flipped, flipNow, hatchWants, barred, toggle, blockEnts, blockTiles, cellOf, saveBlock, dropBlocks, pushTarget, doorTakesBlock, leanDir, holdsOn, onPlate, wayOut, BLOCK_HALF, PUSH_T, solvedHollow, setRest, restOf } from './dungeon-puzzle.js';
 import { dungeonItemBuilt } from './models.js';
 import { Enemy, Pickup } from './entities.js';
 import { ENEMY } from './data.js';
@@ -112,7 +132,7 @@ import { registerHintSource } from './hints.js';
 import { has as hasAbility } from './abilities.js';
 import { dungeonHint } from './dungeon-hints.js';
 
-const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, FADE = 0.4;
+const SAFE_EVERY = 0.5, FALL_BELOW = 1.5, WATER_BELOW = 0.65, FADE = 0.4;   // (S-077: up to his chest in the water)
 /** a hop let go of sooner than this (s) is a tap: from before the edge it does not carry a tile (a full one does) */
 const TAP_T = 0.2;
 /** S-052: door leaves (piece, height m, seconds to open), plates, chests */
@@ -136,7 +156,30 @@ const BRIDGE_T = 1.0;
 const STAIR_FADE = 0.35, LID_T = 0.6, HATCH_LIGHT = 3, FLIP_T = 1.5, FLIP_TURN = Math.PI * 3, DRY = 0x59606e, CUE_LIFE = 5;
 /** how far toward the room's middle, off the middle of its landing tile, a stair sets him down (m, each way) */
 const CLEAR_OF = 0.5;
+/** S-073: how much of a Hollow's veins its dark may take (js/sky.js FOG_CAP) */
+const VEIN_FOG = '0.250';
+/** S-077: a thing to pick up glints every so often (s) for whoever is within (m) */
+const GLINT_T = 0.8, GLINT_R = 10;
 const BLOCK_H = 1.9, STONE_DUST = 0xcfc6b8;
+/** S-075b: the treads heard on a house's stair, and the time between them (s) */
+const TREADS = 4, TREAD_T = 0.16;
+/** S-073: a light over a hidden bridge, from its planks (layoutDungeon's bridge_root, in the order they rise) and the root ends on its banks
+ *  (bridge_stub): the buds at the near bank's ends, a line down the middle of the deck, the buds of the far bank, in that order in one
+ *  geometry, so a growing draw range lights them one after the other. (Its edges are out of sight behind the root ends from the way in) */
+function bridgeLight(planks, stubs) {
+  const b = new GB(), N = 4, o = { glow: 0.45, outline: false }, line = [];
+  planks.forEach((p, i) => {
+    const s = Math.sin(p.rot || 0), c = Math.cos(p.rot || 0), a = planks[i - 1] || p, z = planks[i + 1] || p, dir = (z.x - a.x) * s + (z.z - a.z) * c < 0 ? -1 : 1;
+    const at = (k) => { const l = dir * (2 * k / N - 1) * (TILE / 2); return [p.x + l * s, p.y + 0.06, p.z + l * c]; };
+    for (let k = 0; k < N; k++) line.push([at(k), at(k + 1)]);
+  });
+  const far = (q) => Math.hypot(q.x - line[0][0][0], q.z - line[0][0][2]), [near, ...rest] = [...stubs].sort((p, q) => far(p) - far(q));
+  const buds = (q) => { const s = Math.sin(q.rot), c = Math.cos(q.rot); for (const x of [-0.6, 0.6]) b.ico(0.11, KIT.lit, { x: q.x + x * c + 0.28 * s, y: q.y + 0.32, z: q.z - x * s + 0.28 * c, ...o }); };
+  if (near) buds(near);
+  for (const pts of line) b.tube(pts, 0.05, KIT.lit, { tseg: 1, rs: 5, ...o });
+  rest.forEach(buds);
+  return b.build().geo;
+}
 /** the id of the room block b stands in now */
 const roomOfBlock = (W, b) => { const r = W.dungeon.tiles.room[b.t]; return r >= 0 ? W.dungeon.rooms[r].id : b.e.room; };
 /** realm:species already warmed this page (warmWaves) */
@@ -178,7 +221,7 @@ export default {
     this.game = game;
     game.roomDark = 0;
     game.darkRoom = false;
-    game.roomLit = (x, z) => { const W = this.W; if (!W || game.world !== W) return false; const i = W.roomAt(x, z); return i >= 0 && !W.dungeon.rooms[i].dark; };
+    game.roomLit = (x, z) => { const W = this.W; if (!W || game.world !== W) return false; const i = W.roomAt(x, z); return i >= 0 && !this.dark(i); };
     this.recast = null;         // G.debug.dungeon.species(id): every wave enemy spawns as this species, null = the map's
     this.force = null;          // G.debug.dungeon.roomDark(v): a forced darkness, null = the rule
     this.whooped = new Set();   // dungeons where the first-fall hint was shown (this page session)
@@ -212,9 +255,10 @@ export default {
     game.rootLight = (piece, s) => !!(this.view && this.view.roots) && this.view.roots.run(piece, s);   // S-067: Wenna's light along a root (js/cutscenes.js)
     game.dungeonUse = (o) => this.use(o);   // interact.js: Use on a locked or boss door
     game.dungeonPress = (id, on = true) => this.press(id, on);   // S-060: a boss holds a pit-plate down (true), or lets it up (null)
+    game.settleHollow = () => this.settle();   // S-073: js/hollow-mod.js, as the prize is taken
     this.onWorld(game.world);
   },
-  onTitle() { this.echo(null); this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
+  onTitle() { this.treads = 0; this.echo(null); this.game.roomDark = 0; this.game.darkRoom = false; this.fading = false; },
   /** a session start (a new game, a Continue): the doors and keys show the save at once, no slide */
   onSession() { if (this.pz) this.pz.snap = true; },
 
@@ -225,7 +269,7 @@ export default {
     this.echo(null);
     g.roomDark = 0; g.darkRoom = false;
     this.W = W && W.dungeon ? W : null;
-    this.room = this.outOf = -1; this.safe = null; this.safeT = 0; this.fading = false; this.cardFor = null;
+    this.room = this.outOf = -1; this.safe = null; this.safeT = 0; this.fading = false; this.treads = 0; this.cardFor = null;
     this.pz = null;
     g.switches = null;
     if (!this.W) return;
@@ -237,8 +281,8 @@ export default {
     const roots = (W.dungeon.dress && W.dungeon.dress.roots) || [];   // S-067
     if (roots.length) this.view.roots = new RootLights(g.scene, roots, this.view.veinMat || (this.view.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 })));
     // R1: the name card on the first entry only (no room of this dungeon visited yet), once the swap has faded in
-    const S = g.S, pre = W.realm + ':';
-    if (S && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
+    const S = g.S, pre = W.realm + ':', c0 = W.dungeon;
+    if (S && c0.kind !== 'hollow' && !Object.keys(S.visited || {}).some((k) => String(k).startsWith(pre))) {
       this.cardFor = { id: W.realm, name: W.dungeon.name || (W.R && W.R.name) || W.realm, sub: W.data.sub || '' };
     }
     const sp = W.spawns.entry;
@@ -252,7 +296,7 @@ export default {
     const g = this.game, P = W.palette, data = W.data || {};
     // the texture sets: the data's palette.wall / palette.floor (manifest keys, 'wall_moss_hd'), else top-level fields
     const pal = data.palette && typeof data.palette === 'object' ? data.palette : {};
-    const kit = new InteriorKit(P, { wall: pal.wall ?? data.wall, floor: pal.floor ?? data.floor, card: data.shell && data.shell.card });
+    const kit = new InteriorKit(P, { wall: pal.wall ?? data.wall, floor: pal.floor ?? data.floor, card: data.shell && data.shell.card, wash: pal.wash });
     const floorMat = kit.mats.floor, chunks = [];
     if (g.terrain && g.terrain.group) for (const m of g.terrain.group.children) {
       const geo = m.geometry, pos = geo.attributes.position, col = new Float32Array(pos.count * 3), uv = new Float32Array(pos.count * 2);
@@ -274,7 +318,14 @@ export default {
     g.scene.add(kit.build(layout));
     const drips = W.dungeon.dress.drips ? new Drips(W) : null;   // S-062
     if (drips) g.scene.add(drips.root);
-    return { kit, floorMat, chunks, layout, lid: new Map(), drips };
+    const pond = Pond.of(W);   // S-077
+    if (pond) g.scene.add(pond.root);
+    return { kit, floorMat, chunks, layout, lid: new Map(), drips, pond };
+  },
+  /** S-077: is room `i` dark now? One with a `bright` only until that has held */
+  dark(i) {
+    const R = this.W.dungeon.rooms[i], S = this.game.S;
+    return !!R.dark && !(R.bright != null && S && this.pz && doorOpen(R.bright, query(dstate(S, this.W.realm), S, null)));
   },
   /** S-059: the echo of the room Pip is in ([s, dB]), or null */
   echo(e) {
@@ -285,7 +336,7 @@ export default {
   /** the kit's group: the realm swap's warm-up compiles and uploads it with the new view (no first-sight hitch) */
   warmRoots() {
     if (!this.view) return [];
-    return [this.view.kit.root, ...(this.view.drips ? [this.view.drips.root] : []), ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...(this.view.roots ? this.view.roots.meshes : []), ...this.warmWaves()];
+    return [this.view.kit.root, ...(this.view.drips ? [this.view.drips.root] : []), ...(this.view.pond ? [this.view.pond.root] : []), ...[...this.view.vines.values()].map((x) => x.g), ...this.view.veins.map((v) => v.mesh), ...(this.view.roots ? this.view.roots.meshes : []), ...this.warmWaves()];
   },
   /** S-052b: one stand-in of each wave species this dungeon spawns, and a gem (hearts share its material), at its entry,
    *  for the swap's warm-up to draw under the dungeon's lights (the boot's warm actors were lit as home is); the next step
@@ -340,6 +391,7 @@ export default {
     }
     v.kit.dispose();
     if (v.drips) v.drips.dispose();
+    if (v.pond) v.pond.dispose();
     this.view = null;
   },
 
@@ -369,6 +421,7 @@ export default {
       this.view.kit.update(dt, at);
       if (this.view.drips) this.view.drips.update(dt, at, g.camera.position);
       if (this.view.roots) this.view.roots.step(dt);
+      if (this.view.pond) this.view.pond.update(dt, g);
       const h = ((g.realmTod ?? (g.S ? g.S.tod : 0.5)) * 24) % 24;
       this.view.kit.setNight(h >= TOD_EDGES.night || h < TOD_EDGES.dawn);   // S-054: a home's windows, by the clock
     }
@@ -380,26 +433,27 @@ export default {
     if (r >= 0) this.room = r;
     if (this.room !== this.outOf) {   // S-060: the compass knows the way out of the room he is in (js/hud/nav.js)
       this.outOf = this.room;
-      const e = this.room >= 0 && W.data.kind === 'dungeon' ? wayOut(W.dungeon, this.room) : null;
+      const e = this.room >= 0 && ['dungeon', 'cave', 'hollow'].includes(W.data.kind) ? wayOut(W.dungeon, this.room) : null;
       W.wayOut = e && { x: e.x, z: e.z };
     }
-    g.darkRoom = this.room >= 0 && !!W.dungeon.rooms[this.room].dark;
+    g.darkRoom = this.room >= 0 && this.dark(this.room);
     // (a scene watched again from another room: the darkness of the room on the picture)
-    const stage = g.cutscene && g.cutscene.stage ? W.roomAt(g.cutscene.stage.x, g.cutscene.stage.z) : -1, want = (stage >= 0 ? W.dungeon.rooms[stage].dark : g.darkRoom) ? 1 : 0;
+    const stage = g.cutscene && g.cutscene.stage ? W.roomAt(g.cutscene.stage.x, g.cutscene.stage.z) : -1, want = (stage >= 0 ? this.dark(stage) : g.darkRoom) ? 1 : 0;
     this.echo((this.room >= 0 && g.state === 'play' && W.dungeon.rooms[this.room].echo) || null);
     const step = dt / INTERIOR.blend;
     if (this.force != null) g.roomDark = this.force;   // G.debug.dungeon.roomDark(v): at once
     else g.roomDark = want > g.roomDark ? Math.min(want, g.roomDark + step) : Math.max(want, g.roomDark - step);
     this.puzzle(dt);
+    if (this.treads > 0 && (this.treadT -= dt) <= 0) { this.treads--; this.treadT = TREAD_T; sfx('step_wood', { vol: 0.8 }); }
     if (this.fading || !g.playing || pl.state === 'dizzy') return;   // a dizzy respawn wins over the pit rule
     // R4: the last safe tile, every 0.5 s while grounded on a tile that is not a pit or deep water
     const kind = W.cellKind(p.x, p.z), pit = kind === CELL_PIT || kind === CELL_DEEP;
-    if (pl.grounded && !pit && W.walkable(p.x, p.z)) {
+    if (pl.grounded && !pit && W.walkable(p.x, p.z) && !this.onLive(p)) {
       this.safeT += dt;
       if (this.safeT >= SAFE_EVERY) { this.safeT = 0; this.remember(p.x, p.z); }
     }
     // (or standing in it: the rim of a pit block slopes down its first metre, and Pip may land there)
-    if (pit && this.safe && (p.y < this.safe.y - FALL_BELOW || (pl.grounded && p.y < this.safe.y - STEP))) this.fall(kind);
+    if (pit && this.safe && (p.y < this.safe.y - (kind === CELL_DEEP ? WATER_BELOW : FALL_BELOW) || (pl.grounded && p.y < this.safe.y - STEP))) this.fall(kind);
   },
 
   /** S-056a: a house's stair to another realm wears its lid while its portal is not offered (its realm not built, or its
@@ -425,7 +479,7 @@ export default {
   buildPuzzle(W) {
     const c = W.dungeon, T = c.tiles, id = W.realm;
     if (!W._puzzle) {
-      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], bridges = [], ways = [];
+      const doors = [], keys = [], plates = [], chests = [], switches = [], levers = [], lanterns = [], kindles = [], bridges = [], ways = [], things = [];
       for (const e of Object.values(c.ents)) {
         if (LEAF[e.glyph]) {
           // the leaf spans the passage: across x when the walls run east and west of the door tile, else across z
@@ -435,7 +489,7 @@ export default {
             camTop: e.y + h + 0.3, rEye: r, fixed: true });
           // (a `D` has a Use record only while shut and with a line of its own to say: `say`, a text id)
           const how = { L: 'lock', B: 'bigdoor', D: e.say ? 'shutdoor' : null }[e.glyph];
-          const use = e.glyph === 'g' ? this.kindleSpot(W, kindles, e, e.x, e.z, [0.6, 2.2, 0.95], GATES.glowbud_door.name, GATES.glowbud_door.no)
+          const use = e.glyph === 'g' ? this.kindleSpot(W, kindles, e, e.x, e.z, [0.6, 2.2, 0.95], e.name || GATES.glowbud_door.name, GATES.glowbud_door.no)
             : how && W.addInteract(how, e.x, e.z, { y: e.y, r: 1.6, h: h + 0.2, ent: e, dng: true, off: false, say: e.say });
           const beside = [...new Set([e.room, ...[e.t - T.w, e.t + 1, e.t + T.w, e.t - 1].map((u) => T.room[u]).filter((r) => r >= 0).map((r) => c.rooms[r].id)])];
           doors.push({ e, col, use, beside, alongZ, seals: canSeal(e, c, beside), hall: Object.values(W.arenas || {}).find((a) => beside.includes(a.room)) || null, k: 0, open: false, sealed: false, posed: -1 });
@@ -446,12 +500,17 @@ export default {
           use.fx = lanterns.at(-1).glass;
         } else if (e.glyph === '^' && e.kind !== 'stair') {
           const w = { e, beside: [e.room], open: null, k: 0, posed: -1, to: e.sealed ? null : c.ents[e.pair] };
-          // low in the floor, or as tall as its steps: a level look finds it too
-          w.use = W.addInteract('stair', e.x, e.z, { y: e.y, r: 1.7, h: e.up ? 2 : 1, tall: [0.1, 1.6, 0.9], ent: e, dng: true, way: w, verb: 'Look', name: '' });
+          // low in the floor, or as tall as its steps: a level look finds it too (S-075b: a house's by its piece)
+          w.house = STAIRS[e.piece] || null;
+          w.use = W.addInteract('stair', e.x, e.z, { y: e.y, ...(w.house ? { r: 1.9, h: 1.4, tall: w.house.tall } : { r: 1.7, h: e.up ? 2 : 1, tall: [0.1, 1.6, 0.9] }), ent: e, dng: true, way: w, off: false, verb: 'Look', name: '' });
           if (!e.sealed && [e, e.after].some((x) => x && x.lanternOnly)) w.kindle = { ent: e, no: e.say || 'dg.hatch.shut', fx: { x: e.x, y: e.y + 0.5, z: e.z }, light: () => this.kindled(e) };
           ways.push(w);
         } else if (e.kind === 'bridge') bridges.push({ e, beside: [e.room], up: false, k: 0, posed: -1 });
-        else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
+        else if (e.kind === 'item') {   // S-077
+          const q = { e, taken: null };
+          q.use = W.addInteract('item', e.x, e.z, { y: e.y, r: 1.4, h: 0.6, tall: [0, 1, 0.45], ent: e, dng: true, pick: q, off: false, name: items.item(e.item).name });
+          things.push(q);
+        } else if (e.glyph === 'k') keys.push({ e, beside: [e.room], shown: null });
         else if (e.glyph === 'p' || e.glyph === 'P') plates.push({ e, down: false, posed: null });
         else if (e.glyph === 's') {
           // solid: its camera-only box (the recipe's dsolid), which the sword's line of sight ignores
@@ -485,7 +544,7 @@ export default {
         col: W.addDynamicCollider({ kind: 'dblock', id: e.id, shape: 'obb', x: e.x, z: e.z, hx: BLOCK_HALF, hz: BLOCK_HALF, rot: 0, r, y0: e.y - 0.1, y1: e.y + BLOCK_H,
           camTop: e.y + BLOCK_H, rEye: r, fixed: true }) }));
       const doorEnts = new Map(Object.values(c.ents).filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, e]));
-      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, bridges, ways, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
+      W._puzzle = { doors, keys, plates, chests, switches, levers, lanterns, kindles, bridges, ways, things, blocks, blockList, doorEnts, plateBy: new Map(plates.map((q) => [q.e.id, q])) };
     }
     const P = W._puzzle;
     for (const d of P.doors) { d.k = 0; d.open = false; d.sealed = false; d.posed = -1; d.hummed = false; d.bar = null; }
@@ -494,10 +553,12 @@ export default {
     for (const q of P.plates) { q.down = false; q.posed = null; }
     for (const b of P.bridges) { b.up = false; b.k = 0; b.posed = -1; }
     for (const k of P.keys) k.shown = null;
+    for (const q of P.things) q.taken = null;
     for (const ch of P.chests) ch.posed = null;
     for (const w of P.switches) { w.cd = 0; w.posed = null; w.lastSwing = -1; }
     for (const r of P.levers) { r.t = 0; r.posed = 0; }
     for (const b of P.blocks) { b.px = b.e.x; b.pz = b.e.z; b.ps = 1; }   // (a new kit: drawn at their start tiles)
+    if (c.kind === 'hollow') setRest(id, restOf(c));   // S-073: how it is from now on if it is solved
     // S-052b: this visit's waves (room id → { plan, wave, queue, alive }) and the rooms they cleared
     return { ...P, forced: new Map(), cleared: new Set(), waves: new Map(), lean: { b: null, dir: null, t: 0, told: false, rest: null }, snap: true, flipT: 0 };
   },
@@ -513,28 +574,61 @@ export default {
   kindled(e) {
     const g = this.game, x = now(e, flipped(dstate(g.S, this.W && this.W.realm)));
     if (!this.pz || !g.S || x.dry || x.lampsOnly || !mark(g.S, this.W.realm, e.glyph === 'l' ? 'lit' : 'open', e.id)) return false;
+    this.countLit();
     if (e.glyph === 'l') this.emit(e.id, true);   // (a door's change is puzzle()'s to tell)
     g.save(true);
     return true;
   },
-  /** S-060, each step: every hidden bridge as the save and its condition have it. snap: there at once (a Continue), no rise */
+  /** S-077: the data's `litFlag`: how many of the dungeon's wall-lanterns the save has lit (never fewer than it said) */
+  countLit() {
+    const S = this.game.S, k = this.W.data.litFlag, D = k && dstate(S, this.W.realm);
+    if (!D) return;
+    const n = this.pz.lanterns.filter((l) => D.lit && D.lit[l.e.id] === true).length;
+    if (n > ((S.flags && S.flags[k]) || 0)) (S.flags = S.flags || {})[k] = n;
+  },
+  /** S-077: Use on a thing that lies there: his for good, in the save, and held up → is it his now? */
+  pick(q) {
+    const g = this.game, S = g.S, e = q.e;
+    if (!mark(S, this.W.realm, 'open', e.id)) return false;
+    items.give(S, e.item);
+    this.emit(e.id, true);
+    sfx('fanfare');
+    g.itemGetFor(e.item);   // (its EV.ITEM_GET moves the quest on)
+    g.save(true);
+    return true;
+  },
+  /** S-060, each step: every hidden bridge as the save and its condition have it. snap: there at once (a Continue), no rise.
+   *  S-073: a live one is never marked open, and sinks as it rose once its condition no longer holds */
   bridges(dt, D, live, snap) {
     const g = this.game, P = this.pz, W = this.W, S = g.S, kit = this.view && this.view.kit;
     for (const b of P.bridges) {
-      const e = b.e, up = bridgeUp(e, D, query(D, S, live, b));
-      if (up && mark(S, W.realm, 'open', e.id) && !snap) {
+      const e = b.e, up = bridgeUp(e, D, query(D, S, live, b)), fresh = e.live ? up !== b.up : up && mark(S, W.realm, 'open', e.id);
+      if (fresh && !snap) {
         D = dstate(S, W.realm);
-        sfx('bridge_rise', { x: e.x, y: e.y, z: e.z });
-        this.emit(e.id, true);
-        g.save(true);
+        sfx(up ? 'bridge_rise' : 'creak', { x: e.x, y: e.y, z: e.z });
+        this.emit(e.id, up);
+        if (!e.live) g.save(true);
       }
       b.up = up;
-      b.k = !up ? 0 : snap ? 1 : Math.min(1, b.k + dt / BRIDGE_T);
+      b.k = snap ? (up ? 1 : 0) : up ? Math.min(1, b.k + dt / (e.rise || BRIDGE_T)) : e.live ? Math.max(0, b.k - dt / (e.rise || BRIDGE_T)) : 0;
       if (b.posed === b.k) continue;
       b.posed = b.k;
       W.setBridge(e, b.k === 1);
       if (kit) kit.poseBridge(e.id, b.k);
     }
+  },
+  /** S-073: is p on the deck of a live bridge? */
+  onLive(p) {
+    const P = this.pz, t = this.W.tileAt(p.x, p.z);
+    return !!P && P.bridges.some((b) => b.e.live && b.e.tiles.includes(t));
+  },
+  /** S-073: the Hollow Pip is in is solved: what the save has of it goes, and it rests as it stands (its bridges for good) → the state */
+  settle() {
+    const S = this.game.S, W = this.W, id = W.realm, D = structuredClone(dstate(S, id) || {});
+    D.open = { ...D.open, ...Object.fromEntries(this.pz.bridges.map((b) => [b.e.id, true])) };
+    if (S.dungeons) delete S.dungeons[id];
+    setRest(id, D);
+    return D;
   },
   /** S-057, each step: every lantern as the save has it: its look, its place in W.lamps and its light source */
   lanterns(D, snap = false) {
@@ -613,6 +707,7 @@ export default {
       const e = now(w.e, flipped(D));
       if (w.kindle && e.lanternOnly && !isOpen(D, e.id) && g.playing && g.lantern && g.lantern.on && Math.hypot(p.x - e.x, p.z - e.z) < HATCH_LIGHT && Math.abs(p.y - e.y) < 2) this.kindled(w.e);
       const open = hatchWants(w.e, D, query(D, S, live, w));
+      if (w.house) { w.open = open; w.use.off = !open; w.use.verb = 'Climb'; w.use.name = text('ui.map.dungeon.stairs'); continue; }   // (S-075b: no lid)
       if (open && e.when != null && forGood(e.when)) mark(S, id, 'open', e.id);
       if (open !== w.open) {
         if (w.open !== null && !snap) {
@@ -639,11 +734,12 @@ export default {
     // out onto the first tile beside the other end that no block stands on: the solver's (dungeon-compile.js landing)
     const taken = this.pz.blocks.map((b) => b.t), t = w.to.lands.find((u) => !taken.includes(u));
     if (this.fading || g.trans || !g.player.grounded || g.player.state === 'dizzy' || t === undefined) return false;
-    const [x, z] = this.tileXZ(t), at = W.dungeon.rooms.find((r) => r.id === w.to.room).centre, f = Math.atan2(at.x - x, at.z - z);   // (looking into the room, not along the wall his stair stands by)
+    const [x, z] = this.tileXZ(t), at = W.dungeon.rooms.find((r) => r.id === w.to.room).centre;
+    const f = w.to.look ?? (w.house && w.to.facing != null ? w.to.facing : Math.atan2(at.x - x, at.z - z));   // (looking into the room, not along the wall his stair stands by)
     const off = (d) => (w.to.kind === 'hatch' ? Math.max(-CLEAR_OF, Math.min(CLEAR_OF, d)) : 0), px = x + off(at.x - x), pz = z + off(at.z - z);   // (clear of the steps and the wall: room for a camera behind him)
     this.fading = true;
     g.player.vel.set(0, 0);
-    sfx('step_wood'); sfx('creak', { x: e.x, y: e.y, z: e.z });
+    if (w.house) { this.treads = TREADS; this.treadT = 0; } else { sfx('step_wood'); sfx('creak', { x: e.x, y: e.y, z: e.z }); }
     g.fadeOutIn(STAIR_FADE, () => {
       if (g.player.state === 'dizzy' || g.world !== W) return;   // (hurt on the way: combat.js's respawn takes him to the entrance)
       g.player.place(px, pz, f);
@@ -652,9 +748,9 @@ export default {
       g.clock.resetPhase();
       this.remember(x, z);
       this.room = W.roomAt(x, z);
-      g.darkRoom = this.room >= 0 && !!W.dungeon.rooms[this.room].dark;
+      g.darkRoom = this.room >= 0 && this.dark(this.room);
       if (this.force == null) g.roomDark = g.darkRoom ? 1 : 0;   // (under the black: no blend to watch)
-      sfx('step_wood');
+      if (!w.house) sfx('step_wood');
     }, () => { this.fading = false; });
     return true;
   },
@@ -713,18 +809,32 @@ export default {
         const from = wallMount(c, l.e), far = (p) => Math.hypot(p.x - from.x, p.z - from.z);
         runs.push([l, b.e.id, from, ends.reduce((a, p) => (far(p) < far(a) ? p : a))]);
       }
+      // S-073: and from a live bridge's plates
+      if (b.e.live) for (const q of P.plates) {
+        if (!ends.length || ![...condIds(b.e.when, 'plate'), ...condIds(b.e.when, 'plates')].includes(q.e.id)) continue;
+        const far = (p) => Math.hypot(p.x - q.e.x, p.z - q.e.z);
+        runs.push([q, b.e.id, q.e, ends.reduce((a, p) => (far(p) < far(a) ? p : a))]);
+      }
     }
-    for (const [sw, id, from, m] of runs) {
-      const dx = m.x - from.x, dz = m.z - from.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
-      for (let i = 0; i <= n; i++) { const x = from.x + (dx * i) / n, z = from.z + (dz * i) / n; pts.push([x, (W.hazard(x, z) ? W.rimY(x, z) : W.hAt(x, z)) + 0.03, z]); }   // (over a trench it leaps from rim to rim)
-      const mat = v.veinMat || (v.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 }));
-      const mesh = new THREE.Mesh(new GB().tube(pts, 0.045, KIT.crystalOn, { tseg: n * 2, rs: 5, glow: 0.45, outline: false }).build().geo, mat);
+    // S-073: in a Hollow a vein stays while its lantern is lit (its plate is down), and each bridge has one more, over its deck, as far as
+    // it has risen (`b`): whoever turns round, or stands at the way in, sees whether it is up. The dark hardly dims either
+    const stays = c.kind === 'hollow', mat = v.veinMat || (v.veinMat = toonMat({ glow: true, nightGlow: false, glowBase: 1 }));
+    if (stays) mat.defines = { ...mat.defines, FOG_CAP: VEIN_FOG };
+    const vein = (sw, id, geo, more) => {
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.name = 'dungeonVein';
       mesh.visible = false;
       mesh.userData.warm = true;               // drawn once by the swap's warm-up although hidden (as the vines)
       mesh.userData.cull = { dist: Infinity };   // built in world coordinates
       this.game.scene.add(mesh);
-      out.push({ sw, id, mesh, n: mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count, t: 0 });
+      out.push({ sw, id, mesh, n: geo.index ? geo.index.count : geo.attributes.position.count, t: 0, stays, ...more });
+    };
+    const parts = (piece, b) => v.layout.filter((p) => p.piece === piece && p.id === b.e.id);
+    if (stays) for (const b of P.bridges) vein(null, b.e.id, bridgeLight(parts('bridge_root', b), parts('bridge_stub', b)), { b });
+    for (const [sw, id, from, m] of runs) {
+      const dx = m.x - from.x, dz = m.z - from.z, n = Math.max(2, Math.ceil(Math.hypot(dx, dz) / 0.5)), pts = [];
+      for (let i = 0; i <= n; i++) { const x = from.x + (dx * i) / n, z = from.z + (dz * i) / n; pts.push([x, (W.hazard(x, z) ? W.rimY(x, z) : W.hAt(x, z)) + 0.03, z]); }   // (over a trench it leaps from rim to rim)
+      vein(sw, id, new GB().tube(pts, 0.045, stays ? KIT.lit : KIT.crystalOn, { tseg: n * 2, rs: 5, glow: 0.45, outline: false }).build().geo);
     }
     return out;
   },
@@ -750,7 +860,7 @@ export default {
     if (!P || !S) return;
     const id = W.realm, pl = g.player, p = pl.pos, kit = this.view && this.view.kit, snap = P.snap;
     P.snap = false;
-    if (this.room >= 0) {   // the room under Pip is visited (read from the save each step: a loadSave or a wipe marks it again)
+    if (this.room >= 0 && W.dungeon.kind !== 'hollow') {   // the room under Pip is visited (read from the save each step: a loadSave or a wipe marks it again)
       const rid = W.dungeon.rooms[this.room].id, D0 = dstate(S, id);
       if (!(D0 && D0.rooms && D0.rooms[rid] === true)) mark(S, id, 'rooms', rid);
     }
@@ -762,17 +872,22 @@ export default {
     const live = this.live(), pip = g.state === 'play' && pl.state !== 'dizzy' ? p : null;
     for (const q of P.plates) {
       const f = P.forced.get(q.e.id), down = f != null ? f : plateDown(q.e, pip, P.blocks);
-      if (down !== q.down) { q.down = down; this.emit(q.e.id, down); }
+      if (down !== q.down) {
+        q.down = down; this.emit(q.e.id, down);
+        if (down && !snap && this.view) for (const v of this.view.veins) if (v.sw === q) v.t = VEIN_T;   // S-073: toward its live bridge
+      }
       if (kit && q.posed !== down) { q.posed = down; kit.pose(q.e.id, ['plate', 'pitplate'], { dy: down && q.e.kind !== 'pitplate' ? -PLATE_SINK : 0, color: down ? PLATE_LIT : 0xffffff }); }
     }
     this.waves();
     let D = dstate(S, id);
+    if (snap) this.countLit();
     this.lanterns(D, snap);
     if (P.bridges.length) { this.bridges(dt, D, live, snap); D = dstate(S, id); }
     if (P.ways.length) { this.stairs(dt, D, live, snap); D = dstate(S, id); }
     const liveWaves = P.waves, vines = this.view ? this.view.vines : null;
     for (const d of P.doors) {
       const e = d.e;
+      if (e.near && !d.open && g.playing && g.lantern && g.lantern.on && Math.hypot(p.x - e.x, p.z - e.z) < HATCH_LIGHT && this.kindled(e)) D = dstate(S, id);   // S-077
       // the leaf follows the door's own state (a `clear` door is shut anyway; the way in may stand open behind its vines)
       const want = doorWants(e, D, query(D, S, live, d), Math.hypot(p.x - e.x, p.z - e.z) < DOOR_NEAR);
       const sealed = (d.seals && doorSealed(e, D, d.beside, liveWaves)) || this.bossSeal(d, want);
@@ -817,6 +932,16 @@ export default {
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
     for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+    for (const q of P.things) {   // S-077
+      const taken = isOpen(D, q.e.id);
+      if (q.taken === taken) continue;
+      q.taken = q.use.off = taken;
+      if (kit && q.e.piece) kit.pose(q.e.id, [q.e.piece], { s: taken ? 0.001 : 1 });
+    }
+    if (P.things.length && g.playing && (P.glintT = (P.glintT || 0) - dt) <= 0) {   // (it glints: he sees that there is something)
+      P.glintT = GLINT_T;
+      for (const { e, taken } of P.things) if (!taken && Math.hypot(p.x - e.x, p.z - e.z) < GLINT_R) g.fx.sparkle(e.x + (Math.random() - 0.5) * 0.3, e.y + 0.15 + Math.random() * 0.2, e.z + (Math.random() - 0.5) * 0.3, 0xfff4c8, g.calmFx() ? 1 : 2, 0.25);
+    }
   },
   /** S-059: a dungeon's minimap shows what its map card does: drawn again when a room is entered or the map found */
   minimap(D) {
@@ -868,10 +993,10 @@ export default {
       kit.pose(w.e.id, ['switch:on'], { s: on ? 1 : 0.001 });
     }
     if (this.view) for (const v of this.view.veins) {
-      v.mesh.visible = v.t > 0;
+      v.mesh.visible = v.b ? v.b.k > 0 : v.t > 0 || (v.stays && (v.sw.lit === true || v.sw.down === true));
       if (!v.mesh.visible) continue;
-      // it runs out to the lantern in the first half and stays for the rest
-      v.mesh.geometry.setDrawRange(0, Math.ceil((v.n / 3) * Math.min(1, (1 - v.t / VEIN_T) * 2)) * 3);
+      // it runs out to the lantern in the first half and stays for the rest (a bridge's: as far as that has risen)
+      v.mesh.geometry.setDrawRange(0, Math.ceil((v.n / 3) * (v.b ? v.b.k : Math.min(1, (1 - v.t / VEIN_T) * 2))) * 3);
       v.t = Math.max(0, v.t - dt);
     }
     for (const r of P.levers) {
@@ -1001,6 +1126,7 @@ export default {
   waves() {
     const g = this.game, P = this.pz, W = this.W, c = W.dungeon, pl = g.player, p = pl.pos;
     const here = W.roomAt(p.x, p.z), R = here >= 0 ? c.rooms[here] : null;
+    if (solvedHollow(g.S, W.realm)) for (const r of c.rooms) P.cleared.add(r.id);   // S-073
     if (R && !P.cleared.has(R.id) && !P.waves.has(R.id) && c.waves && c.waves[R.id] && c.waves[R.id].length && g.playing && pl.state !== 'dizzy') {
       const plan = wavePlan(c.waves[R.id]);
       if (plan.length) P.waves.set(R.id, { room: here, plan, wave: 0, queue: plan[0].slice(), alive: [], poofs: 0 });
@@ -1082,6 +1208,7 @@ export default {
     if (o.lever) return this.pull(o.lever);
     if (o.way) return this.climb(o.way);
     if (o.turn) return this.hitSwitch(o.turn) === true;
+    if (o.pick) return this.pick(o.pick);
     const e = o.ent, id = W.realm, D = dstate(S, id), big = e.glyph === 'B';
     if (isOpen(D, e.id)) return false;
     if (!(big ? D && D.bigKey === true : D && D.keys > 0)) {
@@ -1161,14 +1288,16 @@ export default {
 
   /** R4: fade out, Pip back on the last safe tile (no damage), the sound, the first-fall line (or what a tapped hop lacked) */
   fall(kind) {
-    const g = this.game, W = this.W, s = this.safe, id = W.realm, tapped = g.player.jumping && g.player.cutDone && g.player.cutT < TAP_T;
+    const g = this.game, W = this.W, p = g.player.pos, back = W.dungeon.rooms[W.roomAt(p.x, p.z)]?.back, s = back || this.safe, id = W.realm, tapped = g.player.jumping && g.player.cutDone && g.player.cutT < TAP_T;
     this.fading = true;
     this.falls++;
     g.player.vel.set(0, 0);
     sfx(kind === CELL_DEEP ? 'splash_paddle' : 'fall_whoops');
+    if (kind === CELL_DEEP && this.view && this.view.pond) this.view.pond.ring(p.x, p.z, 1.4);
     g.fadeOutIn(FADE, () => {
       if (g.player.state === 'dizzy') return;   // dizzy during the fade: combat.js's respawn takes Pip to the entrance
-      g.player.place(s.x, s.z, g.player.facing);
+      g.player.place(s.x, s.z, back ? back.facing : g.player.facing);
+      if (back) { g.view.setLook(back.facing, g.defaultPitch()); this.remember(s.x, s.z); }   // S-077
       g.view.snap();
       g.clock.resetPhase();
     }, () => {

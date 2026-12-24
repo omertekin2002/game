@@ -8,6 +8,7 @@
 //    · vars: VARS names whose values fill the entry's {tokens} · frame: the dialogue frame (FRAMES) · set: effects
 //    after the last box · once: shown once, then `seen:<id>` blocks it · prepend / append: shown before / after the
 //    main entry's lines (count beats, memory lines) · priority: inside a PRI band · port: ported word for word (S-033)
+//    · prompt: { verb, name (a text id) } (S-077): what Use says it does while this is the entry he would speak (`Give · Lily pad`; js/targeting.js)
 //    · errand: false (S-068b): a Talk with this main entry leaves its speaker's errand (js/data.js ERRANDS) as it is
 //  pick(npcId, S, ctx) → { main, pre, post, lines, vars, parts } or null (no main entry holds). ctx = { realm, region,
 //    hour, only } (only: 'port' considers port entries alone).
@@ -15,7 +16,7 @@
 //    each picked entry's `set` and, for a `once` entry, set:seen:<id>.
 //  introLines(def) → an NPC's opening pages (def.intro, text ids) as strings.
 import { CFG, ERRANDS, SEED_ORDER, errands } from './data.js';
-import { apply, seedsPlaced, test } from './cond.js';
+import { apply, flagValue, seedsPlaced, test } from './cond.js';
 import { t } from './text/index.js';
 import home from './content/dialogue/home.js';
 
@@ -37,9 +38,10 @@ export const VARS = {
   paradeTotal: errandTotal('ribbit'),
   shellsFound: errandFound('clover'),
   shellsTotal: errandTotal('clover'),
+  grottoLamps: (S) => flagValue(S || {}, 'ss07.lamps'),   // S-077: the lanterns lit in Puddle's Grotto
 };
 /** the {token} each VARS provider fills (a js/text/tokens.js TEXT_VARS name) */
-export const VAR_TOKENS = { seedsLeft: 'left', seedsPlaced: 'n', paradeLit: 'lit', paradeTotal: 'total', shellsFound: 'n', shellsTotal: 'total' };
+export const VAR_TOKENS = { seedsLeft: 'left', seedsPlaced: 'n', paradeLit: 'lit', paradeTotal: 'total', shellsFound: 'n', shellsTotal: 'total', grottoLamps: 'n' };
 
 const TABLE = [];
 

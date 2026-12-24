@@ -109,7 +109,7 @@ const OVERLAY = {
 };
 
 /** pieces other modules add (S-054: js/props-interior-home.js): name → { size, tris, occ, build(P) → parts(), slot (its
- *  manifest models key), overlay(parts, P) (what the game still draws over its GLB) } */
+ *  manifest models key), overlay(parts, P) (what the game still draws over its GLB), open(slot, k, pos, scale), rise(slot, k, pos): how it moves (S-077) } */
 const ADDED = {};
 export const addPieces = (o) => Object.assign(ADDED, o);
 const pieceDef = (base) => PIECES[base] || ADDED[base];
@@ -609,7 +609,8 @@ function bridgeLayout(c, e, out) {
   e.tiles.forEach((t, nth) => {
     const x = (t % TW) * TILE + 1 - half, z = Math.floor(t / TW) * TILE + 1 - half;
     const alongX = own.has(t - 1) || own.has(t + 1) || (!own.has(t - TW) && !own.has(t + TW) && floor(t - 1) && floor(t + 1));
-    out.push({ piece: 'bridge_root', x, y: e.y, z, rot: alongX ? Math.PI / 2 : 0, id: e.id, nth });
+    out.push({ piece: 'bridge_root', x, y: e.y, z, rot: e.piece ? (hash(t) - 0.5) * 0.05 : alongX ? Math.PI / 2 : 0, id: e.id, nth });
+    if (e.piece) { out.at(-1).piece = e.piece; return; }   // (S-077: stones have no root ends on the banks)
     for (const [u, dx, dz] of alongX ? [[t - 1, -1, 0], [t + 1, 1, 0]] : [[t - TW, 0, -1], [t + TW, 0, 1]]) if (floor(u)) out.push({ piece: 'bridge_stub', x: x + dx, y: e.y, z: z + dz, rot: Math.atan2(-dx, -dz), id: e.id });
   });
 }
@@ -655,6 +656,7 @@ export function layoutDungeon(W) {
     }
   });
   dress.curtains.forEach((q, i) => out.push({ piece: 'root_curtain', x: q.x, y: q.y, z: q.z, rot: hash(i * 31) * 6, id: 'curtain:' + i, room: q.room }));
+  for (const q of dress.props || []) out.push({ piece: q.piece, x: q.x, y: q.y, z: q.z, rot: q.rot, dress: true });   // S-077
   for (const q of dress.roots || []) out.push({ piece: q.piece, x: q.x, y: q.y, z: q.z, rot: 0, dress: true });   // S-067
   // entities: doors (an arch and its leaf), the props on their tiles, torches and lanterns on the wall beside them
   for (const e of Object.values(c.ents)) {
@@ -675,8 +677,8 @@ export function layoutDungeon(W) {
     }
     if (e.kind === 'bridge') { bridgeLayout(c, e, out); continue; }
     if (e.kind === 'hatch') { hatchLayout(e, propRot(c, e), out); continue; }
-    let list = e.kind === 'solid' ? [e.piece || 'crate'] : e.kind === 'pitplate' ? ['pitplate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : null);
-    if (list && e.piece && e.kind !== 'solid') list = [...list.filter((p) => p === 'arch'), ...(Array.isArray(e.piece) ? e.piece : [e.piece])];   // S-060: its own look (S-060b: or several, [name, y] one off the floor)
+    let list = e.kind === 'solid' ? [e.piece || 'crate'] : e.kind === 'pitplate' ? ['pitplate'] : GLYPH[e.glyph] || (T.cls[t] === DOOR ? ['arch'] : e.piece ? [] : null);
+    if (list && e.piece && e.kind !== 'solid') list = [...list.filter((p) => p === 'arch' && e.arch !== false), ...(Array.isArray(e.piece) ? e.piece : [e.piece])];   // S-060: its own look (S-060b: or several, [name, y] one off the floor)
     if (!list) continue;
     let rot = 0;
     if (T.cls[t] === DOOR) {
@@ -694,7 +696,7 @@ export function layoutDungeon(W) {
     if (home && (e.glyph === 'X' || e.kind === 'deck')) out.push({ piece: shell.exit, x: x - Math.sin(rot) * 0.15, y, z: z - Math.cos(rot) * 0.15, rot, id: e.id });
   }
   if (home) {
-    for (const r of c.rooms) for (const t of r.cells) out.push({ piece: shell.ceiling, x: cx(t), y: 0, z: cz(t), rot: 0 });
+    for (const r of c.rooms) for (const t of r.cells) out.push({ piece: shell.ceiling, x: cx(t), y: T.y[t], z: cz(t), rot: 0 });
     return out.concat(W.furniture);
   }
   // a raised floor's edges (S-059): a rise of 2 digits or more is a hop, never a walk
@@ -796,6 +798,13 @@ function modelParts(name, occ) {
 /** a wall / floor set's key from a manifest key or a palette field ('wall_moss_hd', 'wall_moss_hd_lo' → 'wall_moss') */
 export function texSet(k) { return String(k ?? '').replace(/_lo$/, '').replace(/_hd$/, ''); }
 
+/** instance slot sl at _p, _q, _s; its mesh's culling sphere (and its hull's) is measured again */
+function place(sl) {
+  sl.mesh.setMatrixAt(sl.i, _m.compose(_p, _q, _s));
+  sl.mesh.instanceMatrix.needsUpdate = true;
+  for (const m of [sl.mesh, sl.mesh.userData.hull]) if (m) m.boundingSphere = null;
+}
+
 export class InteriorKit {
   /** P: the dungeon palette (W.palette: its colours); o: { wall, floor } texture sets (KIT_TEX keys, default
    *  wall_stone), card: the billboard key of a house's painted window (windowCard) */
@@ -804,12 +813,13 @@ export class InteriorKit {
     this.wallKey = Object.hasOwn(KIT_TEX, texSet(o.wall)) ? texSet(o.wall) : 'wall_stone';
     this.floorKey = Object.hasOwn(KIT_TEX, texSet(o.floor)) ? texSet(o.floor) : this.wallKey;
     this.windowKey = o.card || null;
+    this.wash = o.wash ? _c.set(o.wash).toArray() : [1, 1, 1];   // S-077: over every wall and the floor
     const floorTex = this.tex(this.floorKey);
     const flame = this.card('card_fx_torchflame', flameStrip);
     flame.repeat.set(1, 1);
     this.mats = {
       wall: this.wear(toonMat({ map: this.tex(this.wallKey), glow: true, occ: true }), this.wallKey),
-      floor: toonMat({ map: floorTex, nearFade: false }),
+      floor: this.washed(toonMat({ map: floorTex, nearFade: false })),
       prop: toonMat({ glow: true }),
       propOcc: toonMat({ glow: true, occ: true }),
       flame: toonMat({ map: flame, vc: false, glow: true, glowBase: 0.45, side: THREE.DoubleSide, rim: 0 }),
@@ -851,8 +861,9 @@ export class InteriorKit {
   wear(m, set) {
     m.map = this.tex(set);
     m.color.setRGB(...((!m.map.userData.fallback && KIT_TINT[set]) || [1, 1, 1]));
-    return m;
+    return this.washed(m);
   }
+  washed(m) { m.color.r *= this.wash[0]; m.color.g *= this.wash[1]; m.color.b *= this.wash[2]; return m; }
   /** the wall material piece `piece` wears: the dungeon's own; S-062: a room's own set (`wall_face:<set>`, `wall_corner:<set>`), and the kit's stone
    *  for a plate among root walls, whose painting would make it a patch of wall on the floor */
   wallOf(piece) {
@@ -1064,30 +1075,27 @@ export class InteriorKit {
       } else if (sl.piece === 'bud_leaf') {
         _q.multiply(_q2.setFromAxisAngle(_n.set(0, 1, 0), p.side * e * Math.PI / 2));
         _s.set(1, 1, 1);
-      } else if (sl.piece === 'bud_root') _s.set(mix1(0.12), 1, mix1(0.7));
+      } else if (pieceDef(sl.piece.split(':')[0])?.open) pieceDef(sl.piece.split(':')[0]).open(sl, e, _p, _s);   // S-077: a piece's own way to open
+      else if (sl.piece === 'bud_root') _s.set(mix1(0.12), 1, mix1(0.7));
       else if (sl.piece === 'door_glowbud') _s.set(1, Math.max(0.03, 1 - e), 1);
       else continue;
-      sl.mesh.setMatrixAt(sl.i, _m.compose(_p, _q, _s));
-      sl.mesh.instanceMatrix.needsUpdate = true;
-      sl.mesh.boundingSphere = null;
-      if (sl.mesh.userData.hull) sl.mesh.userData.hull.boundingSphere = null;
+      place(sl);
       n++;
     }
     return n;
   }
   /** S-060: hidden bridge id risen by k (0 under the pit's rim, unseen … 1 its deck): tile after tile, in the order it is listed */
   poseBridge(id, k) {
-    const list = (this.slots[id] || []).filter((s) => s.piece === 'bridge_root'), n = Math.max(0, ...list.map((s) => s.p.nth || 0)) + 1;
+    const own = (this.slots[id] || []).filter((s) => s.p.nth != null && s.piece !== 'bridge_root'), list = (this.slots[id] || []).filter((s) => s.piece === 'bridge_root'), n = Math.max(0, ...list.map((s) => s.p.nth || 0)) + 1;
     for (const sl of list) {
       const p = sl.p, u = Math.max(0, Math.min(1, k * 2 - (p.nth || 0) / n)), e = 1 - (1 - u) ** 3;
       _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0).multiply(_q2.setFromAxisAngle(_n.set(1, 0, 0), (1 - e) * 0.5));
       const s = u > 0 ? 0.4 + 0.6 * e : 0.001;
-      sl.mesh.setMatrixAt(sl.i, _m.compose(_p.set(p.x, p.y - 2.2 * (1 - e), p.z), _q, _s.set(s, s, s)));
-      sl.mesh.instanceMatrix.needsUpdate = true;
-      sl.mesh.boundingSphere = null;
-      if (sl.mesh.userData.hull) sl.mesh.userData.hull.boundingSphere = null;
+      _p.set(p.x, p.y - 2.2 * (1 - e), p.z); _s.set(s, s, s);
+      place(sl);
     }
-    return list.length;
+    for (const sl of own) { _q.setFromAxisAngle(_n.set(0, 1, 0), sl.p.rot || 0); _s.set(1, 1, 1); pieceDef(sl.piece).rise(sl, k, _p); place(sl); }
+    return list.length + own.length;
   }
   /** per frame: the torch flames' strip frame (all torches flicker together; uv offset only, no new program);
    *  room: the id of the room Pip is in */

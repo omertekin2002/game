@@ -541,6 +541,11 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
       ['lintEffect', () => ['set:wenaAwake', 'gems:-80', 'heart', 'give:potion', 'take:lantern'].flatMap((e) => lintEffect(e)), [
         'set:wenaAwake: unknown flag wenaAwake', 'gems:-80: gems are taken only by a shop', 'heart: heart is for containers only',
         'give:potion: a view item mirrors a save field and is never given', 'take:lantern: take: is for consumable and delivery items only']],
+      // S-071: a collectible's kind and key are held to the save's own maps (js/save.js COLLECT)
+      ['lintCond', () => lintCond(['collect:acorn>=50', 'collect:acrn>=50']), ['cond: unknown atom collect:acrn>=50']],
+      ['lintEffect', () => ['collect:log:duskwick:1', 'collect:log:duskwick:31', 'collect:acrn:home:a1', 'collect:hollow:archwater:1'].flatMap((e) => lintEffect(e, { kind: 'collectible' })), [
+        'cond: unknown effect collect:log:duskwick:31', 'cond: unknown effect collect:acrn:home:a1', 'cond: unknown effect collect:hollow:archwater:1']],
+      ['lintEffect', () => lintEffect('collect:log:duskwick:1'), ["collect:log:duskwick:1: collect: is for the collectible's own pickup"]],
       ['lintDialogue', () => lintDialogue([{ ...ok, id: 'a.pri', priority: 120 }]), ['a.pri: 7f priority 120 outside 10-100']],
       ['lintStorySources', () => lintStorySources([['set:wennaAwake', 'scene i6'], ['set:wennaAwake', 'quest ch7']]), ['story flag wennaAwake is set from scene i6, quest ch7']],
     ];
@@ -670,6 +675,8 @@ test('every NPCS line and every M01-M02 table line: ≤ 220 characters, known {t
 const TOKEN_CHARS = 8;   // a {token} or {var} counts as 8 characters (charter decision 7: the longest glyph label)
 const BUILD_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']/;   // what tools/build-pages.mjs reads as an import
 
+/** 7b: a spoken line fits the dialogue box; a letter is one scrollable page (lore.md#rules 3, S-075a) */
+const lengthLimit = (id) => (/^lore\.bottle\.\d+\.body$/.test(id) ? 450 : /^lore\.log\.\d+\.body$/.test(id) ? 560 : 220);
 /** the prefixes a table's header comment lists → [] when it has none */
 const headerPrefixes = (src) => ((src.match(/^\/\/ text ids: (.*)$/m) || [])[1] || '').split(',').map((s) => s.trim().replace(/\.\*$/, '')).filter(Boolean);
 
@@ -692,7 +699,7 @@ function lintText(tables) {
       else seen.set(id, file);
       if (typeof text !== 'string' || !text.length) { bad(id, '7b empty or not a string'); continue; }
       const len = text.replace(/\{[A-Za-z]+\}/g, 'x'.repeat(TOKEN_CHARS)).length;
-      if (len > 220) bad(id, `7b length ${len} (each {token} counts ${TOKEN_CHARS})`);
+      if (len > lengthLimit(id)) bad(id, `7b length ${len} (each {token} counts ${TOKEN_CHARS})`);
       for (const m of text.matchAll(/\{([A-Za-z]+)\}/g)) if (!KEY_TOKENS.includes(m[1]) && !TEXT_VARS.includes(m[1])) bad(id, '7c unknown ' + m[0]);
       if (/[{}]/.test(text.replace(/\{[A-Za-z]+\}/g, ''))) bad(id, '7c stray brace');
       if (BUILD_IMPORT.test(text)) bad(id, '7d reads as an import to tools/build-pages.mjs');
@@ -701,6 +708,9 @@ function lintText(tables) {
       if (text.includes('!!') && !id.includes('.kinako.')) bad(id, '7e "!!" is Kinako\'s');
       // S-068a: a promise that ends "...eventually.", and mackerels for hours, are Nell's (her notes at the jetty too)
       if (/\.{3} ?eventually\b|\bmackerels?\b/i.test(text) && !/\.nell\.|^home\.jetty\.post\./.test(id)) bad(id, '7e "...eventually." and mackerels are Nell\'s');
+      // S-077: "(tiny voice)" opens every line of Puddle's and nobody else's; a ribbit is Mayor Ribbit's, and Puddle's once
+      if (text.includes('(tiny voice)') !== /\.puddle\./.test(id) || (/\.puddle\./.test(id) && !text.startsWith('(tiny voice) '))) bad(id, '7e "(tiny voice)" is how Puddle\'s lines begin');
+      if (/\bRIBBIT\b|\bRibbit!|\bribbit\b|\bCroak\./.test(text) && !/\.(ribbit|puddle)\.|^home\.scene\./.test(id)) bad(id, '7e a croak is Mayor Ribbit\'s, and once his nephew\'s');
       if (/\.pip\./.test(id)) bad(id, '7e Pip never speaks');
     }
   }
@@ -716,8 +726,10 @@ const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f
 describe('the content lint on the text tables (rules 7a-7e)', () => {
   test('7a-7e: every table in js/text/en passes', async () => {
     const tables = await textTables();
-    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
+    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'side-home', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
     expect(lintText(tables)).toEqual([]);
+    // S-077: Puddle croaks in one line of the whole game
+    expect(tables.flatMap((t) => Object.entries(t.table)).filter(([id, s]) => /\.puddle\./.test(id) && /ribbit\b/i.test(s.replaceAll('Uncle Ribbit', ''))).map(([id]) => id)).toEqual(['side.ss07.puddle.3']);
   });
   test('the core tables are loaded with js/text/index.js, and no source in js/text reads as a stray import to the Pages build', async () => {
     const all = allText();
@@ -748,6 +760,9 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
       `${file}: home.7e.tilde: 7e "~" is Miso's`,
       `${file}: home.7e.bang: 7e "!!" is Kinako's`,
       `${file}: home.7e.reef: 7e "...eventually." and mackerels are Nell's`,
+      `${file}: home.7e.tiny: 7e "(tiny voice)" is how Puddle's lines begin`,
+      `${file}: home.7e.croak: 7e a croak is Mayor Ribbit's, and once his nephew's`,
+      `${file}: home.npc.puddle.loud: 7e "(tiny voice)" is how Puddle's lines begin`,
       `${file}: home.npc.pip.hello: 7e Pip never speaks`,
     ]);
     const a = { file: 'a.js', table: { 'ui.x.one': 'One.' }, src: "// text ids: ui.*\nexport default { 'ui.x.one': 'One.' };" };
@@ -756,6 +771,8 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
     const ok = (id, text) => ({ file: 'ok.js', table: { [id]: text }, src: '// text ids: ui.*' });
     expect(lintText([ok('ui.x.edge', 'x'.repeat(220))])).toEqual([]);
     expect(lintText([ok('ui.x.edge', 'x'.repeat(221))])).toEqual(['ok.js: ui.x.edge: 7b length 221 (each {token} counts 8)']);
+    const lore = (id, n) => lintText([{ file: 'ok.js', table: { [id]: 'x'.repeat(n) }, src: '// text ids: lore.*' }]).length;
+    expect([lore('lore.bottle.3.body', 450), lore('lore.bottle.3.body', 451), lore('lore.log.30.body', 560), lore('lore.log.30.body', 561), lore('lore.log.30.sign', 221), lore('lore.myth.1', 221)]).toEqual([0, 1, 0, 1, 1, 1]);
     expect(lintText([ok('ui.x.vars', TEXT_VARS.map((v) => `{${v}}`).join(' ') + ' {tabNext}')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'A gift from Wenna, from the "old" days... imported goods.')])).toEqual([]);
     expect(lintText([ok('ui.x.from', 'From "here" on.')])).toEqual([]);   // \bfrom is case-sensitive, as the build's regex is

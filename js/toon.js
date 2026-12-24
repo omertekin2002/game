@@ -310,6 +310,7 @@ export function toonMat(o = {}) {
   m.userData.sway = sway;
   m.userData.glowK = glowK;
   m.userData.glowLum = glowLum;
+  if (nearM !== U.uNearFade) m.userData.nearFade = nearM;   // (its own band: S-073's fading hood moves it)
   m.userData.instFade = instFade;
   m.userData.lodBand = lodBand;
   m.userData.px = !!o.px;
@@ -551,6 +552,7 @@ export function sharedOutline(kind = 'char') {
   const T = TP.outline;
   const cfg = {
     char: { ...T.char },
+    tiny: { ...T.tiny },   // S-077: somebody the size of a teacup
     prop: { ...T.prop },
     propOcc: { ...T.propOcc, occ: true },
     big: { ...T.big, occ: true },

@@ -1,7 +1,7 @@
 // Hoot's Field Notes, the Lore tab (S-038a; docs/roadmap/bible/systems.md#journal, charter.md#always tone rule 8: every
 // one-time scene and every piece of lore can be found again). Registered with the journal frame (js/hud/journal.js
 // registerTab); js/ui.js imports this module. Read-only over the save: nothing here writes S.
-//  Sections: registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) }). rows gives the section's
+//  Sections: registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S) }). rows gives the section's
 //    rows (objects with at least `title`, a shown string, and optionally `chips` and `dim`); a section with no rows is
 //    hidden, and the tab is hidden when every section is. S-038a registers three, S-065 one:
 //    The Myth (10): one row per instalment Shellby told (flags inst:1-3), its text under "Elder Shellby told you"; .3b
@@ -11,13 +11,21 @@
 //    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order. A found one shows its shipped name and, in
 //      the letter frame (.frame-letter), its shipped lines word for word with the landmark's name under them; an
 //      unfound one shows "Keepsake {n} · ???" and nothing else.
+//    Bottles (30) and Lamp Logs (40), S-075a: the twelve and the thirty numbered slots of js/content/letters.js. A found one
+//      names its writer ("?" for the unsigned bottle until the true ending) or its title, and the land it was found in; picking
+//      it, or Read again, opens its card (js/hud/letter.js) over the journal. An unfound one shows its number and nothing else.
+//      A section waits until the game has a letter of its kind to find (the Lamp Logs: Duskwick's, S-086b).
+//    Hoot's Sketchbook (50), S-076: the views Pip has sketched, in id order, each large with Hoot's caption; then the pages of his
+//      prose that ten, twenty and thirty sketches open. His note on each of those is in the margin beside its page, the newest
+//      beside the sketches.
 //    Scenes (90): every replayable scene the player has seen (js/scenes.js replayable, sceneSeen), in table order, with
 //      its realm chip. Its detail has Watch again: the journal closes silently, game.replayScene(id) plays it changing
 //      nothing, and on its SCENE_END (watched or skipped) the journal reopens on Lore with that scene's row selected and
 //      the same way back (journalFrom, and the map card's mapFromPause). The button is disabled with "Not right now. Somewhere quieter?" unless the world
 //      behind the journal is calm (game.replayCalm, the runtime's own replay gate), and with where to go in any realm but the
 //      scene's own: whoever and whatever it shows is only there.
-//  Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections of their own.
+//  A section may have pick(row, S, journal): a pick of one of its rows (a click or tap, {ok} on the list) → true when it acted.
+//  Later steps add Memories, Mote's Letters and Dormy's Stories as sections of their own.
 import { G } from '../core.js';
 import { REGIONS, SECRETS, secrets } from '../data.js';
 import { test } from '../cond.js';
@@ -28,6 +36,9 @@ import { has, t } from '../text/index.js';
 import { esc } from './keys.js';
 import { iconHtml } from './icons.js';
 import { REALM_TEXT, registerTab } from './journal.js';
+import { foundLetter, hasLetter, letterCount, letterRows, writerOf } from '../content/letters.js';
+import { marginNote, pages, sketches } from '../vistas.js';
+import { sketchHtml } from './sketches.js';
 import { uiSfx } from './sound.js';
 
 const SECTIONS = [];
@@ -87,6 +98,38 @@ registerLoreSection({
     if (!r.found || !s) { el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3>`; return; }
     el.innerHTML = `<h3 class="jdt">${esc(s.name)}</h3><div class="frame-letter jletter">${s.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<p class="jlm">${esc(landmarkName(s.landmark))}</p></div>`;
   },
+});
+
+// ------------------------------------------------------------------ Bottles, Lamp Logs (S-075a)
+/** a letter section: `title(S, row)` names a found one, `name(row)` an empty slot */
+function letterSection(id, kind, order, title, name) {
+  const read = (r, J) => r.found && hasLetter(r.row) && J.ui.openLetter(kind, r.row.n);
+  registerLoreSection({
+    id, order,
+    rows: (S) => (letterCount(S, kind).total ? letterRows(kind).map((row) => {
+      const found = foundLetter(S, row);
+      return { row, found, dim: !found, title: found ? title(S, row) : name(row), chips: found ? [REALM_TEXT(row.land)] : [] };
+    }) : []),
+    detail(r, el, S, J) {
+      el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3>` + (r.found && hasLetter(r.row) ? `<div class="jbtns"><button class="btn sm jreplay" data-a="read">${iconHtml('icons_journal:letters', '✉', 'jbico')}<span class="jbl">${esc(t('ui.lore.reread'))}</span></button></div>` : '');
+      const b = el.querySelector('[data-a="read"]');
+      if (b) b.addEventListener('click', () => read(r, J));
+    },
+    pick: (r, S, J) => !!read(r, J),
+  });
+}
+letterSection('bottles', 'bottle', 30, (S, r) => t('ui.lore.bottle', { n: r.n, name: writerOf(S, r) }), (r) => t('ui.lore.bottle', { n: r.n, name: '?' }));
+letterSection('logs', 'log', 40, (S, r) => t('ui.lore.log.found', { n: r.n, title: r.title }), (r) => t('ui.lore.log', { n: r.n }));
+
+// ------------------------------------------------------------------ Hoot's Sketchbook (S-076)
+registerLoreSection({
+  id: 'sketchbook', order: 50, title: 'ui.lore.sketchbook',
+  rows: (S) => [...sketches(S).map((v) => ({ v, title: t(v.text), chips: [REALM_TEXT(v.id.split(':')[0])] })), ...pages(S).map((page) => ({ page, title: t(page.text + '.name') }))],
+  detail(r, el) {
+    el.innerHTML = r.page ? `<h3 class="jdt">${esc(r.title)}</h3><div class="frame-letter jletter jpage"><p>${esc(t(r.page.text))}</p></div>`
+      : `<div class="jsketch"><h3 class="jdt">${esc(r.title)}</h3><div>${sketchHtml(r.v)}</div><p class="jstep">${esc(t(r.v.text + '.caption'))}</p></div>`;
+  },
+  margin: (r, S) => { const id = r.page ? r.page.note : marginNote(S); return id ? t(id) : ''; },
 });
 
 // ------------------------------------------------------------------ Scenes (replay)
@@ -151,7 +194,7 @@ registerTab({
   icon: 'icons_journal:tab_lore',
   glyph: '❦',
   visible: (S) => loreRows(S).length > 0,
-  render(S, el) {
+  render(S, el, J) {
     const secs = loreRows(S), rows = [];
     if (!secs.length) { el.innerHTML = ''; return null; }
     let html = '';
@@ -164,10 +207,16 @@ registerTab({
       }
     }
     el.innerHTML = html;
+    if (J && rows.some((r) => r.row && r.found)) J.ui.letter.warm();   // a letter to read again: its paper, before it is opened
     return rows;
   },
   select(r, el, S, J) {
     const d = SECTIONS.find((x) => x.id === r.sec);
     if (d) d.detail(r, el, S, J);
+  },
+  margin(r, S) { const d = SECTIONS.find((x) => x.id === r.sec); return d && d.margin ? d.margin(r, S) : ''; },
+  pick(r, S, J) {
+    const d = r && SECTIONS.find((x) => x.id === r.sec);
+    return !!(d && d.pick && d.pick(r, S, J));
   },
 });

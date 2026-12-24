@@ -583,12 +583,16 @@ from there), the step that builds the code version and the batch that collects t
 | `nook_*` (9) | Pip's Nook furniture (bed, cabinet, desk, hook, rail, hat stand, frame, sconce, keepsake shelf) | per item | `./atlas-home.md#pips-nook` | S-056a, S-056b | 02 |
 | `int_*` (41) | the interior kit of every dungeon (28 pieces) and what Under the Roots brought (13) | per piece | `./dungeons.md#kit`, `./dungeons.md#d1` | S-051 - S-062 | 02 |
 | `home_*` (7) | the cottages' furniture | per item | `./atlas-home.md#interiors` | S-054 | 02 |
-| `npc_nell` | Nell Pelliwick, pelican | 1.3 | `./cast.md#nell` | S-068 | 03 |
-| `npc_puddle` | Puddle, tiny frog | 0.35 | `./cast.md#home` | S-077 | 03 |
-| `kit_spiral_door` | spiral-carved Hollow door | 2.2 | [§9.2](#lamplighter-kit) | S-073 | 03 |
-| `prop_home_vista_post` | Hoot's vista post | 1.3 | [§8.1](#home) | S-076 | 03 |
-| `prop_home_hoots_board` | Hoot's Board on the plaza | 2.0 | [§8.1](#home) | S-076 | 03 |
-| `prop_home_jetty` | Nell's Jetty + the *Dandelion* | 2.8 (boat mast) | `./atlas-home.md#placeJetty` | S-068 | 03 |
+| `npc_nell` | Nell Pelliwick, pelican | 1.35 | `./cast.md#nell` | S-068a | 03 |
+| `npc_puddle` | Puddle, tiny frog | 0.12 | `./cast.md#home` | S-077 | 03 |
+| `npc_duck` | a Quackenbush duck, one mesh for the five of the jetty speech | 0.5 | `./cast.md#home` | S-068b | 03; the ribbons, hat and duckling with S-136, 07 |
+| `kit_spiral_door_stump` | the bark door in a fairy ring's stump (home's Hollows; the round stone one of the other lands is `kit_hollow_door`, S-082b, batch 04) | 1.4 | `./dungeons.md#hollows` | S-073 | 03 |
+| `kit_vista` | Hoot's vista post, one model for every land | 1.3 | `./atlas-isles.md#kit-vista` | S-076 | 03 |
+| `hoots_board` | Hoot's Board on the plaza (its cork is the texture `prop_home_hoots_board`) | 2.3 | `./atlas-home.md#vistas` | S-076 | 03 |
+| `home_jetty`, `model_dandelion` | Nell's Jetty; her boat, the *Dandelion* | in metres (deck 1.3, mast 6.1) | `./atlas-home.md#placeJetty`, `./systems.md#brief-boat` | S-068b | 03 |
+| `lh_*` (10) | Pinch's Lighthouse inside (`lighthouse_inside`) | per piece | `./atlas-home.md#lighthouse` | S-075b | 03 |
+| `int_bud_curtain`, `int_shy_stone`, `int_lily_pad`, `int_mushroom_stool`, `int_treasure_box`, `int_bucket_rope` | Puddle's Grotto (`grotto_kit`) | per piece | `./atlas-home.md#puddles-grotto` | S-077 | 03 |
+| `horizon_isle_e`, `horizon_isle_f` (images) | Kettle Isle and the Saltglass Flats on the horizon, painted; listed for a redo | - | `./atlas-home.md#sky` | S-064 | 03 |
 | `npc_dormy`, `npc_hazel`, `npc_mochi`, `npc_primrose`, `npc_kit`, `npc_duck` | home cottagers | 0.6-1.1 | `./cast.md#home` | S-115, S-134-S-136, S-156 | 06-08 |
 | `npc_kinako` | Kinako (reuse `npc_cat` GLB recoloured until his own) | 1.1 | `./cast.md#kinako` | S-092 | 04 |
 | `prop_bazaar_boat` | Kinako's Floating Bazaar | 3.6 | `./cast.md#kinako` | S-092 | 04 |
@@ -704,7 +708,7 @@ needs that row, appended with `--append`):
 | 5 Upgrades and goods | `bright_wick` (a lantern wick with a big glow), `swift_fluff` (a dandelion fluff with motion lines), `quick_draw` (a sling with two ember seeds), `heart_container` (shipped look), `potion` (shipped look), `trim` (a swatch of hood cloth folded with a leaf pin), `furnishing` (a tiny armchair), `plushie` (a stitched round plush with button eyes) | S-092 / S-302 |
 | 6 Spare | 8 empty cells for later steps | - |
 
-**`icons_collect`** (8 × 2 cells, 1024×256 webp ≤ 90 KB, S-071): `acorn` (a sleeping acorn with a tiny nightcap),
+**`icons_collect`** (8 × 2 cells, 1024×256 webp ≤ 90 KB, S-074: a save step carries no art, R25, reconciled S-079): `acorn` (a sleeping acorn with a tiny nightcap),
 `keepsake` (a small wooden keepsake box with a twinkle), `bottle` (a corked glass bottle with a rolled letter),
 `lamp_log` (a small brass-cornered book with a moth on it), `petal` (one pink heart-shaped petal `#f6a6c0`),
 `vista` (Hoot's sketch pad with a pencil), `fish` (a round cartoon fish `#7fd3d0`), `plushie_shelf` (three plushies
@@ -720,7 +724,7 @@ Bell's visual twin), `zpuff` (a soft "z" cloud: the acorn snore's twin; also a w
 (the *Dandelion* from above), `tool_ring` (a cream ring frame for the HUD tool slot), `lock` (a padlock with a
 leaf), `fog` (a puff of grey-lilac fog for unbuilt isles on the chart).
 
-**`icons_lands`** (8 × 2, 1024×256 webp ≤ 80 KB, S-074): one painted roundel per land for the Completion page and
+**`icons_lands`** (8 × 2, 1024×256 webp ≤ 80 KB, S-080; R25, reconciled S-079): one painted roundel per land for the Completion page and
 chart: `home` (the Great Tree), `duskwick` (the Tower), `pinewhistle` (the Whistling Pine), `archwater` (the
 Great Arch), `threemills` (three mills on a hill), `rootdeep` (the Taproot), `glassway` (the bell spire in shallows),
 `kettle` (the kettle-shaped volcano), `saltglass` (the Academy bell tower in dunes), `driftholm` (the Spiral Arch on a
@@ -2187,9 +2191,11 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | `acornWake` | `T({f: 400, f1: 800, d: 0.2, v: 0.1, type: 'triangle'})` (a yawn) + `sparkle` | sapling sprouts |
 | `saplingGrow` | `rootGrow` at rate 1.5 + `leaves` | sapling scales up over 1.2 s |
 | `bottleBob` (**cue**, emitter within 15 m of a washed-up bottle) | `bubble` at 0.4 every 1.8 s + `tink` | `glassway_card_bottle_glint` |
+| `bottleClink` (**cue**, once as Pip comes within 15 m of a Bottle Chain bottle; S-075a) | `bell(t, 2349, 0.4, 0.3)`, `bell(t+0.07, 2793, 0.5, 0.25)`, played at 4 × to carry | a bright glint on the glass |
+| `logChime` (**cue**, once as Pip comes within 8 m of a waiting Lamp Log; S-075a) | `bell(t, 784, 0.6, 0.3)`, `bell(t+0.15, 988, 0.6, 0.28)`, `bell(t+0.3, 1175, 0.8, 0.26)`, played at 2 × | the niche's spiral glows up |
 | `chimeBell` (**cue**, within 30 m) | `bell(t, 2093, 0.6, 0.25)`; interval 3.0 s at 30 m to 0.6 s at 2 m | HUD `icons_hud:chime` pulses at the same rate |
 | `keepsakeTwinkle` (shipped cue) | unchanged | shipped twinkle |
-| `vistaSketch` | `ambPencil` × 2 + `ambPage` | the sketch card appears |
+| `vistaSketch` (S-076 ships it as `sketch`, with its step's recipe) | `N({d: 1.2, v: 0.04, type: 'bandpass', f: 3200, f1: 2600})` | the pencil goes over the sketch card |
 | `memoryTouch` | `bell` 523 / 659 / 784 / 1047 arpeggio, slow attack, rev 0.6 | screen warms to sepia |
 | `questStep` | `bell(t, 1319, 0.8, 0.4)` + `bell(t+0.1, 1760, 1.0, 0.4)` | toast |
 | `journalOpen` / `journalTab` / `journalClose` | `ambPage` / `uiTab` / `ambPage` at rate 0.8 | notebook animates |
@@ -2403,3 +2409,10 @@ file without touching anything else.
 39. **Nell's portrait** (2026-12-23, S-068a) lies with the others in `assets/ui/portraits/portrait_<id>.webp` (S-062) and not in `assets/portraits/`. Her painted
     ground fades to white, so the white is taken out round the disc only, and the picture is set in a 24 px margin: her head is then the size of the others'.
     The disc that stands in for it is her scarf's red, since her first colour is the box's own cream.
+40. **Puddle's portrait** (2026-12-24, S-077): the whole small frog on his leaf, so it fills the 512² to a 2 px margin where a bust has 24. Its disc is his cap's brown. The well's gold (`#ffe9a8` at 0.4) is laid on as `#ffb54e` at 0.88: over blue water the pale one only looked
+    like less blue, and at 0.6 the gold was drawn a pale green. What is drawn is about (238, 212, 129), the Lantern up or down; a test reads it off the picture. `plip` is the step's own row, at most one in 3 s.
+41. **M10's models and the slots they wait in** (2026-12-24, S-079, [briefs/batch-03.md](../briefs/batch-03.md)). The rule of decision 38 holds outside the interiors too: whatever hangs, floats, has a back, or carries a picture the game
+    draws has `height: 1` (metres, in its own frame), so `lh_ship`, `lh_lantern`, `lh_corner`, `lh_porthole`, `lh_well`, `lh_shelf`, `kit_vista`, `hoots_board`, `kit_spiral_door_stump` and `model_dandelion` changed from their real heights. A set in the
+    bible (`lighthouse_inside`, `grotto_kit`) is one brief a slot. `home_jetty` and `npc_duck` got the slots they lacked, and the slots of the easel and the Board, which nothing read, are read. Somebody under half a metre keeps his fine ink line in a GLB. Out of doors
+    each separate shape of a GLB is inked, so a deck's seams and a face are painted, and a sail has a thickness.
+    A villager's GLB is moved as a whole; the code step that moves its nodes has no number yet.

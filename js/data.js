@@ -16,7 +16,7 @@ export const CFG = {
   dashCooldown: 0.55,
   hurtIframes: 1.0,
   startHp: 6,
-  maxHp: 20,
+  maxHp: 32,                   // the clamp (save v9, js/save.js), not what the game hands out
   potionMax: 3,
   pickupMagnet: 2.5,
   pickupLife: 12,
@@ -249,6 +249,8 @@ export const rematch = {
   hp: (id) => { const d = defOf(id) || (isCatcher(id) ? { id, hp: BOSSES[id].hp, rematch: REMATCH } : null); return d && d.rematch ? rematchHp(d) : null; },
   /** has Pip won this boss's rematch (its one-time reward taken) */
   won: (S, id) => isObj(S && S.rematches) && S.rematches[id] === true,
+  /** every boss with a rematch, the Catchers first (with a save S: those it may know of) */
+  keys: (S = null) => rematchKeys(S),
   /** rematches won (the tracker's row): every boss with a rematch, only true flags */
   count: (S) => rematchKeys().filter((id) => rematch.won(S, id)).length,
   /** how many bosses have a rematch (the tracker's total for save S: the three Catchers until it may know of more) */

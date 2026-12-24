@@ -1,17 +1,11 @@
 // The depth test (S-060b; docs/roadmap/bible/dungeons.md R14, #depth-counts, #depth-test): each story dungeon asks enough of the player, by
-// the solver's replay of its own solution (tests/lib/dungeon-depth.js). A dungeon's depth step adds its row to LANDED; one whose data
-// exists without a row is reported as pending and not failed. Prints a table per dungeon, for the PR. Run with `bun test`.
+// the solver's replay of its own solution (tests/lib/dungeon-depth.js). A dungeon's depth step adds its row to LANDED in that file; one whose data
+// exists without a row there is reported as pending and not failed. Prints a table per dungeon, for the PR. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import { DUNGEON_DATA } from '../js/realms/recipes/dungeon.js';
 import { REALMS } from '../js/realms/index.js';
 import { compile } from '../js/realms/dungeon-compile.js';
-import { depth } from './lib/dungeon-depth.js';
-
-/** the dungeons whose depth step has landed: the step, the rooms the bible's table gives them (all, counted), the kinds of beat that are
- *  their signature or tool, and for the first dungeon its own floors (R14: rooms, beats and compound rooms in place of 1.6 and 4) */
-const LANDED = {
-  under_roots: { step: 'S-060b', rooms: 11, counted: 8, tool: ['kindle'], first: { beats: 12, compound: 2 } },
-};
+import { LANDED, depth } from './lib/dungeon-depth.js';
 
 /** the rules dungeon d breaks (R14), one line each */
 function faults(d, row) {

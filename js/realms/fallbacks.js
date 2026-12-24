@@ -22,6 +22,8 @@ const LABEL = 'F-canvas:the text label alone (touch button, key cap; js/touch.js
 const BADGE = 'F-canvas:coloured badge with a simple glyph (js/world-mod.js drawIconFallback)';
 /** a Bestiary card (S-046): a #f4e9c4 cream disc with the creature's shipped sprite (its initial without one) */
 const CARD = 'F-canvas:cream disc with the shipped sprite (js/hud/journal-best.js cardHtml)';
+/** a vista sketch (S-076): a cream page with a pencilled frame and the view's name (styles.css .vsk, js/vista-models.js drawSketch) */
+const SKETCH = 'F-canvas:cream page with the view\'s name in Fredoka (js/hud/sketches.js, js/vista-models.js drawSketch)';
 /** an NPC portrait: the dialogue box hides it; the journal shows the speaker's initial on a cream disc */
 const portrait = (ch) => 'F-glyph:' + ch;
 
@@ -34,6 +36,10 @@ export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dung
 /** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
  *  item-get portraits: js/ui.js say through js/hud/icons.js) */
 export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
+/** S-074: the icons_collect cells in sheet order, each with its glyph (the Completion tab, the heart petal's item-get) */
+export const COLLECT_CELLS = [['acorn', '▣'], ['keepsake', '❖'], ['bottle', '✉'], ['lamp_log', '✎'], ['petal', '♥'], ['vista', '✐'], ['fish', '◓'],
+  ['plushie_shelf', '♡'], ['hollow', '◎'], ['region', '⚑'], ['bench', '⌂'], ['chest', '▣'], ['gem_bag', '◈'], ['crown_lantern', '✺'], ['beacon', '☼'], ['dream', '◡']];
+for (const [k, g] of COLLECT_CELLS) CELL_GLYPH['icons_collect:' + k] = g;
 
 export const FALLBACKS = {
   // ---------------------------------------------------------------- sprites
@@ -94,6 +100,7 @@ export const FALLBACKS = {
   'textures.fx_atlas': 'F-canvas:procedural 2×2 particle cells (soft glow, star sparkle, leaf, dot; js/fx.js)',
   'textures.fx_foam': 'F-none',                // the shader's own shoreline foam band stays; only the lace goes
   'textures.interiors': 'F-canvas:window room cards (js/world-mod.js interiorFallback)',
+  'textures.prop_home_hoots_board': 'F-flat:#c98b4b',   // S-076 (js/vista-models.js drawCork)
   'textures.surf_detail': 'F-none',            // the near-detail layers: nothing in the code samples them yet
   'textures.sandbox_lilac_hd': 'F-home:grass_hd',
 
@@ -147,6 +154,8 @@ export const FALLBACKS = {
   'models.npc_turtle': MESH,
   'models.npc_cat': MESH,
   'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
+  'models.npc_puddle': MESH,                      // S-077 (js/models.js frogDef)
+  'models.npc_duck': MESH,                        // S-068b (js/models.js birdDef)
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -162,6 +171,7 @@ export const FALLBACKS = {
   'models.prop_tea_tray': MESH,                   // S-158a (js/sled/models.js trayGeo)
   'models.prop_sled_flag': MESH,                  // S-158a (js/sled/models.js flagGeo)
   'models.model_dandelion': MESH,                 // S-068b (js/props.js dandelionModel)
+  'models.home_jetty': MESH,                      // S-068b (js/jetty-mod.js layout, js/props-kit.js)
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
   'models.boss_rollo': MESH,                      // S-061a (js/models.js rolloRig)
@@ -170,6 +180,8 @@ export const FALLBACKS = {
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
   'models.thornvine_ring': MESH,               // S-013 (js/props.js thornRingModel)
   'models.home_gem_pouch': MESH,               // S-013 (js/props.js gemPouchModel)
+  'models.kit_vista': MESH,                       // S-076 (js/vista-models.js kitVista)
+  'models.hoots_board': MESH,                     // S-076 (js/vista-models.js hootsBoard)
   'models.int_wall': MESH,                        // S-051 (js/props-interior.js wallParts)
   'models.int_wall_corner': MESH,                 // S-051 (js/props-interior.js wall_cornerParts)
   'models.int_arch': MESH,                        // S-051 (js/props-interior.js archParts)
@@ -211,6 +223,7 @@ export const FALLBACKS = {
   'models.int_wick_wheel': MESH,
   'models.int_wick_rim': MESH,
   'models.int_root_curtain': MESH,                // S-062 (js/props-interior.js root_curtainParts)
+  'models.kit_spiral_door_stump': MESH,           // S-073 (js/props.js hollowDoorBuilt)
   'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)
   'models.home_table': MESH,
   'models.home_chair': MESH,
@@ -228,6 +241,22 @@ export const FALLBACKS = {
   'models.nook_frame': MESH,
   'models.nook_sconce': MESH,
   'models.nook_shelf': MESH,                      // S-056b
+  'models.int_bud_curtain': MESH,                 // S-077, Puddle's Grotto (js/props-grotto.js)
+  'models.int_shy_stone': MESH,
+  'models.int_lily_pad': MESH,
+  'models.int_mushroom_stool': MESH,
+  'models.int_treasure_box': MESH,
+  'models.int_bucket_rope': MESH,
+  'models.lh_hammock': MESH,                      // S-075b, Pinch's Lighthouse inside (js/props-interior-lighthouse.js)
+  'models.lh_ship': MESH,
+  'models.lh_lantern': MESH,
+  'models.lh_rope': MESH,
+  'models.lh_corner': MESH,
+  'models.lh_porthole': MESH,
+  'models.lh_stair': MESH,
+  'models.lh_well': MESH,
+  'models.lh_lamp': MESH,
+  'models.lh_shelf': MESH,
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',
@@ -271,10 +300,14 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
+  'ui.portrait_puddle': 'F-canvas:a #8a5a30 disc with a P in Fredoka (js/hud/portraits.js)',   // S-077
   'ui.portrait_nell': 'F-canvas:a #c2563f disc with an N in Fredoka (js/hud/portraits.js)',   // S-068a
   'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
+  'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
+  'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
+  'ui.icons_collect': 'F-glyph:' + COLLECT_CELLS.map(([, g]) => g).join(' '),   // S-074: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046
   'ui.card_mushroom': CARD,
   'ui.card_bat': CARD,
@@ -288,6 +321,10 @@ export const FALLBACKS = {
   'ui.card_boss_rollo': 'F-canvas:a slate disc with two dots on the cream disc (js/hud/journal-best.js DRAWN)',   // S-062
   'ui.portrait_rollo': 'F-canvas:a #5d7391 disc with an R in Fredoka (js/hud/portraits.js)',
   'ui.load_under_roots': 'F-home:loading_bg',
+  'ui.sketch_home_1': SKETCH,   // S-076
+  'ui.sketch_home_2': SKETCH,
+  'ui.sketch_home_3': SKETCH,
+  'ui.sketch_home_4': SKETCH,
 };
 
 /** the code's kind: 'home' | 'flat' | 'canvas' | 'mesh' | 'glyph' | 'none', or null when it is not a valid code */

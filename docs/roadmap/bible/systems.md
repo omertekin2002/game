@@ -265,9 +265,9 @@ conditions. "Verb · Name" is the prompt pill.
 |---|---|---|---|---|
 | `home:rootdoor` | home → `nook` | Enter · Pip's Nook | `flag:wennaAwake` | S-056 |
 | `nook:stair` | `nook` → `under_roots` | Enter · Under the Roots | `flag:wennaAwake` | S-056 |
-| `home:well` | home → `puddles_grotto` | Enter · The well | `item:lantern` (locked before: "It's very dark down there.") | S-077 |
+| `home:well` | home → `puddles_grotto` | Enter · The well | `flag:ss07.peeked` (the first Peek with the Lantern; until then the well only Peeks) | S-077 |
 | `home:cottage1..5` | home → `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown` | Enter · {resident}'s cottage (Knock before met) | `met:<resident>` | S-054 and the household steps |
-| `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` | S-075 |
+| `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` (R30, reconciled S-079) | S-075 |
 | `home:miso_back` | home → `miso_back` | Enter · Miso's back room | `quest:ss-03>=1` | S-134 |
 | `home:hoot_study` | home → `hoot_study` | Enter · Hoot's study | `flag:ch8` | S-110 |
 | `home:fairyring1`, `home:fairyring2` | home → `hollow_home_1`, `_2` | Enter · Fairy ring | `item:lantern` | S-073 |
@@ -386,8 +386,8 @@ Also in v8 `normalize`:
 ### v9: collect maps (S-071)
 
 `MIGRATIONS[8]` adds `collect: { acorn:{}, bottle:{}, log:{}, petal:{}, vista:{}, fish:{}, hollow:{}, dash:{},
-dream:{} }`, and, **if `secrets.bottle === true`**, sets `collect.bottle['home:12'] = true` (the shipped bottle is #12
-of 12).
+dream:{} }`, nine empty maps and nothing else. The shipped bottle, #12 of 12, is `normalize`'s: on every load,
+**if `secrets.bottle === true`**, it sets `collect.bottle['home:12'] = true` (decision 45).
 
 | Map | Key | Value |
 |---|---|---|
@@ -400,6 +400,9 @@ of 12).
 | `hollow` | Hollow realm id | `true` (cleared and reward taken) |
 | `dash` | `dash:<realm>` | best time in **tenths of a second**, integer 1-36000 |
 | `dream` | `dream_<boss>` | `true` (first clear) |
+
+`COLLECT` in `js/save.js` has the exact key patterns; `normalize` and `mark` (`js/content/collect.js`) both read it, so what
+is marked is what the next load keeps. Unlike the v8 containers, a key or value outside them is dropped.
 
 The same bump widens the `maxHp` clamp 20 → 32 (`CFG.maxHp`), per INDEX §3's clamp-widening rule.
 
@@ -514,7 +517,7 @@ game code to decide what is unlocked.
 | `heart` | `maxHp += 2`, `hp = maxHp`, the shipped container toast | containers only |
 | `ability:<id>` | grants an ability | tools only |
 | `quest:<id>.start` / `.next` / `.done` | quest progress | any quest |
-| `collect:<kind>:<key>` | marks a collectible | the collectible's own pickup |
+| `collect:<kind>:<key>` | marks a collectible (not `fish` or `dash`, which need a number); an event only the first time; every sixth `petal` is a whole heart as well (S-072) | the collectible's own pickup |
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
@@ -732,7 +735,8 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
   (`hud/nav.js` fallback, e.g. "The isle is blooming ✿"). The compass points at `target`: `npc` (its current scheduled
   spot), `spawn`, `[x,z]`, or `realm` (the nearest exit leading there: jetty, root-gate or portal). The short label is
   the step's text id with `.short`.
-- **Side quests** start on Talk with their owner (priority-40 entry with `quest:ss-NN.start`), never by walking past.
+- **Side quests** start on Talk with their owner (priority-40 entry with `quest:ss-NN.start`; ss-07 by the first Peek into the well), never by walking past.
+  One that starts is tracked when no active quest is (S-077, `game.quests.begin`).
   None has a fail state; none gates a main quest (tone rule 9).
 - **Lint** (S-036/S-038): every step has `text`, `done` and a two-part `hint`; every main quest has a chapter test; a
   quest's `start` cannot need a later act than its realm opens.
@@ -1316,6 +1320,8 @@ from 12:00 to 19:48, and nap in their arenas otherwise (so `Wake` rematches stil
 Ten kinds, each with one job, one cue, a count per land and a home where it can be seen again (CANON §10.3). The
 first-person rule: every cue is a **sound and a glint**, because the player may not see the ground near Pip.
 
+The denominators in the toasts below (/100, /12, /30, /24) are the finished game's. The game prints the **shipped** total, read from `js/realms/stats.js`: "(1/3)", and only for what the player can reach (steps/M09-M12.md R21, reconciled S-079).
+
 | Kind | Store | Count (needed for ch22) | Cue (radius) | Pickup | Toast | Home |
 |---|---|---|---|---|---|---|
 | Story tokens | v6 `seeds`, `beacon:*`, `stone:*`, `mainEnding` | 3 Starseeds + 4 beacons + 3 Stair Stones + 1 Ladder = 11 | the compass | scenes | per beat | the pedestal; crown lanterns |
@@ -1374,7 +1380,7 @@ Bottle keys are `<realm>:<number>` (the shipped one is `home:12`); Lamp Log keys
 The other 8 Hollows (Duskwick 1, Pinewhistle 1, Archwater 1, Threemills 1, the Rootdeep 1, the Glassway 1, Kettle
 Isle 1, Saltglass Flats 1) each hold a 60-gem bag.
 
-**Puddle's Grotto holds no heart petal.** S-077's scope line ("1 heart petal") is superseded so the 24-petal count
+**Puddle's Grotto holds no heart petal** (R6, reconciled S-079). S-077's scope line ("1 heart petal") is superseded so the 24-petal count
 holds; ss-07's reward is set in [side-content.md#ss-07](./side-content.md#ss-07) and is never a petal.
 
 **Acorn milestones.** At 25 / 50 / 75 / 100 acorns woken: a ring is carved on the Great Tree's trunk (a decal, home
@@ -1406,9 +1412,11 @@ their land's pattern tier ([creatures.md#tiers](./creatures.md#tiers)), so the f
 
 Typical: 8 at the end of Act I, 10 at the end of Act II, 12 at the end of Act III, 14 at 100 %.
 
-**HUD.** Hearts in rows of 7; a second row starts at the 8th heart, 26 px below the first at 1080p (heart 22 px).
-At phone width (≤ 640 px) hearts scale to 0.8 and rows stay 7 wide. A **petal ring** (a small six-petal flower, one
-petal filled per petal held, `petals mod 6`) sits right of the last heart. `G.debug.hud.audit()` must show no overlap
+**HUD.** Hearts in rows of 7; a second row starts at the 8th heart. The heart keeps its shipped size, 36 px × the HUD scale
+(40 px at 1080p), and is 18 px on phones (16 px on a portrait one under 372 px wide, 14 px under 350 px, so that the ring clears
+the Notes button); a desktop window too narrow for seven beside the compass has rows of 4. A **petal
+ring** (a small six-petal flower, one petal filled per petal held, `petals mod 6`, hidden at 0) sits right of the last heart,
+in its row. `G.debug.hud.audit()` must show no overlap
 at 1080p and 390 × 844 with 14 hearts and a boss bar.
 
 **Healing.** Potion: every heart (25 gems; carry 3, 4 or 5). Bun: half a heart (10 gems; carry 5). Bench: full
@@ -1495,7 +1503,9 @@ Gems stay the only currency (UI word "gems", save field `coins`, LOCKED). The le
 keepsakes, quests' `reward`, activity tiers, rematch and Dream rewards, shop stock, Village Works, forging) and a unit
 test asserts:
 
-1. **fixed sources ≥ 105 % of one-time sinks**, for the full planned table and for the content shipped so far;
+1. **fixed sources ≥ 105 % of one-time sinks** for the full planned table. For the content shipped so far, fixed sources plus
+   drops (15 gems per shipped hour) fail below 90 % of the sinks whose stock rule can hold, and warn below 105 %: Kinako's 700
+   gems of goods arrive before the isles that pay for them (steps/M09-M12.md R41);
 2. **per act, warn only:** the fixed sources reachable by the end of each act ≥ 90 % of the sinks unlocked by then (a
    log line, not a failure, so a step can land in between);
 3. no single one-time price exceeds 1,000 gems;
@@ -1507,6 +1517,7 @@ test asserts:
 |---|---|---|
 | Home today (chests 150, keepsakes 100, errands 100, rematches 120) | - | 470 |
 | Home thornvine caches | 4 × 15 | 60 |
+| Home tool finds (R24, reconciled S-079; [atlas-home.md#finds](./atlas-home.md#finds): glide 60, tide 80, hook 45, dig 70, star doors 90, Bell Hollow 60, thornglass 60, ivy 50, sky nook 40) | - | 555 |
 | New overworld gem chests (incl. buried; 24 of the 120 are prize chests, below) | 96 × 30 | 2,880 |
 | Dungeon chests | 48 × 40 | 1,920 |
 | New keepsakes | 40 × 25 | 1,000 |
@@ -1515,7 +1526,7 @@ test asserts:
 | New first rematch / duel / retake wins | 11 × 60 | 660 |
 | Hollow gem bags | 8 × 60 | 480 |
 | Dream first clears | 10 × 60 | 600 |
-| **Total** | | **10,925** |
+| **Total** | | **11,480** |
 
 | One-time sinks | Seller | Count × gems | Gems |
 |---|---|---|---|
@@ -1531,7 +1542,7 @@ test asserts:
 | Miso's Hundred-Year Hanky | Miso | 1 × 1,000 | 1,000 |
 | **Total** | | | **9,590** |
 
-Sources / sinks = 10,925 / 9,590 = **113.9 %**.
+Sources / sinks = 11,480 / 9,590 = **119.7 %**.
 
 **Prize chests** (CANON §10.4, review 2026-11-22). In each of the eight Act II-III overworlds three chests hold a unique
 prize instead of 30 gems, so exploration pays in things as well as gems. The chest ids are in each land's finds table:
@@ -1633,7 +1644,7 @@ Every step is verified headlessly on this machine: `bun test` for pure modules a
 
 Step verbs: `talk`, `use` (an interactable id), `warpTo`, `realm`, `give`, `killBoss`, `flag`, `tool` (use the tool at
 an anchor), `wait`, `scene.skip`, `sail` (chart node), `card` (an act card), `see` (boughs, music layer, windows), `assert` (a condition string). The runner fails on any
-`modErrs`, any uncaught error, or an `expect` mismatch. One CI matrix job per chapter group or shard of one (decision 46), ≤ 15 min each. A unit test
+`modErrs`, any uncaught error, or an `expect` mismatch. One CI matrix job per chapter group or shard of one (decision 53), ≤ 15 min each. A unit test
 checks the **chain**: each chapter's end fixture deep-equals the next chapter's start fixture on `flags`, `items`,
 `quests`, `seeds`, `collect` and `realm`. `test:playthrough` stays as chapter `ch0` (home Act I, unchanged). Order
 tests: S-069 (Act I in 3 seed orders), S-150 (six Act II isle orders), S-256 (six Stair Stone orders), S-310 (New Game
@@ -1671,7 +1682,8 @@ scenes, shops and portals exists; no duplicate ids across realms; every text id 
 or has a fallback; every asset key used by a realm carries `realm: <id>` in the manifest.
 
 **Other unit tests:** `save.test.js` (every migration from every older version), `economy.test.js` (the ledger rules),
-`docs.test.js` (S-001: every `bible/<file>#<anchor>` link in INDEX.md resolves to an `<a id>`), `stats.test.js`
+`hours.test.js` (S-078b: the playtime model against CANON §11, the bible's maps and its tables), `docs.test.js`
+(S-078b: the play columns of INDEX.md and the roadmap README are `hours.json`'s), `stats.test.js`
 (stats.js equals regeneration), `keys.test.js` / `padbinds.test.js` (the `tool` and `journal` actions), boss balance
 tests (a careful bot wins ≥ 90 % in the boss's window from creatures.md#balance-targets losing ≤ 3 hearts; a never-dodging bot ≤ 50 %), A* fixtures (S-174).
 
@@ -1802,7 +1814,7 @@ than 2 m. All are instanced per realm (one type each in the ≤ 24-type budget o
   `#efe3c8`.
 - **`ui_chart_clover`** (1600 × 1000 webp, alpha): "STYLE. A playful hand-painted border for a map, bunny paw prints,
   little flowers and doodled stars around the edge, empty middle, transparent centre." Fallback: none (the plain chart).
-- **`icon_petal_ring`** (128 px, alpha): "a small four-petal pink flower icon, each petal separate, flat, cream outline"
+- **`icon_petal_ring`** (128 px, alpha): "a small six-petal pink flower icon, each petal separate, flat, cream outline"
   (canvas draws the filled petals). **`icon_chime_bell`** (128 px): "a little golden hand bell icon with a leaf
   ribbon". **`icon_acorn_ear`** (128 px, S-161c): "a small dented brass ear-trumpet with a leather strap and a tiny
   acorn charm, as a round game icon on a cream disc, soft shadow"; fallback a canvas cone `#c99a4a` with a `#8a5a32`
@@ -1861,7 +1873,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
 21. **Ask the Tree** speaks in Wenna's voice in every realm after `wennaAwake`; with no reachable main step it names the
     land with the emptiest completion group, never a single collectible.
 22. **Completion rows**: Rematches total 14 (Pelagia's Bell Duel and Scarabelle's Exam Retake count as theirs);
-    Activities count the top tier; Hearts row is 16; dungeon, Hollow and variant finds roll up into their land.
+    Activities count the top tier; Hearts row is 14; dungeon, Hollow and variant finds roll up into their land.
 23. **Economy additions**: the home thornvine caches (+60) enter the ledger (11,645 / 10,710 = 108.7 %); who sells
     what (Miso, Kinako, Hazel, Nell, Scoria, Ribbit) and every stock condition; Kinako's potions cost 30; the
     *Dandelion* upgrades' effects; a per-act availability check that warns but does not fail.
@@ -1926,9 +1938,68 @@ CANON left these open; this file decides them. A later writer who needs a differ
     `to: null` and is open whenever its `needs` hold. `tbc` is a runtime condition atom like `calm`: chapter 7 is done and every land but home is fog; S-091 takes it out with the placeholder quest `mq-ch8-tbc`, Nell's fog line and the
     objective line's words. A villager may have other places by condition (`js/content/folk.js PLACES`): he goes there when neither he nor the place is in the picture, until schedules (S-174) do it.
     Hoot's margin notes: chapter 7 ends act 1, so the four tabs have an act 2 note each; in an act that brings none, the last one he wrote stays (`js/hints.js marginNote`), so the foot of a page is never bare.
-45. **Scenes that start with a place or a chest, and a realm open from a flag on** (2026-12-24, S-067). `enter:<realm>` and `enter:room:<id>` join `enter:w:<anchor>`; `chest` names the chest whose gift a scene gives. `REALMS.under_roots` keeps `hidden: true` with
+45. **The collect maps at runtime** (2026-12-23, S-071). `mark(S, kind, key, v)` answers "did this change the save": false for a
+    find marked before and for a key or value the save would drop. The two kinds with a number only improve: `fish` keeps the
+    higher count, `dash` the faster time, and a `mark` that is no better is false. `collect:` with an unknown kind or a malformed
+    key is an unknown atom or effect, so the content lint fails it. The bottle's carry-over runs on every load
+    (`normalize`), not in the migration: a bottle opened in a v9 game becomes `home:12` at the next Continue, and S-075a, which
+    first shows it, may mark it at once.
+46. **Heart petals at runtime** (2026-12-23, S-072). The heart comes with the sixth petal's mark, in the save before its box
+    opens; the effect `collect:petal:<key>` does the same as a pickup, so an activity's tier needs nothing more. The step's "40 % of
+    the heart size" is each petal of the ring: a whole flower of 40 % would be 7 px on a phone. The ring is as tall as a heart and
+    counts as one more place in its row. The sixth petal shows only "✿ Your max hearts grew by one!", as the step says, not "6/6"
+    before it. A petal is taken on the ground only, walked, rolled or swung into: an item-get in mid-air would drop Pip into the pit
+    under it. Its box lets presses by for 0.8 s, since the sword key turns pages too. A petal or an item given while Pip is dizzy is
+    held up once he has woken. Seven hearts of the step's 18 px and the ring do not fit beside the Notes button on a portrait phone
+    under 372 px: the hearts are 16 px there and 14 px under 350 px, and under 359 px the counters stand below the button's row.
+    Its record in the world
+    may give a wider reach, because a dungeon's pedestal keeps him 1 m from its middle. The heart sources and the 24 keys are data
+    (`HEARTS`, `PETALS` in `js/content/collect.js`); a unit test adds them up to 14 hearts and fails when a realm holds a heart chest
+    or a petal pedestal they lack. The model is a puffed fan of 40 triangles, not an extruded shape, which had ten corners at that
+    budget; its colours lie round the brief's `#ff9fc0`, because a `#fff0f5` rim turned most of so small a heart white. On a sideways phone the compass and
+    the boss bar also keep clear of the small touch buttons, with room for Lock, which only a fight brings (2026-12-24: at 640 px the compass ran under Notes, in a fight
+    under Lock up to 740 px).
+47. **Completion v2 at runtime** (2026-12-23, S-074). `STATS.home.chests` holds the four thornvine pouches besides the 14
+    chests (they are containers in `S.chests`), so home shows 18 where the tracker's chip, unchanged, shows 14; the Tool finds
+    row waits for the first real tool find, as in the step's example. One Chests row per land, as the step and the table above have
+    it: dungeons.md R9's "Dungeon chests" are in it, `c` chests only. A hidden dungeon, Hollow or house of a land that is out counts
+    nothing until it is unhidden or its `hiddenTill` holds. Cloudbell Gardens is a land like any other (one row, its region), so
+    a save that read 100 % before does not until Pip has been there. A beacon or a stone counts in Story once the realm it is earned in is out, which for
+    the Tower's beacon and the three stones is a dungeon that opens after its land: 100 % is never out of reach. Hearts shows all
+    the hearts Pip has (3 of 8 today, 14 in the end); the three he starts with add nothing to a percentage. "Distinct things" is
+    taken at its word: a heart chest is one thing in two rows, and so are the keepsake bottle (Bottle 12) and a calmed guardian
+    (Guardians and Bestiary). An activity is full when its quest is done, whose last step is the top tier. Ask the Tree's "all yours"
+    now wants every row of the lands Pip has been to and of the whole game, in whatever realm he asks; short of that it names the
+    emptiest of those lands. The tab strip shows only the open tab's name where five names do not fit beside the title (1280 × 720, phones).
+    After its reviews (2026-12-23): a guardian in `S.bosses` is done in the Bestiary row as well, whenever he was calmed. Older saves have an
+    empty `S.bestiary`, and 100 % would else need three rematches won a second time. The save is not touched: the Bestiary tab still says "???" of him
+    until Pip meets him again, as S-046 decided. A variant's finds go to its `variantOf` and not up its `parent`: the Remembered Isle hangs from the
+    Rootdeep and counts for home. A land's page lists how many are still to go in two columns, and pictures and text go by the size of the card,
+    so nothing on a Completion page is cut from 1024 × 768 up or on a phone from 360 px; on a smaller phone a page scrolls under the finger.
+48. **The ledger as built** (2026-12-24, S-078). The table above has home's tool finds now (steps/M09-M12.md R24: 11,480 / 9,590 = 119.7 %), and rule 1 is R41's.
+    What is built but hidden until its story counts, on both sides: Under the Roots' chests, Sir Rollo's rematch and his plushie. "A stock rule
+    that can hold" is read off a save in which everything built has been done, so a sink waits for the step that brings its tool, boss or flag. At M10: 835 gems and
+    93 of drops against 610 (152.1 %), Puddle's 30 (S-077) among them; the step's 740 did not have Sledding's 80, built early. **Act by act** each thing counts in the act its land
+    opens or its story ends: Driftholm's in Act III, which ends there (chapter 18). The twelve chests of the four isles that wait for the Digging Paws, the Starsong or the
+    Starsteel Sword count in Act III (`LATE_CHESTS`; 360 gems). By the end of Act I the plan is short: 1,015 gems for 1,500, because eight furnishings
+    (640, S-302a) and a village project (250) are on sale from chapter 7. It is a warning, as rule 2 has it. Act II is close, 4,420 for 4,380 (100.9 %); Act III has 125.5 %, with what the Cloudstep opens (it is found halfway up the Spiral Stair), Act IV 130.3 %.
+    A stock rule may ask for something a shop sells (S-304's second belt after the first): it holds once that can be bought.
+    Prize chest ids are `<realm>:c<n>` without a leading zero ([Ids](#ids)), whatever the atlas label (`chest-4`, `c04`). The line under a found furnishing is
+    Kinako's sale line said calmly, since "!!" is his alone.
+49. **Scenes that start with a place or a chest, and a realm open from a flag on** (2026-12-24, S-067). `enter:<realm>` and `enter:room:<id>` join `enter:w:<anchor>`; `chest` names the chest whose gift a scene gives. `REALMS.under_roots` keeps `hidden: true` with
     `hiddenTill: 'flag:wennaAwake'`, as the Nook does (decision 33), in place of the step's `hidden: false`: a save from before I.6 must not Continue in there, and a tester who went ahead with `?realm=` needs his ways out. For a player it is the same: open from I.6 on. The guard
     the step asks for (a portal into a hidden realm is never offered) is S-026's `portalState`, tested again in `tests/chapter7.test.js`.
-46. **Chapters 1-6 and the order runs as built** (2026-12-24, S-069). `killBoss` already plays the win and skips the handover, so no `scene.skip` follows it; `use pedestal` stands Pip there itself. ch1 is a real New Game (`new: true`), whose
+52. **The playtime model as first run** (2026-12-24, S-078b; `tools/hours.mjs`, `docs/ARCHITECTURE.md` §12c). The whole game comes to **91.5 h**, its main story to 35.4 h: Act I 3.3
+    (CANON §11: 4.0), Interlude 1.6 (1.25; the test holds it to 1.5, with d1's annex, R42, which the owner has still to confirm), Act II 11.0 (13.5), Act III 16.1 (17.25), Act IV 3.4 (4.0); side stories 17.7 (16.5),
+    optional dungeons and Hollows 6.0 (5.5), exploration 13.6 (12.0), hunting 7.1 (7.0), activities 7.0 (7.0), post-game 4.7 (6.5). Every act but the Interlude is **under** CANON, Acts I, II and IV by 16-18 %, close to the 20 % the test
+    allows, and the total is under the 95 h at which CANON §11 names its two levers (a small dungeon per Act II land, two-room Dreams). Nothing was added: that is the owner's to weigh.
+    What the step left open: (a) in a compound room the two beats that hang together are the 6-minute beat, any other is 3; (b) a flip's two rooms count once more; (c) a tool used on a gate is a beat (dungeons.md
+    §5A.2), on the main path's steps (the knot-holes, the Old Sluice) and at the finds an atlas table gates, so a gated find is 5.5 min; (d) a region is one find, its card and its landmark; benches, curios, shops and villagers' talk count
+    nothing; (e) Act I is the home island as it shipped, its chests, keepsakes, errands and rematches included, since CANON's 4.0 h is that game and its exploration row lists only what later tools open; (f) vistas are 1.5 min and only under Activities, as in CANON;
+    (g) a rematch is a fight, in the post-game (CANON's mop-up; its other hours there are not modelled); (h) a side story counts whole at the step that begins it; (i) lines that wait for a press are read at 12 characters a second, which puts the built scenes at the lengths story.md gives;
+    (j) (review) each room's beats are its map's glyphs, a door in a wall counted once, for the room above it or left of it, a mirror as a beat of its own (dungeons.md §5A.2) and a receiver only where a skylight does not do for it; the test counts the maps the same way.
+    What §5A adds to standing rooms outside its maps (the synthesis before each boss) is not in it; (k) a home find whose prize is an acorn or a vista is the beat alone, since the prize has its row; (l) Moonmere counts its five regions, as a land does: finding and kindling its twelve
+    moon-lanterns is ss-47's 20 minutes; (m) the compound rooms of a built dungeon are the depth test's; (n) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (5.8 h with chapter 7 in, 87 gems, 146.2 %) and no longer INDEX's budget.
+53. **Chapters 1-6 and the order runs as built** (2026-12-24, S-069). `killBoss` already plays the win and skips the handover, so no `scene.skip` follows it; `use pedestal` stands Pip there itself. ch1 is a real New Game (`new: true`), whose
     state must be `freshState`, every field of it. Each play must come to its committed end save (all of it but Pip's place and look, `playTime` and `tod`), not only to `expect`, and `--record` writes the chain anew: without that the chain test compares two files that may both be old. `ch7-start` is ch6's end save now (story.md's `act1-end`): a
     Pip who bought nothing, with Act I's `scene:handover-*`, `inst:*` and `seen:*` flags and Sledding begun. The seven chapters are not a CI job each: a chapter is half a minute, nearly all of it the page's start, so group `act1` is two jobs (`--shard`), and a chapter still joins by `GROUPS.json` alone.

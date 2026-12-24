@@ -20,13 +20,13 @@ describe('portalState', () => {
   });
   test('a realm not in REALMS, or hidden there, keeps the portal hidden whatever its needs', () => {
     const S = freshState();
-    expect(portalState(home({ to: { realm: 'puddles_grotto', spawn: 'entry' } }), S)).toBe('hidden');
+    expect(portalState(home({ to: { realm: 'cottage_dormy', spawn: 'entry' } }), S)).toBe('hidden');
     expect(REALMS.sandbox.hidden).toBe(true);
     expect(portalState(home({ to: { realm: 'sandbox', spawn: 'north' } }), S)).toBe('hidden');
     expect(showHiddenPortals(true)).toBe(true);
     expect(hiddenPortalsShown()).toBe(true);
     expect(portalState(home({ to: { realm: 'sandbox', spawn: 'north' } }), S)).toBe('open');
-    expect(portalState(home({ to: { realm: 'puddles_grotto', spawn: 'entry' } }), S)).toBe('hidden');   // still not in REALMS
+    expect(portalState(home({ to: { realm: 'cottage_dormy', spawn: 'entry' } }), S)).toBe('hidden');   // still not in REALMS
   });
   test('whoever is in a realm still hidden for his save (?realm=under_roots before Wenna wakes) finds its ways out open, and only from in there', () => {
     const S = freshState(), W = generateRealm('under_roots'), N = generateRealm('nook'), of = (V, id) => V.portals.find((p) => p.id === id);
@@ -44,13 +44,15 @@ describe('portalState', () => {
     S.flags.act2done = true;
     expect(portalState(p, S)).toBe('open');
   });
-  test('the nine home portals: none is offered on a fresh save, nor with every need met (their realms are not built yet)', () => {
+  test('the nine home portals: none is offered on a fresh save; with every need met only those whose realm is built (the lighthouse, S-075b; the well, S-077)', () => {
     const S = freshState();
     expect(HOME_PORTALS.map((p) => portalState(p, S))).toEqual(HOME_PORTALS.map(() => 'hidden'));
     give(S, 'lantern');
-    Object.assign(S.flags, { lanternGot: true, act2done: true, 'met:dormy': true, 'met:nell': true, 'met:hazel': true, 'met:mochi': true, 'met:primrose': true });
+    Object.assign(S.flags, { lanternGot: true, act2done: true, 'met:dormy': true, 'met:nell': true, 'met:hazel': true, 'met:mochi': true, 'met:primrose': true, 'ss07.peeked': true });
     S.quests['ss-03'] = 1;
-    expect(HOME_PORTALS.map((p) => portalState(p, S))).toEqual(HOME_PORTALS.map(() => 'hidden'));
+    expect(HOME_PORTALS.filter((p) => portalState(p, S) !== 'hidden').map((p) => [p.id, portalState(p, S)])).toEqual([['home:well', 'open'], ['home:lighthouse', 'open']]);
+    delete S.flags.lanternGot; delete S.flags['ss07.peeked'];
+    expect(HOME_PORTALS.filter((p) => portalState(p, S) !== 'hidden')).toEqual([]);   // (the Lantern in his hand is not enough: the flag is)
   });
 });
 
@@ -69,8 +71,8 @@ describe('G.debug.portals.force', () => {
   });
   test('without `to` it keeps its destination: a realm not in REALMS stays hidden; a locked portal stays locked', () => {
     const S = freshState();
-    forcePortal('home:well');
-    expect(portalState(HOME_PORTALS[0], S)).toBe('hidden');
+    forcePortal('home:cottage1');
+    expect(portalState(HOME_PORTALS[1], S)).toBe('hidden');
     const p = home({ needs: 'flag:act2done', locked: { needs: 'flag:ch13', say: 'Not yet.' } });
     forcePortal(p.id);
     expect(portalState(p, S)).toBe('locked');

@@ -6,7 +6,9 @@
 // × 1.6), nothing blocks the ray (terrain, colliders other than its own), and (signs, chests) it is faced from the front.
 // FP casts from the eye, TP from the camera through the crosshair; TP falls back to the nearest thing just in front of
 // Pip's body. The smallest angle wins, with hysteresis (the current target holds +4° / +0.3 m, is dropped 150 ms after it
-// fails while the look is still within keepGrace of it, and a rival must beat it by 3°). The result carries prompt data for the HUD: { verb, name, label, kind, key }.
+// fails while the look is still within keepGrace of it, and a rival must beat it by 3°). Chalk marks on a door with a portal
+// (the lighthouse's) and that portal are one thing to aim at: the half nearer the crosshair answers. The result carries
+// prompt data for the HUD: { verb, name, label, kind, key }.
 // Attack never interacts (interact.js).
 //
 // Lock-on (contract C1). Inputs: lockOn (Q / MMB / R3) toggles; lockHold (RMB / LT) locks while held. settings.lockMode
@@ -37,23 +39,33 @@ import { thornCut, GATES } from './gates.js';
 import { t as text, has as hasText } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { plaqueOf } from './shelves.js';
+import { pick as pickDialogue } from './dialogue.js';
 import { has as hasAbility } from './abilities.js';
+import { inView, vista } from './vistas.js';
+import { SKETCH } from './content/vistas.js';
+import { has as hasFound } from './content/collect.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', mooring: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle' };
+const VERB = { sign: 'Read', mooring: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read' };
 const NAME = { sign: 'Sign', mooring: 'Mooring post', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
+/** S-077: a look that meets the well's middle lower than this (m) goes down into it */
+const WELL_LOOK = 0.2;
+const LETTER_LISTS = ['bottles', 'logs'];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
-/** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
- *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
+/** signs are read (from the viewer's side), chests opened and Lamp Logs read (from Pip's side) from the front hemisphere only: a chest's
+ *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward. A record may say where its front is
+ *  (`front`, a bearing; from Pip's side and the viewer's both): a Hollow door's hood is blank bark on its other sides (S-073) */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'chest' ? c.o.chest.rot : null;
+  const r = c.o.front != null ? c.o.front : c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
 const isBoss = (o) => o instanceof Boss;
+/** are candidates a and b the chalk tally (W.reasons) and the use portal of the door it is on? */
+const marksOnDoor = (a, b) => (a.kind === 'reason' ? a.o.kind === 'tally' && b.kind === 'portal' : b.kind === 'reason' && b.o.kind === 'tally' && a.kind === 'portal') && Math.abs(a.px - b.px) < 0.5 && Math.abs(a.pz - b.pz) < 0.5;
 // aimCheck's result (read at once by findTarget) and losClear's hoisted probe filter: no object / closure per candidate
 const _ac = { ang: 0, dist: 0 };
 let _lcX = 0, _lcZ = 0, _lcLow = 0;
@@ -87,6 +99,10 @@ export const TargetingMixin = {
     for (const n of this.npcs) {
       if (Math.abs(n.pos.x - pl.pos.x) > 5 || Math.abs(n.pos.z - pl.pos.z) > 5) continue;
       const h = n.height || 1.2;
+      if (n.tiny) {   // S-077: a frog of 12 cm is found by a look anywhere over him (as something tall is, below)
+        cand(out, n, 'npc', n.pos.x, n.pos.y + this.lookOver(n.pos.x, n.pos.y, n.pos.z, -0.3, 1), n.pos.z, 0.4, TC.npcRange, n.pos.x, n.pos.y, n.pos.z, h + 0.3);
+        continue;
+      }
       cand(out, n, 'npc', n.pos.x, n.pos.y + A.npc[0] * h, n.pos.z, A.npc[1], TC.npcRange, n.pos.x, n.pos.y, n.pos.z, h + 0.3);
     }
     const bell = this.skyride?.bell;
@@ -108,6 +124,15 @@ export const TargetingMixin = {
     if (this.sled && !this.fight && pl.grounded) for (const s of this.sled.spots) {
       if (Math.abs(s.x - pl.pos.x) > 5 || Math.abs(s.z - pl.pos.z) > 5) continue;
       cand(out, s, 'sled', s.x, s.y + s.h, s.z, s.R, 1.7, s.x, s.y, s.z, s.h + 0.35);
+    }
+    // Hoot's vistas (S-076, js/vistas-mod.js): by a post with the look on its view, Sketch (the look is the test, so there is no
+    // aim point: aimCheck), but not while a sketch is being drawn or shown. His Board in the plaza: Read
+    if (S && this.vistas && !this.vistas.card) {
+      for (const o of this.world.vistas || []) {
+        if (vista(o.id) && inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
+      }
+      const b = this.world.hootsBoard;
+      if (b && Math.abs(b.x - pl.pos.x) < 5 && Math.abs(b.z - pl.pos.z) < 5) { const a = A.hootsboard; cand(out, b, 'hootsboard', b.x, b.y + a[0], b.z, a[1], TC.boardRange, b.x, b.y, b.z, 2.5); }
     }
     // use portals (S-026, W.portals how 'use'; how 'sail', S-068b): offered while open or locked (js/portals.js portalState). One standing on
     // an interactable (the well, a door) takes its place, aim and reach; while hidden, that interactable is as shipped.
@@ -134,8 +159,13 @@ export const TargetingMixin = {
       // S-057: something tall (a lantern high on a wall, a bud as tall as its arch) is aimed at where the look meets it
       let up = a[0], R = a[1];
       if (it.tall) {
-        const e = this.view.bodyOut ? this.camera.position : this.view.eye, dx = it.x - e.x, dz = it.z - e.z;
-        up = clamp(e.y + Math.tan(clamp(this.view.pitch, -1.2, 1.2)) * Math.sqrt(dx * dx + dz * dz) - it.y, it.tall[0], it.tall[1]); R = it.tall[2];
+        up = this.lookOver(it.x, it.y, it.z, it.tall[0], it.tall[1]); R = it.tall[2];
+      }
+      // S-077: the open well: who looks down into it Peeks, else it is the way down (what is held stays held a little longer)
+      if (it.kind === 'well' && S && S.flags.lanternGot) {
+        const h = this.lookOver(it.x, it.y, it.z, -9, 9);
+        up = clamp(h, 0.3, 1.4);   // (a look down at the water finds it, too)
+        if (port && h < WELL_LOOK + (this._tgt && this._tgt.o === it ? 0.12 : -0.03)) port = null;
       }
       cand(out, port || it, port ? 'portal' : it.kind, it.x, it.y + up, it.z, R, it.r, it.x, it.y, it.z, it.h);
     }
@@ -170,6 +200,12 @@ export const TargetingMixin = {
       const a = A.secret || [0.25, 0.5];
       cand(out, it, 'secret', it.x, it.y + a[0], it.z, a[1], TC.secretRange || 1.6, it.x, it.y, it.z, 0.8);
     }
+    // a bottle of the Bottle Chain and a Lamp Log in its niche (W.bottles, W.logs; S-075a, js/letters-mod.js) until found
+    if (S) for (const list of LETTER_LISTS) for (const it of this.world[list] || []) {
+      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || hasFound(S, it.kind, it.key)) continue;
+      const a = A[it.kind], y = it.kind === 'bottle' ? Math.max(it.y, 0) : it.y;   // (afloat: at the water's surface)
+      cand(out, it, it.kind, it.x, y + a[0], it.z, a[1], TC.secretRange, it.x, y, it.z, 0.8);
+    }
     // the Catchers' reasons (W.reasons, S-004): the middle night-light, the door tally and the snow cradle answer Look,
     // before and after the bloom. Aimed 0.3 m up (the tally: at the decal's centre, its stored y)
     if (S) for (const it of this.world.reasons || []) {
@@ -194,13 +230,24 @@ export const TargetingMixin = {
     }
     return out;
   },
+  /** how high over (x, y, z) the look passes it (the eye's, or the third-person camera's), from lo to hi (m) */
+  lookOver(x, y, z, lo, hi) {
+    const e = this.view.bodyOut ? this.camera.position : this.view.eye, dx = x - e.x, dz = z - e.z;
+    return clamp(e.y + Math.tan(clamp(this.view.pitch, -1.2, 1.2)) * Math.sqrt(dx * dx + dz * dz) - y, lo, hi);
+  },
   /** angle (rad) from the ray (o, d) to the aim point and its distance ({ ang, dist }: a shared record, read it before
    *  the next call), or null when out of range / blocked / behind */
   aimCheck(c, o, d, keep) {
     const pl = this.player;
+    if (c.kind === 'vista') {   // (in view already: interactables)
+      const L = c.o.look, k = Math.cos(L.pitch);
+      _ac.ang = Math.acos(clamp(Math.sin(L.yaw) * k * d.x + Math.sin(L.pitch) * d.y + Math.cos(L.yaw) * k * d.z, -1, 1)); _ac.dist = 1;
+      return _ac;
+    }
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
-    if (c.kind === 'chest' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
+    const own = c.kind === 'chest' || c.kind === 'log';
+    if ((own || c.o.front != null) && !frontOk(c, pl.pos.x, pl.pos.z) || !own && !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
     const touch = this.input && this.input.lastDevice === 'touch' ? TC.touchTol : 1;
@@ -272,6 +319,17 @@ export const TargetingMixin = {
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
+    // the chalk marks and the door they are on: the one nearer the crosshair, the one held for markDeg longer. (In third person
+    // the marks are never beatDeg nearer than the door, and close to it the crosshair reaches neither: the door kept them)
+    if (pick.kind === 'portal' || pick.kind === 'reason') {
+      const p = pick;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!marksOnDoor(c, p)) continue;
+        const hold = !cur ? 0 : cur.o === c.o ? TC.markDeg : cur.o === p.o ? -TC.markDeg : 0;
+        if (this.rayAngle(c, _o, _d) < this.rayAngle(p, _o, _d) + hold * D2R) { c.ang = p.ang; c.dist = p.dist; pick = c; }
+      }
+    }
     if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || cur.kind === 'pedestal') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
@@ -290,7 +348,11 @@ export const TargetingMixin = {
   /** prompt data for the HUD: verb + name ('Talk · Elder Shellby'); key = the action token (C7) WP6 turns into a glyph */
   labelTarget(t) {
     const o = t.o;
-    if (o instanceof NPC) { t.verb = o.def.shop ? 'Shop' : 'Talk'; t.name = o.name; }
+    if (o instanceof NPC) {
+      t.verb = o.def.shop ? 'Shop' : 'Talk'; t.name = o.name;
+      const does = o.def.talk && !o.def.shop && this.S ? pickDialogue(o.id, this.S, this.talkCtx())?.main.prompt : null;
+      if (does) { t.verb = does.verb; t.name = text(does.name); }   // 'Give · Lily pad' (S-077)
+    }
     else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : (o.def && o.def.rematch && o.def.rematch.verb) || VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping (def.rematch.verb), 'Talk · Grumble Shroom' sat
     else if (t.kind === 'reason') { const r = reasonFor(o); t.verb = 'Look'; t.name = (r && r.name) || 'Something'; }   // 'Look · Night-lights'
     else if (t.kind === 'portal') { t.verb = o.verb || 'Enter'; t.name = o.name || 'Somewhere'; }   // 'Enter · Puddle's Grotto'
@@ -310,7 +372,13 @@ export const TargetingMixin = {
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];
     }
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
+    else if (t.kind === 'vista') { t.verb = 'Sketch'; t.name = text(vista(o.id).text); }   // 'Sketch · The Isle from the Bridge' (S-076)
+    else if (t.kind === 'hootsboard') { t.verb = 'Read'; t.name = text('ui.vista.board'); }   // 'Read · Hoot's Board'
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
+    else if (t.kind === 'item') { t.verb = 'Pick up'; t.name = text(o.name); }   // 'Pick up · Lily pad' (S-077)
+    else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)
+    else if (t.kind === 'shelfbottle') { t.verb = VERB[t.kind]; t.name = text('ui.letter.shelf', { n: o.n }); }   // 'Read · Bottle 12'
     else if (t.kind === 'pedestal' && this.S.flags.wennaAwake && !(progress.carried(this.S) > 0)) { t.verb = 'Talk'; t.name = text('home.wenna.prompt'); }   // 'Talk · the Great Tree' (S-065)
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';

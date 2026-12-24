@@ -6,6 +6,8 @@
 //   reopen (S-066): a finished quest a later version gave more steps goes on, on every session.
 //   start: every data main quest whose `start` holds, and every activity with a `start` that holds (S-158a), starts on each
 //     EV.SAVE and onSession (EV.QUEST { id, step: 0 }; a feed line for the activity).
+//   begin(id) (S-077): somebody's word or a thing Pip does starts a side story: the feed line, and it is the tracked quest when nothing else has the
+//     objective line, so that it says what to do. A finished quest's gems are counted out in the feed.
 //   G.debug.quest.list() → [{ id, n, step, done }]; set(id, step) a data quest's step (an integer, 'done', or null to
 //     clear) → the step, or false (unknown or adapter quest, bad step); advance(ev) → the QUEST results of an event (an
 //     EV key name or { type, ... }).
@@ -17,12 +19,12 @@
 //     rematch (data.js rematch.napOnLeave sets nap:<key>), so it is at its after spot when he comes back.
 import { EV } from './events.js';
 import { rematch } from './data.js';
-import { QUESTS, active, advance, quest, reopen, start, stepOf, targetPos } from './quests.js';
+import { QUESTS, active, advance, byN, quest, reopen, setTracked, start, stepOf, targetPos, tracked } from './quests.js';
 import { t } from './text/index.js';
 import { apply, test } from './cond.js';
 
 /** the events that advance quests: EV key names (a quest step's `on`) */
-export const ADVANCE_ON = ['TALK_END', 'ITEM_GET', 'KILL', 'CHEST_OPEN', 'BOSS_DEFEATED', 'COLLECT', 'SCENE_END', 'REALM', 'PUZZLE'];
+export const ADVANCE_ON = ['TALK_END', 'ITEM_GET', 'KILL', 'CHEST_OPEN', 'BOSS_DEFEATED', 'COLLECT', 'SCENE_END', 'REALM', 'PUZZLE', 'SKETCH'];
 /** the first chapter with a banner, and how long it stands (s) */
 export const CHAPTER_FROM = 7, CHAPTER_T = 3;
 /** a region's card has been read by then (s: tune.js hud.bannerT, its first visit and its fade) */
@@ -103,6 +105,16 @@ export default {
     if (out.length && g.ui) g.ui.markersDirty = true;
     return out;
   },
+  /** start quest id now, when it may → did it? (see the header) */
+  begin(id) {
+    const g = this.game, S = g && g.S, q = quest(id);
+    if (!S || !q || !start(S, id, this.ctx())) return false;
+    const pinned = byN(tracked(S)), busy = pinned && Number.isInteger(stepOf(S, pinned.id));
+    if (!busy) setTracked(S, q.n);
+    if (g.ui) { g.ui.toast('✿ ' + t('ui.quest.new', { title: t(q.title) })); g.ui.markersDirty = true; }
+    g.events.emit(EV.QUEST, { id, step: 0, done: false });
+    return true;
+  },
   /** advance on one event → the QUEST results (replay SCENE_END and pre-commit CHEST_OPEN opening cue are ignored) */
   step(ev) {
     const g = this.game, S = g && g.S;
@@ -113,6 +125,8 @@ export default {
       if (!r.done) continue;
       const msg = doneToast(quest(r.id));
       if (msg && g.ui) g.ui.toast(msg);
+      const gems = r.effects.reduce((n, e) => n + (e.ev === 'gems' && e.n > 0 ? e.n : 0), 0);
+      if (gems) g.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // (the feed's "+30 gems" and their sound)
       if (r.effects.length && typeof g.itemBeats === 'function') g.itemBeats(r.effects);
     }
     if (res.length) { if (g.ui && g.ui.updateHud) g.ui.updateHud(S); g.save(true); }

@@ -5,7 +5,8 @@
 //  game.jetty.show('' | 'old' | 'built' | null): a scene's word on which it is in the picture, '' for neither (js/cutscenes.js jetty.none, jetty.old, jetty.build), null: the save's
 //  .spots: what Use finds here besides Sail (js/targeting.js): the note, read(o) reads it · .quiet(x, z): no critter comes up here while the speech waits for Pip (js/spawn.js)
 //  The jetty is one draw call and its ink, whatever it is made of (layout: from the T-head all of the Shores and the village behind are in view): the boat is three.
-//  The boat bobs and rolls (BOB) and has no body but by the old posts, where Pip could wade into her. A GLB in the slot model_dandelion replaces the code model.
+//  The boat bobs and rolls (BOB) and has no body but by the old posts, where Pip could wade into her. A GLB in the slot model_dandelion replaces the code model, one in
+//  home_jetty the built jetty, to the eye alone (S-079: in metres, its origin the root at sea level, the deck to +z).
 //  G.debug.jetty() → { shown, hand, decks (on W.bridges now), boat: [x, y, z], draws }
 import * as THREE from 'three';
 import { sfx } from './core.js';
@@ -84,7 +85,9 @@ export default {
     g.name = 'nells jetty'; g.position.set(J.x, 0, J.z); g.visible = false;
     const keep = (o) => { this.own.push(o); return o; };
     const one = (b) => { const m = meshWithOutline(b, this.wood, sharedOutline('prop'), { receive: true }); this.inks.push(m.children[1]); return m; };
-    g.add((this.old = one(S.old)), (this.new = one(S.new)));
+    const pier = Assets.has('models', 'home_jetty') ? makeModel('home_jetty', { outline: 'prop', receive: true }) : null;
+    if (pier) { for (const m of pier.materials) keep(m); pier.group.traverse((o) => { if (o.material === sharedOutline('prop')) this.inks.push(o); }); }
+    g.add((this.old = one(S.old)), (this.new = pier ? pier.group : one(S.new)));
     const note = J.items.find((o) => o.kind === 'note');
     this.note = { id: note.id, x: note.x, y: note.y, z: note.z, h: 0.72 };
     // the Dandelion
