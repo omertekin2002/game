@@ -474,10 +474,14 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
   hooded light, two gold eyes in the dark of a patched cloak, leans out by the ledge above to look at him. It starts, flickers and goes
   straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
+- **What the Lamp Thief leaves behind** (S-090b; no player meets one until the isles after Duskwick open): by each isle's dark beacon a spiral toasted into the ground, where somebody warm sat,
+  and on it a scrap lamp, a jam jar with a wire handle, its wick cold and a folded note inside, signed "— M". Clues, never a threat: nothing burns, nothing moves, and the jar glints a little until its note is read.
+  The notes follow the number of beacons that burn again, not the isle, so they read in order whichever isle Pip sails to first: with none lit the first, with one the second (the first before it, had he
+  walked past it). None can be missed: an unread one waits in every lamp. After both the jar is empty, and "still a little warm". A third hangs on the door of the Tower's lamp room (S-163).
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Wenna said (every line she has said at the
   pedestal, S-065), Keepsakes (the four landmark keepsakes,
   then those of each land Pip has been to: a found one shows its lines word for word in the letter frame with its landmark or land; an unfound one only "Keepsake n ·
-  ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
+  ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number), Notes signed M (S-090b: what the Lamp Thief wrote and Pip has read, with Hoot's word on each; headed "Mote" once he has said his name), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
   note on it in the margin) and Scenes (every scene seen: the three handovers, Wenna Wakes). **Watch again** replays a scene: the journal closes,
   note on it in the margin) and Scenes (every scene seen: the three Catchers' handovers and Sir Rollo's, Wenna Wakes, the Mayor's speech, and
   the four of Under the Roots). **Watch again** replays a scene: the journal closes,

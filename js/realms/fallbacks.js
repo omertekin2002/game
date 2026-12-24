@@ -200,6 +200,7 @@ export const FALLBACKS = {
   'models.enemy_sizzle_beetle': MESH,             // S-089 (js/models.js enemyDef)
   'models.enemy_coco_clonk': MESH,
   'models.npc_mote': MESH,                        // S-090 (js/models.js starkinDef)
+  'models.prop_scrap_lamp': MESH,                 // S-090b (js/props.js scrapLampModel)
   'models.tool_lantern': MESH,                    // S-057 (js/models.js lanternBuilt)
   'models.heal_glowmoss': MESH,                // S-011 (js/props.js healMossModel)
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)

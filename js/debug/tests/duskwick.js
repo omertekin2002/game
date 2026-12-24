@@ -28,6 +28,7 @@
 //   the Lamp Thief   S-090: the tests of js/debug/tests/duskwick-thief.js at the real Tower: the knock, and the glimpse from the top of the fourth flight
 //   its finds        S-086a, S-086b: the tests of js/debug/tests/duskwick-finds.js: on foot to every one, the dark ones, those for later tools, the prizes; its letters, easels, acorns and curios
 //   its Hollows      S-093: the tests of js/debug/tests/duskwick-hollows.js: both end to end through their doors, the lamps over these, what stands loose in them, their light
+//   Mote's traces    S-090b: the tests of js/debug/tests/duskwick-traces.js: a scrap lamp put on Candle Knoll, its notes in their order and in the Lore tab, how it is drawn
 //   solid as drawn   S-084b: from every side of the Chimneys and of the lid over the Cupboard he stops before the rock that is drawn
 // The realm's budgets, leaks from home and fog are the `realm` suite's, as every realm's.
 import { Assets } from '../../assets.js';
@@ -49,6 +50,7 @@ import { duskwickSpecies, spawnRules } from './duskwick-species.js';
 import { thiefTests } from './duskwick-thief.js';
 import { findsTests } from './duskwick-finds.js';
 import { duskHollowTests } from './duskwick-hollows.js';
+import { traceTests } from './duskwick-traces.js';
 import { stubHurt } from './wp5.js';
 import { t as text } from '../../text/index.js';
 
@@ -1019,5 +1021,6 @@ export default function register(suite) {
     }),
     ...findsTests({ enter, put, putUp, walk, settle }),
     ...duskHollowTests({ enter, put, settle }),
+    ...traceTests({ enter, settle }),
   ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b); its finds (S-086a); its two Hollows (S-093)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

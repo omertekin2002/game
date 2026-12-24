@@ -32,6 +32,9 @@ export default {
   'ui.lore.myth': 'The Myth',
   'ui.lore.wenna': 'Wenna said',   // S-065
   'ui.lore.keepsakes': 'Keepsakes',
+  'ui.lore.notes': 'Notes signed M',   // S-090b
+  'ui.lore.notes.mote': 'Mote',   // …once he has said his name
+  'ui.lore.note.n': 'Note {n}',
   'ui.lore.sketchbook': 'Hoot\'s Sketchbook',
   'ui.lore.scenes': 'Scenes',
   'ui.lore.unfound': 'Keepsake {n} · ???',

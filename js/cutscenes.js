@@ -56,6 +56,7 @@ import { shotIn, shotOut } from './view/shots.js';
 import { starkinLook } from './starkin.js';
 import { hoverSpot } from './scene-spot.js';
 import { friend } from './content/friends.js';
+import { moteNote } from './content/mote-notes.js';
 import { MAX_RUN, NO_REPLAY, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, keptOnSkip, sceneHour, sceneSeen, staged, stepKind, walkIns, whole } from './scenes.js';
 
 const D2R = Math.PI / 180;
@@ -1263,7 +1264,7 @@ export const SceneMixin = {
    *  per scene: a skip that applies the unrun steps, or a give: and an emit: item of the same item, never shows it twice */
   sceneBeats(c, evs) {
     const seen = c ? (c.beats || (c.beats = new Set())) : new Set();
-    for (const e of evs || []) if (e && e.ev === 'journal' && friend(e.id)) this.ui.toast('✿ ' + t('ui.quest.new', { title: t(friend(e.id).name) }));   // S-090: a page of the Field Notes
+    for (const e of evs || []) { const page = e && e.ev === 'journal' ? friend(e.id) || moteNote(e.id) : null; if (page) this.ui.toast('✿ ' + t('ui.quest.new', { title: t(page.name) })); }   // S-090: a page of the Field Notes; S-090b: a note signed M
     for (const e of evs || []) if (e && e.ev === 'quest') this.events.emit(EV.QUEST, { id: e.id, step: e.step, done: e.step === 'done' });   // S-066: a chapter it starts
     const list = (evs || []).filter((e) => { const k = beatKey(e); return k && !seen.has(k); });
     for (const e of list) seen.add(beatKey(e));

@@ -599,6 +599,7 @@ from there), the step that builds the code version and the batch that collects t
 | `prop_bazaar_boat` | Kinako's Floating Bazaar | 3.6 | `./cast.md#kinako` | S-092 | 04 |
 | `npc_rook` | Rook, crow | 0.9 | `./cast.md#rook` | S-113 | 06 |
 | `npc_mote` | Mote (emissive figure) | 1.0 | `./cast.md#mote` | S-090 | 04 |
+| `prop_scrap_lamp` | Mote's scrap lamp, a jam jar with a wire handle; node `note`, the folded paper | in metres (0.25) | [../steps/M09-M12.md#s-090b](../steps/M09-M12.md#s-090b) | S-090b | 04 |
 
 **Shared kits (batch 04 for the S-082 pieces; each gate object in the batch that closes its tool's milestone)**: `kit_bench`, `kit_beacon` (dark and lit), `kit_ruin_arch`, `kit_ruin_pillar`,
 `kit_ruin_wall`, `kit_rootgate`, `kit_hookbloom`, `kit_tidestone`, `kit_receiver`, `kit_soft_earth`, `kit_star_door`,

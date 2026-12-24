@@ -315,7 +315,8 @@ handover and come back, and he naps: Use wakes him for his rematch.
 `G.debug.acorns()` its Sleeping Acorns and whether they are near, awake or snoring (S-086b); `G.debug.vistas.go('duskwick:v1')` stands Pip at an easel.
 `G.debug.actors.spawn('sizzle_beetle')` and `spawn('coco_clonk')` put Duskwick's two creatures 4 m ahead of Pip anywhere (the
 `sandbox` has the room for a charge). `G.debug.mote.place('cloaked')` puts the Lamp Thief 3 m ahead (`'open'`, `'bright'` for his other forms; `.pose('startle')`
-on what it returns makes him jump, `G.debug.mote.clear()` takes him away).
+on what it returns makes him jump, `G.debug.mote.clear()` takes him away). `G.debug.mote.trace(x, z)` lays one of his traces there, a scrap lamp on a toasted spiral; `mote.traces()` says which note each holds,
+`flags.set('beacon:archwater', 1)` moves on to the next, `mote.untrace()` clears them.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her

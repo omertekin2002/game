@@ -120,6 +120,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/story-home.js` | module `story-home` (S-066): `bloomDuskDue(S, hour)` (pure; unit-tested in `tests/story-home.test.js`) and the flag `bloomDusk`, set as the running clock goes into dusk after the bloom, or on Continue at dusk or at night | §15c |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
 | `js/starkin.js`, `js/scene-spot.js`, `js/content/looks.js`, `js/content/friends.js`, `js/realms/duskwick/tower.js` | S-090: the Starkin, the small lights (Mote, called the Lamp Thief until S-128): `NPC_LOOKS` look records, `js/models.js starkinDef(look)` builds one, class `Starkin` and module `starkin` light, move and voice them (`game.addStarkin`, `game.starkin`); the Friends pages of the Field Notes; the Tower's door (`TOWER_DOOR`) | §15c, §15f |
+| `js/mote-traces.js`, `js/content/mote-notes.js`, `js/text/en/mote.js` | S-090b: what the Lamp Thief leaves by each isle's dark beacon: `MOTE_NOTES`, `noteFor(S, traceId)` (pure) and module `mote-traces` (`game.moteTraces`): the scrap lamp, the scorched spiral, Read | §15c |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
 | `js/input.js`, `js/input-lock.js`, `js/touch.js`, `js/keybinds.js`, `js/padbinds.js` | input, pointer lock, touch controls; keyboard bindings and controller buttons (pure; unit-tested in `tests/keys.test.js`, `tests/padbinds.test.js`) | §11, [WP6](wp/WP6.md) |
 | `js/ui.js`, `js/hud/*.js`, `styles.css`, `index.html` | HUD, menus, dialogue, title, module `wp6-hud` | §15, [WP6](wp/WP6.md) |
@@ -263,7 +264,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g), `travel` (`travel-mod.js`, S-080, §9a.9), `kit` (`kit-mod.js`, S-082a, §9a.10), `starkin` (`starkin.js`, S-090, §15c), `finds` (`finds-mod.js`, S-086a, §9a.11), `acorns` (`acorns-mod.js`, S-086b, §9a.11),
+`sled` (`sled/sled.js`, S-158a, §15g), `travel` (`travel-mod.js`, S-080, §9a.9), `kit` (`kit-mod.js`, S-082a, §9a.10), `starkin` (`starkin.js`, S-090, §15c), `mote-traces` (`mote-traces.js`, S-090b, §15c), `finds` (`finds-mod.js`, S-086a, §9a.11), `acorns` (`acorns-mod.js`, S-086b, §9a.11),
 `collect` (`collect-mod.js`, S-072, §10.9), `vistas` (`vistas-mod.js`, S-076, §10.10),
 `letters` (`letters-mod.js`, S-075a, §15h), `lighthouse` (`lighthouse-mod.js`, S-075b, §9b.9: after `dungeon`,
 whose kit it draws with), `hollow` (`hollow-mod.js`, S-073, §9b.11: after `dungeon` and `collect`), `grotto` (`grotto-mod.js`, S-077, §9b.12: after `wp9-world`, whose frog it moves), `wenna` (`wenna-mod.js`, S-065, §15b), `story-home` (`story-home.js`, S-066, §15c),
@@ -637,6 +638,7 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 | `W.beacons` | the Lamplighter beacons and jetty lamps (S-082a, 9a.10): `[{ id, kind: 'beacon' \| 'lamp', x, z, y?, rot?, s?, lit?, needs? }]`. Unset where there are none (home has Nell's Jetty's lamp, `home:jetty-lamp`, `needs` `flag:jettyOpen`) |
 | `W.ruins`, `W.rootGates`, a portal's `piece`, a `star_door` in `W.gates` | the rest of the kit (S-082b, 9a.10). Unset, or without them, where there are none |
 | `W.curios` | things to Look at or Read (S-082b, 9a.10): `[{ id, prop, verb: 'Look' \| 'Read', label, lines: [id, id?], x, z, y?, rot?, s?, h?, aim?, off? }]` |
+| `W.storyMarks` | where a story happens or leaves its mark (`placeIsleStories`, stream `seed * 73 + 7`; each side-story step adds its rows). Unset where there are none; each is a point of interest for the coverage proof. Mote's traces are the first kind (S-090b): `{ id: '<realm>:mote-trace', x, z }`, the middle of the scorched spiral; `dressKit` adds `kind`, `y`, `rot`, `lamp`, `solid` (`dressTrace`, `js/realms/dress.js`; §15c) |
 | `W.secrets` | the land's keepsakes: home's from `placeSecrets`, another land's `[{ id: '<realm>:k<n>', x, z, y?, rot? }]` from its finds pass, with a row in `js/content/keepsakes.js` (S-082b, §12) |
 | `W.chests`, `W.rocks` | a land's chests, `{ id: '<realm>:c<n>', x, y, z, rot, kind: 'coins', amount, look: 'lamplighter', solid, gate?, under? }`, and the rock round its finds, `{ id, kind: 'bank' \| 'alcove' \| 'heap', tone, x, y, z, rot, solid, gate? }` (S-086a, 9a.11) |
 | `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`, and `town: true` for a town, where no enemy comes or walks, S-089); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
@@ -2382,7 +2384,7 @@ anything else.
 `set:<key>[=n]`, `inc:<key>`, `toggle:<key>`, `give:<item>[*n]`, `take:<item>[*n]` (both through `js/items.js`),
 `gems:±n`, `heart`, `ability:<id>`, `quest:<id>.start|.next|.done`, `collect:<kind>:<key>` (marks it in `S.collect`; an event
 only the first time; a petal's carries its count `n` and, as the sixth, `heart: true` with a `heart` event after it, S-072),
-`travel:<key>`, `scene:<id>`, `toast:<textId>`, `journal:<page>` (S-090) ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
+`travel:<key>`, `scene:<id>`, `toast:<textId>`, `journal:<page>` (S-090; or a note signed M, S-090b) ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
 is allowed on). The events are `{ ev: 'flag', key, value }`, `itemGet`, `itemTake`, `gems`, `heart`, `ability`, `quest`,
 `collect`, `travel`, `scene`, `toast`, `journal`, and `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on, which
 `game.itemBeats(evs)` plays as the item-get (§15d), as it does a petal's `collect`. **Nothing earned is taken back** (tone rule 7): a `set:` never
@@ -2905,6 +2907,13 @@ Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
   collider, so no sword, lock, prompt or push finds him (`hittable` and `lockable` are false: charter A5). He is unlit and brings no
   light: `fx_mote_glow` behind him and on the ground stand for it. A realm whose scenes bring one has him drawn once in the swap's warm-up.
   `moteTinkle` plays from him every 0.6 s within 20 m, higher the nearer. `sky.streak` from an `actor:` is S-066's painted one, from where he is (its handler and `actor.path`'s are S-066's, above; both ask for a Starkin first).
+- **Mote's traces** (S-090b, module `mote-traces`; story.md#motes-traces): a land adds one row `{ id: '<land>:mote-trace', x, z }` to `W.storyMarks` in its `placeIsleStories`, the middle of the scorched
+  spiral (0.8 m round), and is done. `dressTrace` (`js/realms/dress.js`) sets the lamp on its outermost turn where the ground is levellest, and a `solid` with `body: false` that only keeps grass off the scorch.
+  `scorch: false` is the lamp alone at the record's own `x, y, z, rot` (a door's handle, a socket's rim). One that comes with the story and not with the land: `game.moteTraces.place(record)`, `remove(id)`.
+  The note in the jar is `noteFor(S, traceId)` of `js/content/mote-notes.js`: a row of `MOTE_NOTES` with a `trace` belongs to that one lamp; the rows with a `when` go round the isles in order, by the beacons lit:
+  the first that is unread, or whose turn it still is; none left: the empty jar. `Read · A note` sets `seen:mote-note-<n>` and saves as the box opens; closed, the feed names the Field Notes (`journal:mote-note-<n>`).
+  The jar is one mesh, its glass in the vertex colours' alpha and last in the draw, with no ink (a hull behind glass is a black jar); the scorch one more, laid on the ground. While a note waits the lip glints every 2.5 s within
+  12 m. Where lamp and scorch both answer, the lamp does, unless the look is 4° nearer to the scorch (`TUNE.combat.lampDeg`). Another note: a row, its texts in `js/text/en/mote.js` and its lines in `tests/mote-notes.test.js`.
 
 ## 15d. Items and tools (`js/items.js`, `js/tool-run.js` `ToolMixin`) — bible: `docs/roadmap/bible/systems.md#items-tools`
 
@@ -3048,7 +3057,8 @@ is open (`EV.MODAL { modal: 'journal' }`).
   rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
   `.3b` when that wording was heard), Wenna said (15, S-065: a row per `seen:wenna.w<n>` in number order, the line in
   `.frame-wenna`), Keepsakes (20: the four `SECRETS`, then those of each land Pip has been to; an unfound one is "Keepsake {n} · ???"), Bottles and Lamp Logs (30, 40:
-  §15h; each only once a letter of its kind is found or lies in a land that is out for the save, `openIds`: the Lamp Logs with S-091), Hoot's
+  §15h; each only once a letter of its kind is found or lies in a land that is out for the save, `openIds`: the Lamp Logs with S-091), Notes signed M
+  (45, S-090b: the ones read, Hoot's word on each in the margin; headed "Mote" from `moteNamed` on: `title` may be `(S) → id`), Hoot's
   Sketchbook (50, S-076: the sketches, then the pages of ten, twenty and thirty, with his note on each in the margin) and
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
@@ -3197,7 +3207,7 @@ Namespaces added by modules:
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 | `G.debug.travel` | `list()` → `[{ id, label, found, front }]` of the active realm's benches; `sit(id)`, `stand()`, `go(id)` (a row of `travelMenu`; `false` when refused); `state()` → `{ seat, going, low, block }` (S-080, module `travel`, §9a.9) |
 | `G.debug.kit` | `beacon(on, animate = true, id?)` lights or puts out a beacon of the active realm (its first one without an id; null where there is none); `open(on, animate = true, id?)` a root-gate, `read(on, id?)` a log niche (S-082b); `state()` → `{ pieces: [{ id, kind, on, k, cover, spiral: [fill, strength] as drawn or null, glow }], cards (Spirals drawn), lit: [Hollow doors, root-gates, star doors shining], benches: [{ id, fill }], beacons: [{ id, on, lit (0-8 panes), glow }], drawn: [Spirals, glass, glows], light }` (S-082a, module `kit`, §9a.10) |
-| `G.debug.mote` | `place(state = 'cloaked', dist = 3, o)` puts Mote on the ground `dist` m in front of Pip → the `Starkin` (then `.pose('startle')`, `.cry()`, `.fly(…)`); `list()`, `clear()` (S-090, module `starkin`) |
+| `G.debug.mote` | `place(state = 'cloaked', dist = 3, o)` puts Mote on the ground `dist` m in front of Pip → the `Starkin` (then `.pose('startle')`, `.cry()`, `.fly(…)`); `list()`, `clear()` (S-090, module `starkin`). `traces()` → `[{ id, x, z, note, read }]`, the traces of the land and the note each lamp holds now; `trace(x, z, o)` puts a test trace there, `untrace(id)` takes it (or all it put) away (S-090b, module `mote-traces`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
 
@@ -3234,7 +3244,8 @@ camera under the boards, no prompt through a floor, the ropes against a walk, a 
 the mast and the Tower from the jetty, and stand under the rock lids in third person. S-089's tests of the two creatures (`duskwickSpecies`) run on Ember Sands as well as in the sandbox, with the
 live spawner from six places of the land; both creatures at the Tower's foot let him be up on its stair; and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in. S-086a's (`findsTests`, `js/debug/tests/duskwick-finds.js`) walk from the nearest path to every bench, open chest,
 keepsake and the root-gate and use them, in both cameras by turns, open the two chests in the dark, try the others from every place near them, open the gates of earth and rock in the save, and look at the prizes. S-093's (`duskHollowTests`, `js/debug/tests/duskwick-hollows.js`; alone: `INPAGE_OPTS='{"only":"its Hollows"}'`)
-play both Hollows from door to door, look at the lamps and the gold Spirals after them, Continue inside, walk, hop and roll at a low wall and a lantern's post, push stones at the roots, and measure the light. No creature comes
+play both Hollows from door to door, look at the lamps and the gold Spirals after them, Continue inside, walk, hop and roll at a low wall and a lantern's post, push stones at the roots, and measure the light. S-090b's (`traceTests`, `js/debug/tests/duskwick-traces.js`; alone: `"only":"mote-trace"`) put one of Mote's traces on Candle Knoll,
+read its notes as beacons are lit, look them up in the Lore tab, and count its pixels and draws. No creature comes
 by itself in any other test (`enter` stops the spawner). `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting

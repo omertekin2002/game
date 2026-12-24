@@ -77,7 +77,7 @@ differ.
 | `placeIsleFishing` | `seed * 73 + 1` | `W.fishSpots` | S-206 |
 | `placeIsleDash` | `seed * 73 + 3` | `W.courses` | S-112, S-133, S-154 |
 | `placeIsleRook` | `seed * 73 + 5` | `W.courses` (kind `rook`) | S-113, S-133, S-154 |
-| `placeIsleStories` | `seed * 73 + 7` | `W.storyMarks` | each side-story step |
+| `placeIsleStories` | `seed * 73 + 7` | `W.storyMarks` | each side-story step; the isles' chain steps for Mote's traces (`<land>:mote-trace`, S-090b) |
 | `placeIsleThornglass` | `seed * 73 + 9` | `W.gates` (kind `thornglass`) | S-233 |
 | `placeIsleNight` | `seed * 73 + 11` | `W.gates` (kind `stardoor`) | S-208 |
 | `placeBuried` (isles only) | `seed * 73 + 13` | `W.gates` (kind `soft_earth`) when an isle's finds step left no mound record | S-181 |

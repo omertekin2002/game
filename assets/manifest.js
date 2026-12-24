@@ -250,6 +250,9 @@ window.ASSET_MANIFEST = {
     // enemy_coco_clonk: { src: 'assets/realms/duskwick/models/enemy_coco_clonk.glb', height: 0.7, realm: 'duskwick' },
     // S-090 Mote (code-built in js/models.js starkinDef until a GLB from the ART BRIEF in docs/roadmap/bible/cast.md#mote lands here; its nodes: head, hood):
     // npc_mote: { src: 'assets/models/npc_mote.glb', height: 1.0 },
+    // S-090b his scrap lamp (code-built in js/props.js scrapLampModel until a GLB from the ART BRIEF in docs/roadmap/steps/M09-M12.md S-090b lands here; in metres, origin
+    // under its middle; its node `note` is the folded paper, which goes when there is none left to read):
+    // prop_scrap_lamp: { src: 'assets/models/prop_scrap_lamp.glb', height: 1 },
     // S-057 the Glowbud Lantern (code-built in js/models.js lanternBuilt until a GLB from the ART BRIEF in
     // docs/roadmap/steps/M05-M08.md S-057 lands here; its node `bulb` is the part that glows):
     // tool_lantern: { src: 'assets/models/tool_lantern.glb', height: 0.25 },

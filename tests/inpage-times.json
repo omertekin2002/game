@@ -123,7 +123,9 @@
   "its Hollows (S-093): left half-way: a Continue is at the entrance, two lanterns still lit in the one, one stone on its plate in the other, and no bridge in either": 43.1,
   "its Hollows (S-093): what stands loose: a low wall stops him on foot, at a hop and a roll and hides nothing from the camera behind him; he walks round a lantern's post; no stone goes on to the roots by the lever and the door": 18.3,
   "its Hollows (S-093): the light in them: the dark one at 0.10 luminance or more with the Lantern down, the other lighter than that; the way out on the compass; no shader compiled inside; room behind Pip as he comes out, on a wide screen and on a phone": 39.1,
-  "its Hollows (S-093): both solutions by G.debug.dungeon.solve: the game and the solver agree after every step, and after the lever too": 19.1
+  "its Hollows (S-093): both solutions by G.debug.dungeon.solve: the game and the solver agree after every step, and after the lever too": 19.1,
+  "mote-trace (S-090b): a scrap lamp on Candle Knoll: note 1, with a beacon lit note 2, then an empty jar; both in the Lore tab with Hoot's word on each, still there after a Continue": 40.6,
+  "mote-trace, its look (S-090b): lamp and scorch on the picture in one draw each, nothing compiled as the paper goes, no light and no shadow, cold by night; it glints while a note waits; he walks through it": 39.0
  },
  "realm": {
   "terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere": 33.1,

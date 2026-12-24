@@ -254,6 +254,8 @@ export const InteractMixin = {
       case 'curio': sfx('talk'); this.ui.say(o.lines.map((l) => txt(l)), {}); break;   // S-082b: its line or two; no reward, nothing saved
       case 'bottle':
       case 'log': if (this.openLetter) this.openLetter(o); break;   // the Bottle Chain, a Lamp Log (S-075a, js/letters-mod.js)
+      case 'scraplamp': this.moteTraces.read(o); break;   // a note signed M (S-090b, js/mote-traces.js)
+      case 'scorch': sfx('talk'); this.ui.say([text('mote.scorch')], {}); break;
       case 'shelfbottle': this.ui.openLetter('bottle', o.n); break;   // on the shelf in Pinch's Lamp Room (S-075b): read again, no more
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
