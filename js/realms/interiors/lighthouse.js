@@ -15,6 +15,7 @@ export default {
   shell: { wall: 'lh_wall', window: 'lh_porthole', arch: 'lh_arch', exit: 'lh_door' },
   parent: 'home', door: 'lighthouse_door',
   exit: { realm: 'home', spawn: 'lighthouse_door' },
+  entryIn: 1,   // m past the `@`: a camera behind him has room
   legend: {},
   levels: {
     L1: { at: [0, 0], base: 0, map: [

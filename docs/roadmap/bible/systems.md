@@ -1932,7 +1932,9 @@ CANON left these open; this file decides them. A later writer who needs a differ
     may give a wider reach, because a dungeon's pedestal keeps him 1 m from its middle. The heart sources and the 24 keys are data
     (`HEARTS`, `PETALS` in `js/content/collect.js`); a unit test adds them up to 14 hearts and fails when a realm holds a heart chest
     or a petal pedestal they lack. The model is a puffed fan of 40 triangles, not an extruded shape, which had ten corners at that
-    budget; its colours lie round the brief's `#ff9fc0`, because a `#fff0f5` rim turned most of so small a heart white.
+    budget; its colours lie round the brief's `#ff9fc0`, because a `#fff0f5` rim turned most of so small a heart white. On a sideways phone the compass and
+    the boss bar also keep clear of the small touch buttons, with room for Lock, which only a fight brings (2026-12-24: at 640 px the compass ran under Notes, in a fight
+    under Lock up to 740 px).
 47. **Completion v2 at runtime** (2026-12-23, S-074). `STATS.home.chests` holds the four thornvine pouches besides the 14
     chests (they are containers in `S.chests`), so home shows 18 where the tracker's chip, unchanged, shows 14; the Tool finds
     row waits for the first real tool find, as in the step's example. One Chests row per land, as the step and the table above have

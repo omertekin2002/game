@@ -4671,3 +4671,6 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
 64. **The prize** (2026-12-23, S-073) is there from the start. A soft light of its own (pink for a petal, pale blue for gems) lies over it, and
     the dark of the room dims that light only in part: from `@`, 16 m away in a fog that closes at 14, it is the one thing to go for (R7). Pip walks up to
     it (its tile is solid: within 1.3 m of its middle). Petal keys are `<realm>:p<n>` by the map's reading order.
+65. **What the join of S-073 and S-075b with S-060b settled** (2026-12-24). A `^` is one thing everywhere (decision 48): a house's stair (`STAIRS`, S-075b) differs only in having
+    no lid, saying `Climb · Stairs`, sounding his treads and turning Pip the way it faces; its `when` shuts it without a word. The Hollows and the lighthouse put him 1 m past their `@`
+    (`entryIn`), as Under the Roots does; from there a Hollow's near buds show faintly before the bridge is up, and four times as much gold, with the line over the deck, once it is. The light over a prize is dimmed by the dark, never tinted by it. The solver's player (`G.debug.dungeon.solve`) plays Hollows too, `live` bridges included.

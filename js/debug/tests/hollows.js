@@ -437,9 +437,10 @@ export const hollowTests = [
     const veins = () => mod(game, 'dungeon').view.veins.filter((v) => !v.b && v.mesh.visible).length;
     try {
       for (const n of [0, 1]) {
-        const W = await enter(t, n), e = W.spawns.entry, k = () => D.dungeon.state().bridges['r1:bridge'];
-        const views = () => ['fp', 'tp'].map((m) => { D.setView(m, { instant: true }); D.teleport(e.x, e.z, NORTH, 0); t.frames(40); return bridge(W); });
-        const down = views();
+        const W = await enter(t, n), e = W.dungeon.ents['r1:@1'], k = () => D.dungeon.state().bridges['r1:bridge'];
+        // from the `@`, and from where he is put down, 1 m on (entryIn): there the near bank's buds, never quite out, are a little way out of the fog
+        const views = (o = e) => ['fp', 'tp'].map((m) => { D.setView(m, { instant: true }); D.teleport(o.x, o.z, NORTH, 0); t.frames(40); return bridge(W); });
+        const down = views(), down1 = views(W.spawns.entry);
         t.eq(veins(), 0, 'nothing sent yet: no light on the floor');
         if (n === 0) {
           for (const id of ['r1:l1', 'r1:l2', 'r1:l3']) D.dungeon.kindle(id);
@@ -454,9 +455,10 @@ export const hollowTests = [
         t.frames(150);   // long after the old 0.6 s, and the bridge up
         t.ok(k() === 1 && veins() === (n ? 1 : 4), 'the bridge is up, and its veins are still lit', [k(), veins()]);
         const [bx, bz] = at(W, 5, 4); D.look(Math.atan2(bx - p.x, bz - p.z), -0.1); t.frames(30);
-        const turned = bridge(W), up = views();
-        notes[W.realm] = { down, up, turned };
+        const turned = bridge(W), up = views(), up1 = views(W.spawns.entry);
+        notes[W.realm] = { down, up, turned, down1, up1 };
         t.ok(Math.max(...down) < 0.01 && Math.min(...up) > 0.04 && turned > 0.04, `${W.realm}: gold on the bridge that is up, none on the pit`, notes[W.realm]);
+        t.ok(up1.every((v, i) => v > 0.04 && v > down1[i] * 3), `${W.realm}: from where he comes in, three times as much and more`, notes[W.realm]);
         if (n) {   // it goes with the plate, and the light with it
           D.dungeon.press('r1:P1', false); t.frames(90);
           t.ok(k() === 0 && veins() === 0 && Math.max(...views()) < 0.01, 'down again: dark again', [k(), veins()]);

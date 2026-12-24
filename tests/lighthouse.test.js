@@ -68,7 +68,7 @@ describe('the realm', () => {
   test('the way out leads to the lighthouse door on the sand', () => {
     expect(W.portals).toHaveLength(1);
     expect(W.portals[0]).toMatchObject({ id: 'lighthouse:exit', ...tile(3, 6), how: 'use', verb: 'Enter', name: 'Starseed Isle', to: { realm: 'home', spawn: 'lighthouse_door' }, door: true });
-    expect(W.spawns).toEqual({ entry: { ...tile(3, 5), y: 0, facing: Math.PI, name: 'entrance' } });
+    expect(W.spawns).toEqual({ entry: { x: tile(3, 5).x, z: tile(3, 5).z - 1, y: 0, facing: Math.PI, name: 'entrance' } });   // (1 m past the `@`: entryIn)
   });
 });
 

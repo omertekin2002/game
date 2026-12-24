@@ -687,7 +687,7 @@ const D2R = Math.PI / 180, turnGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - 
 /** the problems with world w's posts → [] when all three are there, by their points, on their rule, and what they look at is in view */
 function vistaFaults(w, reach) {
   if (w.vistas.map((o) => o.id).join() !== VISTA_POSTS.join()) return [['ids', w.vistas.map((o) => o.id)]];
-  const bad = [], A = vistaAnchors(w), others = [...w.shells, ...w.lanterns, ...w.secrets, ...w.reasons, ...w.thorns, ...w.courses, ...w.portalAnchors, w.rootDoor].filter((q) => q.x != null);
+  const bad = [], A = vistaAnchors(w), others = [...w.shells, ...w.lanterns, ...w.secrets, ...w.reasons, ...w.thorns, ...w.courses, ...w.portalAnchors, w.rootDoor, ...w.hollowDoors].filter((q) => q.x != null);
   for (const o of w.vistas) {
     const say = (m) => bad.push([o.id, m]), a = A[o.id], d = Math.hypot(o.x - a.at[0], o.z - a.at[1]), yaw = Math.atan2(o.to[0] - o.x, o.to[2] - o.z);
     if (d < a.r[0] - 0.01 || d > a.r[1] + 0.01) say(`${d.toFixed(1)} m from its point`);

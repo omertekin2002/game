@@ -39,11 +39,11 @@ describe('the two Hollows of home', () => {
     expect([W.unreachable, W.dungeon.warnings]).toEqual([[], []]);
     expect(R.views).toHaveLength(4);
     for (const v of R.views) expect(W.walkable(v.x, v.z)).toBe(true);
-    // Pip comes in at `@` looking north, and a save inside is one at the entrance
+    // Pip comes in 1 m past `@` (entryIn) looking north, and a save inside is one at the entrance
     const e = W.dungeon.ents['r1:@1'];
-    expect(W.spawns.entry).toMatchObject({ x: e.x, z: e.z, facing: Math.PI });
+    expect(W.spawns.entry).toMatchObject({ x: e.x, z: e.z - 1, facing: Math.PI });
     expect(ENTRANCE_KINDS.has(R.kind)).toBe(true);
-    expect(realmSave(R, W, 'entry', { x: 0, z: 0 })).toMatchObject({ realm: { id, spawn: 'entry' }, px: e.x, pz: e.z, own: false });
+    expect(realmSave(R, W, 'entry', { x: 0, z: 0 })).toMatchObject({ realm: { id, spawn: 'entry' }, px: e.x, pz: e.z - 1, own: false });
     expect(W.portals.map((p) => [p.id, p.to])).toEqual([[`${id}:exit`, d.exit]]);
   });
 
