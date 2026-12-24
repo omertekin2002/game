@@ -1,6 +1,6 @@
 // The sea chart on a canvas (S-080, the map card's World tab; js/chart.js has its rules). A view, not a card: whoever shows it
 // owns the frame and the buttons (S-068b's card at the jetty, S-081's sailing) and hears of a picked land through onPick.
-//  open({ S, realms, here }), draw(), move(dx, dy) (the nearest land that way), pick(), click(event); sel: the chosen node's id;
+//  open({ S, realms, here, at }), draw(), move(dx, dy) (the nearest land that way), pick(), click(event); sel: the chosen node's id;
 //  view: chartView's. Node positions are chart units, everything drawn on them CSS pixels, so a phone's small chart reads as
 //  well. With item:chart the painting ui_chart_world lies under the lands once it has loaded; without it, drawn parchment.
 import { Assets } from '../assets.js';
@@ -21,7 +21,7 @@ export class ChartCard {
   }
   open(ctx) {
     this.ctx = ctx;
-    this.view = chartView(ctx.S, ctx.realms);
+    this.view = chartView(ctx.S, ctx.realms, ctx.at);
     if (!this.node()) this.sel = (this.view.nodes.find((n) => n.id === ctx.here) || this.view.nodes[0]).id;
     this.cw = this.cv.clientWidth || 800; this.s = this.cw / CHART.w; this.ch = CHART.h * this.s;
     const d = Math.min(2, window.devicePixelRatio || 1);

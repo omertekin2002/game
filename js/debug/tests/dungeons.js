@@ -456,7 +456,7 @@ export default function register(suite) {
       const { game, D } = t;
       let W = await enter(t);
       if (!W) return;
-      const r0 = await D.realm('sandbox');
+      const r0 = await D.realm('sandbox', 'centre');
       if (!t.ok(r0 && r0.ok !== false && game.realms.id === 'sandbox', 'out to the sandbox', r0)) return;
       t.frames(2, { draw: true });
       // the snapshot is taken straight after the swap (its warm-up compiled the kit), before any normal draw: a program
@@ -678,7 +678,7 @@ export default function register(suite) {
       D.dungeon.warp('r4'); t.frames(5);
       t.ok(!D.dungeon.waves().live.r4 && !game.enemies.some((x) => x.alive), 'back into r4 this visit: no new wave');
       // a new visit: out to the sandbox and in again
-      const r = await D.realm('sandbox');
+      const r = await D.realm('sandbox', 'centre');
       t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'out to the sandbox');
       t.frames(2);
       W = await enter(t);
@@ -999,7 +999,7 @@ export default function register(suite) {
     ['full solution: the map\'s own solution, played with real swings and walking, reaches r4 and clears it', async (t) => {
       const { game, D } = t;
       // a new visit, so r4's wave is still to come
-      await D.realm('sandbox');
+      await D.realm('sandbox', 'centre');
       t.frames(2);
       const W = await enter(t);
       if (!W) return;
@@ -1053,7 +1053,7 @@ export default function register(suite) {
     // ---------------------------------------------------------------- S-054: home interiors
     ['sandbox door enters the cottage and back in under 100 ms, into the same resident sandbox', async (t) => {
       const { game, D } = t, events = [];
-      if (game.realms.id !== 'sandbox') await D.realm('sandbox');
+      if (game.realms.id !== 'sandbox') await D.realm('sandbox', 'centre');
       const S = game.world, door = S.portals.find((p) => p.id === 'sandbox:cottage'), out = S.spawns.cottage;
       if (!t.ok(!!door && S.props.some((p) => p.type === 'house_front'), 'the sandbox has the house front and its door')) return;
       const off = game.events.on(EV.REALM, (e) => events.push({ ...e, at: performance.now() }));

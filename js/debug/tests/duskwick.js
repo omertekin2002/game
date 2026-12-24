@@ -47,6 +47,7 @@ import { duskwickSpecies, spawnRules } from './duskwick-species.js';
 import { thiefTests } from './duskwick-thief.js';
 import { findsTests } from './duskwick-finds.js';
 import { stubHurt } from './wp5.js';
+import { t as text } from '../../text/index.js';
 
 const ID = 'duskwick', D2R = Math.PI / 180;
 const errsOf = (game) => JSON.stringify(Object.fromEntries(game.modErrs));
@@ -128,6 +129,24 @@ export default function register(suite) {
       if (A && !A.stub) { t.ok(A.check(ID).length === 0, 'its track validates', A.check(ID)); t.eq(A.track(), ID, 'and plays'); }
     }],
 
+    ['the Dandelion at the jetty\'s head (S-081): Sail on the bollard opens the chart on Duskwick with home open, Nell waits beside it by day and night, the boat floats beside the planks; gone with the land', async (t) => {
+      const { game, D, ui } = t, W = await enter(t);
+      if (!W) return;
+      const p = W.portals.find((q) => q.id === 'duskwick:jetty'), n = () => game.npcs.find((q) => q.id === 'nell'), at = W.spots.find((q) => q.id === 'duskwick:spot-nell'), B = W.berth;
+      for (const mode of ['fp', 'tp']) {
+        D.setView(mode, { instant: true }); D.teleport(p.x - 1.2, p.z - 0.4, 0, 0); t.frames(10); D.aimAt(p.x, p.y + p.aim, p.z); t.frames(4);
+        t.eq(game.target && game.target.label, 'Sail · the Dandelion', mode + ': the prompt');
+      }
+      D.setView('fp', { instant: true }); D.aimAt(p.x, p.y + p.aim, p.z); t.frames(4); t.press('interact'); t.frames(2);
+      const C = ui.sailChart; t.eq([ui.menu, C.ctx && C.ctx.here, C.view.nodes.map((q) => q.id + ' ' + q.state).join()].join(' | '), 'chart | duskwick | home home,duskwick open', 'the chart, and he is in Duskwick');
+      C.sel = 'home'; C.pick(); t.eq(ui.sailTo && ui.sailTo.id, 'home', 'home may be sailed to'); ui.closeMenu(true); t.frames(2);
+      for (const h of [12, 23]) { D.setTime(h); t.frames(40); t.ok(n() && Math.hypot(n().pos.x - at.x, n().pos.z - at.z) < 0.05 && Math.abs(n().pos.y - 1.6) < 0.01, `Nell on the planks at ${h}:00`, n() && n().pos.toArray()); }
+      D.setTime(12); D.standAt('nell'); t.frames(10); t.press('interact'); t.frames(2); t.eq(ui.dlg && ui.dlg.lines.join(), text('home.npc.nell.away.1'), 'her line'); t.dlgDone();
+      const boat = () => { let o = null; game.scene.traverse((q) => { if (q.name === 'the Dandelion' && !o) o = q; }); return o; }, V = p.x === -6 && boat().getWorldPosition(new t.THREE.Vector3());
+      t.ok(Math.hypot(V.x - B.x, V.z - B.z) < 0.01 && Math.abs(V.y) < 0.13, 'the boat is afloat where the atlas has it', [V.x, V.y, V.z]);
+      const y0 = boat().position.y; t.frames(40); t.ok(Math.abs(boat().position.y - y0) > 0.01, 'and bobs');
+      await D.realm('home'); t.frames(2); t.ok(!boat() || Math.hypot(boat().getWorldPosition(V).x - B.x, V.z - B.z) > 1, 'and stays behind');
+    }],
     ['every region on foot: up P1 to the Tower\'s door, P2 to the Chimneys, P3 down to the reef, each with its card', async (t) => {
       const { game } = t, W = await enter(t);
       if (!W) return;

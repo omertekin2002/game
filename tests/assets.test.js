@@ -230,6 +230,14 @@ describe('S-062 Under the Roots and Sir Rollo (art-audio.md #under-roots)', () =
   });
 });
 
+test('S-081: the sailing card and its lo are core, at their sizes, at most 270 KB together, and in the prompt log', () => {
+  const e = manifest().ui.load_sailing, f = [e.src, e.lo], size = f.map((x) => statSync(join(ROOT, x)).size);
+  expect([e.realm, ...f.map((x) => imageSize(join(ROOT, x)))]).toEqual([undefined, [1600, 900], [960, 540]]);
+  expect([size[0] <= 200 * 1024, size[1] <= 70 * 1024]).toEqual([true, true]);
+  const row = readFileSync(join(ROOT, 'docs/art/prompts.md'), 'utf8').split('\n').find((l) => l.startsWith('| <a id="load_sailing"></a>`load_sailing`'));
+  expect(!!row && /S-081/.test(row) && row.includes('A little sailing boat with a dandelion-yellow sail and a pelican at the tiller') && /webp/.test(row)).toBe(true);
+});
+
 // ------------------------------------------------------------------ S-085: Duskwick's paintings (art-audio.md #duskwick)
 describe('S-085 Duskwick', () => {
   const M = manifest(), GROUND = ['palmgrass', 'jungle', 'blossom', 'goldsand', 'coral', 'redearth', 'basalt', 'cliff'];

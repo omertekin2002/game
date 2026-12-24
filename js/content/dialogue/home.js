@@ -160,7 +160,9 @@ export default [
     { id: 'home.nell.home', when: ['flag:nellHome', '!item:lantern'], priority: 20, lines: [N('home.1'), N('home.2')] },
     // with the Lantern in hand, before the Great Tree has sent him to her
     { id: 'home.nell.back', when: null, priority: 10, lines: [N('home.1')] },
-  ].map((e) => ({ npc: 'nell', set: ['set:met:nell'], ...e })),
+  ].map((e) => ({ npc: 'nell', set: ['set:met:nell'], ...e, when: e.when && [...[].concat(e.when), 'in:home'] })),
+  // by the bollard of another land, where she waits for him (S-081)
+  { id: 'home.nell.away', npc: 'nell', set: ['set:met:nell'], when: '!in:home', priority: 20, lines: [N('away.1')] },
 
   // ---- Act II, beat by beat (story.md #act-II-reactions): a villager's top line from its beat until the next
   ...reactions('ch7', ['flag:lanternGot', '!flag:ch8']),

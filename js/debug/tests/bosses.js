@@ -62,7 +62,7 @@ function confirmAll(t) {
  *  walk-in home portal at (0, 8)) and its actors spawned from the save */
 async function sandboxArena(t) {
   const { game, D } = t;
-  const to = await D.realm('sandbox');
+  const to = await D.realm('sandbox', 'centre');
   const W = game.world;
   W.arenas.dummy = { x: 0, z: 0, r: 10, h: W.ground(0, 0), entAng: Math.PI / 2, outside: { x: 14, z: 0 } };
   game.spawnWorldActors();
@@ -159,7 +159,7 @@ export default function register(suite) {
         // home: the Catchers come from their defs' anchors; the sandbox boss is not home's
         t.eq(game.realmBosses().map(([k]) => k).join(','), 'woods,peaks,shores', "home's bosses: the Catchers, by their anchors");
         t.eq(game.arenaOf(id), null, 'no arena for the sandbox boss at home');
-        const to = await D.realm('sandbox');
+        const to = await D.realm('sandbox', 'centre');
         t.ok(to && to.id === 'sandbox', 'in the sandbox', to);
         const W = game.world;
         t.eq(game.realmBosses().length, 0, 'the sandbox has no arena yet: no boss');
@@ -290,7 +290,7 @@ export default function register(suite) {
         steps: [{ say: 'b', t: 'home.handover.woods.1' }, { flag: 'handover:' + id }, { flag: 'test:s045.call' }], after: [],
       }]);
       const setupSandbox = async () => {
-        await D.realm('sandbox');
+        await D.realm('sandbox', 'centre');
         const W = game.world;
         W.arenas.dummy = { x: 0, z: 0, r: 10, h: W.ground(0, 0), entAng: Math.PI / 2, outside: { x: 14, z: 0 } };
         W.spawns = { ...(W.spawns || {}), bench: { x: -12, z: -12, facing: 0 } };

@@ -23,6 +23,8 @@
  *                                       applied from the next bar; no argument → the level. A track starts at its
  *                                       startLayer (default 9) unless layer(n) was called since the last track started
  *   G.audio.music(track), setMuted, toggleMute, setMusicVolume, setSfxVolume, muted, current, ready, tracks, sfxNames
+ *   G.audio.ahead(s)                    S-081: the running track's next s seconds (≤ 6) handed to the audio thread at once: the
+ *                                       page is about to be busy that long (a realm swap under the sailing card), and the tune plays on
  *   G.audio.addTrack(name, def)         S-028: a realm's track (or a `from` variant) → true, or false + console.warn
  *                                       listing the problems (art-audio #music-format); never throws
  *   G.audio.addAmbience(name, bed)      S-028: a realm's ambience bed (wind, waves, ev, drone, tones, dim) → true / false
@@ -43,7 +45,7 @@
   if (/[?&]noaudio=1/.test((root.location && root.location.search) || '')) {
     root.G.audio = {
       init: function () { return false; }, sfx: noop, play: noop, music: noop, listener: noop, place: function () { return null; },
-      emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, echo: noop, claim: noop, defer: noop, config: noop,
+      emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, ahead: noop, echo: noop, claim: noop, defer: noop, config: noop,
       setVolumes: noop, setMuted: function (m) { return !!m; }, toggleMute: function () { return false; }, setMusicVolume: noop, layer: function () { return 0; },
       setSfxVolume: noop, muted: false, current: null, ready: false, tracks: [], beds: [], sfxNames: [], stub: true,
       addTrack: function () { return false; }, addAmbience: function () { return false; }, track: function () { return null; },
@@ -1446,6 +1448,16 @@
       comp: { pat: '1 2 3 4 3 2', voice: 'harp', vol: 0.35, oct: 1 },
       pad: { voice: 'pad', vol: 0.6 }, sparkle: true
     },
+    sailing: {   // S-081: crossing the Wide Blue on the Dandelion (art-audio.md #track-data)
+      bpm: 100, bpb: 3, sp: 6, swing: 0, rev: 0.25,
+      chords: 'D G A D Bm G A D',
+      melody: ['A5:2 F#5:1 A5:1 D6:2', 'B5:2 G5:1 B5:1 D6:2', 'C#6:2 E6:2 A5:2', 'D6:4 -:2',
+        'F#5:2 B5:2 D6:2', 'D6:2 B5:2 G5:2', 'E5:2 A5:2 C#6:2', 'D6:4 A5:2'],
+      lead: 'uke', leadVol: 1,
+      bass: { pat: 'r . . f . .', voice: 'bassSoft', vol: 0.8 },
+      comp: { pat: '. c . c . c', voice: 'strum', vol: 0.55, oct: 1, strum: 0.014 },
+      perc: [{ pat: 'x . x x . x', vol: 0.3 }], sparkle: true
+    },
     ending: {
       bpm: 92, bpb: 4, sp: 8, swing: 0, rev: 0.4,
       delay: { beats: 0.75, fb: 0.3, mix: 0.22 },
@@ -1761,13 +1773,13 @@
     }
   }
 
-  function tickMusic() {
+  function tickMusic(far) {
     try {
       if (!ctx || !cur) return;
       var inst = cur, now = ctx.currentTime;
       if (inst.next < now - 0.4) inst.next = now + 0.05;   // recover after a stall
       var guard = 0;
-      while (inst.next < now + LOOKAHEAD && guard++ < 64) {
+      while (inst.next < now + (far || LOOKAHEAD) && guard++ < 64) {
         var t = inst.next + ((inst.step % 2) ? (inst.cfg.swing || 0) * inst.stepDur : 0);
         if (inst.step % inst.cfg.sp === 0) inst.level = level;   // a new layer level joins at the bar line
         if (!muted) playStep(inst, inst.step, t);
@@ -1854,6 +1866,9 @@
     } catch (e) { /* never throw */ }
   }
 
+
+  /** S-081: schedule the running track s seconds on, now (tickMusic catches up with the clock by itself afterwards) */
+  function ahead(s) { if (s > 0) tickMusic(Math.min(+s, 6)); }
 
   /* -------------------------------------------------------- lifecycle / API */
   var lastTick = 0;
@@ -1986,6 +2001,7 @@
     ambience: ambience,
     heartbeat: heartbeat,
     duck: duck,
+    ahead: ahead,
     echo: function (e) { try { return echo(e); } catch (x) { return null; } },
     claim: function (n) { try { claim([].concat(n)); } catch (e) { /* ignore */ } },
     defer: function (n) { try { defer([].concat(n)); } catch (e) { /* ignore */ } },

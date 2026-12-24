@@ -24,6 +24,25 @@ const INK = 48, QUIET = 34, SPEECH = [atStep('mq-ch7', 'jetty'), '!flag:jettyOpe
 /** the *Dandelion*'s shapes, made once a page; the jetty's (layout), once a root */
 let boatShapes = null, last = null;
 
+/** the *Dandelion* herself in `wood` → her group, afloat at y 0 (here, and at the other lands' bollards: js/sail-mod.js, S-081). What is hers alone goes through `keep`, her ink line into `inks` */
+export function dandelion(wood, keep, inks) {
+  const g = new THREE.Group(), glb = Assets.has('models', 'model_dandelion') ? makeModel('model_dandelion', { outline: 'prop' }) : null;
+  g.name = 'the Dandelion';
+  if (glb) { g.add(glb.group); for (const m of glb.materials) keep(m); return g; }
+  const S = boatShapes || (boatShapes = dandelionModel()), pic = dandelionCloth(), map = pic ? keep(new THREE.CanvasTexture(pic)) : null;
+  if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+  const cloth = new THREE.Mesh(S.cloth, keep(toonMat({ vc: false, map, color: map ? 0xffffff : 0xf6d36b, side: THREE.DoubleSide, rim: 0.4 }))), body = meshWithOutline(S.body, wood, sharedOutline('prop'), { receive: true });
+  cloth.castShadow = true; inks.push(body.children[1]);
+  g.add(body, cloth);
+  return g;
+}
+/** her bob and roll at t s */
+export function bob(b, t) {
+  const w = (t / BOB.s) * Math.PI * 2;
+  b.position.y = BOB.up * Math.sin(w);
+  b.rotation.set(BOB.pitch * Math.sin(w + 0.9), 0, BOB.roll * Math.sin(w * 0.5 + 0.6));
+}
+
 /** W.jetty `J` put together from the kit, round its root, the sea at y 0 → { old, new }: a GB's build each, one draw call and its ink */
 function layout(J) {
   const key = J.x + ' ' + J.z;
@@ -80,7 +99,7 @@ export default {
     this.group = this.boat = null;
   },
   build(W) {
-    const J = this.at, S = layout(J), g = (this.group = new THREE.Group()), boat = boatShapes || (boatShapes = dandelionModel());
+    const J = this.at, S = layout(J), g = (this.group = new THREE.Group());
     this.own = []; this.inks = []; this.near = null;   // (beforeCamera decides on the ink of this build)
     g.name = 'nells jetty'; g.position.set(J.x, 0, J.z); g.visible = false;
     const keep = (o) => { this.own.push(o); return o; };
@@ -88,17 +107,7 @@ export default {
     g.add((this.old = one(S.old)), (this.new = one(S.new)));
     const note = J.items.find((o) => o.kind === 'note');
     this.note = { id: note.id, x: note.x, y: note.y, z: note.z, h: 0.72 };
-    // the Dandelion
-    const glb = Assets.has('models', 'model_dandelion') ? makeModel('model_dandelion', { outline: 'prop' }) : null;
-    this.boat = new THREE.Group(); this.boat.name = 'the Dandelion';
-    if (glb) { this.boat.add(glb.group); for (const m of glb.materials) keep(m); } else {
-      const pic = dandelionCloth(), map = pic ? keep(new THREE.CanvasTexture(pic)) : null;
-      if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
-      const cloth = new THREE.Mesh(boat.cloth, keep(toonMat({ vc: false, map, color: map ? 0xffffff : 0xf6d36b, side: THREE.DoubleSide, rim: 0.4 })));
-      cloth.castShadow = true;
-      this.boat.add(one(boat.body), cloth);
-    }
-    g.add(this.boat);
+    g.add((this.boat = dandelion(this.wood, keep, this.inks)));
     // (drawn or not by `sync`, compiled with the rest at the warm-up; still but for the boat: every other matrix made once)
     g.traverse((o) => { o.userData.cull = { dist: Infinity }; o.userData.warm = true; if (o !== this.boat && o !== g) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
     this.game.scene.add(g);
@@ -131,9 +140,7 @@ export default {
     this.sync();
     if (!this.shown) return;
     if (!this.game.clock.hold) this.t += dt;
-    const w = (this.t / BOB.s) * Math.PI * 2, b = this.boat;
-    b.position.y = BOB.up * Math.sin(w);
-    b.rotation.set(BOB.pitch * Math.sin(w + 0.9), 0, BOB.roll * Math.sin(w * 0.5 + 0.6));
+    bob(this.boat, this.t);
     const c = this.game.camera.position, near = (c.x - this.at.x) ** 2 + (c.z - this.at.z - JETTY.run / 2) ** 2 < INK * INK;
     if (near !== this.near) { this.near = near; for (const m of this.inks) m.visible = near; }
   },

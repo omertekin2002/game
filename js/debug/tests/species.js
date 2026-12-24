@@ -21,7 +21,7 @@ const LEAD_DIST = { test_burrower: 5, test_shield: 3.5, test_splitter: 3.5, test
 /** into the sandbox, the test species installed, Pip at SPOT with no enemies and no spawns */
 async function enter(t) {
   const { game, D } = t;
-  const r = await D.realm('sandbox');
+  const r = await D.realm('sandbox', 'centre');
   const ids = await D.testSpecies;
   t.ok(r && r.id === 'sandbox', "G.debug.realm('sandbox')", r);
   t.ok(Array.isArray(ids) && TYPES.every((id) => ids.includes(id)), 'the test species are installed (?debug=1)', ids);

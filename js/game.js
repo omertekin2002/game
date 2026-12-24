@@ -168,7 +168,7 @@ export class Game {
       else if (this.lockLostBusy && !this.lockBusy() && !cursor) { this.lockLostBusy = false; if (this.lock.wanted) ui.openLockPause(); }
     }
     // the world is paused under cursor menus: the clock holds too, so interpolated actors (and the FP eye) keep still
-    this.clock.hold = this.state === 'play' && !!(ui.menu || ui.shop);
+    this.clock.hold = this.state === 'play' && !!(ui.menu || ui.shop || (this.realms && this.realms.crossing));   // (S-081: and under the sailing card)
     ui.setCrosshair(this.state === 'play' && !cursor && !ui.dlg && this.view.shotW < 0.5 && !this.trans);
   }
 
@@ -607,7 +607,7 @@ export class Game {
     const pl = this.player;
     const replaying = !!(this.cutscene && this.cutscene.type === 'scene' && this.cutscene.run.replay);
     const canAct = this.playing && pl.state !== 'dizzy' && !(this.fight && this.fight.phase === 'intro');
-    const worldRuns = !this.ui.menu && !this.ui.shop;
+    const worldRuns = !this.ui.menu && !this.ui.shop && !(this.realms && this.realms.crossing);
     if (!worldRuns) return;
     if (this.cloudbell?.concert) {
       S.playTime += dt;
@@ -719,6 +719,7 @@ export class Game {
     // S-085: a land that can be dim (REALMS `lit`) plays its track's signature voice (layer 1) only once it is lit
     if (this.S) musicLayer(this.world.R && this.world.R.lit ? (this.landDim ? 0 : 1) : this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
+    if (this.realms && this.realms.crossing) { music('sailing'); return; }   // S-081: aboard the Dandelion
     if (this.wennaTalks) { music('wenna'); return; }   // S-065: hers while she speaks (js/wenna-mod.js), wherever that is
     // S-028: the region's own track (W.regions, S-027; a realm registers its tracks at load), else the realm palette's,
     // else the village theme. The bloomed village plays the ending theme (home only)

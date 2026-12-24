@@ -120,7 +120,7 @@ describe('the records', () => {
     const W = generateRealm('sandbox'), b = W.beacons[0];
     expect(b).toEqual({ id: 'sandbox', kind: 'beacon', x: -9, z: -12, y: W.ground(-9, -12), s: 1, rot: 0, solid: { r: 0.5, h: 1.6 } });
     const c = attachPost(W);
-    expect(c.filter((q) => q.kind !== 'ruin').map((q) => [q.kind, q.post, q.shape])).toEqual([['bench', 'b1', 'obb'], ['bench', 'b2', 'obb'], ['beacon', 'sandbox', 'circle']]);
+    expect(c.filter((q) => q.kind !== 'ruin').map((q) => [q.kind, q.post, q.shape])).toEqual([['bench', 'b1', 'obb'], ['bench', 'b2', 'obb'], ['beacon', 'sandbox', 'circle'], ['jetty', 'sandbox:boat', 'obb']]);   // (S-081: the boat's)
     expect(c[2].y1 - b.y).toBeGreaterThanOrEqual(1.6);
   });
   test('decoCovered: a tuft under a bench, a beacon or a pillar, or on the paving, is not there; one beside it, or under the arch of a root-gate, is', () => {

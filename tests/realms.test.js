@@ -31,7 +31,7 @@ describe('registry', () => {
       if (R.parent !== null) expect(REALMS[R.parent]).toBeDefined();
     }
     expect(REALMS.home).toMatchObject({ kind: 'overworld', size: 360, seed: 7151, recipe: 'home', hidden: false, arrive: 'tree' });
-    expect(REALMS.sandbox).toMatchObject({ kind: 'overworld', size: 96, seed: 9001, recipe: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'centre' });
+    expect(REALMS.sandbox).toMatchObject({ kind: 'overworld', size: 96, seed: 9001, recipe: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'jetty' });
     expect(RECIPES.sandbox).toBe(SandboxWorld);
     expect(RealmWorld.prototype).toBeInstanceOf(World);
   });
@@ -99,11 +99,12 @@ describe('sandbox', () => {
       ['sandbox:home', 'walk', 0, 8, { realm: 'home', spawn: 'tree' }, null, 'centre'],
       ['sandbox:cottage', 'use', 10, 0, { realm: 'sandbox_cottage', spawn: 'entry' }, null, 'cottage'],   // S-054
       ['sandbox:hollow', 'use', 22.5, 11.5, { realm: 'sandbox_dungeon', spawn: 'entry' }, null, 'centre'],   // S-082b: the kit's Hollow door
+      ['sandbox:jetty', 'sail', 0, 33.5, null, null, 'jetty'],   // S-081
     ]);
     expect(W.arenas).toEqual({});
     expect(W.chests).toEqual([]);
     expect(W.landmarks).toEqual([]);
-    expect(W.spawns[REALMS.sandbox.arrive]).toBe(W.spawn);
+    expect([W.spawn, W.spawns[REALMS.sandbox.arrive]]).toEqual([W.spawns.centre, { x: 0, y: W.ground(0, 29), z: 29, facing: Math.PI, name: 'jetty' }]);   // (the frozen print holds the first)
   });
 
   test('S-027: its own palette and its one-region table, region 0 everywhere', () => {
@@ -169,7 +170,7 @@ describe('sandbox', () => {
 
   test('fully reachable: no unreachable targets, every spawn walkable and reached, every walkable land cell reached', () => {
     expect(W.unreachable).toEqual([]);
-    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east', 'cottage', 'bench_1', 'bench_2']);
+    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east', 'cottage', 'jetty', 'bench_1', 'bench_2']);
     expect(W.spawns.centre).toMatchObject({ x: 0, z: 0, facing: Math.PI });
     expect(W.spawns.north).toMatchObject({ x: 0, z: -24, facing: 0 });
     expect(W.spawns.east).toMatchObject({ x: 24, z: 0, facing: -Math.PI / 2 });

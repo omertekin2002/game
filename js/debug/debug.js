@@ -146,7 +146,7 @@ export function anchorSpot(W, id, realm = null) {
   if (id === 'jetty') return W.jetty ? { x: W.jetty.x, z: W.jetty.z, yaw: 0 } : null;
   const m = /^(npc|arena|portal):(.+)$/.exec(id);
   if (m && m[1] === 'npc') {
-    const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot) : W.npcSpots && W.npcSpots[m[2]];
+    const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot || q.id === (W.realm || 'home') + ':spot-' + n.id) : W.npcSpots && W.npcSpots[m[2]];
     return s ? spotRound(W, s.x, s.z, STAND.npc, s.rot ?? 0) : null;
   }
   const q = /^tile:(\d+),(\d+)$/.exec(id);

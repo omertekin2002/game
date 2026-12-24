@@ -85,6 +85,7 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="boat_far"></a>`boat_far` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A tiny sailing boat seen from far away at night, one small triangular sail, a warm lantern glowing at the masthead, a soft light reflection on dark water. Palette: #ffd36b #f3e3c3 #2a3358.<br><br>1024 × 1024 PNG. One little boat, side-on, sail lit softly in cream, gentle indigo hull and tiny amber masthead light. Include just a narrow indigo patch under the hull for the reflected light, touching the hull to form one connected silhouette. Surround the entire silhouette with uninterrupted flat pure #FFFFFF, no painted sky, horizon or disconnected marks. Fit boat, mast light and reflection within broad white margins. | [The Dandelion and the streak](#i6-command): the paper cut away from the outside in, so the pale sail stays whole; the boat 248 px high in 256 × 256 webp (11 KB) | 2026-12-23 |
 | <a id="fx_streak"></a>`fx_streak` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 724 × 2172 PNG (its size for a 1:3 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A thin vertical streak of soft golden light with a bright head and a fading tail, for additive blending. Palette: #fff1c4 #ffd36b.<br><br>PNG, tall portrait 1:3, with the streak itself very narrow (about 1:9) and centred. One rounded luminous head at the top and a slim straight tail fading smoothly down, all fully in view with generous pure white space around it. Use a warm gold body and pale yellow core. No texture in the white, no particles or secondary streaks. | [The Dandelion and the streak](#i6-command): alpha by how much gold covers the paper, solid through the pale core, slightly softened (the pencil rim goes); 64 × 512 webp (6 KB), head on top, laid on as light | 2026-12-23 |
 | <a id="portrait_nell"></a>`portrait_nell` | S-068a | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tall, calm white pelican sailor woman with a long peach bill and soft pouch, a mustard-yellow rain hat with a wide back brim, a chunky teal fisherman's jumper with a little yellow dandelion patch, a red knitted scarf, a fishing rod over her shoulder, a dry knowing half-smile. Palette: #f7f4ec #f2b48a #e2b33c #3fa79a.<br><br>1024 × 1024 PNG. Standing anthropomorphic bird, toy-like pear-shaped body, round head, wing arms with grey #8f97a3 tips rather than human hands, a long distinctly horizontal peach bill with a large soft rounded #f6c9a4 throat pouch. Mustard oilcloth rain hat has a notably longer brim behind the head. Scarf red #c2563f. A single yellow dandelion patch #f2c94c on the chest and one slender wooden fishing rod diagonally across her back. Framed as a bust with the full bill, hat, chest patch and visible rod tip intact, feet and tail out of view. No eyebrows made of plumage, no human hair, no labels or props beyond the rod. | [the portrait command below](#portrait-nell-command) (the white round the painted ground taken out, set at 464 px in 512²; webp q 82, method 6): 38 KB | 2026-12-23 |
+| <a id="load_sailing"></a>`load_sailing` (+ `lo`) | S-081 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG (its size; 1792 × 1024 was asked) | Preamble<br><br>A wide painted landscape vista, cinematic composition with a clear focal landmark on a third line, soft depth haze, room at the bottom fifth for a line of text (keep it calm and empty).<br><br>A little sailing boat with a dandelion-yellow sail and a pelican at the tiller crossing a calm sparkling sea toward a palm island on the horizon, gulls overhead, a small boy in a green hood at the bow. Palette: #5aaef2 #ffd98a #f6ecd2 #3fa79a. | [the sailing card command below](#load-sailing-command): cropped to 16:9 from its top, Lanczos to 1600 × 900, webp q 80: 127 KB; the `lo` to 960 × 540: 65 KB | 2026-12-23 |
 
 ## Procedural commands
 
@@ -680,4 +681,22 @@ k = np.where(r < 0.86, 1, k)                               # only round the pain
 a = np.clip((a - (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 1)   # the paper taken out of the fading edge
 im = Image.fromarray((np.dstack([a, k]) * 255).round().astype('uint8'), 'RGBA').resize((464, 464), Image.LANCZOS)
 c = Image.new('RGBA', (512, 512)); c.paste(im, (24, 24)); c.save(out, 'WEBP', quality=82, method=6)
+```
+
+<a id="load-sailing-command"></a>`load_sailing` (S-081), saved as `sail.py` and run as `python3 -I sail.py raw/load_sailing.png assets/ui`:
+
+```python
+import io, sys
+from PIL import Image
+raw, out = sys.argv[1:3]
+im = Image.open(raw).convert('RGB'); w, h = im.size; k = round(w * 9 / 16)
+im = im.crop((0, 0, w, k))                       # 16:9: the bottom row or two of open water goes, the mast's top stays
+def fit(im, path, most, q):
+    while True:
+        b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6)
+        if b.tell() <= most: break
+        q -= 1
+    open(path, 'wb').write(b.getvalue()); print(path, im.size, q, b.tell())
+fit(im.resize((1600, 900), Image.LANCZOS), out + '/load_sailing.webp', 200 * 1024, 80)
+fit(im.resize((960, 540), Image.LANCZOS), out + '/load_sailing_lo.webp', 70 * 1024, 80)
 ```

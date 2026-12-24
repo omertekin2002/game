@@ -12,6 +12,7 @@
 //           S-082b: a curio looked at and read, and one on each ruin; a keepsake of another land; the root-gate opened, sealed (its earth
 //           is solid) and walked under, by creatures too; the Hollow door's prompt (its front only) and lamp, a log niche, the star door
 //           by day, through the dusk and by night.
+//           S-081: sailing to another land and back (js/debug/tests/travel-sail.js).
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
 //           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone.
 import { store } from '../../core.js';
@@ -30,6 +31,7 @@ import { POST_LISTS, attachPost } from '../../world-post.js';
 import { SIT, TRAVEL_T } from '../../travel-mod.js';
 import { INLAY, KINDLE, LIGHT } from '../../kit-mod.js';
 import { angDiff } from '../../util.js';
+import { sailTests } from './travel-sail.js';
 
 const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 const visible = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
@@ -39,7 +41,7 @@ async function sandbox(t) {
   S.travel = {}; S.potions = 1;
   for (const k of ['wake:sandbox', 'jettyOpen', 'ch7', 'ch8', 'mainEnding']) delete S.flags[k];
   delete S.items.chart;
-  await t.D.realm('sandbox');
+  await t.D.realm('sandbox', 'centre');
   t.frames(2);
   const W = t.game.world;
   return { W, S, b1: W.waystones[0], b2: W.waystones[1], T: t.game.travel };
@@ -244,15 +246,16 @@ export default function register(suite) {
       arrived(t, game.world.waystones[1], 'then');
     }],
     ['the seated card: this bench and the others; a row travels in a second of leaves, no realm swap, saved', async (t) => {
-      const { game, ui } = t, { S, W, b1, b2, T } = await sandbox(t), card = ui.benchCard;
+      const { game, ui } = t, { S, W, b1, b2, T } = await sandbox(t), card = ui.benchCard, jetty = W.spawns.jetty;
+      delete W.spawns.jetty;   // (as in a land without one: every other lists it, S-081)
       sitDown(t, b1);
       const rows = () => [...card.el.querySelectorAll('.brow')].map((b) => b.querySelector('span:not(.ico):not(.ifb)').textContent + (b.disabled ? '!' : ''));
       t.eq(rows().join(), 'Sandbox · West Bench!', 'alone: only where he is');
       t.ok(/Find another bench/.test(card.no.textContent), 'and what to do about it', card.no.textContent);
       rested(t); card.input({ ...t.input, menuNav: () => 0, menuPressed: (a) => a === 'interact', cancel: () => false, held: () => false }, 1 / 60); t.frames(1);
-      t.ok(!ui.menu, 'the chosen button gets up'); t.frames(40);
+      t.ok(!ui.menu, 'the chosen button gets up'); t.frames(40); W.spawns.jetty = jetty;
       sitDown(t, b2);
-      t.eq(rows().join(), 'Sandbox · West Bench,Sandbox · East Bench!', 'both, in order');
+      t.eq(rows().join(), 'Sandbox · West Bench,Sandbox · East Bench!,The jetty', 'both, in order, and the jetty');
       const swaps = t.events(EV.REALM).length, hp = (S.hp = 3);
       let leafy = 0, frames = 0;
       rested(t); key(t, 'ArrowDown'); t.press('interact'); t.frames(1);   // (down from the last button: the first row)
@@ -538,7 +541,7 @@ export default function register(suite) {
       game.realms.homeNow(); t.frames(2);
       t.ok(pl.state === 'normal' && !T.seat && !T.low, 'home at once: he is on his feet', [pl.state, T.seat]);
       if (ui.menu) ui.closeMenu(true); t.frames(2);
-      await D.realm('sandbox'); t.frames(2);
+      await D.realm('sandbox', 'centre'); t.frames(2);
       t.eq(game.world.interact.filter((o) => o.kind === 'bench').length, 2, 'still two benches');
       // a last heart lost under the fade to the seat: he is dizzy, not seated
       const b = game.world.waystones[1];
@@ -676,7 +679,7 @@ export default function register(suite) {
         // left before he looked: lit when he comes back
         delete S.travel['bench:sandbox:b2']; t.frames(2); t.eq(fill('b2'), 0, '(dull again without its mark)');
         sitDown(t, b2); ui.closeMenu(true); t.frames(50);
-        await D.realm('home'); t.frames(2); await D.realm('sandbox'); t.frames(2);
+        await D.realm('home'); t.frames(2); await D.realm('sandbox', 'centre'); t.frames(2);
         t.eq([fill('b1'), fill('b2')].join(), '1,1', 'a realm away and back: both lit');
       } finally { if (was) A.sfx = was; }
     }],
@@ -866,7 +869,7 @@ export default function register(suite) {
         t.ok(!shown() && !(game.target && game.target.o === k), 'gone, and offered no more');
         t.eq(game.findSecret(k), false, 'and never paid again'); t.eq(S.coins - gems, 25, '(25 once)'); if (ui.dlg) t.dlgDone();
         t.eq([at(4.5), heard1()].join(), '0,2', 'no twinkle, no shimmer after that');
-        await D.realm('home'); t.frames(2); await D.realm('sandbox'); t.frames(4);
+        await D.realm('home'); t.frames(2); await D.realm('sandbox', 'centre'); t.frames(4);
         t.ok(!game.scenery.secrets.get(k.id).shown, 'a realm away and back: still gone');
         // home's four are as they shipped: they twinkle, and make no sound
         await D.realm('home'); t.frames(2);
@@ -997,6 +1000,7 @@ export default function register(suite) {
         t.eq(game.realms.id, P.to.realm, 'Use goes in');
       } finally { if (kept === undefined) delete S.collect; else S.collect = kept; S.tod = tod; }
     }],
+    ...sailTests,   // S-081
   ], { desc: 'Lamplighter benches, fast travel and the map card\'s tabs (S-080); home\'s benches and the kit\'s lights (S-082a); curios, keepsakes, the root-gate and the doors (S-082b)', prepare: { view: 'fp', pose: 'spawn', freeze: false } });
 
   suite('travel-layout', [

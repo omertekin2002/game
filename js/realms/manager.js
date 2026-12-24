@@ -20,10 +20,14 @@
 // the sandbox's art, a third realm entering frees it (Assets.unloadRealm). That is wider than the World residency above,
 // which keeps only the parent.
 //
+// Sailing (S-081, how 'sail', js/sail-mod.js): the same swap under the sailing card (ui `load_sailing`), which stays CROSSING.min s at least
+// with its tip and the track `sailing`. this.crossing is true from the card's first frame to its last: the world holds (js/game.js step),
+// so nothing walks up to Pip and no banner runs out behind it. The land's `travel['chart:<id>']` is in the arrival's own save.
+//
 // Timing (this.last): ms is the swap's own work (save, teardown, generation, build, setWorld, warm-up, placement), not the
 // fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent); buildMs the build,
 // setWorld (every module's onWorld) and the warm-up.
-import { G, addTrack, addAmbience } from '../core.js';
+import { G, addTrack, addAmbience, musicAhead } from '../core.js';
 import { EV } from '../events.js';
 import { Assets } from '../assets.js';
 import { attachPost } from '../world-post.js';
@@ -34,11 +38,16 @@ import { walkableNear, standable, bootRealm, savedRealm } from './place.js';
 import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
 import { requestBundle } from '../pwa.js';
 import { dstate } from '../dungeon-puzzle.js';
+import { t as text } from '../text/index.js';
 
 const FADE = 0.35;   // s, the fade out and the fade in
 const now = () => performance.now();
 /** how long the loading card waits for its own painting (ms) */
 const CARD_WAIT = 300;
+/** the sailing card (S-081): how long it stays at least (s); with nothing slow behind it it is gone by `max` (systems.md#realm-swap). What the land's
+ *  files and generation take is never cut short. `rise`: the page stays free this long, for the card to come up whole; `ahead`: then so much of the tune is
+ *  handed over, before the page is busy */
+export const CROSSING = { min: 4, max: 6, rise: 0.4, ahead: 6 };
 /** one rendering opportunity: the loading card is on screen before the work starts */
 const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
@@ -70,6 +79,7 @@ export class RealmManager {
     this.lastSpawn = null;       // the spawn Pip last arrived at in the active realm (the save's S.realm.spawn)
     this.last = null;            // { id, prev, ms, genMs, buildMs } of the last swap
     this.busy = false;
+    this.crossing = false;       // S-081: the sailing card is up
     this.saveHold = false;       // true while Continue / ?realm= is still on home before its swap places Pip
     this.boot = G.debugAllowed ? bootRealm(location.search, REALMS) : null;   // ?realm=<id>&spawn=<id>, taken once
     this.lastPortal = null;      // the portal record Pip last went through (S-026)
@@ -117,7 +127,7 @@ export class RealmManager {
     }
     const g = this.game;
     this.busy = true;
-    if (g.ui.cardArt) g.ui.cardArt(id);   // (its loading card's painting: under way before the rest of its files ask for the line)
+    if (g.ui.cardArt) g.ui.cardArt(how === 'sail' ? 'sailing' : id);   // (its loading card's painting: under way before the rest of its files ask for the line)
     g.player.frozen = true;          // 1: input lock (the fade also stops gameplay input: game.playing)
     g.player.vel.set(0, 0);
     return new Promise((resolve) => {
@@ -155,19 +165,30 @@ export class RealmManager {
   /** steps 2-9 under a fade that is already black: the card, the swap, the fade in. o.resume: the session's opening fade
    *  to run instead of the 0.35 s one (its `then`, the session intro, runs after the arrival) */
   async run(id, spawnId, how, o) {
-    const g = this.game, R = REALMS[id], prev = this.id;
+    const g = this.game, R = REALMS[id], prev = this.id, sea = how === 'sail', art = sea ? 'sailing' : id;
     g.fadeHold();
-    g.ui.showRealmCard(R.name, id);   // 2: the loading card, its own painting on it (S-062: it waits a moment for one not fetched yet)
+    g.ui.showRealmCard(R.name, art, sea ? text(o.tip || 'home.tip.sailing') : '');   // 2: the loading card, its own painting on it (S-062: it waits a moment for one not fetched yet)
+    const up = now();
+    if (sea) { this.crossing = true; g.updateMusic(); }
     g.ui.notices.hideBanner();        // (the name of the place he leaves stays behind)
-    await Promise.race([g.ui.cardArt(id), new Promise((ok) => setTimeout(ok, CARD_WAIT))]);
+    await Promise.race([g.ui.cardArt(art), new Promise((ok) => setTimeout(ok, CARD_WAIT))]);
     await paint();
+    if (sea) await new Promise((ok) => setTimeout(ok, CROSSING.rise * 1000));
     // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029):
     // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
     if (id !== 'home') requestBundle(bundleOf(id));
     try { await Assets.loadRealm(bundleOf(id)); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
     installLandModels(Assets.gltf, id);   // S-084a: the painted models of the land's own props, before its scene is built
-    const r = this.swap(id, spawnId, o);   // 3, 4, 6, 7, 8
+    if (sea) musicAhead(CROSSING.ahead);
+    const r = this.swap(id, spawnId, sea ? { ...o, travel: 'chart:' + id } : o);   // 3, 4, 6, 7, 8
     this.saveHold = false;
+    if (sea) {
+      const left = CROSSING.min * 1000 - (now() - up);
+      if (left > 0) await new Promise((ok) => setTimeout(ok, left));
+      this.crossing = false;
+      r.card = +(now() - up).toFixed(0);
+      g.updateMusic();
+    }
     g.ui.hideRealmCard();
     this.arrivalCard(R);
     const done = () => {
@@ -196,11 +217,11 @@ export class RealmManager {
     const g = this.game, W = g.world;
     if (!g.S || !g.ui.cardArt) return;
     const ctx = g.talkCtx ? g.talkCtx() : {};
-    for (const p of W.portals || []) if (p.to && p.to.realm !== this.id && portalState(p, g.S, ctx) === 'open') g.ui.cardArt(p.to.realm);
+    for (const p of W.portals || []) if ((p.how === 'sail' || (p.to && p.to.realm !== this.id)) && portalState(p, g.S, ctx) === 'open') g.ui.cardArt(p.how === 'sail' ? 'sailing' : p.to.realm);
   }
 
   /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch, y }
-   *  (Continue: Pip's saved spot, used when standable), actors (default true: the realm's bosses, home's seeds), from:
+   *  (Continue: Pip's saved spot, used when standable), actors (default true: the realm's bosses, home's seeds), travel: a key of S.travel he has from here on (S-081), from:
    *  { realm, spawn } (the door Pip came in by, usePortal) } */
   swap(id, spawnId, o = {}) {
     const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
@@ -269,6 +290,7 @@ export class RealmManager {
     g.view.snap();
     g.clock.resetPhase();
     g.curRegion = -1; g.pendRegion = -1;
+    if (o.travel && g.S) g.S.travel[o.travel] = true;
     if (o.save !== false) g.save(true);                         // the bible's autosave: the save is in the new realm now
     this.last = { id, prev, ms: +(now() - t0).toFixed(1), genMs: +genMs.toFixed(1), buildMs: +buildMs.toFixed(1), worldMs: +worldMs.toFixed(1), warmMs: +warmMs.toFixed(1) };
     return this.last;
@@ -367,14 +389,15 @@ export class RealmManager {
   }
   /** a swap that threw: the game is unlocked and the fade lifted, whatever state the world is in (debug logs it) */
   failed(e) {
-    const g = this.game;
+    const g = this.game, sea = this.crossing;
     if (G.debugOn) console.error('[Starseed] realm swap failed', e);
     // failed between the teardown and setWorld: the realm Pip is still in gets its view back
     if (this.resident && g.world === this.resident) { this.attach(this.residentParts); this.resident = this.residentParts = null; }
-    this.busy = false;
+    this.busy = this.crossing = false;
     this.saveHold = false;
     g.player.frozen = false;
     g.ui.hideRealmCard();
+    if (sea) g.updateMusic();
     if (!g.trans || g.trans.phase === 'hold') g.fadeIn(FADE);
     return { ok: false, why: 'error: ' + (e && e.message ? e.message : e) };
   }

@@ -362,7 +362,7 @@ export default function register(suite) {
       mid(); pl.place(0, 13, 0); t.frames(3); clean(t, 'moved');
       // another realm, and home again
       mid();
-      const r = await D.realm('sandbox'); t.frames(5);
+      const r = await D.realm('sandbox', 'centre'); t.frames(5);
       t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'in the sandbox', r);
       clean(t, 'a new realm');
       t.ok(!M.course && !M.spots.length, 'which has no run');

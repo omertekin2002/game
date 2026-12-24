@@ -380,6 +380,9 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   jetty from five in the morning to six in the evening, else at her door.
 - **The sea chart** (S-068b, `js/chart.js`, `js/hud/chart-card.js`; bible: docs/roadmap/bible/systems.md#chart): **Sail · the Dandelion** on the mooring post at the jetty's end opens it. For now it is a sketch, "Nell knows the way to Duskwick.":
   Starseed Isle, and Duskwick under a bank of fog. Arrows, the stick, a click or a tap choose a land; picking Duskwick says "Nell won't risk the fog yet.". Nobody sails anywhere until a land across the sea is open.
+- **Sailing** (S-081, `js/sail-mod.js`; bible: docs/roadmap/bible/systems.md#travel). Picking a land that is open asks "Sail to Duskwick?" (**Yes**, **Not yet**). Yes, and Nell's boat crosses on a painted card for four to six seconds, with
+  a sea shanty on the ukulele and "Nell hums. The Dandelion creaks happily.", while the land behind it is made ready. Pip steps off at that land's jetty. The *Dandelion* lies beside it and Nell stands by the bollard for as long as he is there: "I'll be here,
+  first mate. Back... eventually. You, I mean. Not me." **Sail · the Dandelion** on the bollard takes him home, to the end of her jetty, at any hour. Picking the land he is in closes the chart. Nobody sails out of a fight. (No land is open to players yet.)
 - **To be continued** (S-068b): with chapter 7 done and every land still behind the fog, the line under the compass reads "To be continued ✿", the Field Notes end their main quests with a greyed "Chapter 8", and Nell says "The fog's thick past
   the reef this season. When it lifts, we sail. I'll know before you do."
 - **The village on the Lantern** (S-068a; bible: docs/roadmap/bible/story.md#act-II-reactions): once Pip has it, and until chapter 8 is done, each of the

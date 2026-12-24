@@ -8,7 +8,7 @@
 //          among them, pass on that one rebuilt world.
 //          S-021, the realm swap (js/realms/manager.js): home ↔ sandbox (the sandbox gate) with Pip on walkable ground,
 //          home's prints and builds unchanged and home's view kept out of the scene; no swap during a fight; no swap during
-//          a chest's lid beat; dizzy in the sandbox wakes at the centre stone; a save in the sandbox Continues there.
+//          a chest's lid beat; dizzy in the sandbox wakes on its jetty; a save in the sandbox Continues there.
 //          S-026: a forced portal (home:well → the sandbox) and the sandbox's walk-in way home, with its 1.0 s hold-off.
 //          Every swap's realms.last is logged in the result data.
 //          S-022, the gates every realm in REALMS passes, but for a debug one whose recipe a shipped realm uses (generated from REALMS: a new realm gets them with no new test
@@ -303,10 +303,10 @@ export default function register(suite, testFn) {
       t.ok(r2 && r2.id === 'sandbox', 'once the beat is over the swap runs', r2);
       await D.realm('home');
     }],
-    ['dizzy in the sandbox wakes at the centre stone', async (t) => {
+    ['dizzy in the sandbox wakes on its jetty (S-081: where one arrives)', async (t) => {
       const { game, D } = t;
       await D.realm('sandbox', 'north');
-      const W = game.world, n = W.spawns.north, c = W.spawns.centre;
+      const W = game.world, n = W.spawns.north, c = W.spawns.jetty;
       t.ok(Math.hypot(game.player.pos.x - n.x, game.player.pos.z - n.z) < 0.01, 'arrived at the north stone');
       const toasts = [], toast = game.ui.toast;
       game.ui.toast = function (m, ...r) { toasts.push(String(m)); return toast.call(this, m, ...r); };
@@ -317,10 +317,10 @@ export default function register(suite, testFn) {
       const p = game.player.pos;
       t.note('toasts', toasts);
       t.ok(game.player.state !== 'dizzy' && game.world === W, 'Pip woke up in the sandbox');
-      t.ok(Math.hypot(p.x - c.x, p.z - c.z) < 0.01, `woke at the centre stone (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
-      t.ok(toasts.includes('Pip woke up by the centre stone.'), '"Pip woke up by the centre stone."', toasts);
+      t.ok(Math.hypot(p.x - c.x, p.z - c.z) < 0.01, `woke at the jetty (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+      t.ok(toasts.includes('Pip woke up on the jetty.'), '"Pip woke up on the jetty."', toasts);
       t.ok(!toasts.some((m) => /Great Tree/.test(m)), 'not home\'s line');
-      t.eq(game.realms.lastSpawn, 'centre', 'the save\'s spawn is the centre stone now');
+      t.eq(game.realms.lastSpawn, 'jetty', 'the save\'s spawn is the jetty now');
       await D.realm('home');
     }],
     ['save in the sandbox, Continue in the sandbox', async (t) => {
@@ -426,7 +426,7 @@ export default function register(suite, testFn) {
         game.settings.set('quality', 'low');
         const r = await D.realm('sandbox', 'constructor');
         t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'post-bloom swap enters sandbox with inherited spawn fallback', r);
-        t.eq(game.realms.lastSpawn, 'centre', 'inherited spawn name falls back to arrive');
+        t.eq(game.realms.lastSpawn, 'jetty', 'inherited spawn name falls back to arrive');
         t.ok(Number.isFinite(game.player.pos.x) && game.world.walkable(game.player.pos.x, game.player.pos.z), 'Pip placed on walkable ground');
         t.ok(bossMats.length > 0 && disposed === bossMats.length, `leaving home disposed all ${bossMats.length} boss materials`, { disposed, total: bossMats.length });
         t.frames(3);   // spawnRematches() must not throw on a realm without arenas

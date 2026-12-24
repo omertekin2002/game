@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { PALETTES, REALMS } from '../js/realms/index.js';
 
 const SRC = readFileSync(join(import.meta.dir, '..', 'js', 'audio.js'), 'utf8');
-const SHIPPED = ['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'nook', 'under_roots', 'hollow', 'wenna', 'ending'];
+const SHIPPED = ['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'nook', 'under_roots', 'hollow', 'wenna', 'sailing', 'ending'];
 const SANDBOX = { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] };   // js/realms/index.js REALMS.sandbox.tracks
 
 let A, warns;

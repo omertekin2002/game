@@ -499,7 +499,7 @@ export default function register(suite) {
         t.eq(JSON.stringify(lamps()), '[]', 'and so are their lights');
         await D.realm('home'); await settleSwap(t);
         t.ok(night() > 0, 'home at night again');
-        await D.realm('sandbox'); await settleSwap(t);
+        await D.realm('sandbox', 'centre'); await settleSwap(t);
         D.setTime(12); own(t); t.press('tool'); t.frames(4);
         t.ok(!!D.lantern().light && !game.world.lamps.length, 'the lampless sandbox at noon, the Lantern raised', D.lantern());
         t.eq(JSON.stringify(lamps()), '[]', 'it is the only light');

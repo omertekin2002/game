@@ -15,6 +15,9 @@
 // S-082b: one of each other piece of the kit, outside the ring of rocks, where no test stands: three pillars, the arch with a log niche
 // on its post, the ring, a lamp-stand to Look at (W.curios), a Hollow door (it leads to the test dungeon), a star door, a root-gate
 // (G.debug.kit.open(on)), and a keepsake behind the tallest pillar. All records, as above.
+// S-081: a jetty of sorts on the south beach, where one who sails here lands (the realm's `arrive`): a bollard with the Dandelion off it, and Nell. It is laid after
+// the frozen part (postPasses), and W.spawn, in the print, stays the centre stone. Not in the 'gap' layout.
+import { addBerth } from '../berth.js';
 import { RealmWorld, RECIPES } from '../world-realm.js';
 import { lerp, smoothstep, TAU } from '../../util.js';
 
@@ -45,6 +48,7 @@ export const SANDBOX = {
   hollow: { id: 'sandbox:hollow', x: 22.5, z: 11.5, r: 1.2, to: { realm: 'sandbox_dungeon', spawn: 'entry' }, how: 'use', verb: 'Enter', name: 'Spiral door', back: 'centre', piece: 'kit_hollow_door', debug: true },
   star: { id: 'star', type: 'star_door', x: 17.5, z: 18.5 },
   rootgate: { id: 'sandbox:rootgate', x: -20.5, z: -15, home: 37, door: 'away' },   // (along the shore: home lies nowhere from here)
+  jetty: { x: 0, z: 29, facing: Math.PI }, berth: { boat: [0.5, 40.5, 90], bollard: [0, 33.5], nell: [2.6, 32, 0], drawn: false },
   grass: { n: 300, r: 28, s: [0.8, 1.5] },      // scales: the home scatter's grass and flower ranges
   flowers: { n: 40, r: 24, s: [0.7, 1.15] },
 };
@@ -147,6 +151,13 @@ export class SandboxWorld extends RealmWorld {
         if (!inside(x, z)) this.addDeco(type, x, z, { rot, s });
       }
     }
+  }
+
+  postPasses() {
+    if (this.R.layout === 'gap') return;
+    const { x, z, facing } = SANDBOX.jetty, B = SANDBOX.berth;
+    this.spawns.jetty = { x, y: this.ground(x, z), z, facing, name: 'jetty' };
+    addBerth(this, { ...B, y: this.ground(...B.bollard) });
   }
 }
 

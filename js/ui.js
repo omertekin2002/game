@@ -25,7 +25,7 @@ import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { ChartCard } from './hud/chart-card.js';
-import { chartHere, chartKnown, setLandProgress, tbc } from './chart.js';
+import { chartHere, chartKnown, sailable, setLandProgress, tbc } from './chart.js';
 import { completionV2 } from './completion.js';
 import { benchLabel, foundBenches, travelBlock } from './travel.js';
 import { REALMS } from './realms/index.js';
@@ -188,9 +188,10 @@ export class UI {
       <div class="mframe"><canvas></canvas><div class="mbar hidden"><b></b><button class="btn sm" data-travel></button><small></small></div></div>
       <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap"></div>
       <div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
-    // the sea chart at a jetty (S-068b, `Sail · the Dandelion`): js/hud/chart-card.js's view, and a line that says where the chosen land is and why nobody sails there
+    // the sea chart at a jetty (S-068b, `Sail · the Dandelion`): js/hud/chart-card.js's view, and a line that says where the chosen land is and why nobody sails there;
+    // of an open one picked, the question whether to sail stands in that line's place (S-081: sailAsk)
     this.sailEl = this.overlay('sailview', `<div class="card panel paper"><div class="mhead"><h2></h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
-      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="small mhint"></div></div>`);
+      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="sask hidden" role="alertdialog"><b></b><button class="btn sm"></button><button class="btn sm"></button></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
@@ -201,7 +202,7 @@ export class UI {
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et"></div><div class="es"></div><div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
     // the realm loading card (S-021: showRealmCard), over the fade: the boot card's backdrop and title font
-    this.realmCardEl = el('div', '', `<div class="lback"></div><div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div>`, R);
+    this.realmCardEl = el('div', '', `<div class="lback"></div><div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div><div class="ltip"></div>`, R);
     this.realmCardEl.id = 'realmcard';
     this.cards = new Map(); this.cardIn = new Set();   // cardArt: file → its promise; the files that are here
     // title + loading
@@ -241,6 +242,8 @@ export class UI {
     setLandProgress((S, id) => { const g = completionV2(S, STATS, REALMS).groups.find((q) => q.id === id); return g && g.visited && g.total ? g.found / g.total : null; });   // S-074: the share of a land's finds
     $('.mtabs', this.mapEl).addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (b) this.setMapTab(b.dataset.mt); });
     this.sailChart = new ChartCard($('.cchart', this.sailEl), (n) => this.sailPick(n));
+    this.sailTo = null; this.sailT = 0;
+    this.sailList = new MenuList([...this.sailEl.querySelectorAll('.sask .btn')], (i) => this.sailAnswer(i === 0));
     $('[data-close]', this.sailEl).addEventListener('click', () => this.closeMenu());
     // (a press beside the card, not one that only ends there)
     this.sailEl.addEventListener('pointerdown', (e) => { this.sailEl.armed = e.target === this.sailEl; });
@@ -406,23 +409,24 @@ export class UI {
   /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
    *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card. While its own
    *  painting is on its way (a first visit, before the bundle is cached) or when it does not come, the boot's backdrop stands behind:
-   *  the painting fades in over it once it is whole */
-  showRealmCard(name, id = null) {
+   *  the painting fades in over it once it is whole. `tip`: a line in the card's calm bottom fifth, the name over it (S-081: the sailing card) */
+  showRealmCard(name, id = null, tip = '') {
     const C = this.realmCardEl, own = this.cardUrl(id), back = this.cardUrl(null), late = !!own && !this.cardIn.has(own);
     const put = (s, u) => { $(s, C).style.backgroundImage = u ? `url("${u}")` : ''; };
     put('.lbg', own || back); put('.lback', late ? back : null);
     C.classList.toggle('art', !!(own || back) && !late);
     this.cardShown = own;
     if (late) this.cardArt(id).then((im) => { if (im && this.cardShown === own) C.classList.add('art'); });
-    $('.lt', C).textContent = name;
+    $('.lt', C).textContent = name; $('.ltip', C).textContent = tip;
+    C.classList.toggle('tipped', !!tip);
     C.classList.add('show');
   }
   hideRealmCard() { this.realmCardEl.classList.remove('show'); }
-  /** the file of realm id's own loading card (null: the shared one), or null */
+  /** the file of realm id's own loading card (null: the shared one; 'sailing': the Dandelion's), or null. The small one on phones and at low quality */
   cardUrl(id) {
     const e = Assets.entry('ui', id ? 'load_' + id : 'loading_bg');
     let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
-    return e ? (coarse && e.lo ? e.lo : e.src) : null;
+    return e ? ((coarse || Assets.lowRes) && e.lo ? e.lo : e.src) : null;
   }
   /** realm id's own loading card (null: the shared one) fetched ahead of the rest of its land and decoded, kept for the next swap (S-062:
    *  js/realms/manager.js asks as soon as Pip can go there, for the swap blocks the page long before a file of its size would arrive) → a
@@ -850,23 +854,46 @@ export class UI {
   chartLine(line = null) { this.landLine(this.chart, this.mapEl, line); }
   /** a land picked on the map card's chart: named, and no more (Pip sails from a jetty) */
   chartPick() { this.chartLine(); uiSfx('uiMove'); }
-  /** the sea chart at a jetty (S-068b): how far the player knows the lands across the water (js/chart.js), from realm `realm`. Nobody sails yet: S-081 gives an open land its voyage */
+  /** the sea chart at a jetty (S-068b): how far the player knows the lands across the water (js/chart.js), from land `realm`, whose jetty it is */
   openChart(S, realm) {
     const dev = deviceKind(), C = this.sailChart;
     this.menu = 'chart';
+    this.sailAsk(null);
     this.showOverlay(this.sailEl, true);
     C.sel = null;
-    C.open({ S, realms: REALMS, here: chartHere(realm, REALMS) });
+    C.open({ S, realms: REALMS, here: realm, at: realm });
     $('.mhead h2', this.sailEl).textContent = text(C.view.title);
     this.sailLine(C.view.caption && text(C.view.caption));
     $('.mhint', this.sailEl).innerHTML = fmtKeys(text('ui.sail.hint.' + dev), { html: true });
+    this.cardArt('sailing');   // (on its way before the crossing starts)
     uiSfx('uiOpen');
   }
   sailLine(line = null) { this.landLine(this.sailChart, this.sailEl, line); }
-  /** a land picked: the fog's line, in the feed too (an open land's as well, until S-081) */
+  /** a land picked: the one Pip is in closes the chart, one across the sea asks whether to sail (S-081), one in the fog says why nobody does, in the feed too */
   sailPick(n) {
+    const here = this.sailChart.ctx.here;
+    if (n.id === here) { this.closeMenu(); return; }
     this.sailLine();
-    if (n.id !== this.sailChart.ctx.here && n.line) { this.toast(text(n.line)); uiSfx('uiBack'); } else uiSfx('uiMove');
+    this.sailAsk(sailable(n, here) ? n : null);
+    if (!this.sailTo && n.line) { this.toast(text(n.line)); uiSfx('uiBack'); } else uiSfx('uiMove');
+  }
+  /** S-081: "Sail to {land}?" under the chart, for node n (null: the question goes, the line is back). It opens on Yes, and neither button answers in its first
+   *  quarter of a second: whoever presses twice to pick a land has not said so */
+  sailAsk(n) {
+    this.sailTo = n; this.sailT = performance.now();
+    const Q = $('.sask', this.sailEl), L = this.sailList;
+    for (const e of [$('.ccap', this.sailEl), $('.mhint', this.sailEl)]) e.classList.toggle('hidden', !!n);
+    Q.classList.toggle('hidden', !n);
+    if (!n) return;
+    $('b', Q).textContent = text('ui.sail.ask', { name: n.name });
+    L.btns.forEach((b, i) => { b.textContent = text(i ? 'ui.sail.no' : 'ui.sail.yes'); });
+    L.sel = 0; L.mark();
+  }
+  sailAnswer(yes) {
+    const n = this.sailTo;
+    if (!n || this.menu !== 'chart' || performance.now() - this.sailT < 250) return;
+    if (yes) { G.game.sail.go(n.id); return; }
+    this.sailAsk(null); this.sailLine(); uiSfx('uiBack');
   }
   /** drop the map marker at (x, z) through the map card's waypoint code (placeWaypoint, as its confirm does), without
    *  the confirm's "again on it removes it": the journal's Show on map → the marker, or null outside the island */
@@ -1327,7 +1354,7 @@ export class UI {
     for (const o of [this.pauseEl, this.mapEl, this.sailEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl, this.letterEl, this.boardEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
-    if (m === 'chart') this.sailChart.close();
+    if (m === 'chart') { this.sailChart.close(); this.sailTo = null; }
     if (m === 'fitting') this.fitting.close();
     if (m === 'bench') this.benchCard.close();
     if (m === 'map') this.chart.close();
@@ -1384,6 +1411,12 @@ export class UI {
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
     } else if (m === 'chart') {
       const o = this.menuNav.read(input, dt);
+      if (this.sailTo) {   // S-081: the question first; back takes it away, not the chart
+        if (o.back) { this.sailT = 0; this.sailAnswer(false); return; }
+        if (o.x || o.y) this.sailList.move(o.x || o.y);
+        if (o.ok) this.sailList.pick();
+        return;
+      }
       if (o.back) { this.closeMenu(); return; }
       if ((o.x || o.y) && this.sailChart.move(o.x, o.y)) { this.sailLine(); uiSfx('uiMove'); }
       if (o.ok) this.sailChart.pick();

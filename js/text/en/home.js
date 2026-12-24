@@ -130,6 +130,8 @@ export default {
 
   // the jetty stands (S-068b): while every land across the sea is still behind fog (js/chart.js tbc; S-091 takes `fog` out), then
   'home.npc.nell.fog': 'The fog\'s thick past the reef this season. When it lifts, we sail. I\'ll know before you do.',
+  'home.npc.nell.away.1': 'I\'ll be here, first mate. Back... eventually. You, I mean. Not me.',   // S-081: in every land but home
+  'home.tip.sailing': 'Nell hums. The Dandelion creaks happily.',                                     // on the sailing card
   'home.npc.nell.ready': 'Lamp\'s on the mast. She\'s ready when you are.',
 
   // ---- Nell's Jetty (S-068b; story.md #ch7): the note on her old mooring post before and after the Lantern, Mayor Ribbit's call and his speech

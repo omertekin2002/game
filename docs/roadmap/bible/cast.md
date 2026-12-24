@@ -548,7 +548,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Spots:** `home.jetty` Nell's Jetty, anchor (−14, 126) · `home.nell_door` (13.3, −14.1) · `home.nell_tank` (cottage
   2 interior: the fish tank, her logbook) · aboard the *Dandelion* at every jetty while chart-sailing and at the tiller
   while free-sailing the Glassway (seen in third person; in first person her hat and bill show at the bottom-right of
-  the view while sailing) · each land's jetty (`<realm>.jetty`) whenever Pip arrived there by boat.
+  the view while sailing) · each land's jetty (spot `<realm>:spot-nell`, S-081) while Pip is in that land.
 - **Schedule (after `nellHome`):** `[[5,'home.jetty','work'],[18,'home.nell_tank','indoors'],[22,'home.nell_tank','sleep']]`.
   `[E] Sail · the Dandelion` works at any hour from any jetty: Nell is "always aboard when you need her".
 - **Arc:** out past the reef when Wenna wilted; Captain Pinch kept the lighthouse lamp lit for her; she comes home at I.6

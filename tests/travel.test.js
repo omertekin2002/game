@@ -49,12 +49,13 @@ describe('keys', () => {
 });
 
 describe('travelMenu', () => {
-  test('nothing found: nothing to choose in the sandbox (it has no jetty)', () => expect(travelMenu(save(), 'sandbox', W)).toEqual([]));
+  const JETTY = { id: 'jetty', label: 'The jetty', x: 0, z: 29, facing: Math.PI };
+  test('nothing found: only the sandbox\'s jetty', () => expect(travelMenu(save(), 'sandbox', W)).toEqual([JETTY]));
   test('the found benches by region and name, in order, each with the spot in front of it', () => {
     const rows = travelMenu(save({ travel: { ...both } }), 'sandbox', W);
-    expect(rows.map((r) => [r.id, r.label])).toEqual([['b1', 'Sandbox · West Bench'], ['b2', 'Sandbox · East Bench']]);
+    expect(rows.map((r) => [r.id, r.label])).toEqual([['b1', 'Sandbox · West Bench'], ['b2', 'Sandbox · East Bench'], ['jetty', 'The jetty']]);
     expect(rows[0]).toEqual({ id: 'b1', label: 'Sandbox · West Bench', ...benchFront(W, W.waystones[0]) });
-    expect(travelMenu(save({ travel: { 'bench:sandbox:b2': true } }), 'sandbox', W).map((r) => r.id)).toEqual(['b2']);
+    expect(travelMenu(save({ travel: { 'bench:sandbox:b2': true } }), 'sandbox', W).map((r) => r.id)).toEqual(['b2', 'jetty']);
   });
   const open = (o) => ({ walkable: () => true, regions: [{ id: 'village', name: 'Sprout Village' }], waystones: [], spawns: {}, ...o });
   test('home adds the Great Tree last, any other land its jetty', () => {
@@ -75,7 +76,7 @@ describe('travelMenu', () => {
     const travel = { ...both, 'bench:test_a:b10': true, 'bench:test_a:b2': true, 'bench:test_hid:b1': true, 'bench:test_den:b1': true, 'bench:gone:b1': true, 'gate:test_a': true };
     test('every found bench of the other open lands follows, as a realm swap to its spawn', () => {
       expect(travelMenu(save({ travel }), 'sandbox', W).some((r) => r.group)).toBe(false);
-      const far = travelMenu(save({ travel, flags: { mainEnding: true } }), 'sandbox', W).slice(2);
+      const far = travelMenu(save({ travel, flags: { mainEnding: true } }), 'sandbox', W).slice(3);
       expect(far).toEqual([{ id: 'test_a:b2', group: 'other', realm: 'test_a', spawn: 'bench_2', label: 'Test Land · Pool Bench' },
         { id: 'test_a:b10', group: 'other', realm: 'test_a', spawn: 'bench_10', label: 'Test Land · Bench 10' }]);
     });
@@ -129,7 +130,7 @@ describe('waking up', () => {
   test('in front of the last bench of this land; before one, or with a bench it lacks, at the arrival spawn', () => {
     const b2 = benchFront(W, W.waystones[1]), at = (flags) => wakeSpot(W, save({ flags }));
     expect(at({ 'wake:sandbox': 2 })).toEqual({ ...b2, spawn: 'bench_2', toast: 'Pip woke up by the bench.' });
-    expect(at({})).toMatchObject({ x: 0, z: 0, toast: 'Pip woke up by the centre stone.' });
+    expect(at({})).toMatchObject({ x: 0, z: 29, spawn: 'jetty', toast: 'Pip woke up on the jetty.' });
     expect(at({ 'wake:other': 2 }).x).toBe(0);
     expect(at({ 'wake:sandbox': 9 }).x).toBe(0);
     expect(wakeSpot(W).x).toBe(0);

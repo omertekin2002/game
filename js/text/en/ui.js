@@ -216,6 +216,9 @@ export default {
   'ui.sail.hint.kbm': 'Click a land, or the arrows and Enter · {pause} close',
   'ui.sail.hint.pad': '{move} choose · {ok} pick · {back} close',
   'ui.sail.hint.touch': 'Tap a land · tap outside to close',
+  'ui.sail.ask': 'Sail to {name}?',   // S-081: an open land picked at a jetty
+  'ui.sail.yes': 'Yes',
+  'ui.sail.no': 'Not yet',
   // the story goes on past the fog (js/chart.js tbc): the objective line and chapter 8's row in the journal, until S-091
   'ui.tbc': 'To be continued ✿',
   'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's

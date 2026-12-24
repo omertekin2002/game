@@ -14,6 +14,9 @@
 //    a greyed Chapter 8 in the journal say "To be continued ✿", and Nell that the fog is thick.
 //  landProgress(S, id) → 0..1 or null: how much of a visited land is found (the ring round its node). js/ui.js hands in what
 //    counts it, setLandProgress(fn): the land's group in completionV2 (S-074), as the Field Notes' Completion tab shows it.
+//  Sailing (S-081, js/sail-mod.js): sailable(node, here): does the Dandelion take Pip to that land from land `here`? portOf(S, id, REALMS): the
+//    spawn he lands at. forceOpen(id, on): a land open on the chart whatever its rule says (G.debug.chart, this page only); one the table
+//    has no row for (the sandbox) gets a node of its own, as does such a land's own jetty (`at`).
 //  landFinds(S, id) → { bench, gate }: has Pip found a bench there, has he opened its root-gate (S-182 writes gate:<realm>)?
 import { test as condTest } from './cond.js';
 
@@ -35,12 +38,20 @@ export const CHART_NODES = [
 
 const openTo = (S, R) => !!R && (!R.hidden || (R.hiddenTill != null && condTest(S, R.hiddenTill))) && condTest(S, R.open ?? null);
 
+/** where a land the table does not know lies on the chart (debug realms only): open water north-east of home */
+const STRAY = { x: 1060, y: 330, lane: 'sail', listed: null, line: null, dot: '#c9b6ec' };
+const forced = new Set();
+export function forceOpen(id, on = true) { if (on) forced.add(id); else if (id == null) forced.clear(); else forced.delete(id); return [...forced]; }
+const known = (id) => CHART_NODES.some((n) => n.id === id);
+/** the table's rows, then a STRAY one for each forced land, and for the jetty's own land `at`, that is not in it */
+const rows = (realms, at) => CHART_NODES.concat([...new Set([...forced, at])].filter((id) => id && !known(id) && Object.hasOwn(realms, id)).map((id, i) => ({ ...STRAY, id, name: realms[id].name, y: STRAY.y - i * 90 })));
+
 export const chartKnown = (S) => condTest(S, { any: ['flag:jettyOpen', 'item:chart'] });
-export function chartView(S, realms) {
+export function chartView(S, realms, at = null) {
   const chart = condTest(S, 'item:chart'), mode = chart ? 'chart' : 'sketch';
-  const open = (id) => openTo(S, Object.hasOwn(realms, id) ? realms[id] : null);
-  const on = (n) => (chart ? condTest(S, n.listed) && (!n.plain || open(n.id)) : n.id === 'home' || n.id === 'duskwick');
-  const nodes = CHART_NODES.filter(on).map(({ listed, plain, isle, ...n }) => ({ ...n, state: n.id === 'home' ? 'home' : open(n.id) ? 'open' : 'fog' }));
+  const open = (id) => forced.has(id) || openTo(S, Object.hasOwn(realms, id) ? realms[id] : null);
+  const on = (n) => forced.has(n.id) || (chart ? condTest(S, n.listed) && (!n.plain || open(n.id)) : n.id === 'home' || n.id === 'duskwick' || n.id === at);
+  const nodes = rows(realms, at).filter(on).map(({ listed, plain, isle, ...n }) => ({ ...n, state: n.id === 'home' ? 'home' : n.id === at || open(n.id) ? 'open' : 'fog' }));
   const veiled = chart ? CHART_NODES.filter((n) => n.isle && !on(n)).map(({ id, isle }) => ({ id, isle })) : [];
   return { mode, title: 'ui.chart.title.' + (chart && condTest(S, 'mainEnding') ? 'clover' : mode), caption: chart ? null : 'ui.chart.caption.sketch', nodes, veiled };
 }
@@ -50,11 +61,16 @@ export const tbc = (S, realms) => condTest(S, 'flag:ch7') && !CHART_NODES.some((
 /** the chart node Pip is at: his realm's, else its parent's (a dungeon, a house), else none */
 export function chartHere(realm, realms) {
   for (let id = realm, i = 0; id && i < 4; i++) {
-    if (CHART_NODES.some((n) => n.id === id)) return id;
+    if (known(id) || forced.has(id)) return id;
     id = Object.hasOwn(realms, id) ? realms[id].parent : null;
   }
   return null;
 }
+
+/** home always, from another land; any other land once it is open and there is a way by sea (not a root, a stair or an arch) */
+export const sailable = (n, here) => n.id !== here && (n.id === 'home' || (n.state === 'open' && n.lane === 'sail'));
+/** home: the end of Nell's Jetty (while there is none, a tester's case, the Great Tree); any other land: where one arrives in it */
+export const portOf = (S, id, realms) => (id === 'home' ? (condTest(S, 'flag:jettyOpen') ? 'jetty_end' : 'tree') : realms[id].arrive);
 
 let progress = null;
 /** who counts it now → who did before */

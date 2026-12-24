@@ -329,7 +329,8 @@ shelf, filled from `G.game.S.collect.bottle`), and the open stair (or
 stands), and `.go('b2')` travels to a found one. `G.debug.realm('sandbox')` has two more, and a beacon: `G.debug.kit.beacon(true)` kindles it, `false`
 puts it out. Along its shore stand one of each other piece of the kit, a curio to Look at and a practice keepsake; `G.debug.kit.open(true)` opens the
 root-gate, `.read(true)` takes the page from the log niche. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
-its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it.
+its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it. `G.debug.chart.open('sandbox')` (or `'duskwick'`) opens a hidden land on the sea chart for this
+page, so that **Sail · the Dandelion** at the end of the jetty goes there; `await G.debug.chart.sail('sandbox')` sails at once, and the bollard on the other side leads home.
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
 doors and the prize.

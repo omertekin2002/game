@@ -462,7 +462,7 @@ All decks are recipe bridge decks at h 1.6 (walkable at any tide), 3.0 m boardwa
 | North boardwalk | (−8, 78) → north shore head (−8, 30) | 48 m | P1 starts at its head |
 | West boardwalk | (−22, 90) → west shore head (−84, 92) | 62 m | P2 branch |
 | East boardwalk | (6, 90) → east shore head (68, 88) | 62 m | P3 starts at its head |
-| The jetty | Wick Square south edge (−8, 98) → (−8, 140) | 42 m | bollard (−6, 140); the *Dandelion* moors at (−4, 136), bow north |
+| The jetty | Wick Square south edge (−8, 98) → (−8, 140) | 42 m | bollard (−6, 140); the *Dandelion* moors at (−4, 136), bow north; Nell waits at (−9.6, 138.4), on the head's other side (S-081) |
 | Bazaar pier | (12, 96) → (20, 112) | 18 m | Kinako's Floating Bazaar moors at (24, 114) (S-092) |
 | The Long House | deck (−34, 108), house 14 × 10 m | joined to Wick Square's SW corner by a 10 m plank | Granny Wick's Library (interior); door (−34, 101) |
 | Stilt houses (8) | W1 (−36, 80), W2 (−52, 102), W3 (−66, 80), N1 (6, 60), N2 (−22, 52), E1 (22, 102), E2 (38, 78), E3 (52, 104) | house 6 × 6 m on an 8 × 8 m deck, 4 m plank to the nearest boardwalk | door Knock lines below |

@@ -18,6 +18,7 @@ import { TOWER_DOOR } from '../duskwick/tower.js';
 import { darkAt } from '../../dark.js';
 import { duskwickFinds } from '../duskwick/finds.js';
 import { isleFinds } from '../isle-finds.js';
+import { addBerth } from '../berth.js';
 
 const D2R = Math.PI / 180;
 /** compass bearing (degrees) → the engine's facing (rad, 0 south, π north) */
@@ -135,6 +136,8 @@ export const TOWN = {
   /** the decks a boat ties up at: a round piling every 4 m in place of every other thin rail post (the kit's jetty post) */
   piers: ['jetty', 'jettyHead', 'pier'],
   mast: { x: -8, z: 86, r: 1.6 }, longHouse: { x: -34, z: 108, r: 8.6 }, bollard: { x: -6, z: 140, r: 0.22 },
+  /** the Dandelion's berth, her bow north (x, z, bearing), and where Nell stands on the jetty's head, looking to the town (S-081) */
+  boat: [-4, 136, 0], nell: [-9.6, 138.4, 0],
   /** S-084b. strings: the rail posts of the square (the nearest to each point) a cord of lanterns comes down to from the mast's top; walks: the decks
    *  with a lantern on a pole every 8 m, the first so far from their start; lamp: the jetty's lamp post, on the square beside the jetty's mouth */
   strings: [[-22, 78], [-15, 78], [-1, 78], [6, 78], [6, 98], [-1.5, 98], [-14.5, 98], [-22, 94]],
@@ -795,6 +798,7 @@ export class LagoonWorld extends RealmWorld {
   }
   /** what there is to find (S-086a, S-086b): its table js/realms/duskwick/finds.js, on streams of their own. Nothing above moves for it */
   postPasses(o) {
+    addBerth(this, { boat: TOWN.boat, bollard: [TOWN.bollard.x, TOWN.bollard.z], y: DECK_H, nell: TOWN.nell });
     isleFinds(this, duskwickFinds(LAGOON), o);
     if (this.waystones && this.waystones.length) this.scatterTypes = [...this.scatterTypes, 'kit_bench'];
     if (this.portals.some((p) => p.piece)) this.scatterTypes = [...this.scatterTypes, 'kit_hollow_door'];

@@ -1037,10 +1037,10 @@ describe('the landmarks (S-084b)', () => {
     expect(door).toHaveLength(1);
     expect(door[0]).toMatchObject({ x: 121, z: -119, y: 14, name: 'Tower Door', say: 'cc.tower.door' });
     expect(text('cc.tower.door')).toBe('Locked. From the inside. Something in there is ticking.');
-    expect(W.portals.filter((p) => !p.piece).map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([
+    expect(W.portals.filter((p) => !p.piece && p.to).map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([
       ['duskwick:tower', 121, -119, 'lamplighters_tower', 'flag:towerOpen', 'tower', "Enter · The Lamplighters' Tower"], ['duskwick:library', -34, 101, 'wick_library', 'flag:ch8', 'library', "Enter · Granny Wick's Library"]]);
     const S = { flags: { towerOpen: true, ch8: true } };
-    for (const p of W.portals) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, true, 'hidden']); expect(W.spawns[p.back]).toBeDefined(); expect(reached(W.spawns[p.back].x, W.spawns[p.back].z)).toBe(true); }
+    for (const p of W.portals.filter((q) => q.to)) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, true, 'hidden']); expect(W.spawns[p.back]).toBeDefined(); expect(reached(W.spawns[p.back].x, W.spawns[p.back].z)).toBe(true); }
     expect(W.portals[0].facing).toBeCloseTo(facingOf(225), 9);
   });
 

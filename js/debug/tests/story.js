@@ -514,7 +514,7 @@ export default function register(suite) {
     }],
     // S-090: the Lamp Thief, round a stand-in for the Tower in the sandbox (duskwick-thief.js: the land's own suite can run the same list)
     ...thiefTests(async (t) => {
-      const back = stageThief('sandbox'), { game, D } = t, r = await D.realm('sandbox');
+      const back = stageThief('sandbox'), { game, D } = t, r = await D.realm('sandbox', 'centre');
       for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
       if (!t.ok(r && r.id === 'sandbox', 'into the sandbox', r)) { back(); return null; }
       const P = littleTower(t);

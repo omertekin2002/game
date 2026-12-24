@@ -366,6 +366,7 @@ export const FALLBACKS = {
   'ui.card_boss_rollo': 'F-canvas:a slate disc with two dots on the cream disc (js/hud/journal-best.js DRAWN)',   // S-062
   'ui.portrait_rollo': 'F-canvas:a #5d7391 disc with an R in Fredoka (js/hud/portraits.js)',
   'ui.load_under_roots': 'F-home:loading_bg',
+  'ui.load_sailing': 'F-home:loading_bg',      // S-081
   'ui.load_duskwick': 'F-home:loading_bg',     // S-085 (js/ui.js showRealmCard)
   'ui.map_duskwick': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
   'ui.sketch_home_1': SKETCH,   // S-076

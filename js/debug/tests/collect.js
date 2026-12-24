@@ -496,7 +496,7 @@ export default function register(suite) {
         // a swap: gone from the scene, and back with the world
         W.pickups.length = 0; at(t, L, 0);
         const here = put(t, L, 8, PETALS[2]), root = petalOf(game, here).root;
-        await D.realm('sandbox');
+        await D.realm('sandbox', 'centre');
         t.ok(!root.parent && !game.pickups.some((q) => q.kind === 'petal'), 'left behind in a realm swap');
         await D.realm('home'); t.frames(2);
         const again = game.world.pickups.includes(here) ? petalOf(game, here) : null;
@@ -825,7 +825,7 @@ export default function register(suite) {
       // a realm swap, then quitting: each a new save
       S = await fresh(t); c0 = S.coins;
       ui.feed.clear(); draw(t, 'home:v1', 0.3);
-      await D.realm('sandbox'); t.frames(5);
+      await D.realm('sandbox', 'centre'); t.frames(5);
       clean('a swap'); t.ok(feedLines(game).includes(said(0)), 'a swap: said', feedLines(game)); t.ok(!V(game).view && !game.target, 'no post there');
       await D.realm('home'); t.frames(5);
       t.ok(V(game).view.shown.join() === 'home:v1' && S.coins === c0 + 5, 'back home it is on its post, paid once', V(game).view.shown);

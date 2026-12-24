@@ -258,8 +258,8 @@ export const jettyTests = (H) => [
     t.eq(open(), 'chart', 'Use on the mooring post'); t.eq(ui.sailEl.querySelector('h2').textContent, 'The Wide Blue', 'a sketch'); t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick fog', 'home, and Duskwick in the fog'); t.eq(line(), 'Nell knows the way to Duskwick.', 'its caption');
     const pt = game.S.playTime; t.frames(20); t.eq(game.S.playTime, pt, 'the world waits');
     ui.feed.clear(); key(t, 'ArrowDown'); t.eq(C.sel, 'duskwick', 'down: Duskwick'); t.eq(line(), 'Duskwick · ' + FOG, 'and why nobody sails there'); t.eq(fog(), 0, 'only looked at'); key(t, 'Enter'); t.eq(fog(), 1, 'Enter: the toast'); t.eq(ui.menu, 'chart', 'and the chart stays'); t.eq(game.realms.id, 'home', 'nobody sails');
-    key(t, 'ArrowUp'); t.eq(C.sel, 'home', 'up: home'); t.eq(line(), 'Starseed Isle · Pip is here', 'where he is'); ui.feed.clear(); key(t, 'Enter'); t.eq(fog(), 0, 'no fog there');
-    key(t, 'Escape'); t.eq(ui.menu, null, 'Esc closes it'); t.frames(4); t.ok(game.playing, 'and he is back on the T-head'); t.eq(C.ctx, null, 'the closed chart keeps no save');
+    key(t, 'ArrowUp'); t.eq(C.sel, 'home', 'up: home'); t.eq(line(), 'Starseed Isle · Pip is here', 'where he is'); ui.feed.clear(); key(t, 'Enter'); t.eq(fog(), 0, 'no fog there'); t.eq(ui.menu, null, 'picking where he is closes it (S-081)'); t.frames(4);
+    t.eq(open(), 'chart', 'again'); key(t, 'Escape'); t.eq(ui.menu, null, 'Esc closes it'); t.frames(4); t.ok(game.playing, 'and he is back on the T-head'); t.eq(C.ctx, null, 'the closed chart keeps no save');
     // a pad
     const btn = () => ({ pressed: false, value: 0 }), pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn), id: 'jetty test pad', index: 0, timestamp: 0 }, own = Object.hasOwn(navigator, 'getGamepads'), old = navigator.getGamepads;
     const press = (i) => { pad.buttons[i] = { pressed: true, value: 1 }; t.frames(2); pad.buttons[i] = btn(); t.frames(3); };
@@ -307,5 +307,25 @@ export const jettyLayout = (H) => [
       }
       ui.openJournal('quests', 'play'); t.frames(2); await t.nextFrame(); t.settle(); t.eq(audit().count, 0, 'the journal with Chapter 8 waiting: hud.audit()');
     } finally { if (ui.menu) ui.closeMenu(true); input.setDevice(was || 'keyboard'); delete t.game.S.items.chart; t.D.freezeTime(false); t.frames(1); }
+  }],
+  ['"Sail to {land}?" and the sailing card at this viewport: all of it on the screen, the buttons apart and big enough, the name over the tip, both low on the card (S-081)', async (t) => {
+    const { ui, input, D } = t, phone = innerWidth <= 600 || innerHeight <= 500, was = input.lastDevice; await waiting(t, H, { flags: { jettyOpen: true, ch7: true }, patch: { quests: { 'mq-ch7': 'done' } } });
+    const on = (e, what) => { const r = e.getBoundingClientRect(); t.ok(r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, what + ' on the screen', [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]); return r; };
+    if (phone) input.setDevice('touch');
+    try {
+      D.chart.open('duskwick');
+      for (const full of [false, true]) {
+        if (full) { t.game.S.flags.ch8 = true; t.game.S.items.chart = 1; }
+        ui.openChart(t.game.S, 'home'); ui.sailChart.sel = 'duskwick'; ui.sailChart.pick(); t.frames(2); await t.nextFrame(); t.settle();
+        const what = full ? 'the chart' : 'the sketch', a = audit(); t.eq(a.count, 0, what + ', asked: hud.audit()'); if (a.count) t.note(what, a.list);
+        on(ui.sailEl.querySelector('.card'), what); const q = on(ui.sailEl.querySelector('.sask b'), 'the question'), [y, n] = [...ui.sailEl.querySelectorAll('.sask .btn')].map((e) => on(e, e.textContent));
+        t.ok(y.right <= n.left && Math.abs(y.top - n.top) < 6, 'Yes and Not yet side by side', [y.left, y.right, n.left, n.right]); t.ok((q.right <= y.left && Math.abs((q.top + q.bottom - y.top - y.bottom) / 2) < 14) || q.bottom <= y.top + 1, 'the question before them', [q.right, q.bottom, y.left, y.top]);
+        if (phone) t.ok(y.height >= 34 && y.width >= 64 && n.height >= 34, 'big enough for a thumb', [y.width, y.height]);
+        ui.closeMenu(true); t.frames(1); t.eq(ui.sailTo, null, 'closed: no question waits');
+      }
+      ui.showRealmCard('The Lamplighters\' Tower', 'sailing', text('home.tip.sailing')); await ui.cardArt('sailing'); await t.wait(300);   // (as long a name as a land will have)
+      const C = ui.realmCardEl, l = on(C.querySelector('.lt'), 'the name'), p = on(C.querySelector('.ltip'), 'the tip'); t.ok(l.bottom <= p.top + 1, 'the name over the tip', [l.bottom, p.top]); t.ok(p.top > innerHeight * 0.8 && l.top > innerHeight * 0.62, 'both low on the card', [l.top, p.top, innerHeight]);
+      ui.showRealmCard('Sandbox', 'sandbox'); t.eq([C.classList.contains('tipped'), getComputedStyle(C.querySelector('.ltip')).display].join(), 'false,none', 'another land\'s card has no tip'); ui.hideRealmCard();
+    } finally { ui.hideRealmCard(); D.chart.shut(); if (ui.menu) ui.closeMenu(true); input.setDevice(was || 'keyboard'); delete t.game.S.items.chart; t.D.freezeTime(false); t.frames(1); }
   }],
 ];
