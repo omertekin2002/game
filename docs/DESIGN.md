@@ -142,6 +142,16 @@ the sky; never in the village. Drops: gems 45 %, a heart 15 % when Pip is hurt.
 
 A sword hit interrupts a slime's crouch or hop, a bat's or bee's attack and a snowpuff's throw.
 
+Duskwick has two of its own (built in S-089; no player meets one until chapter 8 opens the isle), each with one idea to teach:
+
+| Enemy | Where | HP | What it does (attack reach, wind-up) |
+|---|---|---|---|
+| Sizzle Beetle | Ember Sands, Coral Steps, Tower Head | 4 | scuttles in arcs, digs in its back legs so its hot belly shows and hisses, then charges down a drawn lane (6.8 m, 0.65 s). The lane follows Pip until 0.25 s before it goes and ends where a rock, wall or palm would stop it. Into one of those, or a cliff, it flips on its back, legs waving, for 1.2 s of free hits (gold, "Now!" over its hearts); a clean miss leaves it steaming for 0.6 s. No guard |
+| Coco Clonk | Coral Steps, Ember Sands, Tower Head | 3 | drops from a palm, sits under it 8-12 m off, lifts a coconut over its head and wobbles, then lobs it onto a shrinking circle (12 m, 0.60 s); the coconut cracks into two harmless halves. Nearer than 3 m it hops back 2 m once before its next throw: step off the circle and close in. A hit calls the throw off |
+
+Nothing wild comes within 12 m of a town or walks into one. In a land's dark places (Duskwick's Sizzle Sands Tube and Coral
+Cupboard) only Dimlings live, three at most, and they never leave the dark.
+
 ## 8. Bosses
 
 Each guardian sleeps in a round arena (28 m across) at the end of its region's path. Stepping in seals the entrance with
@@ -375,6 +385,11 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     wooden-sword swings poof it. It chimes and brightens for 0.65 s before it bumps, lit or not. As it poofs its wick
     lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
+- **Friends** (S-090): under the Bestiary's guardians, whoever Pip has met who is neither creature nor guardian, with a painted face,
+  a card and Hoot's note, and no count. The first is **the Lamp Thief** (no player meets him until Duskwick opens): after knocking on the
+  Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
+  hooded light, two gold eyes in the dark of a patched cloak, leans out by the ledge above to look at him. It starts, flickers and goes
+  straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes,
   then those of each land Pip has been to: a found one shows its lines word for word in the letter frame with its landmark or land; an unfound one only "Keepsake n ·
   ???") and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
@@ -697,7 +712,7 @@ with the gold spiral that means "this leads somewhere" on everything that does:
 | Swing assist, lock-on button, lock-on turns the camera, lock on to bosses by itself (Controls · Sword) | magnetism off / low / high / auto; press or hold; on / off; auto (pad and touch) / on / off |
 | Camera drifts behind Pip, Pip faces where you look (Controls · Third person) | with a pad or touch the camera eases behind Pip while he runs (never near enemies); Pip strafes instead of turning |
 | Music, effects, ambience; mute (Sound) | 0–100 % each |
-| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
+| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead; the Lamp Thief's flicker is one slow dip, and the look that follows him does not go nearer. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
 | Head bob, camera shake, speed effects, camera roll (Comfort) | each 0–100 % (roll on / off) |
 | Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person; slow / normal / fast typewriter |
 

@@ -3,17 +3,26 @@
 // entities.js, bosses.js (and js/boss/, S-043), npcs.js; the telegraph visuals in fx-ground.js.
 //   G.debug.actors: tokens(), telegraphs(n), attack(e?), boss(name), ring(), stage(type, o)
 //   G.debug.audio:  info(), place(x, y, z), render(what, o, R), last(), names()
+// S-089: warmRoots() gives the realm swap's warm-up (js/realms/manager.js) one stand-in of each creature a land rolls, so the
+// first one met builds no model and compiles nothing (home's are warmed at the boot, a dungeon's by js/dungeon-mod.js).
 import { G } from './core.js';
 import { EV } from './events.js';
 import { BOSS_DEFS } from './boss/defs.js';
 import { bindAudio, stepAudio, frameAudio, audioState, clearAudioLog } from './audio-bus.js';
+import { DARK_SPAWNS } from './data.js';
+import { Enemy } from './entities.js';
+import { paramsOf } from './ai/index.js';
+import { projectileBuilt } from './models.js';
 
 const r4 = (v) => +(+v).toFixed(4);
+/** realm:species already warmed this page */
+const WARMED = new Set();
 
 export default {
   name: 'wp5-actors',
   attach(game) {
     this.game = game;
+    this.warmed = [];
     bindAudio(game);
     const reg = game.registerDebug ? (ns, o) => game.registerDebug(ns, o) : null;
     if (!reg) return;
@@ -55,6 +64,28 @@ export default {
       layer: () => (G.audio && G.audio.layer ? G.audio.layer() : null),
     });
   },
-  afterStep(dt) { stepAudio(this.game, dt); },
+  /** one stand-in of each species the land's regions and dark zones roll, at its arrival spot; the next step takes them out.
+   *  Once per realm and species a page → their roots */
+  warmRoots() {
+    const W = this.game.world, D = W.dark && DARK_SPAWNS[W.realm], out = [];
+    if ((W.realm || 'home') === 'home' || W.dungeon) return out;
+    for (const [id] of [...(W.regions || []).flatMap((r) => r.enemies), ...(D ? D.enemies : [])]) {
+      if (WARMED.has(W.realm + ':' + id)) continue;
+      WARMED.add(W.realm + ':' + id);
+      if (paramsOf(id).shot === 'coconut') { projectileBuilt('coconut'); projectileBuilt('coconut_half'); }
+      const e = new Enemy(id, W.spawn.x, W.spawn.z);
+      this.warmed.push(e); out.push(e.root);
+    }
+    return out;
+  },
+  /** the stand-ins out, their programs kept */
+  dropWarm() {
+    const A = this.warmed, perf = (this.game.modules || []).find((m) => m && m.name === 'wp7-perf');
+    if (!A.length) return;
+    this.warmed = [];
+    const drop = () => { for (const e of A) e.remove(); };
+    if (perf && perf.keepPrograms) perf.keepPrograms(drop); else drop();
+  },
+  afterStep(dt) { this.dropWarm(); stepAudio(this.game, dt); },
   afterCamera() { frameAudio(this.game); },
 };

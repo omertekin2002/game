@@ -298,9 +298,10 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
     expect(S.travel).toEqual({ 'bench:kettle:b2': true });
     expect(() => apply(S, 'travel:bench')).toThrow('cond: unknown effect travel:bench');
   });
-  test('scene:<id> and toast:<textId> only emit', () => {
+  test('scene:<id>, toast:<textId> and journal:<page> only emit', () => {
     const S = save(), snap = JSON.stringify(S);
     expect(apply(S, ['scene:i6-wenna-wakes', 'toast:home.toast.lantern'])).toEqual([{ ev: 'scene', id: 'i6-wenna-wakes' }, { ev: 'toast', id: 'home.toast.lantern' }]);
+    expect(apply(S, 'journal:thief')).toEqual([{ ev: 'journal', id: 'thief' }]);
     expect(JSON.stringify(S)).toBe(snap);
   });
 });

@@ -602,6 +602,12 @@
     dimSqueak: function (t) { var p = rv(0.05); chirp(t, 1250 * p, 1900 * p, 0.09, 0.05); chirp(t + 0.11, 1700 * p, 1150 * p, 0.12, 0.035); return 0.25; },
     emerge_fade: function (t) { N({ t: t, d: 0.6, v: 0.035, a: 0.25, type: 'bandpass', f: 900, f1: 1600, q: 0.8 }); T({ t: t + 0.1, f: 660, f1: 740, d: 0.5, v: 0.02, a: 0.2, rev: 0.4 }); return 0.7; },
     squeak: function (t) { var p = rv(0.06); chirp(t, 1400 * p, 2300 * p, 0.07, 0.06, 'triangle'); chirp(t + 0.08, 2000 * p, 1500 * p, 0.06, 0.04, 'triangle'); return 0.16; },
+    // S-089 Duskwick: the Sizzle Beetle's belly hissing hotter and the Coco Clonk's wobble, both rising through the wind-up;
+    // a coconut cracking in two; and how a beetle comes up, sand running off its shell
+    beetleHiss: function (t, o) { var d = o.dur || 0.65; N({ t: t, d: d, v: 0.07, type: 'highpass', f: 2200, f1: 4200 }); return d + 0.05; },
+    cocoWobble: function (t, o) { var d = o.dur || 0.6; T({ t: t, f: 300, f1: 520, d: d, v: 0.05, type: 'triangle', vib: [9, 20] }); return d + 0.05; },
+    coconutCrack: function (t) { N({ t: t, d: 0.12, v: 0.12, type: 'bandpass', f: 900 }); T({ t: t, f: 430, f1: 230, d: 0.07, v: 0.16, a: 0.001, type: 'triangle' }); return 0.14; },
+    emerge_sand: function (t) { N({ t: t, d: 0.45, v: 0.07, a: 0.08, type: 'bandpass', f: 3000, f1: 1800, q: 0.9 }); T({ t: t + 0.05, f: 170, f1: 330, d: 0.3, v: 0.06, vib: [16, 20] }); return 0.55; },
     rumble: function (t, o) { var d = Math.max(0.5, o.dur || 2.2); N({ t: t, d: d, v: 0.22, a: 0.05, type: 'lowpass', f: 220, f1: 120, q: 0.7 }); T({ t: t, f: 58, f1: 46, d: d, v: 0.14, vib: [7, 4] }); return d + 0.05; },
     slide: function (t) { N({ t: t, d: 0.5, v: 0.12, a: 0.03, type: 'bandpass', f: 3200, f1: 1400, q: 0.9 }); return 0.55; },
     bonk: function (t) { T({ t: t, f: 170, f1: 85, d: 0.2, v: 0.3 }); T({ t: t, f: 560, f1: 920, d: 0.09, v: 0.07, vib: [25, 30] }); return 0.25; },
@@ -617,6 +623,9 @@
     keepShimmer: function (t) { bell(t, 1047, 0.7, 0.3); bell(t + 0.12, 1568, 0.9, 0.28); return 1.05; },
     lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
     springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
+    // the Lamp Thief (S-066, S-090): a rising glass trill, and the music box where he is, higher the nearer (o.k 0-1)
+    mote: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.06, f: 1320, f1: 2640, d: 0.5, v: 0.04, type: 'triangle' }); return 0.62; },
+    moteTinkle: function (t, o) { bell(t, 1568 + 400 * (o && o.k > 0 ? Math.min(1, o.k) : 0), 0.4, 0.2); return 0.4; },
     cairnHum: function (t) { T({ t: t, f: 110, d: 2.5, a: 0.6, v: 0.05 }); T({ t: t, f: 165, d: 2.5, a: 0.6, v: 0.05 }); return 2.5; },
     // ---- thornvine (S-013, gates.js): a ring withering away (a soft dry sigh, no "poof") and its first-person cue, a dry
     // rustle played at the ring every 5 s while Pip is within 8 m of an uncut one (module act1)
@@ -747,7 +756,7 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
+    cairnHum: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
     lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1]
   };
   var DEF_LIM = [6, 0.02];

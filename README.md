@@ -52,7 +52,7 @@ if a bad version is stuck.
 ## Two views
 
 First person is the default: you see through Pip's eyes, with his hands and sword at the lower right. Press **V** (pad
-**RB**, touch **View**) at any time to switch to the third-person view over Pip's shoulder, and back. The view is a
+**RB**, touch **View**) at any time but in the middle of a story scene to switch to the third-person view over Pip's shoulder, and back. The view is a
 setting, so it is remembered on this device; phones held upright start in third person. In third person, **X** swaps the
 shoulder and the mouse wheel moves the camera closer or further.
 
@@ -285,6 +285,9 @@ species back).
 Sir Rollo waits in Under the Roots: `G.debug.realm('under_roots')`, `dungeon.open('r7:B1')`, `dungeon.warp('r8')`; in the fight
 `G.debug.actors.boss('roll')`, `('pebbles')` or `('sulk')` picks his next move, and `G.debug.killBoss()` ends it. Leave the dungeon after his
 handover and come back, and he naps: Use wakes him for his rematch.
+`G.debug.actors.spawn('sizzle_beetle')` and `spawn('coco_clonk')` put Duskwick's two creatures 4 m ahead of Pip anywhere (the
+`sandbox` has the room for a charge). `G.debug.mote.place('cloaked')` puts the Lamp Thief 3 m ahead (`'open'`, `'bright'` for his other forms; `.pose('startle')`
+on what it returns makes him jump, `G.debug.mote.clear()` takes him away).
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;

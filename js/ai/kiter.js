@@ -8,23 +8,10 @@ import { G, sfx } from '../core.js';
 import { dampAngle, rand, TAU } from '../util.js';
 import { actors as TA } from '../tune.js';
 import { throwSnowball } from './lobber.js';
-import { goesUnder } from '../phys.js';
+import { freeAhead, freeBearing } from './walk.js';
 
-const LEDGE = 0.6;              // a retreat step never drops (or climbs) more than this (m)
-const FAN = [0, 0.5, -0.5, 1.05, -1.05];   // retreat bearings tried, off straight away from Pip (rad; ±60°)
 const STUCK = 0.35;             // a retreat that makes less than this share of its speed counts as blocked
-const _near = [];
 
-/** a free step for it toward bearing a: walkable land above the water line, no ledge, no arena (e.canGo), clear of
- *  every body collider it cannot walk under */
-export function freeAhead(W, e, a, L = e.r + 0.5) {
-  const x = e.pos.x + Math.sin(a) * L, z = e.pos.z + Math.cos(a) * L;
-  if (!W.walkable(x, z) || W.hAt(x, z) < 0.05 || !e.canGo(x, z)) return false;
-  if (Math.abs(W.ground(x, z) - e.pos.y) > LEDGE) return false;
-  W.nearColliders(x, z, e.r + 1.5, _near);
-  for (const c of _near) if (c.body !== false && !goesUnder(c, e.pos.y) && W.colliderDist(c, x, z) < e.r) return false;
-  return true;
-}
 function shoot(e, d, toP) {
   const P = e.p;
   if (P.lob) throwSnowball(e, d, { snowK: TA.snowK, flight: TA.snowT }, 0.8);
@@ -63,8 +50,7 @@ export default {
         if (d < P.band[0]) {
           // back off: straight away from Pip, else the nearest free bearing within ±60°; none free → it stays (blocked)
           const away = toP + Math.PI;
-          let a = null;
-          for (const off of FAN) if (freeAhead(W, e, away + off)) { a = away + off; break; }
+          const a = freeBearing(e, away);
           e.backA = a ?? away;
           if (a != null) { mx = Math.sin(a) * P.retreat; mz = Math.cos(a) * P.retreat; }
           if (e.cornerT >= P.cornerT) {

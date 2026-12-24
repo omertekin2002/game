@@ -206,7 +206,7 @@ export class ViewController {
     const e = this.simEye(_v), dx = a.x - e.x, dz = a.z - e.z;
     const k = Ease.inOutSine(clamp(a.t / a.dur, 0, 1));
     this.yaw = a.yaw0 + angDiff(a.yaw0, yawOf(dx, dz)) * k;
-    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, hyp2(dx, dz)), -0.6, 0.6), k);
+    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, hyp2(dx, dz)), -a.max, a.max), k);
     if (a.t >= a.dur + a.hold) this.assist = null;   // hold: keep tracking the point after the ease
   }
   /** instant absolute look (cancels assists); also refreshes this frame's frozen aim */
@@ -222,9 +222,9 @@ export class ViewController {
     const e = this.simEye(_v), dx = x - e.x, dz = z - e.z;
     return this.setLook(yawOf(dx, dz), clamp(Math.atan2(y - e.y, hyp2(dx, dz)), -maxPitch, maxPitch));
   }
-  /** eased look assist toward a point; any real look input cancels it unless lock; hold (s) keeps tracking it after */
-  faceTo(x, y, z, { dur = 0.3, pitch = true, lock = false, hold = 0 } = {}) {
-    this.assist = { x, y, z, dur: Math.max(0.01, dur), pitch, lock, hold, t: 0, yaw0: this.yaw, p0: this.pitch };
+  /** eased look assist toward a point; any real look input cancels it unless lock; hold (s) keeps tracking it after; max: the steepest pitch (rad) */
+  faceTo(x, y, z, { dur = 0.3, pitch = true, lock = false, hold = 0, max = 0.6 } = {}) {
+    this.assist = { x, y, z, dur: Math.max(0.01, dur), pitch, lock, hold, max, t: 0, yaw0: this.yaw, p0: this.pitch };
   }
   /** move the running faceTo assist's point (a subject that moves while it is tracked); no-op without an assist */
   retarget(x, y, z) { const a = this.assist; if (a) { a.x = x; a.y = y; a.z = z; } }

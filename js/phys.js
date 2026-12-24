@@ -40,9 +40,12 @@ export function walkOK(W, x, z, feetY = null) {
   return true;
 }
 
-/** does an overhead part (c.over) start above the head of a walker at height y, `tall` m high? (creatures that look before they
- *  step ask it too) */
+/** does an overhead part (c.over) start above the head of a walker at height y, `tall` m high? */
 export const goesUnder = (c, y, tall = HEAD) => c.over === true && c.y0 > y + tall - 0.02;
+const _walker = { y: 0 };
+/** may a creature or a villager standing at height y walk on where collider c is: is c overhead, or only at another floor's height, or a deck's
+ *  stilt? (what moveCircle asks for them; code that looks before it steps asks it: js/ai/walk.js, js/ai/charger.js) */
+export function walksPast(c, y) { _walker.y = y; return passable(c, _walker); }
 /** a collider a walker with feet at o.feetY may pass: the standable top it stands on (o.on) or one whose top its feet
  *  are already at (reached by jumping: tops are never stepped onto, so there is no threshold to flicker at), or an
  *  overhead part (c.over: eaves, awnings, a declared overhead) that starts above its head — only those: a prop on a

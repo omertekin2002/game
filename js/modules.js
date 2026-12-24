@@ -32,7 +32,8 @@ import lantern from './tools/lantern.js';     // S-057 the Glowbud Lantern: game
 import sled from './sled/sled.js';            // S-158a Sledding with Frostbun: the run, the ride, the Sledding Times board
 import travel from './travel-mod.js';           // S-080 the Lamplighter benches and fast travel: game.travel
 import kit from './kit-mod.js';                // S-082a what glows on the Lamplighter kit: the benches' Spirals, the beacons: game.kit
+import starkin from './starkin.js';           // S-090 the Starkin (Mote): game.starkin, their light, moves and sound, G.debug.mote
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, travel, kit];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, travel, kit, starkin];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

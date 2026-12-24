@@ -134,7 +134,7 @@ export default [{
 
 | Step | Fields | Blocks until |
 |---|---|---|
-| `shot` | `shot` preset, `at` (look target), `from` (camera anchor, optional), `dur` (blend s), `ease` | the blend ends |
+| `shot` | `shot` preset, `at` (look target), `from` (camera anchor, optional), `dur` (blend s), `ease`, `fov` (degrees across, optional; on a `look` only at an `actor:`, and not with motion comfort) | the blend ends |
 | `say` | `say` (speaker id or `'card'`), `t` (text id), `text` (English, for review), `frame` (`'default'` / `'wenna'` / `'letter'`), `wait` (`'confirm'` default, or seconds) | confirm, or the seconds |
 | `wait` | `wait` (seconds) | the time |
 | `flag` | `flag` (name, or `{ name: value }`) | immediately |
@@ -147,31 +147,36 @@ Any step may carry `go: true` (start it and continue at once without waiting).
 **Anchors** used by `at`, `from`, `face`, `move`: `pip`, `pip.head`, `npc:<id>`, `boss:<id>`, `actor:<id>` (a scene
 actor spawned with `emit: 'spawn'`), `w:<named anchor>` from the realm's `W` (`w:pedestal`, `w:greatTree`,
 `w:greatTree.face` = trunk point at 7.5 m height facing south, `w:greatTree.crown` = 15 m, `w:landmark:<id>`,
-`w:jetty`, `w:cairn.needle`), `sky:<card>` (`sky:isle_a` … `sky:isle_f`, `sky:skyIsle`, `sky:ladder`), and literal
-`xyz:x,y,z`.
+`w:jetty`, `w:cairn.needle`; `w:site:<name>` = the land's own `W.sites[<name>]` with its floor's height, e.g. `w:site:towerF4`),
+`sky:<card>` (`sky:isle_a` … `sky:isle_f`, `sky:skyIsle`, `sky:ladder`), and literal `xyz:x,y,z`. In an `actor.path`,
+`xyz:+x,+y,+z` (a `+` before the first number) counts from the actor that moves.
+
+**Walk-in starts** (S-090): `start: 'enter:w:<anchor>'` starts the scene as Pip stands within `r` m (a field of the scene; 2) of the
+anchor, on its floor (1.2 m up or down), once. It is not queued: it starts while he is there or not at all. A replay puts him on the anchor.
 
 **Shot presets:** `two` (over Pip's shoulder at the speaker, 2.4 m behind, 1.4 m up), `over` (over the speaker's
-shoulder at Pip), `look` (from `pip.head` toward `at`, first-person framing), `wide` (14 m back, 6 m up, both in
+shoulder at Pip), `look` (from `pip.head` toward `at`, first-person framing; it follows an `actor:`, overhead too), `wide` (14 m back, 6 m up, both in
 frame), `front` (`at` by itself, from 7 m before it on Pip's side, 2.2 m up: a door that opens; S-061a), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at the current radius; `deg` field),
 `pov` (exactly the player's first-person camera, viewmodel visible), `hold` (keep the current camera).
 
 **Events** the runtime handles: `sky.windowsOut {isle}`, `sky.windowsOn {isle}`, `sky.streak {from, to}`,
 `sky.ladder {show}`, `sky.flight {n}`, `fx.<name> {at}`, `sfx.<id>`, `music {track, layer}`, `toast {t, text}`,
-`card {id}` ([#act-cards](#act-cards)), `item {id}` (the shipped item-get beat), `spawn {actor, model, at}`,
-`despawn {actor}`, `light {id, on}`, `crown {n}`, `quest {id, step}`, `face {who, state}` (Wenna's face: `sleepy`,
+`card {id}` ([#act-cards](#act-cards)), `item {id}` (the shipped item-get beat), `spawn {actor, model, at, state, out}` (`state`
+and `out` for a Starkin such as `mote`: its form, and how far from the anchor it hovers, at least, where Pip can see it and its way up),
+`despawn {actor}`, `actor.path {actor, to, dur | s}` (a straight line, in `dur` seconds and faster and faster, or at `s` m/s), `light {id, on}`, `crown {n}`, `quest {id, step}`, `face {who, state}` (Wenna's face: `sleepy`,
 `awake`, `scrunch`, `smile`, `sad`), `chain {}` (the lantern chain, [#lantern-chain](#lantern-chain)).
 
 **Rules every scene follows** (the unit tests in S-034 check the first four):
 1. **Skip-safe.** Holding `{interact}` for 0.8 s skips. On skip the runner applies every `flag` step not yet run and
    then `after`, in order, so a skipped scene leaves exactly the save state of a watched one.
 2. **Replayable.** `replay: true` scenes are listed in the journal's Lore tab once seen; a replay runs with flags
-   and `after` disabled and restores Pip where he stood.
-3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m, no boss fight, no modal open). An
+   and `after` disabled and restores Pip where he stood; a save made meanwhile (the page closed) has him there too.
+3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m that is less than 8 m above or below Pip, no boss fight, no modal open). An
    `auto` scene whose `when` becomes true during a fight waits.
 4. **Never more than 90 s** unskipped, except the finale's Given Light (180 s) and ch22 (150 s).
 5. **First person.** At scene start the runner remembers the view mode, shows Pip's GLB for every shot except `pov`
    (and `look`, which hides it), and restores the view and a yaw facing `endFace` (default: the main speaker) at the
-   end. In `pov` shots the viewmodel shows what Pip holds (a Starseed, the Lantern, a Stair Stone, a parade lantern).
+   end. The view key does nothing until then. In `pov` shots the viewmodel shows what Pip holds (a Starseed, the Lantern, a Stair Stone, a parade lantern).
 6. **Sound for what the camera may not see.** Every world change a scene causes off-camera has a `sfx` (a window
    going out: soft "pff" chime, `sfx.lightOut`; the Lamp Thief: a rising glass trill, `sfx.mote`; the crown lantern:
    a bell tone, `sfx.crown`), so a player looking elsewhere in an ambient beat still hears it.
@@ -580,20 +585,20 @@ not shipped). Granny Wick's tic and look: [cast.md#granny-wick](./cast.md#granny
 **The Tower door (step 2).** `[E] Knock · Tower Door`: "Locked. From the inside. Something in there is ticking." Toast
 nothing; the quest advances.
 
-**The glimpse (step 3).** Walk-in trigger at the stair's top landing (20 m up). Scene `ch8-thief` (14 s):
+**The glimpse (step 3).** Walk-in trigger at the top of the stair's fourth flight (h 26, the window ledge 6 m above: steps/M09-M12.md R15). Scene `ch8-thief` (14 s):
 
 ```js
 steps: [
   { emit: 'sfx.mote' },
-  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:tower.gallery', state: 'cloaked' },
-  { shot: 'look', at: 'actor:thief', dur: 0.5 },
-  { wait: 0.8 },
-  { pose: 'thief', anim: 'startle' },
-  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', s: 2.5, go: true },   // straight up from the gallery
+  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:site:towerLedge', state: 'cloaked', out: 1.6 },
+  { shot: 'look', at: 'actor:thief', dur: 0.8, fov: 34 },
+  { wait: 1.4 },
+  { pose: 'actor:thief', anim: 'startle' },
+  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },   // straight up from the ledge
   { shot: 'look', at: 'actor:thief', dur: 2.5 },
   { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', go: true },
   { emit: 'despawn', actor: 'thief' },
-  { say: 'card', t: 'cc.scene.thief.1', text: 'A little cloaked light, and then nothing. It went straight up.', wait: 2.5 },
+  { say: 'card', t: 'cc.scene.thief.1', text: 'A little cloaked light, and then nothing. It went straight up.', wait: 5 },
 ],
 after: ['set:thiefSeen', 'journal:thief']   // journal Bestiary/People entry "the Lamp Thief"
 ```
@@ -1729,3 +1734,13 @@ radial gradient in the listed colours.
 27. **Act IV attack lock:** Pip's attack input is disabled within 12 m of Mote throughout Act IV (Pip never hits Mote).
 28. **Before the true-ending threshold**, Shellby states the numbers plainly (8 letters, 50 acorns) and the journal
     shows both counts.
+33. **The glimpse as built** (2026-12-23, S-090; 29 to 32 are the wenna track's). The ledge's middle is 3.1 m to the side of the trigger and 6 m up, and right over the
+    trigger are the walkway to it and the sixth flight (steps/M09-M12.md R40), so a figure standing on the ledge is hidden from the stair, and one that rises plumb goes
+    behind the walkway. He hovers beside the ledge instead, leaning over to look down, at the place nearest to it where Pip sees all of him and all of his way up from where he
+    happens to stand, and drifts away from Pip by at most 0.4 m a metre as he rises: from below that is straight up. `out: 1.6` in the step is his least distance from
+    the ledge's middle. Watch again always plays from the trigger itself. The look goes nearer (34 degrees across) because he is 1 m tall and 6 m up; it
+    takes 0.8 s and rests 1.4 s (the step had 0.5 and 0.8), and the card stays 5 s (it had 2.5, of which 1.2 are its letters appearing): 9.7 s of the 14. The
+    step's `s: 2.5` is `dur: 2.5` here: S-066 made `s` metres a second, and at that he would still be under the Tower's cap. Afterwards the eyes come
+    down to the ledge. Enemies more than 8 m below or above Pip keep no scene waiting, or a beetle at the Tower's foot could hold this one back.
+    The view key rests while any scene plays: pressed in the look it swung the camera under the ledge, and the setting it stored was not the view the scene gave back.
+    The sky isle is north-east, behind the Tower as seen from the stair: of the streak only the first flash shows there. Whoever joins S-066's painted one looks at it again.

@@ -518,6 +518,7 @@ game code to decide what is unlocked.
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
+| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`); the page itself shows by its own condition | any |
 
 **Nothing earned is taken back** (tone rule 7): there is no effect that clears a story, `gate:` or `seen:` flag, takes a
 tool, a key item that was a reward, a collectible or gems outside a purchase. The content lint fails an effect that
@@ -686,7 +687,7 @@ one marked `persist`). Everything else a scene does is an `emit` event the runti
 | `sky` overlay states | `emit: 'sky.windowsOut'` and the other `sky.*` events |
 
 An event name lands in `SCENE_EVENT_NAMES` with the step that first needs it; today it holds `item`, `fx.dizzyStars`,
-`music`, `toast`, `spawn`, `despawn`, `face`, `quest` and any `sfx.<id>`.
+`music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, from S-090 `sky.streak` and `actor.path`, and any `sfx.<id>`.
 
 **Triggers:** `{ on: 'talk', npc }`, `{ on: 'enter', realm, region | area: [x,z,r] }`, `{ on: 'flag', key }` (a flag
 just set), `{ on: 'count', what: 'beacons', n }`, `{ on: 'tod', band, realm, area }` (e.g. I.6 at the first dusk in

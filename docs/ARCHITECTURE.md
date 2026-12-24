@@ -97,6 +97,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/entities.js`, `js/ai/`, `js/bosses.js`, `js/boss/`, `js/fight.js`, `js/npcs.js`, `js/fx-ground.js`, `js/actors-mod.js`, `js/lights-mod.js`, `js/audio-bus.js`, `js/audio.js` | enemies and projectiles, enemy archetypes, bosses, the boss framework (S-043), boss fights, villagers, ground telegraphs, module `wp5-actors`, light sources (module `lights`, S-042), event-driven audio, the sound engine | §10, §14.4, [WP5](wp/WP5.md) |
 | `js/cutscenes.js` | pedestal and ending cutscenes (the bloom watchers), world anchors, and the scene runtime (S-034, `SceneMixin`): `playScene` / `replayScene` with a queue of 2 that waits for `calm`, the shot presets, `say` boxes (one box per speaker run), poses, fades, `SCENE_EVENTS`, skip to the same save state, `EV.SCENE_END` | §7.5, §15c, [WP1](wp/WP1.md) |
 | `js/scenes.js` | scene scripts (S-034, `docs/roadmap/bible/systems.md#scenes`): `addScenes` / `getScene` / `allScenes`, `SceneRun` (step order, `skipRest`, replay drops flags, `after` and save-changing emits), `stepEffects` ('next' numbering), `canStart` (`when` + `calm`), `NO_REPLAY`; the scripts are `js/content/scenes/<realm>.js` (the Catchers' handovers since S-034) (pure; unit-tested in `tests/scenes.test.js`, the scene lint in `tests/content.test.js`) | §15c |
+| `js/starkin.js`, `js/scene-spot.js`, `js/content/looks.js`, `js/content/friends.js`, `js/realms/duskwick/tower.js` | S-090: the Starkin, the small lights (Mote, called the Lamp Thief until S-128): `NPC_LOOKS` look records, `js/models.js starkinDef(look)` builds one, class `Starkin` and module `starkin` light, move and voice them (`game.addStarkin`, `game.starkin`); the Friends pages of the Field Notes; the Tower's door (`TOWER_DOOR`) | §15c, §15f |
 | `js/act1-mod.js` | module `act1` (Act I deepened): when the Great Tree's seed boughs blossom (S-009; the boughs are built by `Scenery.buildBoughs` in `js/scatter.js`), `G.debug.tree`; the music refresh on the Place beat (S-010); the healed regions (S-011: when each region heals and its sound, the lighthouse lamp's day state until `nellHome`, the Cairn crystal's night pulse and hum; Scenery draws the fairy rings and the warm spring, `Scenery.buildRings` / `buildSpring`, wp9-world the glow-moss, the lamp room's day glow, the day beam and the crystal pulse, `healSet`), `G.debug.heal`; the thornvine rings (S-013: each ring from the save on a session, the first-person rustle cue; `combat.js` `swingThorns` / `cutThorn` cut them, `interact.js` `openPouch` opens the gem pouch, `Scenery.buildThorns` draws them), `G.debug.thorns` | §6 |
 | `js/input.js`, `js/input-lock.js`, `js/touch.js`, `js/keybinds.js`, `js/padbinds.js` | input, pointer lock, touch controls; keyboard bindings and controller buttons (pure; unit-tested in `tests/keys.test.js`, `tests/padbinds.test.js`) | §11, [WP6](wp/WP6.md) |
 | `js/ui.js`, `js/hud/*.js`, `styles.css`, `index.html` | HUD, menus, dialogue, title, module `wp6-hud` | §15, [WP6](wp/WP6.md) |
@@ -239,7 +240,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g), `travel` (`travel-mod.js`, S-080, §9a.9), `kit` (`kit-mod.js`, S-082a, §9a.10).
+`sled` (`sled/sled.js`, S-158a, §15g), `travel` (`travel-mod.js`, S-080, §9a.9), `kit` (`kit-mod.js`, S-082a, §9a.10), `starkin` (`starkin.js`, S-090, §15c).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -301,7 +302,7 @@ shot weight), `eye` (interpolated FP eye), `armLen`, `fovV`, `fovH`, `px` (pixel
 | `simEye(out)`, `selfAnchor(kind, out)`, `shadowFocus()` | sim feet + eye height; where self-centred effects spawn (`'chest'\|'head'\|'hand'`: in front of the eye in FP, on Pip otherwise); eye xz + view forward (the sun's shadow box centres on it) |
 | `worldToScreen(v, out)` | CSS px; never NaN (`behind` when clip w ≤ 0.05). Reads the window size per call: the HUD uses its own projector instead (§15) |
 | `setLook(yaw, pitch)`, `lookAtPoint(x, y, z, maxPitch)` | instant, clamped, cancels assists |
-| `faceTo(x, y, z, { dur, pitch, lock, hold })`, `retarget(x, y, z)`, `setLookLimit(center, half)` | eased look assist (real look input cancels it unless `lock`); move its point; a soft yaw range |
+| `faceTo(x, y, z, { dur, pitch, lock, hold, max })` (max: its steepest pitch, 0.6 rad), `retarget(x, y, z)`, `setLookLimit(center, half)` | eased look assist (real look input cancels it unless `lock`); move its point; a soft yaw range |
 | `lockOn(target \| null)` | stores `lockTarget` (chosen by `targeting.js`) and calls `view.feel.lockOn` |
 | `shake(amount, src)`, `kick(pitchDeg, yawDeg, rollDeg)`, `fovPunch(dV, in, hold, out)` | trauma (+0.75·amount, falloff from `src {x, z}`); spring kick and FOV punch through `view.feel` |
 | `addLookMod(fn) → off`, `addPoseMod(fn) → off` | `fn(L, view)`: `L = { dyaw, dpitch, mouse, touch, pad, dt, inDyaw, inDpitch }` (the last two: this frame's raw input, set by `wp1-feel`). `fn(M, view, alpha, dt)`: `M = { eye, pos, pitch, yaw, roll, fov }`, zeroed each frame; a non-finite `M` is dropped. A throwing modifier is counted in `game.modErrs`, never fatal |
@@ -478,8 +479,8 @@ fight boss and nearby enemies are dynamic circles (`game.dynamicColliders`, `gam
 and uses `walkOK(W, x, z, feetY)` as the ground test (`W.walkable` without hairline slivers under 0.2 m). Walkers that pass
 their feet (`feetY`, `grounded`, `on`) get standable tops and one-way deck walls, pass under a stilt deck's rails once
 their head is lower than its beams (a collider's `wade`) and meet its stilts there (`below`: nobody on the planks does, nor the camera). An
-overhead part (`c.over`) is no wall to any walker whose head is under it, creatures and villagers too: `goesUnder(c, y, tall = HEAD)`, which code
-that looks before it steps (`kiter.js` `freeAhead`) must ask as well. `headroom(…)` is the jump ceiling (a deck overhead too), `penetration(…)` the
+overhead part (`c.over`) is no wall to any walker whose head is under it, creatures and villagers too: `goesUnder(c, y, tall = HEAD)`. Code that looks
+before a creature steps (`ai/walk.js` `freeAhead`, `ai/charger.js`) asks `walksPast(c, y)`: that, a rail of another floor (`level`) or a deck's stilt. `headroom(…)` is the jump ceiling (a deck overhead too), `penetration(…)` the
 overlap, `HEAD` (1.0 m) a walker's height. Enemies and NPCs keep `W.walkable`.
 
 **9.5 Post-passes** (the full plan: `docs/roadmap/bible/atlas-home.md#passes`). Everything the island gains after the
@@ -572,7 +573,7 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 | `W.ruins`, `W.rootGates`, a portal's `piece`, a `star_door` in `W.gates` | the rest of the kit (S-082b, 9a.10). Unset, or without them, where there are none |
 | `W.curios` | things to Look at or Read (S-082b, 9a.10): `[{ id, prop, verb: 'Look' \| 'Read', label, lines: [id, id?], x, z, y?, rot?, s?, h?, aim?, off? }]` |
 | `W.secrets` | the land's keepsakes: home's from `placeSecrets`, another land's `[{ id: '<realm>:k<n>', x, z, y?, rot? }]` from its finds pass, with a row in `js/content/keepsakes.js` (S-082b, §12) |
-| `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
+| `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`, and `town: true` for a town, where no enemy comes or walks, S-089); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
 | `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-home.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
 | `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
 | `W.reach`, `W.walk`, `W.unreachable`, `W.carved` | as on home (§9.1); a recipe must leave `unreachable` empty |
@@ -605,7 +606,8 @@ gate catches one that does not.
 | `parent` | the realm kept resident while this one is active (9a.3), or `null` |
 | `arrive` | the default spawn id |
 | `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`). The engine's radians (yaw 0 south, π north). A land from Duskwick on writes them as its atlas does, through `bearings([...])`: `yaw` a compass bearing in degrees (0 north, clockwise), `pitch` in degrees, and an optional `y`, the height `perf.views` holds the eye at |
-| `open`, `bollard`, `enemies`, `dash`, `benches`, `rootgate` | a land players sail to (S-083, `systems.md#realm-registry`): when the chart may list it, where the *Dandelion* ties up, its enemy table and what the land grammar expects of it. Read by later steps (S-080 on) |
+| `open`, `bollard`, `dash`, `benches`, `rootgate` | a land players sail to (S-083, `systems.md#realm-registry`): when the chart may list it, where the *Dandelion* ties up and what the land grammar expects of it. Read by later steps (S-080 on) |
+| `enemies` | the land whose spawn tables fill its region rows (`REALM_SPAWNS` key, S-089, §10.4); none: the recipe's rows as they are |
 | `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) and holds `S.tod` (leaving resumes the global clock where it was) |
 
 Shipped: `home`, `cloudbell`, the hidden `duskwick` (S-083, 9a.8) and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
@@ -1571,7 +1573,7 @@ sessionIntro, clearHeldItem, interact, talkTo, buy, openChest, usePedestal`) and
 `game.later(sec, fn, cancel) / tickLater / clearLater` (it holds under menus). A chest's reward and `S.chests[id]` come at
 the end of its 0.42 s lid beat.
 
-**10.4 Enemies** (`entities.js`). `Enemy` has `hurtbox(out)`, `blob(out)`, `emerge(kind)` (`'ground'|'sky'|'water'|'bush'`,
+**10.4 Enemies** (`entities.js`). `Enemy` has `hurtbox(out)`, `blob(out)`, `emerge(kind)` (`'ground'|'sky'|'water'|'bush'|'fade'|'sand'`,
 0.7 s, harmless and only hittable in its second half), `hit(dmg, fx, fz, knock, breakGuard, swing)`, `render(alpha, t)`,
 `remove()`, and `hp, maxHp, name, token, attacking, noticed, emerging`. An enemy starts an attack only within its reach
 (`TUNE.actors.reach`), holding one of at most 2 attack tokens; every wind-up emits `EV.TELEGRAPH` (`t` = seconds until it
@@ -1588,9 +1590,9 @@ and an aimed snowball shows a landing reticle. Each projectile kind draws as one
 defaults, attack: { wind, states, kind }, glint, hurtY, aura, init(e), update(e, dt, ctx), render(e, alpha, time, k),
 hooks }`; `Enemy` sets `this.ai` and `this.p` (`defaults` with the entry's `params` over them) and runs the shared
 rules, calling `update` for the behaviour and the hooks (`windup`, `armed`, `onAttackStart`, `lead`, `onWind`,
-`onBlocked`, `hurtsOnContact`, `guarding`, `onHit(e, brk)`, `emergeFx`, `emergeScale`, `targetable`, `onPoof`) for every
+`onBlocked`, `hurtsOnContact`, `guarding`, `onHit(e, brk)`, `emergeFx`, `emergeScale`, `emergeY`, `targetable`, `onPoof`) for every
 species-specific rule. The six shipped modules are `hopper` (slime), `shooter` (mushroom), `swooper` (bat; asleep on a roost: §9b.1 `spawns`), `diver`
-(bee), `charger` (crab) and `lobber` (snowpuff). A module never reads a species id; `tests/creatures.test.js` checks the
+(bee), `charger` (crab, Sizzle Beetle) and `lobber` (snowpuff, Coco Clonk). A module never reads a species id; `tests/creatures.test.js` checks the
 table against the registry, and each module's `ranges` (param → `[lo, hi]`, the bible's "allowed" column) against every
 species.
 
@@ -1600,7 +1602,7 @@ pop, then `exposed` as a gold opening), `shield` (turns at `turn` °/s; `guardin
 staggers it; a `stripe` bash), `splitter` (the hopper's behaviour; `onPoof` spawns `n` `childType` children with
 `e.child`, outside the region `max` but inside `CFG.maxEnemies`) and `kiter` (keeps `band`, retreats along walkable
 ground, throws; cornered for `cornerT` → dizzy). `e.opening` pulses an enemy gold (`TUNE.actors.chance`) with
-sparkles, like a boss's. Their debug test species (`test_burrower`, `test_shield`, `test_splitter`, `test_kiter`,
+sparkles, like a boss's, and the HUD shows its pips with a "Now!" (S-089, `hud/feedback.js addOpen`). Their debug test species (`test_burrower`, `test_shield`, `test_splitter`, `test_kiter`,
 `realm: 'debug'`, a blob rig from their `tint`) live in `js/ai/test-species.js`, which only `js/debug/debug.js` loads,
 under `?debug=1` (`G.debug.testSpecies`); the in-page suite `species` runs them in the sandbox, and the content lint
 fails a spawn table that names a `test_*` id. Home's 36 m village keep-out (`Enemy.canGo`) applies to home only.
@@ -1640,7 +1642,38 @@ never rolled by `trySpawnEnemy`, and the content lint fails a spawn table naming
   GLB does the same if its `wick` object has a material nothing else wears; its `tail` sways in the code rig.
 - **Over a pit** (`W.hazard`): any flyer stays at the height of the rim (`DungeonWorld.rimY`) without a blob shadow, and what a
   poof there drops falls straight down on Pip's side of it (`killEnemy`).
-- `DARK_SPAWNS` (`js/data.js`): what a realm's dark places roll, for S-073 and S-077; nothing reads it yet.
+- `DARK_SPAWNS` (`js/data.js`): what a realm's dark places roll; home's row waits for S-073 and S-077, Duskwick's (S-089) is
+  read below.
+
+**A land's species** (S-089, Duskwick's Sizzle Beetle and Coco Clonk). `js/realms/<land>/enemies.js` is pure data with no
+imports: the `ENEMY` entries (`gems` a gem tier), the region tables and the dark zones' row. `js/data.js` merges the first into
+`ENEMY` and exports the others as `REALM_SPAWNS[<land>]` and `DARK_SPAWNS[<realm id>]`. An entry may bring its own `body: {
+hurtY, glint, aura }` over its archetype's (`Enemy.shape`), and `from` as above.
+- **Region tables**: `REALMS[id].enemies: '<land>'` makes `RealmWorld` lay `REALM_SPAWNS[<land>]` over the recipe's `REGIONS`
+  rows by region id (`withSpawns`; a row with `town: true` is never touched), so a recipe leaves `enemies: [], max: 0`.
+- **The spawner away from home** (`js/spawn.js`): no spawn in a town region or within `TUNE.combat.townGap` (12 m) of one, in a
+  region without a table, or in a dark cell; `Enemy.canGo` also keeps every wild critter out of `town` regions. Home keeps its
+  38 m circle and its night bats. A species with `params.perch` (a prop kind, `tree_palm`) comes only at the foot of such a prop
+  within `perchSnap` m, in the same region. A land's species emerge as their entry says (`emerge`), not by the archetype's rule.
+- **Dark zones** (`js/dark.js`): `W.dark`, a byte per walk cell (`size × size`) or per height vertex. `trySpawnDark` rolls the
+  realm's `DARK_SPAWNS` row at a dark cell `darkNear` to `spawnFar` m from Pip, by the view cone's rule and with a `max` of its
+  own; such an enemy has `e.inDark` and never leaves the dark cells.
+- **`charger`** gained params the crab leaves at 0: `stripeLock` (its lane, `e.lane`, is drawn from the start of the wind-up and
+  follows Pip until that long before it goes; as long as `chargeRun(W, e, a)` says it will get, plus its reach), `bonkOpen` (a
+  charge into any body collider or a cliff's foot flips it on its back for that long, `e.opening`; water, a drop and a town's
+  edge only stop it), `missCool` and `scuttle` (it walks where it looks). `chargeRun` takes the charge's own steps by the rule
+  the charge itself asks (`meets`), and `meets` stops where `moveCircle` would: what the lane shows is what happens. A cliff is
+  told from a drop by the ground up to 1.5 m past the refused step (`W.slopeAt` refuses the level ground before a sheer face).
+- **`lobber`** with `keep: [lo, hi]` walks: it sits under its `perch`, hops (`state 'hop'`) to one that is `lo`-`hi` m from Pip
+  when he is further off, hops back `hopBack` m in `hopBackT` s when he is within 3 m, once before each throw, and throws `shot`
+  from `hold` m up. The free bearing of a step or hop is `js/ai/walk.js` (the kiter's, moved there).
+- **The `coconut`** projectile cracks where it lands (or is swatted) into two halves drawn by `fx.linger`: no hurt, gone in 1.5 s.
+  On Pip in first person they start 0.75 m back along its way and low (`pop(fx, on)`), or they would fill his view.
+- **`G.fx.ground.layStripe(it, W, x, z, ang, len)`** moves a live stripe and lays it over uneven ground (its two edges follow
+  the ground at nine points, `uLay`); a plain `stripe` stays flat, as every boss floor is.
+- A rig part with `own: true` (`instRig`) gets a material to itself: the beetle's belly, whose `glowK` follows the wind-up.
+- In-page: `js/debug/tests/duskwick-species.js` exports `duskwickSpecies(enter)`, `spawnRules` and `littleDuskwick`; the
+  `species` suite runs them in the sandbox, and a land's own suite can pass its own `enter`.
 
 **Light sources** (`js/lights-mod.js`, module `lights`): `game.lightSources` (`{ id, x, z, r, on }`),
 `game.litAt(x, z)`, `game.addLightSource(src)` and `game.removeLightSource(id)`. Each world keeps its own list (a WeakMap
@@ -1760,7 +1793,7 @@ while talking, hops back when a talk starts closer than 1.1 m (never Miso, who s
 the camera in TP) closer than 24 m; weighted 2:1 toward the direction of travel; region tables from `REGIONS` (+ bats at
 night in the woods and meadow), at most `CFG.maxEnemies` 8 and the region's `max`; despawn only out of view beyond 44 m
 or anywhere beyond 70 m; cut grass, bushes and pots regrow out of view beyond 20 m (anywhere beyond 90 m).
-`inViewCone(game, x, z, addDeg)`.
+`inViewCone(game, x, z, addDeg)`. Away from home (towns, perches, dark zones): §10.4, "A land's species".
 
 ### 10.7 How to add a species
 
@@ -1770,7 +1803,8 @@ A species is data plus a model; its behaviour is an archetype module (§10.4) it
 1. **`ENEMY` entry** (`js/data.js`): `<id>: { hp, r, flying, name, emerge, archetype, params, model, gems, poof, realm,
    lore, tip, card }`. `archetype` is a registered module id; `params` are only the keys that differ from its
    `defaults`, each inside the module's `ranges` (`tests/creatures.test.js` fails otherwise); `gems` a drop table
-   (`GEMS` for the home tier); `poof` the poof colour; `realm` the realm that owns its assets.
+   (`GEMS` for the home tier); `poof` the poof colour; `realm` the realm that owns its assets. A land's species live in
+   `js/realms/<land>/enemies.js` (S-089, §10.4), where `gems` is the tier's number.
 2. **Model** (`js/models.js` `enemyDef`): a `case '<model>'` that builds the rig with `GB` parts and `buildRig`, in the
    bible's model rules (chunky, toon, an ink outline, a face). A GLB slot is optional and stays commented in
    `assets/manifest.js` until the owner's file lands.
@@ -1781,12 +1815,13 @@ A species is data plus a model; its behaviour is an archetype module (§10.4) it
 4. **Bestiary text** (`js/text/en/best.js`): `best.<id>.hoot` and `best.<id>.clover`, named by `lore` and `tip`. The
    Bestiary lists every `ENEMY` entry whose realm is not `'debug'` (`js/bestiary.js entries(S)`); nothing else registers
    it. An optional `from: '<story flag>'` keeps the page out of a save until that flag is set or Pip has seen the creature.
-5. **Spawn-table row**: `[id, weight]` in the region's `enemies` (`REGIONS` for home, the realm's region table
-   otherwise), with the region `max` ≤ 7 and none in a town. A placed archetype (`PLACED_ARCHETYPES`: turret, mimic) is
+5. **Spawn-table row**: `[id, weight]` in the region's `enemies` (`REGIONS` for home, the land's
+   `js/realms/<land>/enemies.js` otherwise, copied from creatures.md `#spawn-tables`), with the region `max` ≤ 7 and none in a town. A placed archetype (`PLACED_ARCHETYPES`: turret, mimic) is
    placed by its realm's pass instead; the content lint fails a table that names one.
 6. **One `species` test** (`js/debug/tests/species.js`): spawn it with `G.debug.actors.spawn('<id>')`, assert the
    telegraph is drawn ≥ 0.55 s before the first damage frame (`leadRun` from `wp5.js`), a poof at 0 HP and the bestiary
-   count (`G.debug.bestiary()`).
+   count (`G.debug.bestiary()`). A land's in a file of their own that the land's suite can run too (S-089,
+   `js/debug/tests/duskwick-species.js`).
 
 ### 10.8 How to add a boss
 
@@ -2070,9 +2105,9 @@ anything else.
 **Effects.** `apply(S, effects, ctx)` runs effect strings in order on `S` and returns events, never touching the game:
 `set:<key>[=n]`, `inc:<key>`, `toggle:<key>`, `give:<item>[*n]`, `take:<item>[*n]` (both through `js/items.js`),
 `gems:±n`, `heart`, `ability:<id>`, `quest:<id>.start|.next|.done`, `collect:<kind>:<key>` (a no-op until save v9),
-`travel:<key>`, `scene:<id>`, `toast:<textId>` ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
+`travel:<key>`, `scene:<id>`, `toast:<textId>`, `journal:<page>` (S-090) ([systems.md#conditions](roadmap/bible/systems.md#conditions) has what each
 is allowed on). The events are `{ ev: 'flag', key, value }`, `itemGet`, `itemTake`, `gems`, `heart`, `ability`, `quest`,
-`collect`, `travel`, `scene`, `toast`, and `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on, which
+`collect`, `travel`, `scene`, `toast`, `journal`, and `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on, which
 `game.itemBeats(evs)` plays as the item-get (§15d). **Nothing earned is taken back** (tone rule 7): a `set:` never
 clears or lowers a flag (once set, only a `rewritable` one changes, and a counter only rises), `take:` takes only
 `consumable` and `delivery` items, and gems go down only through `gems:-n`. `parseEffect` throws on an unknown effect;
@@ -2297,7 +2332,7 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
   | | What | Cached | In memory | Limit (decimal MB) |
   |---|---|---|---|---|
   | core | every site file not under `assets/realms/` (code, home's art, the UI) | at install (`PRECACHE`) | from boot (`Assets.loadAll`, `loadDeferred`) | 40.0 MB |
-  | bundle `<realmId>` | the files of `assets/realms/<realmId>/`, its manifest keys tagged `realm: '<realmId>'` | when the game first sees a portal to the realm (`EV.PORTAL_SEEN`) or enters it, through `requestBundle(id)` (`BUNDLES`) | from entry (`Assets.loadRealm(id)` under the loading card, 9a.4 step 5) until a third realm enters (`Assets.unloadRealm`, `keepAssets`) | 2.5 MB, 4.0 MB with a `.glb` |
+  | bundle `<realmId>` | the files of `assets/realms/<realmId>/`, its manifest keys tagged `realm: '<realmId>'` | when the game first sees a portal to the realm (`EV.PORTAL_SEEN`) or enters it, or the Bestiary opens on a creature of it that Pip has met (S-089), through `requestBundle(id)` (`BUNDLES`) | from entry (`Assets.loadRealm(id)` under the loading card, 9a.4 step 5) until a third realm enters (`Assets.unloadRealm`, `keepAssets`) | 2.5 MB, 4.0 MB with a `.glb` |
 
   The build fails when a file is in neither list or in two, or a list is over its limit, and prints core's MB and each
   bundle's KB. Every key may be missing at run time: `Assets.tex` and the model loaders fall back, and
@@ -2365,7 +2400,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | prompt | `ui.setPrompt(pos, label, camera, mode)`: `[key] Verb · Name`. FP: the pill under the crosshair. TP: above the target's head, never on Pip |
 | key tokens (`hud/keys.js`) | `fmtKeys(text, { html, device })` turns `{move} {look} {attack} {jump} {dash} {sprint} {interact} {potion} {view} {shoulder} {lock} {map} {tool} {journal} {pause} {zoom}` (aliases `{roll} {lockon} {use} {swing} {hop} {camera}`) into the device's glyphs; a control the device lacks becomes empty (`hasKeys`). Every on-screen text is formatted at display time |
 | hints | `EV.HINT { id, text, life }` → `ui.hint`: queued (≤ 4), one at a time in the coach slot, the same id not again within 60 s; in a boss fight only hints queued in it show (the others wait for its end); `entities.js hint(id, text, life?)` asks for each id once a page, `hintReset(id)` lets it come again at once (a puzzle not solved yet), `hintDone(id)` takes it off the screen and out of the queue; a phone in FP docks the pill at the top mid-fight |
-| feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, last hit; ≤ 3); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
+| feedback (`hud/feedback.js`) | crosshair ring on a target, coral petals with an enemy in reach, hit ticks and kill star; damage petals toward the source of `EV.HURT`; threat chevrons for `EV.TELEGRAPH` sources off the screen (behind the eye or past 0.95 of the half-width) and a "look up" caret; enemy heart pips (locked, aimed, in an opening, last hit; ≤ 3), with a gold "Now!" over one whose `opening` is true (a group's: its member's); the lock reticle (an edge reticle with an arrow when off screen); speed lines from `view.speedFx` |
 | navigation (`hud/nav.js`) | `objective(W, S, pl)`, `navMarkers(W, S, out, obj)`, `Compass`, `Minimap` (heading-up or north-up), `MapCard` (a click places `S.waypoint`; under the markers the land's painted map, `map_<realm>`, when it has one: §9a.7; S-080: on a found bench it chooses it: `sel`, `onSelect`, `onTravel`). Markers come from `W.landmarks`, `W.arenas`, `W.shop`, `W.pedestal` (while a seed is carried the altar is the objective); while the straight line to the next arena crosses the river, the objective is that arena's bridge (`via-<id>`: its near mouth, then its far mouth) |
 | notices (`hud/notify.js`) | `Feed` (pickup feed), `Notices` (region card and boss lower-third, never together), `Coach` (first-run coach marks: look 45°, walk 4 m, then swing, hop or roll; all three count from the start, done steps are skipped), `KeyHints`, `hudMem` (`starseed-isle-hud-v1`) |
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
@@ -2431,30 +2466,48 @@ S-033b. Pure; unit-tested in `tests/dialogue.test.js` and `tests/dialogue-port.t
 
 `js/scenes.js` is the pure runner (step order, flags, skip; `tests/scenes.test.js`); `SceneMixin` in `js/cutscenes.js`
 is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock). The Catchers' three handovers
-(`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034).
+(`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034); `js/content/scenes/duskwick.js` holds the Lamp
+Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
 
 - **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }`. `start`
   (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>`. `cast` maps actor ids to anchors.
   `after` holds effects applied when the scene ends. `seen` is an optional condition that also counts the scene as seen
   (the handovers' `handover:<id>` from saves before S-034).
+- **Walk-ins** (S-090): `enter:w:<anchor>` starts a scene of the loaded realm as Pip stands within its `r` (2 m) of the anchor and
+  1.2 m of its floor, once (like an auto scene) and only while he is there: it is asked every step (`walkIns()`,
+  `game.sceneEntered(def)`) and never queued. A replay of one puts him on the anchor itself, wherever he is (`replaySpot`). The other `enter:` forms the steps name have no runtime yet.
 - **The seven step kinds** (`STEP_KINDS`): `shot` (a preset of `SHOT_PRESETS`: `two`, `over`, `look`, `wide`, `front` (S-061a: a thing by itself, 7 m before it), `crane`,
   `orbit`, `pov`, `hold`), `say`, `wait`, `flag`, `emit`, `fade` (`out`, `white`, `in`) and `pose`. Any step may carry
   `go: true` (start it and go on without waiting). A `flag` value `'next'` numbers by prefix (`calm:woods` → 1 + the
   `calm:*` already set). Anchors match `ANCHOR_RE` (`pip`, `npc:<id>`, `boss:<id>`, `w:<anchor>`, `xyz:x,y,z` ...).
+  `w:site:<name>` is a named spot of the land, `W.sites[<name>]` `{ x, z, y }`; `xyz:+x,+y,+z` counts from the actor that moves (S-090).
+  A `look` at an `actor:` follows it, overhead if need be, with the hand lowered; `fov` (degrees across) brings it nearer on that step
+  (not with motion comfort), and at the scene's end the eyes come down to `endFace` over `SC.endLook` s. The view key does nothing while a scene runs (`game.frame`).
 - **Events**: everything else a scene does is an `emit`. `SCENE_EVENT_NAMES` lists the names the runtime handles
-  (`SCENE_EVENTS`: `item`, `fx.dizzyStars`, `music`, `toast`, `spawn`, `despawn`, `face`, `quest`, and any `sfx.<id>`);
+  (`SCENE_EVENTS`: `item`, `fx.dizzyStars`, `music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, `actor.path`, `sky.streak`, and any `sfx.<id>`);
   the lint checks every emit against it, and the `story` suite checks each has a handler. `item` and `quest`
   (`PERSIST_EVENTS`), and any emit marked `persist`, change the save.
 - **`calm`**: `canStart(def, S, ctx)` needs the scene's `when` and `ctx.calm`: no fight (a won one winding down is over),
-  no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m), no
-  fade. `playScene(id)` queues a scene (at most 2 waiting) until it can start.
+  no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m) and
+  `SC.calmY` (8 m up or down: the ones at a tower's foot do not count), no fade. `playScene(id)` queues a scene (at most 2 waiting) until it can start.
 - **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. `SceneRun.skipRest(S)`
   applies every unrun `flag` step and then `after`; the runtime also plays any unrun `emit: 'item'`, so a skipped
   scene leaves the save of a watched one.
 - **Replay**: `replayScene(id)` (the journal's Lore tab, §15f) runs with `flag` steps, `after` and save-changing emits
-  dropped, puts Pip back where he stood with his view, and saves nothing. `replayable(def)` is `replay: true` and not on
+  dropped, puts Pip back where he stood with his view, and saves nothing; a save made meanwhile (the page hidden or closed) holds that spot and look (`game.saveData`). `replayable(def)` is `replay: true` and not on
   `NO_REPLAY`. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
-  watched or skipped one (not a replay) also sets `scene:<id>` and saves.
+  watched or skipped one (not a replay) also sets `scene:<id>` and saves. A scene replays only in its own realm (`game.sceneHere(def)`; elsewhere
+  the Lore tab names the land). `bound(def)`: is it staged at places of that realm (a `w:`, `xyz:` or `sky:` anchor in a step)?
+- **The Starkin** (S-090; `docs/roadmap/bible/cast.md#mote`): `emit: 'spawn'` with a Starkin's look id for its `model` (`mote`, or `npc_mote` /
+  `npc:mote`) puts a `Starkin` at the anchor in `state` (`cloaked`, `open`, `bright`: `STATES`), looking at Pip. With `out` he hovers beside the anchor, at least that
+  many metres from it, leaning over: from below, a ledge hides who stands on it. `hoverSpot` (`js/scene-spot.js`, pure) finds the place: toward Pip and just past the
+  decks' edge, or, where a deck or a wall is between them or in the way of his flight (an `actor.path` to `xyz:+0,+n,+0`), the best one round the ledge from which all of it is
+  open. It asks every deck by itself at its own height (`W.bridgeAt` gives only the first at a place), and may give him a `slant`: straight up, he drifts away from Pip.
+  `pose … anim: 'startle'`; `actor.path { actor, to, dur | s }` flies him along a line, in `dur` s and faster and faster, or at `s` m/s. In
+  code: `setState`, `flicker(s)`, `cry(s)`, `fly(to, o)`, `faceTo(x, z)`, `remove()`. He is in no list of enemies, bosses or villagers and has no
+  collider, so no sword, lock, prompt or push finds him (`hittable` and `lockable` are false: charter A5). He is unlit and brings no
+  light: `fx_mote_glow` behind him and on the ground stand for it. A realm whose scenes bring one has him drawn once in the swap's warm-up.
+  `moteTinkle` plays from him every 0.6 s within 20 m, higher the nearer. `sky.streak` is a stand-in made of particles until S-066's is here.
 
 ## 15d. Items and tools (`js/items.js`, `js/tool-run.js` `ToolMixin`) — bible: `docs/roadmap/bible/systems.md#items-tools`
 
@@ -2573,12 +2626,15 @@ is open (`EV.MODAL { modal: 'journal' }`).
   the detail shows the `card_<id>` painting at 256 px in a cream-mat frame (a silhouette while unseen; without the art
   a cream disc with the sprite), the name, land chips, Hoot's note (`best.<id>.hoot`), Clover's crayon (`.crayon`,
   `best.<id>.clover`, only after the first poof or calm) and the counts.
+- **Friends** (S-090): under the guardians, whoever Pip has met who is neither (`js/content/friends.js`: `{ id, when, name, note, card, face,
+  lands }`; the heading waits for the first), a painted face in the row, then the card, the land and Hoot's note; no counts, and none in the
+  tab's. The effect `journal:<id>` tells of a new page in the feed and stores nothing: the page shows by its `when`.
 - **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal) })`; a section with no
   rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
   `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`, then those of each land Pip has been to; an unfound one is "Keepsake {n} · ???") and
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
-  `game.replayCalm()`, and in any realm but the scene's own, where it says which that is. Played from another room or from afar a shot is taken
+  `game.replayCalm()`, and in any realm but the scene's own (`game.sceneHere(def)`), where it says which that is. Played from another room or from afar a shot is taken
   from in front of whom it shows, a door from the main speaker's side, and the darkness is that of the room on the picture, `cutscene.stage`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
 - **Hint sources** (`js/hints.js`, pure; `tests/hints.test.js`): `askHint(S, ctx)` → `{ voice, pre, text, id, level,
   target, source }`, level 1 the nudge and 2 the answer, from in order (1) the registered sources
@@ -2669,6 +2725,7 @@ Namespaces added by modules:
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 | `G.debug.travel` | `list()` → `[{ id, label, found, front }]` of the active realm's benches; `sit(id)`, `stand()`, `go(id)` (a row of `travelMenu`; `false` when refused); `state()` → `{ seat, going, low, block }` (S-080, module `travel`, §9a.9) |
 | `G.debug.kit` | `beacon(on, animate = true, id?)` lights or puts out a beacon of the active realm (its first one without an id; null where there is none); `open(on, animate = true, id?)` a root-gate, `read(on, id?)` a log niche (S-082b); `state()` → `{ pieces: [{ id, kind, on, k, cover, spiral: [fill, strength] as drawn or null, glow }], cards (Spirals drawn), lit: [Hollow doors, root-gates, star doors shining], benches: [{ id, fill }], beacons: [{ id, on, lit (0-8 panes), glow }], drawn: [Spirals, glass, glows], light }` (S-082a, module `kit`, §9a.10) |
+| `G.debug.mote` | `place(state = 'cloaked', dist = 3, o)` puts Mote on the ground `dist` m in front of Pip → the `Starkin` (then `.pose('startle')`, `.cry()`, `.fly(…)`); `list()`, `clear()` (S-090, module `starkin`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
 
@@ -2816,7 +2873,7 @@ Hoot's star line, none before a guardian is calmed; S-013: the starter sword bou
 and the rustle within 8 m, the Shiny Sword cutting it in three hits (the count resetting after 4 s), the gem pouch's 15
 gems once, Continue keeping both, and the rings' main-pass calls in the Woods and Shores views; starts from the `tests/fixtures/saves/act1-*.json` fixtures through `G.debug.loadSave`) |
 | in `'all'`, M03 | `realm` (`js/debug/tests/realm.js`, S-019 – S-022, §9a.5; CI runs it as three shards, `realm:1/3` to `realm:3/3`, balanced by measured time): terrain, water, Scenery and the world-bound modules rebuild three times with no leaks (`renderer.info.memory` ± 2, as many scene children) and the WP8 / WP9 tests still pass on the rebuilt world; the realm swap (home ↔ sandbox x3, the fast return to the resident parent, no swap during a fight or a chest's beat, dizzy, save and Continue in the sandbox; S-026: a forced portal, `home:well` → the sandbox's north stone, and back home through the walk-in `sandbox:home` after its 1.0 s hold-off; S-027: the sandbox looks like itself, its fog colour ΔE > 10 from home's village fog, a lilac sky and water, the `Sandbox` region card and region music name, slot 0 falling back to home's grass). **The realm gates** (S-022), one set per realm in `REALMS` (a debug realm whose recipe a shipped realm uses has none), generated when the suite registers (home is the baseline), so a realm added to `REALMS` with its 4 `views` gets them with no new test code: `<id>: enter, leave, re-enter with no leaks` (not home; from its parent, three times, memory back within ± 2 and as many scene children, nothing resident); `<id>: spawns and portal exits are walkable` (every `W.spawns` entry, every `W.portals` entry's `back` spawn and, when its realm is in `REALMS`, its paired spawn `to: { realm, spawn }`: `W.walkable` and `W.isReached(W.reach, x, z, false)`); `<id>: no module errors` (no `game.modErrs` entry added in 60 frames there, counted from before entering, since earlier suites provoke one on purpose); `<id>: fog applied` (`scene.fog`, `far` ≤ 300, ≤ 120 for `crown`, `dungeon`, `hollow` and `interior`; S-027: the mid-distance tint the sky applies, `sky.fogTint`, is the realm palette's fog tint for the region under the camera); `<id>: budgets at its 4 views` (every row of `G.debug.perf.views(id)`: main ≤ 200 calls, total ≤ 300, ≤ 1.3 M triangles; the rows go into the result data, so the CI log keeps the numbers) |
-| in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; the Bestiary (S-046): ??? until seen, a slime seen at 3 m and poofed ("Poofed × 1", the crayon), Frostbun calmed on `act1-1seed`, the card or its disc; `hud.audit()` clean with it open |
+| in `'all'`, M05 | `story` (`js/debug/tests/story.js`, S-032b – S-036): a dialogue table entry outranks `lines(S)` and falls back to it when no entry holds; Grumble's handover as the script `handover-woods` (its boxes and end state), a replay from the journal changing nothing, a skip at any point leaving the save of the watched scene, a scene waiting out a fight, a runtime handler for every scene event name; `G.debug.give / items / equip` and a given tool surviving Continue; the `tool` action (no tool: nothing; a planted handler: `EV.TOOL`, hold, release once; the HUD slot and the touch Tool button); item-get beats from `after`, `emit: item` and a skip, once each; the quests (Track on Clover's errand puts its step on the objective line; `G.debug.quest` lists the three adapters); the Lamp Thief (S-090, `duskwick-thief.js`: the knock, the glimpse in both views, in sight from everywhere on the stair's top, the view key, motion comfort, skip, a cut-off, Watch again and a page closed in it, swings and locks, his light and sound, his page) round a stand-in Tower in the sandbox (`thiefTests(arrive)` runs at the real one too). `journal` (`js/debug/tests/journal.js`, S-037a – S-038b; CI runs it at 1280×720, at 390×844 and with `?noassets=all`): opening from L, the pause menu, the map card's `{tabNext}` and touch Notes, and each way back; the Quests tab per fixture, Track and Show on map; the Items tab and equipping; the tab icons and the cover or their fallbacks; the Lore tab's myth, keepsakes and scenes with Watch again (save deep-equal, the journal reopened on its row, disabled when not calm); Ask the Tree's two levels, the marker, and a save left deep-equal; the Bestiary (S-046): ??? until seen, a slime seen at 3 m and poofed ("Poofed × 1", the crayon), Frostbun calmed on `act1-1seed`, the card or its disc; `hud.audit()` clean with it open |
 | heavy (run by name) | `probe` (TP arm vs colliders, `{ n }`), `sweep` (perf sweep: 9 locations × 4 directions per view, `{ modes, ms, settle, time }`), `wp1-heavy`, `wp2-heavy` (vm GPU; run at 1920×1080), `wp3-heavy` (`{ n, walks, per, tree }`), `wp4-matrix`, `wp5-heavy` (boss masher check, audio levels), `wp6-heavy` (overlap audit), `wp7-hitch` (run first in a fresh page), `wp7-sweep` (budget gate; `{ modes, locs, dirs, ms, reps, settle, time, gate }`), `wp8-perf`, `wp9-heavy` |
 
 Each test starts from a deterministic state: manual clock, `Math.random` seeded, play with no modal, cutscene or fight,

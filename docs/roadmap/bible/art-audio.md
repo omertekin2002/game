@@ -594,7 +594,7 @@ from there), the step that builds the code version and the batch that collects t
 | `npc_kinako` | Kinako (reuse `npc_cat` GLB recoloured until his own) | 1.1 | `./cast.md#kinako` | S-092 | 04 |
 | `prop_bazaar_boat` | Kinako's Floating Bazaar | 3.6 | `./cast.md#kinako` | S-092 | 04 |
 | `npc_rook` | Rook, crow | 0.9 | `./cast.md#rook` | S-113 | 06 |
-| `npc_mote` | Mote (emissive figure) | 1.1 | `./cast.md#mote` | S-090 | 04 |
+| `npc_mote` | Mote (emissive figure) | 1.0 | `./cast.md#mote` | S-090 | 04 |
 
 **Shared kits (batch 04 for the S-082 pieces; each gate object in the batch that closes its tool's milestone)**: `kit_bench`, `kit_beacon` (dark and lit), `kit_ruin_arch`, `kit_ruin_pillar`,
 `kit_ruin_wall`, `kit_rootgate`, `kit_hookbloom`, `kit_tidestone`, `kit_receiver`, `kit_soft_earth`, `kit_star_door`,
@@ -607,7 +607,7 @@ and `./systems.md#gates` (gate objects); heights there.
 | Key | Thing | Height | Look defined in | Code step | Batch |
 |---|---|---|---|---|---|
 | `npc_granny_wick`, `npc_flick`, `npc_wickling` (rig) | Wickhaven moths | 1.0 / 0.6 / 0.7 | `./cast.md#granny-wick`, `#flick` | S-088 | 04 |
-| `enemy_sizzle_beetle`, `enemy_coco_clonk` | Duskwick enemies | 0.6 / 0.8 | `./creatures.md` | S-089 | 04 |
+| `enemy_sizzle_beetle`, `enemy_coco_clonk` | Duskwick enemies | 0.55 / 0.7 | `./creatures.md` | S-089 | 04 |
 | `prop_duskwick_*` | Duskwick prop kit (stilt house, palm, coral shrub, hot pool rim, moth lamp, tower) | per atlas | `./atlas-isles.md#duskwick` | S-084, S-086 | 04 |
 | `npc_nutmeg`, `npc_acornet` (rig), `npc_pinfeather` | Pinewhistle folk | 0.7 / 0.5 / 0.8 | `./cast.md#elder-nutmeg`, `#professor-pinfeather` | S-099 | 05 |
 | `enemy_mossling`, `enemy_pinecone_puff`, `enemy_bark_beetle`, `enemy_needle_wasp` | Pinewhistle enemies | 0.5-0.9 | `./creatures.md` | S-100 | 05 |
@@ -2208,8 +2208,8 @@ New species and bosses reuse the shipped telegraph family (`windup_*`, `alert`, 
 
 | Name | For | Recipe |
 |---|---|---|
-| `windup_charge` | chargers (Sizzle Beetle, Woolly Ram, Soot Snuffle, Comet Pup) | `T({f: 200, f1: 320, d: dur, v: 0.08, type: 'sawtooth', lp: 900})` + 3 hoof/foot taps (`tink` at 0.15 s) |
-| `windup_lob` | lobbers and turrets (Coco Clonk, Squirt Urchin, Scarecrowlet, Steam Puff, Prickle Pear, Moonbeam Turret) | `T({f: 260, f1: 520, d: dur, v: 0.07, type: 'triangle', vib: [10, 20]})` ending in `pop` |
+| `windup_charge` | chargers (Woolly Ram, Soot Snuffle, Comet Pup) | `T({f: 200, f1: 320, d: dur, v: 0.08, type: 'sawtooth', lp: 900})` + 3 hoof/foot taps (`tink` at 0.15 s) |
+| `windup_lob` | lobbers and turrets (Squirt Urchin, Scarecrowlet, Steam Puff, Prickle Pear, Moonbeam Turret) | `T({f: 260, f1: 520, d: dur, v: 0.07, type: 'triangle', vib: [10, 20]})` ending in `pop` |
 | `windup_burrow` | burrowers (Sand Snapper, Sandsnoot) | `N({d: dur, v: 0.1, type: 'lowpass', f: 300, f1: 900})` + `emerge_ground` at the end |
 | `windup_dive` | divers and swoopers (Needle Wasp, Gullgrab, Drip Bat, Ash Moth, Gust Kite) | `swoop` with `whistle` over the last 0.3 s |
 | `windup_split` | splitters (Pinecone Puff) | `windup_mushroom` at rate 1.2 + `pop` × 2 |
@@ -2219,6 +2219,12 @@ New species and bosses reuse the shipped telegraph family (`windup_*`, `alert`, 
 | `emerge_fade` (S-058) | a creature fading in (Dimling, later Hushling, Wisp Lantern) | a breath of bandpass noise 900 → 1600 Hz, v 0.035, and a sine 660 → 740 Hz, v 0.02 |
 | `rolloCrunch` (S-061a) | Sir Rollo curling up and winding himself up; quieter, a knock on the ball | bandpass gravel noise 380 → 900 Hz over 0.7 s, v 0.2, with nine grains closer and closer together |
 | `rolloClunk` (S-061a) | Sir Rollo dropping into a pit-plate | a sine 120 → 58 Hz and a lowpass thump, the plate's click 0.12 s later (1250 → 880 Hz), the roots creaking tight (sawtooth 150 → 215 Hz, lp 620) |
+| `beetleHiss` (S-089) | the Sizzle Beetle's wind-up | `N({d: dur, v: 0.07, type: 'highpass', f: 2200, f1: 4200})` over the wind-up (0.65 s) |
+| `cocoWobble` (S-089) | the Coco Clonk's wind-up | `T({f: 300, f1: 520, d: dur, v: 0.05, type: 'triangle', vib: [9, 20]})` over the wind-up (0.60 s) |
+| `coconutCrack` (S-089) | its coconut landing, or swatted | `N({d: 0.12, v: 0.12, type: 'bandpass', f: 900})` + a woody knock `T({f: 430, f1: 230, d: 0.07, v: 0.16, type: 'triangle'})` |
+| `emerge_sand` (S-089) | a creature digging itself out of sand (Sizzle Beetle) | bandpass noise 3000 → 1800 Hz, v 0.07, and a sine 170 → 330 Hz, v 0.06 |
+| `mote` (S-066, S-090) | the Lamp Thief: a rising glass trill | three `T({f: 1320, f1: 2640, d: 0.5, v: 0.04, type: 'triangle'})`, 0.06 s apart |
+| `moteTinkle` (S-090) | the music box where he is, every 0.6 s within 20 m (its twin: his pool of light) | `bell(t, 1568 + 400 * k, 0.4, 0.2)`, k = how near, 0-1 |
 | `windup_ghost` | ghosts (Hushling, Wisp Lantern; built as `ghostChime`, S-042) | `T({f: 600, f1: 400, d: dur, v: 0.04, vib: [6, 30], rev: 0.5})` |
 | `honkRing` | Lady Honksworth's HONK | `T({f: 330, f1: 280, d: 0.5, v: 0.18, type: 'sawtooth', lp: 1500, vib: [25, 20]})` |
 | `inkGulp` | Old Gloop's ink tell (the gulp before the 1.2 s swell) | `T({f: 160, f1: 90, d: 0.3, v: 0.15})` + `bubble` × 3 |
@@ -2415,3 +2421,12 @@ file without touching anything else.
 44. **Cut-outs keep paint under their clear pixels** (2026-12-23, S-085): a cut-out scaled as RGBA by Pillow comes out black where it is clear, and seen small
     every plant of the palm-frond atlas had a dotted black edge. A card is scaled channel by channel, and the paint is carried on under its clear pixels
     (`docs/art/prompts.md`, the land cards command; `tests/assets.test.js` checks the mip levels). Its painted ink outline is lightened by 1.4 at the cut edge.
+45. **Duskwick's two wind-ups** (2026-12-23, S-089) are their own (`beetleHiss`, `cocoWobble`, from the step), not the family's
+    `windup_charge` / `windup_lob`; each rises in pitch through the wind-up as creatures.md asks. The step's crack alone measured -49 dB, as faint as a
+    footstep, so it has a knock under it. The model heights in the batch
+    table follow creatures.md's briefs (0.55 and 0.7 m).
+46. **A land's cards offline** (2026-12-23, S-089): opening the Bestiary asks for the bundles of the lands whose creatures Pip has
+    met (section 7.5's bundle rule), never for one he has not.
+47. **Mote's paintings as cut** (2026-12-23, S-090). The portrait sheet came at 1254² on near-white: keyed from the outside in (the pale faces are as
+    light as the paper), cut at 48 % of its height because one spark flies over the middle, each figure 488 px high, whole, on its own 512².
+    `fx_mote_glow` came on black: its brightness became the alpha. His row in the batch table is 1.0 m, as cast.md has it.

@@ -24,6 +24,7 @@ import { deckMeshes } from '../js/realms/decks-view.js';
 import { groundOcclusion } from '../js/ground-art.js';
 import { move as TM } from '../js/tune.js';
 import { shapeDist } from '../js/world-collide.js';
+import { REALM_SPAWNS } from '../js/data.js';
 import { landPrint } from './lib/world-print.js';
 import PRINT from './fixtures/realm-prints/duskwick.json';
 import ATLAS from '../assets/realms/duskwick/duskwick_card_palmfrond.json';
@@ -35,12 +36,13 @@ const region = (x, z) => W.regions[W.regionAt(x, z)].id;
 const ray = (deg, rho) => [Math.sin((deg * Math.PI) / 180) * rho, -Math.cos((deg * Math.PI) / 180) * rho];
 // js/phys.js and js/ambient.js load js/core.js, which needs a window (as tests/dungeon-realm.test.js does it)
 const NAMES = ['window', 'location'];
-let before = [], moveCircle, headroom, penetration, petalsFall, rockRoofs;
+let before = [], moveCircle, headroom, penetration, petalsFall, rockRoofs, chargeRun;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   ({ moveCircle, headroom, penetration } = await import('../js/phys.js'));
+  ({ chargeRun } = await import('../js/ai/charger.js'));
   ({ petalsFall } = await import('../js/ambient.js'));
   ({ rockRoofs } = await import('../js/realms/landmarks-view.js'));
 });
@@ -162,12 +164,13 @@ describe('the ground', () => {
     expect([open[cell(V.x, V.z)], open[cell(146, -140)]]).toEqual([1, 1]);
   });
 
-  test('regions: the lagoon and its shores are Wickhaven, the rest by bearing; four cards, one town, no enemies yet', () => {
+  test('regions: the lagoon and its shores are Wickhaven, the rest by bearing; four cards, one town, and each wild one its own spawn table (S-089)', () => {
     expect(W.regions.map((r) => [r.id, r.name, r.sub])).toEqual([
       ['wickhaven', 'Wickhaven', 'Stilts, moths and lamplight'], ['towerhead', 'Tower Head', 'The last light'],
       ['coralsteps', 'Coral Steps', 'Mind the coral'], ['embersands', 'Ember Sands', 'Black sand, warm toes'],
     ]);
-    expect(W.regions.map((r) => [r.town === true, r.max, r.enemies.length])).toEqual([[true, 0, 0], [false, 0, 0], [false, 0, 0], [false, 0, 0]]);
+    expect(W.regions.map((r) => [r.town === true, r.max, r.enemies.length])).toEqual([[true, 0, 0], [false, 5, 2], [false, 5, 2], [false, 6, 2]]);
+    for (const r of W.regions) expect({ enemies: r.enemies, max: r.max }).toEqual(REALM_SPAWNS.duskwick[r.id]);
     for (const [x, z, id] of [[-8, 88, 'wickhaven'], [112, -112, 'towerhead'], [126, 30, 'coralsteps'], [-118, -52, 'embersands'], [-60, -140, 'towerhead']]) expect(region(x, z)).toBe(id);
     for (const [x, z] of [[-8, 160], [-30, 160], [14, 160], ...TOWN.heads]) expect(region(x, z)).toBe('wickhaven');
     // along each path the regions come in this order and no other: no card on the way that does not belong there (P1 over the knoll crossed a wedge of Coral Steps)
@@ -972,6 +975,24 @@ describe('the landmarks (S-084b)', () => {
     for (const py of ['x', null, NaN, {}]) expect(savedRealm({ px: 1, pz: 2, py, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS, true).at.y).toBeUndefined();
     expect(savedRealm({ px: 1, pz: 2, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS) === null).toBe(R.hidden === true);   // (no ship leaves a hidden land)
     expect(realmSave(REALMS.sandbox, generateRealm('sandbox'), 'centre', { x: 1, y: 2, z: 3 }).py).toBeUndefined();   // a land without decks saves what it did
+  });
+
+  test('a Sizzle Beetle at the Tower\'s foot: its drawn lane is as long as the run it gets, and no rail of the stair overhead flips it (S-089)', () => {
+    let runs = 0, under = 0;
+    for (let x = 108; x <= 138; x += 1.5) for (let z = -137; z <= -107; z += 1.5) {
+      if (!W.walkable(x, z) || W.colliders.some((c) => c.body !== false && !c.level && shapeDist(c, x, z) < 0.5)) continue;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2, e = { r: 0.46, p: { speed: 7.5, dur: 0.8 }, pos: { x, y: W.ground(x, z), z }, canGo: () => true }, { len, end } = chargeRun(W, e, a);
+        const pos = { x, y: e.pos.y, z }, o = { r: 0.46 };
+        let far = 0;
+        for (let i = 0; i < 48; i++) { moveCircle(W, { pos }, (Math.sin(a) * 7.5) / 60, (Math.cos(a) * 7.5) / 60, o); pos.y = W.ground(pos.x, pos.z); const d = (pos.x - x) * Math.sin(a) + (pos.z - z) * Math.cos(a); if (d < far + 0.12) break; far = d; }
+        runs++;
+        if (W.colliders.some((c) => c.level && c.y0 > e.pos.y + 1 && [1, 2, 3, 4, 5].some((q) => q < len && shapeDist(c, x + Math.sin(a) * q, z + Math.cos(a) * q) < 0.46))) under++;
+        // (it stops short where the body only slides on: at a rock it skims; never because of what is over its head)
+        if (end === 'bonk') { const px = x + Math.sin(a) * (len + 0.13), pz = z + Math.cos(a) * (len + 0.13); expect([x, z, k, far - len > 0.5 && !W.colliders.some((c) => c.body !== false && !(c.level && c.y0 > e.pos.y + 1) && shapeDist(c, px, pz) < 0.47) && W.walkable(px, pz)]).toEqual([x, z, k, false]); }
+      }
+    }
+    expect([runs > 500, under > 20]).toEqual([true, true]);
   });
 
   test('high decks: only feet at their own height know them; the ground beneath is ground, and closed where there is no room for a head', () => {

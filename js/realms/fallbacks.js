@@ -22,6 +22,8 @@ const LABEL = 'F-canvas:the text label alone (touch button, key cap; js/touch.js
 const BADGE = 'F-canvas:coloured badge with a simple glyph (js/world-mod.js drawIconFallback)';
 /** a Bestiary card (S-046): a #f4e9c4 cream disc with the creature's shipped sprite (its initial without one) */
 const CARD = 'F-canvas:cream disc with the shipped sprite (js/hud/journal-best.js cardHtml)';
+/** a Starkin's portrait (S-090): a soft round of his own light */
+const GLOW = 'F-canvas:radial gradient #fff2c4 to nothing (styles.css .jfriend .jpor)';
 /** an NPC portrait: the dialogue box hides it; the journal shows the speaker's initial on a cream disc */
 const portrait = (ch) => 'F-glyph:' + ch;
 
@@ -144,6 +146,7 @@ export const FALLBACKS = {
   'billboards.duskwick_fan_card': 'F-canvas:a forked coral-pink lattice (js/realms/air-cards.js landCard)',
   'billboards.kit_spiral': 'F-canvas:arc spiral, #c9a24a in a groove of pale stone (js/props-kit.js spiralCanvas)',   // S-082a
   'billboards.fx_beacon_glow': 'F-canvas:radial gradient #fff1c4 to #ffd27a (js/props-kit.js glowCanvas)',   // S-082a
+  'billboards.fx_mote_glow': 'F-canvas:radial gradient #fff2c4 to nothing (js/starkin.js glowTex)',   // S-090
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   'billboards.decal_glowbud_door': MESH,       // S-062: the code bud (js/props-interior.js door_glowbudParts)
@@ -176,6 +179,9 @@ export const FALLBACKS = {
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
   'models.boss_rollo': MESH,                      // S-061a (js/models.js rolloRig)
+  'models.enemy_sizzle_beetle': MESH,             // S-089 (js/models.js enemyDef)
+  'models.enemy_coco_clonk': MESH,
+  'models.npc_mote': MESH,                        // S-090 (js/models.js starkinDef)
   'models.tool_lantern': MESH,                    // S-057 (js/models.js lanternBuilt)
   'models.heal_glowmoss': MESH,                // S-011 (js/props.js healMossModel)
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
@@ -313,6 +319,13 @@ export const FALLBACKS = {
   'ui.card_crab': CARD,
   'ui.card_snowpuff': CARD,
   'ui.card_dimling': 'F-canvas:a lilac teardrop with two dot eyes on the cream disc (js/hud/journal-best.js DRAWN)',   // S-058
+  'ui.card_sizzle_beetle': 'F-canvas:a violet dome beetle with two dot eyes on a gold swatch disc (js/hud/journal-best.js DRAWN)',   // S-089
+  'ui.card_coco_clonk': 'F-canvas:a tan monkey blob with two dot eyes on a teal swatch disc (js/hud/journal-best.js DRAWN)',
+  'ui.card_mote': 'F-canvas:a gold blob of light on a night-blue swatch disc (js/hud/journal-best.js DRAWN)',   // S-090
+  'ui.portrait_mote_cloaked': GLOW,
+  'ui.portrait_mote': GLOW,
+  'ui.portrait_mote_cross': GLOW,
+  'ui.portrait_mote_bright': GLOW,
   'ui.card_boss_shroom': CARD,
   'ui.card_boss_crab': CARD,
   'ui.card_boss_frost': CARD,

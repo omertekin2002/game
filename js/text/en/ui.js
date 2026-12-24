@@ -49,6 +49,7 @@ export default {
   // the Bestiary tab (S-046, js/hud/journal-best.js)
   'ui.best.creatures': 'Creatures',
   'ui.best.guardians': 'Guardians',
+  'ui.best.friends': 'Friends',   // S-090
   'ui.best.count': '{n} of {total}',
   'ui.best.seen': 'Seen',
   'ui.best.poofed': 'Poofed × {n}',
@@ -136,6 +137,7 @@ export default {
   'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
   'ui.realm.under_roots': 'Under the Roots',
+  'ui.realm.duskwick': 'Duskwick',   // S-089: the Bestiary's land chip
 
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act)
   'hoot.margin.quests.1': 'Every quest ends somewhere. I have checked most of them.',

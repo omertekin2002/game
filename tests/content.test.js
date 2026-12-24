@@ -21,6 +21,8 @@ import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
 import { HOME_PORTALS, ROOT_DOOR } from '../js/content/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { activityEffects } from '../js/content/activities.js';
+import { FRIENDS, friend } from '../js/content/friends.js';
+import { TOWER_DOOR } from '../js/realms/duskwick/tower.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows: only home until the realm registry lands (S-018, INDEX §1.8). Its regions are REGIONS.
@@ -86,6 +88,7 @@ function lintEffect(effect, where = {}) {
     case 'quest': if (!QUEST_IDS.has(p.id)) bad('unknown quest ' + p.id); else if (QUEST_IDS.get(p.id).adapter) bad('quest ' + p.id + ' is a read-only adapter'); break;
     case 'collect': if (where.kind !== 'collectible') bad('collect: is for the collectible\'s own pickup'); break;
     case 'travel': if (where.kind !== 'travel') bad('travel: is for travel anchors'); break;
+    case 'journal': if (!friend(p.id)) bad('unknown page ' + p.id); break;   // S-090
   }
   return out;
 }
@@ -140,7 +143,7 @@ function lintDialogue(entries) {
 // ---------------------------------------------------------------- the content on this branch
 // Every condition and effect string the content tables carry outside dialogue, scenes and quests (those have their own
 // lints): the activity tiers (S-158a). The lint itself is tested on planted rows below.
-const CONTENT = { conditions: [], effects: activityEffects() };   // conditions: [cond, src]; effects: [effect, src, where]; the activity tiers (S-158a)
+const CONTENT = { conditions: FRIENDS.map((f) => [f.when, 'friend ' + f.id]), effects: [...activityEffects(), ...TOWER_DOOR.set.map((e) => [e, 'the Tower door', {}])] };   // conditions: [cond, src]; effects: [effect, src, where]; the activity tiers (S-158a)
 
 // The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
 // ships from S-033a (Shellby, Ribbit, Miso); 7f is also tested on planted entries below.
@@ -228,7 +231,7 @@ function lintScenes(scenes) {
         if (!fx.length) bad(`${at}: a flag step sets nothing`);
         for (const x of fx.flatMap((e) => lintEffect(e))) bad(`${at}: ${x}`);
       }
-      for (const f of ['at', 'from', 'face', 'move']) if (st[f] !== undefined && !anchorOk(st[f])) bad(`${at}: bad anchor ${f}: ${st[f]}`);
+      for (const f of ['at', 'from', 'to', 'face', 'move']) if (st[f] !== undefined && !anchorOk(st[f])) bad(`${at}: bad anchor ${f}: ${st[f]}`);
     });
   }
   return out;

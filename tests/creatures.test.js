@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { BOSSES, DARK_SPAWNS, ENEMY, PLACED_ARCHETYPES, PLUSHIES, REMATCH, plushieRows, rematch } from '../js/data.js';
+import { BOSSES, DARK_SPAWNS, ENEMY, PLACED_ARCHETYPES, PLUSHIES, REALM_SPAWNS, REMATCH, plushieRows, rematch } from '../js/data.js';
 import { actors as TA } from '../js/tune.js';
 
 // the ENEMY ids before anything in this file runs: what ships (no debug test species, S-041)
@@ -94,9 +94,232 @@ describe('the Dimling (S-058, creatures.md#enemy-dimling)', () => {
     expect([of('tail') === of('body'), of('wick') === of('body')]).toEqual([true, false]);
   });
   test('home\'s dark places roll Dimlings, at most 3; no region of the island does', async () => {
-    expect(DARK_SPAWNS).toEqual({ home: { enemies: [['dimling', 1]], max: 3 } });
+    expect(DARK_SPAWNS.home).toEqual({ enemies: [['dimling', 1]], max: 3 });
     const { REGIONS } = await import('../js/data.js');
     expect(REGIONS.flatMap((r) => r.enemies.map(([id]) => id))).not.toContain('dimling');
+  });
+});
+
+describe("Duskwick's creatures (S-089, creatures.md#enemy-sizzle-beetle, #enemy-coco-clonk, #spawn-tables)", () => {
+  const TWO = ['sizzle_beetle', 'coco_clonk'];
+  test('their entries: names, HP in Act II\'s band, tier 1 gems, poof colours, the step\'s params', () => {
+    expect(ENEMY.sizzle_beetle).toMatchObject({ name: 'Sizzle Beetle', archetype: 'charger', hp: 4, r: 0.46, flying: false, emerge: 'sand', poof: 0xffb36b, realm: 'duskwick', model: 'enemy_sizzle_beetle', card: 'card_sizzle_beetle',
+      params: { windup: 0.65, speed: 7.5, dur: 0.8, reach: 6.8, guard: false, bonkOpen: 1.2, stripeLock: 0.25, missCool: 0.6, tier: 1 } });
+    expect(ENEMY.coco_clonk).toMatchObject({ name: 'Coco Clonk', archetype: 'lobber', hp: 3, r: 0.40, flying: false, emerge: 'bush', poof: 0xf3d7b0, realm: 'duskwick', model: 'enemy_coco_clonk', card: 'card_coco_clonk',
+      params: { windup: 0.60, range: 12, volley: 1, hopBack: 2, hopBackT: 0.5, keep: [8, 12], tier: 1 } });
+    for (const ty of TWO) {
+      expect(ENEMY[ty].gems).toEqual({ chance: 0.45, values: [1, 3] });
+      expect(ENEMY[ty].hp >= 3 && ENEMY[ty].hp <= 5).toBe(true);
+      expect(ENEMY[ty].name.length).toBeLessThanOrEqual(16);
+    }
+  });
+  test('the lob: its flight clamp(d / 8, 0.45, 1.1) s comes on top of the 0.60 s wind-up; the beetle charges as far as it reaches', () => {
+    const c = paramsOf('coco_clonk'), b = paramsOf('sizzle_beetle');
+    expect([c.snowK, c.flight]).toEqual([8, [0.45, 1.1]]);
+    // it starts a charge only where the charge can land: its run, its body, Pip's and the contact's 5 cm
+    expect(b.speed * b.dur + ENEMY.sizzle_beetle.r + 0.32 + 0.05).toBeGreaterThanOrEqual(b.reach);
+  });
+  test('the crab and the snowpuff keep the numbers they shipped with: every new param is off for them', () => {
+    expect(paramsOf('crab')).toEqual({ windup: 0.65, speed: 7, dur: 0.85, reach: 6.6, guard: true, alt: 0, waterEmerge: true, bonkOpen: 0, stripeLock: 0, missCool: 0, scuttle: false, tier: 1 });
+    expect(paramsOf('snowpuff')).toEqual({ windup: 0.60, range: 12, snowK: 8, flight: [0.45, 1.1], volley: 1, alt: 0.35, groundMove: true, groundHit: true, shot: 'snowball', hold: 1.05, keep: null, perch: null, hopBack: 0, hopBackT: 0.5, tier: 1 });
+    expect([ENEMY.crab.body, ENEMY.snowpuff.body]).toEqual([undefined, undefined]);
+  });
+  test('their models: ≤ 1,200 triangles and ≤ 6 materials, feet on the ground, 0.55 m tall and 0.9 m long, 0.7 m tall, the belly a material of its own', async () => {
+    const { enemyDef, instRig, projectileBuilt } = await import('../js/models.js');
+    for (const [ty, h, parts] of [['sizzle_beetle', 0.55, ['body', 'belly', 'head', 'legsA', 'legsB']], ['coco_clonk', 0.7, ['body', 'hat', 'armL', 'armR', 'tail']]]) {
+      const def = enemyDef(ENEMY[ty].model);
+      let tris = 0, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const p of def.parts) { const g = p.built.geo, b = g.boundingBox; tris += g.attributes.position.count / 3; y0 = Math.min(y0, b.min.y); y1 = Math.max(y1, b.max.y); z0 = Math.min(z0, b.min.z); z1 = Math.max(z1, b.max.z); }
+      expect({ ty, tris, ok: tris <= 1200 }).toEqual({ ty, tris, ok: true });
+      expect({ ty, foot: Math.abs(y0) < 0.02, top: Math.abs(y1 - h) < 0.02, y1 }).toEqual({ ty, foot: true, top: true, y1 });
+      // the beetle's nose is hardly past its body circle: it does not stand in the rock it ran into
+      if (ty === 'sizzle_beetle') expect({ len: Math.abs(z1 - z0 - 0.9) < 0.02, nose: z1 < ENEMY[ty].r + 0.05, z0, z1 }).toEqual({ len: true, nose: true, z0, z1 });
+      expect(def.parts.map((p) => p.name)).toEqual(parts);
+      const r = instRig(def);
+      expect(r.mats.length).toBeLessThanOrEqual(6);
+      if (ty === 'sizzle_beetle') {
+        const of = (n) => r.nodes[n].children.find((c) => c.isMesh).material;
+        expect([of('belly') !== of('body'), r.mats.includes(of('belly')), of('head') === of('body')]).toEqual([true, true, true]);
+      }
+      // the hurt volume covers it, and hardly more
+      const [lo, hi] = ENEMY[ty].body.hurtY;
+      expect({ ty, lo, ok: hi >= y1 - 0.06 && hi <= y1 + 0.12 }).toEqual({ ty, lo: 0, ok: true });
+    }
+    for (const k of ['coconut', 'coconut_half']) expect(projectileBuilt(k).geo.attributes.position.count / 3).toBeLessThanOrEqual(400);
+  });
+  test('the spawn tables are the bible\'s, word for word: its rows of creatures.md #spawn-tables', () => {
+    const md = readFileSync(join(import.meta.dir, '..', 'docs', 'roadmap', 'bible', 'creatures.md'), 'utf8'), rows = {};
+    for (const [, land, cell, max] of md.matchAll(/^\| \*{0,2}Duskwick\*{0,2} · ([^|]+?) \| ([^|]+?) \| [^|]+ \| (\d+) \|$/gm)) {
+      rows[land.toLowerCase().replace(/[^a-z]/g, '')] = { enemies: [...cell.matchAll(/(\w+) (\d+)/g)].map((m) => [m[1], +m[2]]), max: +max };
+    }
+    expect(Object.keys(rows)).toEqual(['wickhaven', 'embersands', 'coralsteps', 'towerhead', 'seacavesdark']);
+    const { seacavesdark, ...land } = rows;
+    expect(REALM_SPAWNS.duskwick).toEqual(land);
+    expect(DARK_SPAWNS.duskwick).toEqual(seacavesdark);
+    for (const [id, t] of Object.entries(REALM_SPAWNS.duskwick)) {
+      expect({ id, max: t.max <= 7, town: id !== 'wickhaven' || (t.max === 0 && !t.enemies.length) }).toEqual({ id, max: true, town: true });
+      for (const [e, w] of t.enemies) expect({ id, e, known: Object.hasOwn(ENEMY, e) && !PLACED_ARCHETYPES.has(ENEMY[e].archetype), w: w > 0 }).toEqual({ id, e, known: true, w: true });
+    }
+  });
+  test('the charge: a run is as long as speed × dur; a rock, a wall and a cliff end it in a bonk, water and a town\'s edge do not', async () => {
+    const { chargeRun, laneWidth } = await import('../js/ai/charger.js'), { shapeDist } = await import('../js/world-collide.js');
+    const world = (o = {}) => { const C = o.C || []; return { ground: o.ground || (() => 0), walkable: o.walkable || (() => true), nearColliders: (x, z, r, out) => { out.length = 0; out.push(...C); return out; }, colliderDist: (c, x, z) => shapeDist(c, x, z) }; };
+    const e = { r: 0.46, p: paramsOf('sizzle_beetle'), pos: { x: 0, y: 0, z: 0 }, canGo: (x, z) => z < 100 };
+    expect(chargeRun(world(), e, 0)).toEqual({ len: 6, end: null });
+    const at = (o, a = 0, ee = e) => { const r = chargeRun(world(o), ee, a); return [r.end, r.len]; };
+    const rock = { x: 0, z: 4, r: 0.55 };
+    let [end, len] = at({ C: [rock] });
+    expect(end).toBe('bonk'); expect(len).toBeGreaterThan(4 - 0.55 - 0.46 - 0.05); expect(len).toBeLessThanOrEqual(4 - 0.55 - 0.46 + 0.02);
+    expect(at({ C: [rock] }, Math.PI)).toEqual([null, 6]);                 // the other way
+    expect(at({ C: [{ ...rock, x: 1.02 }] })).toEqual([null, 6]);           // clean past it
+    expect(at({ C: [{ ...rock, x: 0.9 }] })[0]).toBe('bonk');               // its shoulder catches it
+    expect(at({ C: [{ x: 0, z: 0.9, r: 0.44 }] }, Math.PI / 2)).toEqual([null, 6]);   // off along a rock it already touches
+    expect(at({ C: [{ ...rock, body: false }] })).toEqual([null, 6]);       // nothing solid
+    [end, len] = at({ walkable: (x, z) => z < 3, ground: (x, z) => (z < 3 ? 0 : (z - 3) * 1.5) });
+    expect([end, Math.abs(len - 3) < 0.05]).toEqual(['bonk', true]);         // a cliff's foot
+    expect(at({ walkable: (x, z) => z < 3, ground: (x, z) => (z < 3 ? 0 : -4) })[0]).toBe('edge');     // its top
+    expect(at({ walkable: (x, z) => z < 3, ground: (x, z) => (z < 3 ? 0 : -0.5) })[0]).toBe('edge');   // the water's edge
+    expect(at({ ground: (x, z) => z * 0.4 }, 0, { ...e, canGo: (x, z) => z < 2 })[0]).toBe('edge');   // uphill to a town
+    const G = core.G, had = G.player;
+    G.player = { r: 0.32 };
+    try { expect(laneWidth(e)).toBeCloseTo(2 * (0.46 + 0.32 + TA.stripePad), 9); } finally { G.player = had; }
+  });
+  // the real Enemy, moveCircle and terrain: what the drawn lane says is what happens, wherever a step of 12.5 cm happens to end
+  describe('a charge in the real world', () => {
+    let had, Enemy, RW, chargeRun, W;
+    const noop = () => {};
+    beforeAll(async () => {
+      ({ Enemy } = await import('../js/entities.js')); RW = await import('../js/realms/world-realm.js'); ({ chargeRun } = await import('../js/ai/charger.js'));
+      const G = core.G;
+      had = [G.game, G.fx, G.world, G.player, G.scene];
+    });
+    afterAll(() => { const G = core.G; [G.game, G.fx, G.world, G.player, G.scene] = had; });
+    /** a flat 60 m land; from z = 5 on it stands `step` m higher */
+    const flat = (step = 0) => {
+      class Flat extends RW.RealmWorld {
+        terrain() { this.H.fill(2); for (let j = this.half + 5; j < this.n; j++) for (let i = 0; i < this.n; i++) this.H[j * this.n + i] = 2 + step; }
+        places() { this.spawns = { c: { x: 0, z: 0, facing: 0 } }; this.spawn = this.spawns.c; }
+      }
+      const w = new Flat({ id: 'flat', name: 'Flat', size: 60, seed: 5, palette: 'sandbox', music: 'x' });
+      w.generate(); return w;
+    };
+    /** one charge from (x, z) along a, in(e, step) before each step → { run: what its lane said, state it ends in, far along it, side: its worst way off it } */
+    const charge = (x, z, a, others = [], each = null) => {
+      const G = core.G, game = { world: W, enemies: [], enemyColliders: () => others, playerHurt: noop };
+      Object.assign(G, { game, world: W, player: { pos: { x: 25, y: 2, z: -25 }, vel: { x: 0, y: 0 }, r: 0.32, state: 'idle' }, scene: { add: noop, remove: noop }, fx: { dust: noop, sparks: noop, sparkle: noop, ground: { remove: noop } } });
+      const e = new Enemy('sizzle_beetle', x, z);
+      Object.assign(e, { spawnT: 1, noticed: true, state: 'charge', st: e.p.dur, cd: a, facing: a, token: true });
+      const run = chargeRun(W, e, a), s = Math.sin(a), c = Math.cos(a);
+      let far = 0, side = 0;
+      for (let k = 0; k < 90 && e.state === 'charge'; k++) {
+        if (each) each(e, k);
+        e.update(1 / 60);
+        const dx = e.pos.x - x, dz = e.pos.z - z;
+        far = Math.max(far, dx * s + dz * c); side = Math.max(side, Math.abs(dx * c - dz * s));
+      }
+      return { run, state: e.state, far, side };
+    };
+    const solid = (o) => { const c = W.addDynamicCollider({ kind: 'rock', decl: { h: 2 }, ...o }); return () => { c.active = false; W.colliders.splice(W.colliders.indexOf(c), 1); W.rehash(); }; };
+    test('a rock, a palm or a wall flips it from every distance, at every angle and with the lightest touch', () => {
+      W = flat();
+      const rock = { x: 0, z: 0, r: 0.55 }, wall = (deg) => ({ x: 0, z: 0, r: 8, shape: 'obb', hx: 8, hz: 0.05, rot: deg * Math.PI / 180, kind: 'wall' });
+      const rows = [...[0, 0.3, 0.6, 0.8, 0.95, 1, 1.005].map((off) => ['rock, ' + off + ' m off its middle', rock, off]), ['palm', { x: 0, z: 0, r: 0.42, kind: 'tree_palm' }, 0],
+        ...[0, 30, 45, 60, 75, 80].map((deg) => ['wall at ' + deg, wall(deg), 0])];
+      for (const [name, o, x] of rows) {
+        const off = solid(o), bad = [];
+        try {
+          // (over two steps, by the 2 mm)
+          for (let i = 0; i < 125; i++) { const z = -3 - i * 0.002, r = charge(x, z, 0); if (r.run.end !== 'bonk' || r.state !== 'flip' || r.far > r.run.len + 0.001 || r.far < r.run.len - 0.13) bad.push([z, r.run.end, r.state, r.far - r.run.len]); }
+        } finally { off(); }
+        expect({ name, bad: bad.slice(0, 3), n: bad.length }).toEqual({ name, bad: [], n: 0 });
+      }
+    });
+    test('clean past a rock, or along one it already touches, it runs its whole way; into another creature it cools', () => {
+      W = flat();
+      let off = solid({ x: 0, z: 0, r: 0.55 });
+      try {
+        expect(charge(1.02, -3, 0)).toMatchObject({ run: { len: 6, end: null }, state: 'rest' });
+        expect(charge(1.01, 0, 0)).toMatchObject({ run: { end: null }, state: 'rest' });
+      } finally { off(); }
+      off = solid({ x: 0, z: 0, r: 8, shape: 'obb', hx: 0.05, hz: 8, rot: 0, kind: 'wall' });
+      // (its side on the wall, drifting toward it by a hair)
+      try { for (const lean of [0, -0.001, -0.004]) { const r = charge(0.51, -3, lean); expect({ lean, end: r.run.end, state: r.state, whole: r.far > 5.8, side: r.side < 0.05 }).toEqual({ lean, end: null, state: 'rest', whole: true, side: true }); } } finally { off(); }
+      for (const x of [0, 0.3, 0.6]) { const r = charge(0, -3, 0, [{ x, z: 0, r: 0.37 }]); expect({ x, end: r.run.end, state: r.state, stops: r.far < 3.1, side: r.side < 0.13 }).toEqual({ x, end: null, state: 'rest', stops: true, side: true }); }
+    });
+    test('a cliff flips it however steep it is, straight on or slantwise; its top and the water only stop it', () => {
+      for (const step of [2, 3, 4, 6, 8]) {
+        W = flat(step);
+        for (const a of [0, 0.4, 0.8]) for (let i = 0; i < 40; i++) {
+          const r = charge(0.37, 1 + i * 0.013, a);
+          if (r.run.end !== 'bonk' || r.state !== 'flip') throw new Error(`a step of ${step} m, bearing ${a}, from z ${1 + i * 0.013}: ${r.run.end}, ${r.state}`);
+        }
+      }
+      for (const drop of [-1.8, -4]) {                          // (the ground stands at 2 m: down to 0.2 m of dry land, or 2 m under water)
+        W = flat(drop);
+        const r = charge(0.37, 1.2, 0);
+        expect({ drop, end: r.run.end, state: r.state }).toEqual({ drop, end: 'edge', state: 'rest' });
+      }
+    });
+    test('a hit in mid-charge slows it, and never pushes it out of its lane or past its end', () => {
+      W = flat();
+      for (const [from, k0] of [[Math.PI / 2, 3], [-Math.PI / 2, 10], [Math.PI / 4, 20], [Math.PI, 8], [2.5, 30]]) for (const a of [0, 1.1]) {
+        const plain = charge(3, -3, a);
+        let was = 0;
+        const r = charge(3, -3, a, [], (e, k) => { if (k === k0) { was = 1; expect(e.hit(1, e.pos.x + Math.sin(a + from) * 1.2, e.pos.z + Math.cos(a + from) * 1.2)).toBe('hit'); } });
+        const front = Math.cos(from) > 0.1;
+        expect({ from, a, was, side: r.side < 0.05, far: r.far < plain.far + 0.001 && (!front || r.far < plain.far - 0.2) }).toEqual({ from, a, was: 1, side: true, far: true });
+      }
+    });
+  });
+  test('neither loses its way before it has noticed Pip: the beetle wanders, the monkey sits and looks about', () => {
+    const G = core.G, had = [G.game, G.fx, G.world, G.player];
+    G.fx = null; G.world = { ground: () => 0, walkable: () => true, nearColliders: (x, z, r, out) => { out.length = 0; return out; } };
+    try {
+      for (const [ty, walks] of [['sizzle_beetle', true], ['coco_clonk', false]]) {
+        const m = AI[ENEMY[ty].archetype], e = { ...stub(ty), r: ENEMY[ty].r, pos: { x: 0, y: 0, z: 0 }, facing: 2, st: 0.9, cool: 1 };   // (as the constructor leaves it)
+        m.init(e);
+        let far = 0;
+        for (let i = 0; i < 600; i++) {
+          e.st -= 1 / 60;
+          const c = { d: 20, toP: 0, active: false, ready: false, mx: 0, mz: 0, token: () => { throw new Error('no attack'); } };
+          m.update(e, 1 / 60, c);
+          e.pos.x += c.mx / 60; e.pos.z += c.mz / 60;
+          if (!Number.isFinite(e.facing + e.pos.x + e.pos.z)) throw new Error(`${ty}: lost at step ${i}`);
+          far = Math.max(far, Math.hypot(e.pos.x, e.pos.z));
+        }
+        expect({ ty, walks: far > 1, turned: e.facing !== 2 }).toEqual({ ty, walks, turned: true });
+      }
+    } finally { [G.game, G.fx, G.world, G.player] = had; }
+  });
+  test('a bonk: 1.2 s on its back, a gold opening; a miss cools 0.6 s; the crab does neither', () => {
+    const h = AI.charger.hooks, G = core.G, had = [G.game, G.fx, G.world, G.player];
+    G.fx = { dust() {}, sparks() {}, ground: { remove() {} } };
+    G.world = { ground: () => 0, walkable: () => true, nearColliders: (x, z, r, out) => { out.length = 0; if (G.world.rock) out.push(G.world.rock); return out; }, colliderDist: (c, x, z) => Math.hypot(c.x - x, c.z - z) - c.r };
+    try {
+      const mk = (ty, o) => ({ ...stub(ty), r: ENEMY[ty].r, pos: { x: 0, y: 0, z: 0 }, knock: { x: 0, y: 0, set(x, y) { this.x = x; this.y = y; } }, state: 'charge', cd: 0, facing: 0, st: 0.5, canGo: () => true, ...o });
+      const step = (e, dt = 1 / 60) => { e.st -= dt; const c = { d: 5, toP: 0, active: true, ready: true, mx: 0, mz: 0, token: () => false }; AI.charger.update(e, dt, c); return c; };
+      const b = mk('sizzle_beetle');
+      expect(step(b).mz).toBeCloseTo(7.5, 9);
+      G.world.rock = { x: 0, z: 1.05, r: 0.5 };                              // right in front of it
+      const c = step(b);
+      expect({ state: b.state, st: b.st, opening: b.opening, moved: c.mz }).toEqual({ state: 'flip', st: 1.2, opening: true, moved: 0 });
+      expect(!!h.hurtsOnContact(b, b.state)).toBe(false);
+      let t = 0;
+      for (; b.state === 'flip' && t < 200; t++) step(b);
+      expect([Math.abs(t / 60 - 1.2) < 0.03, b.state, b.opening]).toEqual([true, 'idle', false]);
+      G.world.rock = null;
+      const m = mk('sizzle_beetle', { st: 0.01 });
+      step(m);
+      expect([m.state, m.st, !!m.opening]).toEqual(['rest', 0.6, false]);
+      const crab = mk('crab', { st: 0.01 });
+      step(crab);
+      expect([crab.state, crab.st]).toEqual(['rest', 0.85]);
+      G.world.rock = { x: 0, z: 1.05, r: 0.5 };
+      const crab2 = mk('crab');
+      expect(step(crab2).mz).toBeCloseTo(7, 9);                              // it only finds out by bumping (move → onBlocked)
+      h.onBlocked(crab2);
+      expect([crab2.state, crab2.st, !!crab2.opening]).toEqual(['rest', 0.9, false]);
+    } finally { [G.game, G.fx, G.world, G.player] = had; }
   });
 });
 

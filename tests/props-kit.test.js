@@ -15,13 +15,13 @@ import { has, txt } from '../js/text/index.js';
 import { secrets } from '../js/data.js';
 import { secretModel } from '../js/props.js';
 
-// js/phys.js and js/ai/kiter.js load js/core.js, which needs a window (as tests/dungeon-realm.test.js does it)
+// js/phys.js and js/ai/*.js load js/core.js, which needs a window (as tests/dungeon-realm.test.js does it)
 const HAD = new Map(['window', 'location'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
-let moveCircle, freeAhead;
+let moveCircle, freeAhead, chargeRun;
 beforeAll(async () => {
   if (!globalThis.window) globalThis.window = {};
   if (!globalThis.location) globalThis.location = { search: '' };
-  ({ moveCircle } = await import('../js/phys.js')); ({ freeAhead } = await import('../js/ai/kiter.js'));
+  ({ moveCircle } = await import('../js/phys.js')); ({ freeAhead } = await import('../js/ai/walk.js')); ({ chargeRun } = await import('../js/ai/charger.js'));
 });
 afterAll(() => { for (const [k, d] of HAD) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } });
 
@@ -272,6 +272,9 @@ describe('S-082b: the ruins, the log niche and the doors', () => {
     expect(cross(0, { r: 0.42, tall: 1.6 })).toBeGreaterThan(1);   // and the arch one that is taller than it
     const e = { r: 0.42, pos: { x: G.x + side[0] * 1.3, y: W.ground(G.x, G.z), z: G.z + side[1] * 1.3 }, canGo: () => true };
     expect(freeAhead(W, e, Math.atan2(-side[0], -side[1]))).toBe(true);   // the kiter's retreat sees no wall there either
+    // …nor does a Sizzle Beetle's charge, which flips it on whatever it runs into (S-089): right through, all of its 6 m
+    const b = { ...e, r: 0.46, p: { speed: 7.5, dur: 0.8 }, pos: { x: G.x + side[0] * 3, y: W.ground(G.x + side[0] * 3, G.z + side[1] * 3), z: G.z + side[1] * 3 } };
+    expect(chargeRun(W, b, Math.atan2(-side[0], -side[1]))).toEqual({ len: 6, end: null });
   });
   test('the earth before a sealed root-gate stops him before he stands in it; with it gone he gets to the door', () => {
     const W = generateRealm('sandbox'); attachPost(W);
