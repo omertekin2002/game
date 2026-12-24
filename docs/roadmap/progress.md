@@ -4,6 +4,47 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-24 · M10 Collections, hearts and the Completion page (S-071 - S-079)
+
+- **State: complete on `feat/m10`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 27 jobs green, longest job ____ min · Pages: run ____.
+  *(whoever opens and merges the PR fills these in and puts "closed" here)*
+- Steps: S-071 (`f041660`), S-072 (`69e4aa7`), S-074 (`e3db199`), S-076 (`acaab4a`), S-075a (`9edcb4a`), S-075b (`8bdb36c`), S-073 (`f475b00`), S-078 (`1c0b4cd`), S-078b (`7f752d2`), S-077 (`16b931b`), S-079 (this close-out). The first seven were
+  built ahead on two branches and joined in `427fa4e` and `822bfe1`; feat/m09 came in with `ce1c134` and `a66405e`; reviews fixed in `997d2ca`, `271863e`, `e906da3`, `f6e4dcf`, `43cf556`, `9a85058`, `0f58a47`, `71d7bf6`, `953479d`, `970c56a`, `bf8a51e`. Splits as planned (S-075a/b).
+  Fallbacks used: none for the pictures; every new 3D thing is code-built and waits for its GLB (brief batch 03)
+- Hours: **+0.7 h modelled** (`node tools/hours.mjs`: M10 0.65 h), against the plan's budget of +1.0 h; cumulative **6.2 h modelled** (5.5 after M09), where the plan's budgets add up to 8.0 h. That is 35 % and 23 % under them: the budgets were estimates from before the
+  model (S-078b). By bucket, the game as built: main story 4.90 h (Act I 3.31, Interlude 1.58), side stories 0.33, optional dungeons and Hollows 0.16, exploration 0.13, activities 0.57, post-game 0.07, 100 % 6.17 h. The whole plan models at 91.55 h (floor 90, `tests/hours.test.js` green).
+  CANON §11 buckets this milestone adds to: side stories, optional dungeons and Hollows, exploration
+- Realms: shipped home, cloudbell, `nook` and `under_roots` (from I.6), and new `hollow_home_1`, `hollow_home_2`, `lighthouse`, `puddles_grotto`: all four `hidden: false`, each behind a home door that waits for the Lantern. Still hidden: sandbox, sandbox_gates, sandbox_dungeon,
+  sandbox_dark, sandbox_cottage (`debug: true`). **Release check** on all fourteen committed saves and the end saves of ch5 to ch7: without the Lantern the lighthouse, the well and both rings are hidden; at the end of chapter 7 the lighthouse is open, the well opens after the first Peek and a ring as its panel sinks; the chart
+  shows only fog, with every story flag set too; `act1` is the only act card. `world-prints.json` is as on `main`; the new post-passes `placeHollowDoors` (89, 31) and `placeVistas` (97, 37) moved nothing
+- Machine: hardware WebGL (`INPAGE_GPU=1`, AMD Radeon RENOIR through ANGLE), 1920 × 1080, dynamic resolution off. Other agents worked on the laptop all along (load 15-20): calls and triangles do not depend on that, **times do** and read high
+- The new realms (worst of the four fixed views, `G.debug.perf.views`; budget 120 calls, 150 k triangles, 150 ms to generate):
+
+  | Realm | FP main / total, tris | TP calls, tris | genMs in the page |
+  |---|---|---|---|
+  | `hollow_home_1` | 34 / 40, 26.0 k | 44, 56.0 k | 1.9-2.4 (29.7 the first time) |
+  | `hollow_home_2` | 35 / 41, 24.6 k | 43, 54.6 k | 1.9-3.5 (17.1) |
+  | `lighthouse` | 31 / 35, 27.0 k | 47, 68.2 k | 2.4-3.3 (14.8) |
+  | `puddles_grotto` | 47 / 53, 40.5 k | 57, 71.3 k | 2.0-2.7 (7.0) |
+
+  `under_roots` and `nook` as M09 measured them (104 calls, 89.2 k; 51, 79.6 k)
+- Home (budget 200 main, 300 total, 1.3 M). After chapter 7, from the plaza due north in TP: 187 / 235 by noon, **201 / 256** at 22:00 (M09: 201 / 255). **New worst view: Hoot's first easel by the Peaks bridge, looking west over the village, at 22:00: 207 / 252 (FP), 206 / 245 (TP)**; noon 193 / 223 and 192 / 218,
+  and 190 / 221 on an island that has not bloomed further than Act One. It is the village and the woods in one picture and not the easel, which is one draw. From Hoot's Board at most 200 / 258, from the two rings 196 / 241. At most 1.21 M triangles. A step that touches the village at night should take something out of these two views
+- Swaps, on that busy machine, three rounds: into a Hollow 2.49 s the first time in a page (its shaders), then 149-287 ms; into the lighthouse 380, then 181-255; into the grotto 458, then 210-251. **Back home, limit 100 ms: 63-89 ms** from the second round on (the first 93-132). The test of the lighthouse's door (quickest of
+  three under 100 ms) failed in two of three full phone-size runs under that load (138 and 197 ms), and passed in the third, in both desktop runs and alone (90.9 ms): little room there
+- Precache: core **32.0 MB** (223 files; M09 31.3 MB; the build's limit is 40 MB, the charter still says 30): +372 KB of pictures, the rest code, texts and tests' own realm data; bundles as before (under_roots 580.8 KB, sandbox 291.4 KB)
+- Save: **v9** (`collect`, nine maps; the `maxHp` clamp 20 → 32); v6, v7 and v8 fixtures migrate; the end of chapter 7 is 1.95 KB compact (M09: 1.8 KB), a new game 0.6 KB
+- Economy (`tests/economy.test.js`): shipped 835 gems and 93 of drops for 610 of things to buy, 152.1 %; the plan 11,480 / 9,590, 119.7 %
+- Tests, local, on this close-out's own tree: `bun test` 1,327 pass (73-93 s); the Pages build and pwa; smoke, with and without art; the playthrough; on the GPU `collect` 60 at 1920 × 1080 (201 s) and 60 at 390 × 844 (197 s), `realm` 39 (56 s), `wenna` and `wenna-layout` 39 (199 s), chapters `ch1`-`ch7`, `act1-orders` and `sandbox` (118 s).
+  `wp5 act1 story` 63. **Run by the join of M09 (`6c08e05`) and not again**: opening, sky ride, `act1 wp8 wp9` 53, `story species journal` 43, `bosses` 23, `tools act-home` 31, `dungeons` 33 and 34; before that join, `wp1`-`wp7`. This step's game code since then only fills empty model slots. The heavy suites were not run in M10
+- CI: 27 jobs (19 of them `inpage`; M09 had 25): `collect` and `collect-phone` are new and **have never run on GitHub**. Now and then a run of `collect` ended red with every test green, a sketch's request reported as aborted (cause not found; not seen in this close-out's five full runs)
+- Art: [briefs/batch-03.md](briefs/batch-03.md) (24 models and 2 pictures); 9 pictures added (372 KB): `icons_collect`, four sketches, the Board's cork, two papers, Puddle's portrait. The turnaround sheets of Nell and the *Dandelion* and an icon for the lily pad were never painted
+- Notes: **owner decision 1** (the names): this repository holds no answer of the owner and no council record, so what is on screen is the **CANON §15 default** (Duskwick for Candlecove since 2026-11-22; Wenna, Mote, Starkin, Lamplighters as written). The vision issue's Log needs that line from whoever opens the PR; if an answer
+  stands in the issue itself, it wins. Decisions 2 (Shellby wrote the bottle) and 3 (14 hearts, six petals) are applied by default too. R5, R6, R21, R22, R24, R25, R27, R28, R30 and R35 are folded into the bible ("reconciled S-079"). DESIGN has §9c "Collectibles, hearts and completion"; ARCHITECTURE §10.11 says how to add to a kind.
+  Trying a GLB in each of the batch's slots found four faults, mended with tests (`js/debug/tests/glb-slots.js`): nothing read the slots of the easel and the Board, the jetty had none, Puddle drowned in his ink line, and ten slots would have been normalised off their places. The tone audit of the 150 new texts changed none.
+  Known gaps: `home:v4` waits for its balcony (S-248), so home has three of four vistas; the ending's "100 %" of home needs the Lantern; nobody has played M10 by hand with touch or a pad, or listened to `petalChime`, `plip` and the pencil in place; no villager points to the well; R42 (the Interlude measured against 1.5 h) is the
+  owner's to confirm; at 91.6 h the plan is under the 95 h at which CANON §11 names two levers
+
 ## 2026-12-24 · M09 The Interlude II: Wenna wakes, Act One's turn ships (S-064 - S-070)
 
 - **State: complete on `feat/m09`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 25 jobs green, longest job ____ min · Pages: run ____.

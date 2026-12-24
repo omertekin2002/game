@@ -34,7 +34,7 @@ stay relative. Neither `js/`'s source modules nor `vendor/three/` ship: `bun run
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 31 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 32 MB) and each bundle's. A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
@@ -43,7 +43,7 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
 come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-31 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+32 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch
@@ -110,6 +110,10 @@ Rollo, who has rolled the tunnels flat for forty years because nobody told him t
 reef, and Mayor Ribbit has a speech to make about her jetty. An island that has already bloomed goes on from there: come to Sprout
 Village in the evening. With the Lantern in hand, look again at the door of Pinch's Lighthouse, at the fairy rings in the Woods and down the
 village well. Where the *Dandelion* sails is still behind the fog. To be continued ✿
+
+There is more to find on the way. Behind each fairy ring's door is a **Hollow**, one small dark puzzle with a **heart petal** at its
+end (six petals make a heart). Under the well lives Puddle, the smallest frog on the isle, who has lost something. Up in the lighthouse a shelf waits
+for twelve bottles. The Field Notes' **Completion** tab lists what is left, land by land, and never says where.
 
 ## Fly with Nori
 

@@ -368,7 +368,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Portrait:** `portrait_ribbit`, core. *"A round, proud, cheerful green frog mayor with big golden eyes, a gold
   monocle on one eye, a tall brown top hat with a red band, a maroon frock coat with shiny gold buttons, a red bow at
   the throat, cream belly, rosy cheeks, chest puffed out mid-announcement."*
-- **ART BRIEF `npc_frog` (owner GLB, batch 03):** silhouette: wide pear body, eyes on top of the head, tall top hat (a
+- **ART BRIEF `npc_frog` (done: painted rig `kit_npc_frog` since 2026-12-20, so not in batch 03):** silhouette: wide pear body, eyes on top of the head, tall top hat (a
   hat is a third of his height). 1.15 m. Palette above. Materials: matte skin, felt hat, wool coat, metal-gold monocle
   and buttons (flat colour, no metalness). Pose: standing, chest out, one hand on the coat lapel. Anim nodes `head`,
   `armL`, `armR`. ≤ 6,000 tris, one 1024² texture. 2D: the portrait prompt as a turnaround. 3D: *"[3D preamble] a
@@ -429,7 +429,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Portrait:** `portrait_clover`, core. *"An excited cream-white bunny girl with long upright ears with pink insides,
   a flower crown of pink, white and yellow blossoms, a pink knitted scarf, a brown leather satchel strap across her
   chest, a chalk stick tucked behind one ear, wide sparkling eyes, open-mouthed grin."*
-- **ART BRIEF `npc_bunny` (owner GLB, batch 03):** silhouette: small round body, big round head, two long ears (40 %
+- **ART BRIEF `npc_bunny` (done: painted rig `kit_npc_bunny` since 2026-12-20, so not in batch 03):** silhouette: small round body, big round head, two long ears (40 %
   of her height). 1.2 m with ears. Matte fur, knit scarf, leather satchel, soft petal crown. Pose: leaning forward
   on her toes. ≤ 6,000 tris. 3D: *"[3D preamble] an excited cream bunny girl, long upright ears with pink insides,
   flower crown of pink, white and yellow flowers, pink knitted scarf, brown satchel at her hip, 1.2 m tall including
@@ -460,7 +460,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Portrait:** `portrait_hoot`, core. *"A plump brown owl professor with round gold spectacles over big amber eyes, a
   cream face disc, a purple academic gown, a black graduation cap with a gold tassel, holding a green notebook stuffed
   with paper slips, beak open mid-'hoo', delighted and slightly wrong."*
-- **ART BRIEF `npc_owl` (owner GLB, batch 03):** silhouette: an egg with a square cap. 1.1 m. Feathers soft-painted,
+- **ART BRIEF `npc_owl` (done: painted rig `kit_npc_owl` since 2026-12-20, so not in batch 03):** silhouette: an egg with a square cap. 1.1 m. Feathers soft-painted,
   gown matte cloth. Pose: wing tucking the book under one arm, the other wing raised to make a point. ≤ 6,000 tris.
   3D: *"[3D preamble] a round brown owl professor in a purple academic gown and black graduation cap with a gold
   tassel, round gold spectacles, cream face, holding a green notebook, 1.1 m tall."* Fallback: shipped `npcDef('hoot')`.
@@ -490,7 +490,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Portrait:** `portrait_digby`, core. *"A shy, chubby brown mole miner with tiny squinting eyes, a big pink nose, a
   yellow mining helmet with a glowing lamp, blue overalls with brass buttons, a small green felt pouch with gold
   stitching on his belt, holding a little shovel, bashful smile."*
-- **ART BRIEF `npc_mole` (owner GLB, batch 03):** silhouette: a round potato with a helmet dome and a shovel. 1.0 m.
+- **ART BRIEF `npc_mole` (done: painted rig `kit_npc_mole` since 2026-12-20, so not in batch 03):** silhouette: a round potato with a helmet dome and a shovel. 1.0 m.
   Velvet fur, glossy helmet (flat paint), glowing lamp (emissive `#fff4b0`). Pose: shovel over one shoulder. ≤ 6,000
   tris. 3D: *"[3D preamble] a chubby brown mole miner, tiny eyes, big pink nose, yellow mining helmet with a lamp,
   blue overalls, a shovel, a green felt pouch on his belt, 1.0 m tall."* Fallback: shipped `npcDef('digby')`.
@@ -704,7 +704,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Portrait:** `portrait_ducks` (one group portrait, core). *"Five white ducks crowded together: an elderly drake in a
   folded paper admiral's hat at the front, twin ducks with pink and blue ribbons, a serious duck in a purple bow tie,
   and a small yellow duckling on top, all with beaks open in a chorus."*
-- **ART BRIEF `npc_duck` (owner GLB, batch 07):** one duck mesh, ≤ 1,500 tris, 0.6 m, five texture variants and an
+- **ART BRIEF `npc_duck` (owner GLB: the plain duck in batch 03, for the jetty speech; variants and accessories in batch 07):** one duck mesh, ≤ 1,500 tris, 0.6 m, five texture variants and an
   accessory slot. 3D: *"[3D preamble] a round white cartoon duck with an orange bill and feet, 0.6 m tall."*
   Fallback: `bird` rig with `beak: 'flat'`, scaled per member, accessories as `extra` parts.
 

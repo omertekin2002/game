@@ -155,6 +155,7 @@ export const FALLBACKS = {
   'models.npc_cat': MESH,
   'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
   'models.npc_puddle': MESH,                      // S-077 (js/models.js frogDef)
+  'models.npc_duck': MESH,                        // S-068b (js/models.js birdDef)
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -170,6 +171,7 @@ export const FALLBACKS = {
   'models.prop_tea_tray': MESH,                   // S-158a (js/sled/models.js trayGeo)
   'models.prop_sled_flag': MESH,                  // S-158a (js/sled/models.js flagGeo)
   'models.model_dandelion': MESH,                 // S-068b (js/props.js dandelionModel)
+  'models.home_jetty': MESH,                      // S-068b (js/jetty-mod.js layout, js/props-kit.js)
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
   'models.boss_rollo': MESH,                      // S-061a (js/models.js rolloRig)

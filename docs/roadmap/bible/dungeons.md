@@ -3809,7 +3809,7 @@ Rules shared by all 24:
 - Inside: R3-R7 apply (dizzy wakes Pip at `@`, pits respawn, at most 2 attackers). A Hollow never needs a tool
   from a land Pip cannot have reached when its step ships (the tool column below is the full list).
 - Prize: petal item-get "You found a heart petal! Six petals make a whole heart." (systems.md owns the count line);
-  gem bag "+60 gems!". Saved as `collect.hollow['hollow_<land>_<n>']` (v9, the Hollow's realm id) plus
+  gem bag "+60 gems!". Saved as `collect.hollow['hollow_<land>_<n>']` (v9, the Hollow's realm id: R22, reconciled S-079) plus
   `collect.petal['hollow_<land>_<n>:p1']` for petals.
 - Puzzle state (blocks, tides, rotations) is saved in `S.dungeons['hollow_<land>_<n>']` until solved, then dropped.
 - Hidden bridges `=` in Hollows rise when the Hollow's condition holds (listed per Hollow) and stay.
@@ -3818,7 +3818,7 @@ Rules shared by all 24:
 
 | # | Realm id | Name | Land (step) | Tools | Prize | Dark |
 |---|---|---|---|---|---|---|
-| 1 | `hollow_home_1` | The Glow-Ring Hollow | home, fairy ring (−16.9, −86.7) (S-073; stage 2: S-093b) | Lantern; stage 2 block | petal | yes |
+| 1 | `hollow_home_1` | The Glow-Ring Hollow | home, fairy ring (−16.9, −86.7) (atlas-home.md's place: R5, reconciled S-079; S-073; stage 2: S-093b) | Lantern; stage 2 block | petal | yes |
 | 2 | `hollow_home_2` | The Moonring Hollow | home, fairy ring (23.6, −106.9) (S-073; stage 2: S-093b) | Lantern | petal | yes |
 | 3 | `hollow_duskwick_1` | The Ember-Sand Hollow **(Deep)** | Duskwick (S-093; Deep: S-093b) | Lantern | petal | yes |
 | 4 | `hollow_duskwick_2` | The Coral Shelf Hollow | Duskwick (S-093; stage 2: S-093b) | Lantern | gem bag | - |

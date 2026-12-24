@@ -471,7 +471,7 @@ Ids and realm ids follow [systems.md#portal-table](./systems.md#portal-table) an
 home's side and `entry`, `stair` and `lift` inside (R13 of steps/M05-M08.md, applied in S-063). The other interior sections below
 still name their realms by the older `home_*` spelling: `home_cottage_1..5` are `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi` and
 `cottage_thistledown`, `home_grotto` is `puddles_grotto`, `home_lighthouse` is `lighthouse`, `home_miso_back` is
-`miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`. The step that builds an interior puts its real id in its section (R28, reconciled S-070; the lighthouse's stands).
+`miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`. The step that builds an interior puts its real id in its section (R28, reconciled S-070; the lighthouse, the grotto and the two Hollows have theirs, S-079).
 
 Exit spawns: each portal record also stores its return spawn in `W.spawns` (`nook_door`, `well`, `cottage_1..5`,
 `lighthouse_door`, `lighthouse_lookout`, `miso_back`, `rootgate`, `jetty_end`, `hollow_1`, `hollow_2`,

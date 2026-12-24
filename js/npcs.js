@@ -65,7 +65,7 @@ export class NPC {
     this.wings = !!look && look.rig === 'bird';
     this.tiny = !!look && look.h < 0.5;
     this.root = new THREE.Group();
-    const glb = makeModel(def.key);
+    const glb = makeModel(def.key, this.tiny ? { outline: 'tiny' } : {});
     if (glb) { this.root.add(glb.group); this.nodes = {}; this.mats = glb.materials; this.glbGroup = glb.group; }
     else {
       const r = villagerRig(def, Assets.gltf['kit_' + def.key]?.scene);

@@ -267,7 +267,7 @@ conditions. "Verb · Name" is the prompt pill.
 | `nook:stair` | `nook` → `under_roots` | Enter · Under the Roots | `flag:wennaAwake` | S-056 |
 | `home:well` | home → `puddles_grotto` | Enter · The well | `flag:ss07.peeked` (the first Peek with the Lantern; until then the well only Peeks) | S-077 |
 | `home:cottage1..5` | home → `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown` | Enter · {resident}'s cottage (Knock before met) | `met:<resident>` | S-054 and the household steps |
-| `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` | S-075 |
+| `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` (R30, reconciled S-079) | S-075 |
 | `home:miso_back` | home → `miso_back` | Enter · Miso's back room | `quest:ss-03>=1` | S-134 |
 | `home:hoot_study` | home → `hoot_study` | Enter · Hoot's study | `flag:ch8` | S-110 |
 | `home:fairyring1`, `home:fairyring2` | home → `hollow_home_1`, `_2` | Enter · Fairy ring | `item:lantern` | S-073 |
@@ -1320,6 +1320,8 @@ from 12:00 to 19:48, and nap in their arenas otherwise (so `Wake` rematches stil
 Ten kinds, each with one job, one cue, a count per land and a home where it can be seen again (CANON §10.3). The
 first-person rule: every cue is a **sound and a glint**, because the player may not see the ground near Pip.
 
+The denominators in the toasts below (/100, /12, /30, /24) are the finished game's. The game prints the **shipped** total, read from `js/realms/stats.js`: "(1/3)", and only for what the player can reach (steps/M09-M12.md R21, reconciled S-079).
+
 | Kind | Store | Count (needed for ch22) | Cue (radius) | Pickup | Toast | Home |
 |---|---|---|---|---|---|---|
 | Story tokens | v6 `seeds`, `beacon:*`, `stone:*`, `mainEnding` | 3 Starseeds + 4 beacons + 3 Stair Stones + 1 Ladder = 11 | the compass | scenes | per beat | the pedestal; crown lanterns |
@@ -1378,7 +1380,7 @@ Bottle keys are `<realm>:<number>` (the shipped one is `home:12`); Lamp Log keys
 The other 8 Hollows (Duskwick 1, Pinewhistle 1, Archwater 1, Threemills 1, the Rootdeep 1, the Glassway 1, Kettle
 Isle 1, Saltglass Flats 1) each hold a 60-gem bag.
 
-**Puddle's Grotto holds no heart petal.** S-077's scope line ("1 heart petal") is superseded so the 24-petal count
+**Puddle's Grotto holds no heart petal** (R6, reconciled S-079). S-077's scope line ("1 heart petal") is superseded so the 24-petal count
 holds; ss-07's reward is set in [side-content.md#ss-07](./side-content.md#ss-07) and is never a petal.
 
 **Acorn milestones.** At 25 / 50 / 75 / 100 acorns woken: a ring is carved on the Great Tree's trunk (a decal, home
@@ -1515,7 +1517,7 @@ test asserts:
 |---|---|---|
 | Home today (chests 150, keepsakes 100, errands 100, rematches 120) | - | 470 |
 | Home thornvine caches | 4 × 15 | 60 |
-| Home tool finds ([atlas-home.md#finds](./atlas-home.md#finds): glide 60, tide 80, hook 45, dig 70, star doors 90, Bell Hollow 60, thornglass 60, ivy 50, sky nook 40) | - | 555 |
+| Home tool finds (R24, reconciled S-079; [atlas-home.md#finds](./atlas-home.md#finds): glide 60, tide 80, hook 45, dig 70, star doors 90, Bell Hollow 60, thornglass 60, ivy 50, sky nook 40) | - | 555 |
 | New overworld gem chests (incl. buried; 24 of the 120 are prize chests, below) | 96 × 30 | 2,880 |
 | Dungeon chests | 48 × 40 | 1,920 |
 | New keepsakes | 40 × 25 | 1,000 |

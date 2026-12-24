@@ -130,6 +130,7 @@ window.ASSET_MANIFEST = {
     npc_cat: { src: 'assets/models/npc_cat.glb', height: 1.1 },
     // npc_nell: { src: 'assets/models/npc_nell.glb', height: 1.35 },   // S-068a: built in code until then (js/models.js birdDef)
     // npc_puddle: { src: 'assets/models/npc_puddle.glb', height: 0.12 },   // S-077: built in code until then (js/models.js frogDef)
+    // npc_duck: { src: 'assets/models/npc_duck.glb', height: 0.5 },   // S-068b: the five of the Mayor's speech, built in code until then (js/models.js birdDef)
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
@@ -143,8 +144,10 @@ window.ASSET_MANIFEST = {
     // reason_spyglass: { src: 'assets/models/reason_spyglass.glb', height: 0.7 },
     // reason_scarf: { src: 'assets/models/reason_scarf.glb', height: 0.45 },
     // reason_cradle: { src: 'assets/models/reason_cradle.glb', height: 0.25 },
-    // S-068b Nell's boat (code-built in js/props.js dandelionModel until a GLB from the ART BRIEF in docs/roadmap/bible/systems.md #brief-boat lands here; its bow to +z, its waterline at y 0):
-    // model_dandelion: { src: 'assets/models/dandelion.glb', height: 6.0 },
+    // S-068b Nell's boat (code-built in js/props.js dandelionModel until a GLB from the ART BRIEF in docs/roadmap/bible/systems.md #brief-boat lands here; in metres, its bow to +z, its waterline at y 0):
+    // model_dandelion: { src: 'assets/models/dandelion.glb', height: 1 },
+    // ... and her jetty, all of it in one model (code-built from js/props-kit.js by js/jetty-mod.js; height 1: in metres, its origin the root at sea level, the deck to +z):
+    // home_jetty: { src: 'assets/models/home_jetty.glb', height: 1 },
     // S-158a the sled run (code-built in js/sled/models.js until a GLB from the ART BRIEF lands here):
     // prop_tea_tray: { src: 'assets/models/prop_tea_tray.glb', height: 0.09 },
     // prop_sled_flag: { src: 'assets/models/prop_sled_flag.glb', height: 1.8 },
@@ -241,10 +244,9 @@ window.ASSET_MANIFEST = {
     // nook_sconce: { src: 'assets/models/nook_sconce.glb', height: 1 },
     // nook_shelf: { src: 'assets/models/nook_shelf.glb', height: 1 },   // S-056b: its niches and plaque where SHELF has them
     // S-076 Hoot's vista post and his Board (code-built in js/vista-models.js; ART BRIEFs: atlas-isles.md#kit-vista, atlas-home.md#vistas).
-    // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place:
-    // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1.3 },
-    // hoots_board: { src: 'assets/models/hoots_board.glb', height: 2.3 },
-    // S-075b Pinch's Lighthouse inside (js/props-interior-lighthouse.js, ART BRIEF lighthouse_inside in atlas-home.md#lighthouse):
+    // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place. In metres:
+    // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1 },
+    // hoots_board: { src: 'assets/models/hoots_board.glb', height: 1 },
     // S-077, Puddle's Grotto (js/props-grotto.js; height 1: in metres in the piece's own frame, not normalised)
     // int_bud_curtain: { src: 'assets/models/int_bud_curtain.glb', height: 1 },
     // int_shy_stone: { src: 'assets/models/int_shy_stone.glb', height: 1 },
@@ -252,19 +254,21 @@ window.ASSET_MANIFEST = {
     // int_mushroom_stool: { src: 'assets/models/int_mushroom_stool.glb', height: 1 },
     // int_treasure_box: { src: 'assets/models/int_treasure_box.glb', height: 1 },
     // int_bucket_rope: { src: 'assets/models/int_bucket_rope.glb', height: 1 },
+    // S-075b Pinch's Lighthouse inside (js/props-interior-lighthouse.js, ART BRIEF lighthouse_inside in atlas-home.md#lighthouse; the briefs of this and of
+    // S-068a to S-077's: docs/roadmap/briefs/batch-03.md. height 1: in metres in the piece's own frame, not normalised (S-079: what hangs, has a back or a well)):
     // lh_hammock: { src: 'assets/models/lh_hammock.glb', height: 1.48 },
-    // lh_ship: { src: 'assets/models/lh_ship.glb', height: 1.37 },
-    // lh_lantern: { src: 'assets/models/lh_lantern.glb', height: 2.12 },
+    // lh_ship: { src: 'assets/models/lh_ship.glb', height: 1 },
+    // lh_lantern: { src: 'assets/models/lh_lantern.glb', height: 1 },
     // lh_rope: { src: 'assets/models/lh_rope.glb', height: 0.4 },
-    // lh_corner: { src: 'assets/models/lh_corner.glb', height: 3 },
-    // lh_porthole: { src: 'assets/models/lh_porthole.glb', height: 2.17 }, // the pane is the game's own card
+    // lh_corner: { src: 'assets/models/lh_corner.glb', height: 1 },
+    // lh_porthole: { src: 'assets/models/lh_porthole.glb', height: 1 }, // the pane is the game's own card
     // lh_stair: { src: 'assets/models/lh_stair.glb', height: 2.9 },
-    // lh_well: { src: 'assets/models/lh_well.glb', height: 0.96 },
+    // lh_well: { src: 'assets/models/lh_well.glb', height: 1 },
     // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.6 },          // its glass stays the game's own: it turns and is lit
-    // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1.76 },       // its niches where BOTTLE_SLOTS has them
-    // S-073 the Hollow door in a fairy ring's stump (code-built in js/props.js hollowDoorBuilt; ART BRIEF: dungeons.md#hollows): facing +z,
+    // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1 },       // its niches where BOTTLE_SLOTS has them
+    // S-073 the Hollow door in a fairy ring's stump (code-built in js/props.js hollowDoorBuilt; ART BRIEF: dungeons.md#hollows): in metres, facing +z,
     // the panel's front at z = 0; its node `panel` is the part that sinks; the Spirals stay the game's own cards (HOLLOW_DOOR)
-    // kit_spiral_door_stump: { src: 'assets/models/kit_spiral_door_stump.glb', height: 1.42 },
+    // kit_spiral_door_stump: { src: 'assets/models/kit_spiral_door_stump.glb', height: 1 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },

@@ -35,6 +35,9 @@ function lightTex(f, n = 64) {
 const GOLD = { color: 0xffb54e, a: 0.88, halo: 0xffc46e, size: 2.4, k: 0.2 };
 const own = (o, dist = 40) => { o.traverse((q) => { q.userData.cull = { dist }; q.userData.warm = true; q.raycast = () => {}; }); return o; };
 
+/** his lily pad, under him: the rig's node, or the one called `pad` of a GLB in his slot (S-079) */
+export const padOf = (who) => (who && (who.nodes.pad || who.root.getObjectByName('pad'))) || null;
+
 export default {
   name: 'grotto',
   attach(game) {
@@ -121,7 +124,8 @@ export default {
   },
   stepCave(dt) {
     const g = this.game, v = this.cave, done = this.is(DONE), who = g.npcs.find((n) => n.id === 'puddle');
-    if (who && who.nodes.pad) { who.nodes.pad.visible = done; who.root.children[0].position.y = done ? 0.012 : 0; }   // (the pad lies on the stool, he on the pad)
+    const pad = padOf(who);
+    if (pad) { pad.visible = done; who.root.children[0].position.y = done ? 0.012 : 0; }   // (the pad lies on the stool, he on the pad)
     v.k = done ? Math.min(1, v.k + dt / SHAFT.t) : 0;
     v.root.visible = v.k > 0;
     for (const m of v.mats) m.opacity = SHAFT.a * v.k * (3 - 2 * v.k) * v.k * (1 + 0.08 * Math.sin(g.time * 0.9));
@@ -137,10 +141,10 @@ export default {
   afterStep(dt) { if (this.home) this.stepWell(dt); if (this.cave) this.stepCave(dt); },
 
   state() {
-    const h = this.home, c = this.cave, f = this.frog(), who = c && this.game.npcs.find((n) => n.id === 'puddle');
+    const h = this.home, c = this.cave, f = this.frog(), pad = c && padOf(this.game.npcs.find((n) => n.id === 'puddle'));
     return {
       home: h ? { rope: h.rope.visible, gold: h.gold.visible ? +h.gold.material.opacity.toFixed(3) : 0, away: !!(f && f.away), ring: h.ring.visible } : null,
-      cave: c ? { pad: !!(who && who.nodes.pad && who.nodes.pad.visible), shaft: +c.k.toFixed(3) } : null,
+      cave: c ? { pad: !!(pad && pad.visible), shaft: +c.k.toFixed(3) } : null,
     };
   },
 };

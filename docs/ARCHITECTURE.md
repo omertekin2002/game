@@ -56,7 +56,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/game.js` | session, save, transitions, input routing, step and render orchestration, module host | §3, §6 |
 | `js/save.js` | save schema: `SAVE_VERSION`, `FLAG_KEY`, `ID_RE`, `TRAVEL_KEY`, `COLLECT` / `isCollect` (the collect maps' keys and values), `freshState`, `migrate`, `v7Flags`, `v8Fields`, `v9Fields`, `normalize`, `loadSave` (pure; unit-tested in `tests/save.test.js`) | §12 |
 | `js/content/registry.js` | the content id sets (`ITEM_IDS`, `QUEST_IDS`, `ABILITY_IDS`, `DUNGEON_IDS`, `SECRET_IDS`, `BOSS_KEYS`, `PLUSH_IDS`) the content lint validates against; pure, and never imported by `js/save.js` | §12 |
-| `js/content/collect.js` | the collectibles in the save (S-071): `has(S, kind, key)`, `count(S, kind)`, `mark(S, kind, key, v = true)` over `S.collect`; the hearts (S-072): `PETALS_PER_HEART` 6, `HEART_GOAL` 14, `PETALS` (the 24 petal keys), `HEARTS` (every source of a heart, what is still to be built marked with its step), `givePetal(S, key)` → `{ key, n, heart }` or null, `petalsHeld(S)`, `addHeart(S)` (pure; unit-tested in `tests/save.test.js` and `tests/collect.test.js`) | §12, §10.9 |
+| `js/content/collect.js` | the collectibles in the save (S-071; every kind and what it takes to add one: §10.11): `has(S, kind, key)`, `count(S, kind)`, `mark(S, kind, key, v = true)` over `S.collect`; the hearts (S-072): `PETALS_PER_HEART` 6, `HEART_GOAL` 14, `PETALS` (the 24 petal keys), `HEARTS` (every source of a heart, what is still to be built marked with its step), `givePetal(S, key)` → `{ key, n, heart }` or null, `petalsHeld(S)`, `addHeart(S)` (pure; unit-tested in `tests/save.test.js` and `tests/collect.test.js`) | §12, §10.9 |
 | `js/collect-mod.js` | module `collect` (S-072): the finds of `W.pickups`, today the heart petals | §10.9 |
 | `js/content/economy.js`, `js/content/prizes.js` | the gem ledger (S-078, `docs/roadmap/bible/systems.md#economy`): `shippedSources(stats)` and `shippedSinks(S)`, derived from the content tables, `SELLERS` (every shop's rows with their stock rule), `PLANNED`, `RULES`, `byKind`, `byAct`; the 24 prize chests `CHEST_PRIZES` and `prizeIn(chestId)`. Pure, and no game module imports the ledger: `tests/economy.test.js` does | §12b |
 | `tools/hours.mjs` (no game module) | the playtime model (S-078b, CANON §11): `model({ planned })` → minutes per bucket, act and milestone, from the content tables and `PLANNED_HOURS`; `RATES`; `docs/roadmap/hours.json` is its output, INDEX.md's play columns come from there | §12c |
@@ -552,6 +552,7 @@ writes only its own list. The rules:
 | 11 | `placeCourses` (guard `courses`) | 107, 47 (`7151 × 107 + 47` on the home seed) | S-158a | `courses` |
 | 5 | `placeJetty` (guard `jetty`; it runs after row 11, which shipped first) | 79, 23 (`7151 × 79 + 23` on the home seed) | S-068b | `jetty`, `spawns.jetty_end` |
 | 6 | `placeSpots` (guard `spots`; it runs after row 5) | 83, 29 (`7151 × 83 + 29` on the home seed) | S-068a | `spots` |
+| 7 | `placeHollowDoors` (guard `hollowDoors`; it runs first of rows 5-8 and 11) | 89, 31 (`7151 × 89 + 31` on the home seed) | S-073 | `hollowDoors`, `spawns.hollow_1`, `spawns.hollow_2` |
 | 8 | `placeVistas` (guard `vistas`) | 97, 37 (`7151 × 97 + 37` on the home seed) | S-076 | `vistas`, `hootsBoard` |
 
 g1–g5 are the generator's own streams; g6–g8 and the numbered rows are post-passes (`placePortals` is not in `POST_PASSES` /
@@ -575,6 +576,7 @@ The deck stands 1.3 m over the sea and 0.8 m over the sand at its root, so a 3 m
 step into. The kit's pieces (`js/props-kit.js`) are merged into one mesh a state (`layout` in `js/jetty-mod.js`): five draw calls with the boat and the ink lines, three beyond 48 m (`INK`). `game.jetty.show('' | 'old' | 'built' | null)` is
 a scene's word on what is in the picture (`''`: nothing; `null`: back to the save's). While the speech waits for Pip nothing spawns within 34 m of the root (`game.jetty.quiet`, asked by `js/spawn.js`), and the
 critters already there do not keep it from starting (`shoo`, §15c). The planks have no ink: `deckInk` puts one line round the deck's outer edge into the mesh's hull.
+A GLB in `home_jetty` (S-079) is the whole built jetty in metres, its origin the root at sea level; the decks, posts and prompts stay where `W.jetty` has them. `model_dandelion` is the boat, in metres from her waterline.
 
 A portal with `how: 'sail'` has `to: null`: it is open while its `needs` hold, whatever lies in the fog, and Use calls `ui.openChart(S, realm)` (`ui.menu = 'chart'`): a card with the
 `ChartCard` view of `js/hud/chart-card.js`, its caption line and three ways out (`{pause}` or pad B, the ✕, a press beside the card). `chartView` (`js/chart.js`) says what is on the chart and which
@@ -634,7 +636,7 @@ gate catches one that does not.
 | `views [4 × { x, z, yaw, pitch }]` | the 4 fixed views the `realm` suite's budget gate measures in both cameras (home's are four WP7 perf views, `perfLocations` in `js/perf/locations.js`) |
 | `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) and holds `S.tod` (leaving resumes the global clock where it was) |
 
-Shipped: `home` and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
+Open to players: `home`, `cloudbell`, `nook` and `under_roots` (`hiddenTill` Wenna wakes), and behind home doors that wait for the Lantern `lighthouse`, `hollow_home_1`, `hollow_home_2` (kind `hollow`) and `puddles_grotto`; the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `centre`, `north`, `east`, and `cottage` at its
 house front, S-054), with its debug children `sandbox_dungeon` (S-050) and `sandbox_cottage` (S-054), and `sandbox_gates`
 (S-048).
 
@@ -1798,6 +1800,22 @@ the Board, the Lore tab and the Completion row need nothing more.
   draw and the Board one, whatever is pinned up, plus an ink line within 9 m. `paint()` redraws the sheet: on a session, a new sketch, and as a
   painting, the cork or the font lands. A painting that is absent is `drawSketch` there and the `.vsk` page in the DOM: cream paper with the view's name.
 - `G.debug.vistas`: `go(id, back?, side?)` stands Pip at a post with the look on its view; `state()`.
+- **A GLB** in `kit_vista` or `hoots_board` (S-079) is the wood alone, in metres: the card and the cork are still a quad of the sheet laid on it (`cardFace`, `corkFace`), and its ink follows the same 9 m.
+
+### 10.11 The collectible kinds, and how to add to them (S-071 - S-079) — bible: `docs/roadmap/bible/systems.md#collectibles`; what a player sees: DESIGN §9c
+
+| Kind | In the save | In the world | Drawn and offered by | Counted from | More |
+|---|---|---|---|---|---|
+| keepsakes | `secrets[id]` | `W.secrets` | `world-mod.js`, `interact.js` | `STATS.<land>.keepsakes` | §9.2 |
+| bottles, Lamp Logs | `collect.bottle` / `.log` `['<land>:<n>']`, n its number in the Chain or the Book | `W.bottles`, `W.logs` | `letters-mod.js` | the texts there are (`letterCount`) and `STATS` | §15h |
+| heart petals | `collect.petal[key]`, a key of `PETALS` | `W.pickups` `{ kind: 'petal' }`, a `+` in a Hollow | `collect-mod.js` | `STATS.<land>.petals`; hearts by `HEARTS` | §10.9 |
+| vistas | `collect.vista['<land>:v<n>']` | `W.vistas` | `vistas-mod.js` | `STATS.<land>.vistas` | §10.10 |
+| Hollows | `collect.hollow[<realm id>]` | a realm of kind `hollow`; its door in `W.hollowDoors` (home) | `hollow-mod.js` | `STATS.<land>.hollows` | §9b.11 |
+| acorns, fish, dash, dream | `collect.acorn`, `.fish`, `.dash`, `.dream` | nothing yet | - | their rows show once `STATS` or a table has one | `COLLECT` in `js/save.js` |
+
+One more of a kind that exists: put its record in the world (the last column), its text or row in the kind's table, then `node tools/realm-stats.mjs`. That feeds the Completion page, the percentage and the gem ledger (§12b); a find whose count the plan does not have
+fails `tests/economy.test.js`, and a step that ships finds goes into the playtime model (§12c). Mark it with `mark(S, kind, key)` **before** its toast and call `game.save(true)`, then emit `EV.COLLECT { kind, key }`, which quests and other modules wait for.
+A new kind also needs its map and key pattern in `COLLECT` (a save version, §12), a picture in `icons_collect` and a row in `completionV2`.
 
 ## 11. Input (`js/input.js`, `js/touch.js`, `js/input-lock.js`) — detail: [WP6](wp/WP6.md)
 
@@ -2865,7 +2883,7 @@ Its rules are `tests/vistas.test.js`, the places `tests/world.test.js`.
 The rest of the suite is in files of their own. `letters.js` (S-075a) plants bottles and Lamp Logs in the sandbox: their cues once per
 approach, the prompts, the card in its hand or in print, the save before the toast, a bottle afloat, a long page, a Continue with the
 card up, the Lore tab, and the shipped keepsake bottle on home. The card's fit, contrast and audit are in `journal-layout`.
-`lighthouse.js` (S-075b) has the lighthouse's door, the stair, the shelf, the lamp and the cameras.
+`lighthouse.js` (S-075b) has the lighthouse's door, the stair, the shelf, the lamp and the cameras. `glb-slots.js` (S-079) fills the model slots of the easel, the Board, the jetty and Puddle with a few boxes and looks at what stands there.
 S-073's tests are in `hollows.js` (alone: `INPAGE_OPTS='{"only":"Hollows"}'`): the panel in the stump, shut, lit, open and left half open; both Hollows on foot
 with real Use and pushes, from the fairy ring to the petal and back; Save & Quit and dizzy half-way; the pit tried without its bridge; a gem bag.
 S-077's are in `grotto.js` (`INPAGE_OPTS='{"only":"Puddle"}'`): the well as shipped before the Lantern; side story 7 whole, on foot, from the Peek to Mayor Ribbit; by night; the pond; Save & Quit

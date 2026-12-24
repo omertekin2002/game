@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { EV } from './events.js';
-import { Assets } from './assets.js';
+import { Assets, makeModel } from './assets.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { t } from './text/index.js';
 import { count } from './content/collect.js';
@@ -23,7 +23,7 @@ import { BOARD, VISTAS } from './content/vistas.js';
 import { REALMS } from './realms/index.js';
 import { STATS } from './realms/stats.js';
 import { sketch, sketched, tally, vista } from './vistas.js';
-import { drawCard, drawCork, drawGround, FONT, hootsBoard, kitVista, sheetLayout } from './vista-models.js';
+import { cardFace, corkFace, drawCard, drawCork, drawGround, FONT, hootsBoard, kitVista, sheetLayout } from './vista-models.js';
 import { DRAW, STAY, sketchImage } from './hud/sketches.js';
 
 const INK = 9, FAR = { post: 45, board: 55 }, FADE = 8;   // m: how near one has its ink line; how far it is drawn, over how many it fades
@@ -69,20 +69,27 @@ export default {
     cv.width = L.w; cv.height = L.h;
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = Assets.maxAniso || 4;
-    const mat = toonMat({ map, glow: true, rim: 0.4 }), root = new THREE.Group(), things = [];
+    const mat = toonMat({ map, glow: true, rim: 0.4 }), root = new THREE.Group(), things = [], own = [map, mat], ol = sharedOutline('prop');
     root.name = 'vistas';
-    const stand = (name, o, model, far) => {
-      const g = meshWithOutline(model, mat, sharedOutline('prop'));
+    // (a GLB in the slot `key` is the wood; the picture on it stays ours)
+    const stand = (name, o, key, model, face, far) => {
+      const glb = Assets.has('models', key) ? makeModel(key, { outline: 'prop' }) : null, inks = [];
+      let g;
+      if (glb) {
+        const pic = new THREE.Mesh(face(), mat);
+        g = new THREE.Group(); g.add(glb.group, pic); own.push(pic.geometry, ...glb.materials);
+        glb.group.traverse((q) => { q.userData.cull = { dist: Infinity }; if (q.material === ol) inks.push(q); });
+      } else { const m = model(); g = meshWithOutline(m, mat, ol); inks.push(g.children[1]); own.push(m.geo, m.ol); }
       g.name = name; g.position.set(o.x, o.y, o.z); g.rotation.y = o.rot;
       g.userData.cull = { dist: far, fade: FADE }; g.userData.warm = true;
       g.children.forEach((q) => { q.userData.cull = { dist: Infinity }; });
       g.updateMatrixWorld(true);
       root.add(g);
-      things.push({ g, ink: g.children[1] });
+      things.push({ g, inks });
     };
-    posts.forEach((o, i) => stand('vista ' + o.id, o, kitVista(L, i), FAR.post));
-    if (board) stand('Hoot\'s Board', board, hootsBoard(L), FAR.board);
-    this.view = { W, L, cv, x: cv.getContext('2d'), map, mat, root, things, posts, board, shown: [] };
+    posts.forEach((o, i) => stand('vista ' + o.id, o, 'kit_vista', () => kitVista(L, i), () => cardFace(L, i), FAR.post));
+    if (board) stand('Hoot\'s Board', board, 'hoots_board', () => hootsBoard(L), () => corkFace(L), FAR.board);
+    this.view = { W, L, cv, x: cv.getContext('2d'), map, root, own, things, posts, board, shown: [] };
     this.paint();
     this.game.scene.add(root);
     this.game._sceneDirty = true;
@@ -93,8 +100,7 @@ export default {
     if (!v) return;
     this.view = null;
     v.root.removeFromParent();
-    v.root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
-    v.mat.dispose(); v.map.dispose();
+    for (const o of v.own) if (o) o.dispose();   // (a GLB's geometry is the asset cache's)
   },
   /** the sheet as the save has it: a card for each post, the Board's cork. A sketch still being drawn is not on either yet; a
    *  painting that has not landed shows as its drawn page, until it has (`stale`: afterCamera paints again, a few at a time) */
@@ -124,7 +130,7 @@ export default {
     if (!v) return;
     if (this.stale && performance.now() - this.paintedAt > 200) this.paint();
     const c = this.game.camera.position;
-    for (const q of v.things) q.ink.visible = Math.hypot(q.g.position.x - c.x, q.g.position.z - c.z) < INK;
+    for (const q of v.things) { const near = Math.hypot(q.g.position.x - c.x, q.g.position.z - c.z) < INK; for (const m of q.inks) m.visible = near; }
   },
 
   // ---------------------------------------------------------------- Use

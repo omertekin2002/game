@@ -33,6 +33,7 @@
 //   js/debug/tests/lighthouse.js   Pinch's Lighthouse inside, with the bottle shelf (S-075b)
 //   js/debug/tests/hollows.js      the Hollows, from the fairy rings to the prize (S-073)
 //   js/debug/tests/grotto.js       Puddle's Grotto and side story 7, from the first Peek to his uncle's proud line (S-077)
+//   js/debug/tests/glb-slots.js    a GLB in the slots of the easel, the Board, the jetty and Puddle (S-079)
 import { CFG, SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { EV } from '../../events.js';
@@ -55,6 +56,7 @@ import { letterTests } from './letters.js';
 import { lighthouseTests } from './lighthouse.js';
 import { hollowTests } from './hollows.js';
 import { grottoTests } from './grotto.js';
+import { slotTests } from './glb-slots.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -1033,6 +1035,6 @@ export default function register(suite) {
       t.ok(V(game).view.shown.includes('home:v1') && S.collect.vista['home:v1'], 'sketched'); t.eq(info.programs.length, programs, 'programs');
       V(game).finish(); t.frames(1);
     }],
-    ...letterTests, ...lighthouseTests, ...hollowTests, ...grottoTests,
+    ...letterTests, ...lighthouseTests, ...hollowTests, ...grottoTests, ...slotTests,
   ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072), the Completion tab (S-074), Hoot\'s vistas and his Board (S-076), bottles and Lamp Logs (S-075a), Pinch\'s Lighthouse (S-075b), the Hollows (S-073)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }
