@@ -1,7 +1,7 @@
 // Scene scripts (S-034; docs/roadmap/bible/systems.md#scenes, story.md#scene-format). Pure: no Three.js, DOM or storage,
 // so `bun test` covers it. The runtime that drives the camera, the dialogue and the actors is js/cutscenes.js
 // (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034, Under the Roots' since S-067.
-//  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }
+//  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, eye?, seen? }
 //    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
 //    enter:w:<anchor> (S-068b, S-090): Pip steps within `r` m of it (2 unless the scene says), on its floor; once, like an auto scene
 //    enter:<realm> (S-067): he is in that realm (the scene's own), just arrived or Continuing there · enter:room:<id>: in that room of its dungeon
@@ -9,7 +9,7 @@
 //    the chest counts as open only with the scene's end: whole: true
 //    cast: { actor id: anchor } · steps: the seven step kinds (STEP_KINDS), each may carry go: true (non-blocking)
 //    after: effects applied when the scene ends (not in replay) · endFace: the anchor Pip faces at the end (default:
-//    the main speaker, the first cast entry) · seen: an optional condition that also counts the scene as seen (saves
+//    the main speaker, the first cast entry) · eye (S-067): the anchor its `look` shots are taken from when it is watched again from another room · seen: an optional condition that also counts the scene as seen (saves
 //    from before S-034 hold only the scene's old flag, e.g. handover:<id>; S-038a's Lore tab lists seen scenes)
 //    shoo: true (S-068b): critters about do not keep it waiting, only one in the middle of an attack; in its first black frame they are gone home, so it begins with a fade out
 //  addScenes(list), removeScenes(...ids), getScene(id), allScenes().

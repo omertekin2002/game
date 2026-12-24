@@ -9,10 +9,12 @@
 //   the way there        the goal and the compass from the island, the Nook, the dungeon and back
 //   Sir Rollo            woken once the jetty stands: his new line first, once, and then the rematch
 import { store } from '../../core.js';
+import { EV } from '../../events.js';
 import { SAVE_KEY } from '../../data.js';
-import { getScene } from '../../scenes.js';
+import { addScenes, getScene, removeScenes } from '../../scenes.js';
 import { stepOf, quest as getQuest } from '../../quests.js';
 import { t as text } from '../../text/index.js';
+import { navMarkers } from '../../hud/nav.js';
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 
 const CHEST = 'under_roots:r5:$1', ROLLO = 'under_roots:rollo';
@@ -76,6 +78,12 @@ function shelf(t) {
   return M.view.shelves[0].niches.map((c) => ({ keep: size(c.id, 'keepsake') / c.size, ring: size(c.ring, 'nook_ring') }));
 }
 const none = (S) => S.every((c) => c.keep < 0.1 && c.ring === 1);
+/** the room the camera is in as the frame is drawn, and where point p is in its picture (x, y from -1 to 1; null: behind it) */
+function picture(t, p) {
+  const W = t.game.world, C = t.game.camera, i = W.roomAt(C.position.x, C.position.z), v = new t.THREE.Vector3(p.x, p.y, p.z);
+  C.updateMatrixWorld(); const z = v.clone().applyMatrix4(C.matrixWorldInverse).z; v.project(C);
+  return { room: i < 0 ? null : W.dungeon.rooms[i].id, at: z < 0 ? [+v.x.toFixed(2), +v.y.toFixed(2)] : null };
+}
 
 export const rootsTests = (H) => [
   ['chapter 7 is announced once: "Chapter 7 / Under the Roots" for three seconds, never over a scene or a menu; cut short it comes again, and a region\'s card waits for it (S-067)', async (t) => {
@@ -96,7 +104,18 @@ export const rootsTests = (H) => [
     let over = false; run(t, 'ch7-nook', () => false, () => { over = over || ups(t) === CARD; }); t.ok(!over, 'and nothing lies over it');
     ui.notices.hideBanner(); n = 0; while (n < 120 && ups(t) !== CARD) { t.frames(1); n++; }
     t.eq(ups(t), CARD, 'then the chapter\'s name'); t.frames(190); t.eq(F.get('seen:banner.mq-ch7'), true, 'and that was it');
-    await H.goRealm(t, 'home'); D.freezeTime(false);
+    await H.goRealm(t, 'home');
+    // a region's card that is up already is read first
+    await chapter(t, H, { flags: { 'seen:banner.mq-ch7': false } }); const due = () => { delete game.S.flags['seen:banner.mq-ch7']; ui.notices.hideBanner(); game.quests.banner = null; t.frames(1); };
+    due(); ui.showBanner('Sprout Village', 'x'); n = 0; while (n < 400 && ups(t) !== CARD) { t.frames(1); n++; }
+    t.ok(n > 200 && n < 270, 'after a region\'s card, once that has stood its time', n);
+    // with a critter after him it does not even try: up and off again, it held the room at the top of the screen for a card nobody saw
+    due(); D.freezeAI(true); const foe = D.spawn('bat', 6, 10) && D.last; foe.noticed = true;
+    let tries = 0; const O = ui.showBanner; ui.showBanner = function (...a) { tries++; return O.apply(this, a); }; const N = ui.notices, O2 = N.showBanner; N.showBanner = function (...a) { tries++; return O2.apply(this, a); };
+    try { t.frames(150); } finally { ui.showBanner = O; delete N.showBanner; }
+    t.eq([tries, ups(t), F.get('seen:banner.mq-ch7')].join(), '0,,', 'a critter that has noticed him 6 m off: not once in 150 frames');
+    foe.noticed = false; n = 0; while (n < 60 && ups(t) !== CARD) { t.frames(1); n++; } t.eq(ups(t), CARD, 'it lets him be: there it is'); D.freezeAI(false); t.clearEnemies(); ui.notices.hideBanner();
+    D.freezeTime(false);
   }],
   ['the Nook, the first time: the bed, the stair, Wenna\'s two lines; the picture is Pip\'s eye in both cameras; a quit in the middle and it comes again, seen it does not (S-067)', async (t) => {
     const { game, D } = t, L = [1, 2].map((k) => text('home.scene.ch7nook.0' + k));
@@ -125,38 +144,59 @@ export const rootsTests = (H) => [
   ['the Glowbud Lantern from its chest: the spark on the root, one item-get, one Lantern; watched, skipped at every beat, or quit and opened again, the same save (S-067)', async (t) => {
     const { game, D } = t, F = D.flags, L = [1, 2, 3].map((k) => text('dg.ur.scene.lantern.0' + k)), GOT = text('item.get.lantern.1'), start = (more) => chapter(t, H, { at: 'lantern', seen: ['ch7-nook'], realm: 'under_roots', ...more });
     await start(); t.eq(atChest(t), 'Open · Chest', 'the prompt');
-    let lit = 0, shut = 0;
+    let lit = 0, shut = 0; const ahead = [];
     t.ok(open(t), 'the lid, and the scene');
     const before = kept(saved()); t.ok(!saved().chests[CHEST], 'saved as it begins, the chest shut');
     const said = run(t, 'ch7-lantern', () => false, (c) => {
       const o = game.scene.getObjectByName('rootLight'), M = game.modules.find((m) => m.name === 'dungeon').view.roots.list[0];
       if (o && M.mesh.visible) lit++;
+      if (M.glow && M.dur > 0) { const e = game.camera.position, g = M.glow, q = M.path.getPoint(M.u); ahead.push(q.distanceTo(e) - Math.hypot(g.x - e.x, g.y - e.y, g.z - e.z)); }
       if (kept(saved()) !== before) shut++;
       if (c.run.i === 9 && !game.S.flags.lanternGot) game.save(true);
     });
     t.eq(said.join('|'), [L[0], L[1], GOT, L[2]].join('|'), 'what is said, and the item-get between');
     t.ok(lit > 60 && lit < 80, 'the light runs down the root for 1.2 s', lit); t.eq(shut, 0, 'nothing is saved before its end');
+    t.ok(ahead.length > 30 && Math.min(...ahead) > 0.2, 'the glow at its head is on this side of the root, which would cut it in half', [ahead.length, Math.min(...ahead)]);
     t.frames(30);
     const want = kept(saved()), S = game.S;
     t.ok(S.items.lantern === 1 && S.abilities.lantern && S.chests[CHEST] === true && S.flags.lanternGot && S.flags['scene:ch7-lantern'] && F.get('equip') === 1, 'one Lantern, in his hand; the chest open', [S.items, S.chests, S.flags.equip]);
     t.ok(stepOf(S, 'mq-ch7') === step('rollo') && !leftovers(t).length, 'the goal goes on to the rumbling', [S.quests, leftovers(t)]);
     t.ok(atChest(t) !== 'Open · Chest', 'and it is not offered again');
     // skipped at every beat of it, a line or the item-get open or not
+    const gets = [], off = game.events.on(EV.ITEM_GET, (p) => gets.push(p.portrait));
     const n = getScene('ch7-lantern').steps.length;
     for (let cut = 1; cut <= n; cut += 2) {
-      await start(); atChest(t); open(t); run(t, 'ch7-lantern', (c) => c.run.i >= cut);
+      await start(); atChest(t); gets.length = 0; open(t); run(t, 'ch7-lantern', (c) => c.run.i >= cut);
       if (playing(t, 'ch7-lantern')) D.scene.skip();
       const more = []; for (let i = 0; i < 400 && (t.ui.dlg || t.pl.state === 'item'); i++) { if (t.ui.dlg) { more.push(t.ui.dlg.lines[t.ui.dlg.i]); t.dlgDone(); } t.frames(2); }
       t.frames(5); game.save(true);
-      t.eq(kept(saved()), want, `skipped at step ${cut}: the same save`); t.ok(!leftovers(t).length && !game.heldItem, `… and nothing left of it`, leftovers(t));
+      t.eq(kept(saved()), want, `skipped at step ${cut}: the same save`); t.eq(gets.join(), 'lantern', '… one item-get'); if (cut < 8) t.eq(more.join('|'), GOT, '… and he is told what he has got'); t.ok(!leftovers(t).length && !game.heldItem, `… and nothing left of it`, leftovers(t));
     }
+    // skipped as a player does it, Use held: whenever he does, the scene ends with the item-get before him, Pip holding it up, until he has read it
+    for (const [mode, name, from] of [['fp', 'from her first line', () => !!t.ui.dlg], ['tp', 'from her first line', () => !!t.ui.dlg], ['fp', 'in the spark', (c) => c.run.i >= 7], ['fp', 'half a second before the item-get', (c) => c.run.i >= 7 && c.block && c.block.t < 0.5]]) {
+      await start(); D.setView(mode, { instant: true }); atChest(t); gets.length = 0; open(t); run(t, 'ch7-lantern', from);
+      t.hold('interact'); t.frames(90); t.release('interact'); t.frames(30);
+      t.ok(t.ui.dlg && t.ui.dlg.lines[0] === GOT && t.pl.state === 'item' && !!game.heldItem && gets.join() === 'lantern', `Use held ${name} (${mode}): the item-get is up`, [t.ui.dlg && t.ui.dlg.lines, t.pl.state, gets, !!game.cutscene]);
+      t.eq(game.view.mode, mode, '… in his own view'); t.dlgDone(); t.frames(5); if (playing(t, 'ch7-lantern')) D.scene.skip(); t.dlgDone(); t.frames(5); game.save(true);
+      t.eq([kept(saved()) === want, gets.length, leftovers(t).join(), !!game.heldItem].join(), 'true,1,,false', '… read, it is over: the same save, once');
+    }
+    off(); D.setView('fp', { instant: true });
     // quit with it half done: shut again on Continue, and it plays as before
     for (const cut of [2, 7, 9]) {
       await start(); atChest(t); open(t); run(t, 'ch7-lantern', (c) => c.run.i >= cut); t.frames(2); window.dispatchEvent(new Event('beforeunload'));
       const q = saved(); t.ok(!q.chests[CHEST] && !q.items.lantern && !q.flags.lanternGot, `quit at step ${cut}: neither opened nor given`, [q.chests, q.items]);
       D.loadSave(q); await settle(t); t.frames(5); const l = atChest(t); t.ok(l === 'Open · Chest', '… it is shut on Continue', [l, game.realms.id, t.pl.state, t.pl.frozen, t.pl.pos.toArray(), !!t.ui.dlg, t.ui.menu, !!game.trans, !!game.cutscene, game.S.chests, game.playing]); t.ok(open(t), '… and opens'); run(t, 'ch7-lantern'); t.frames(5); game.save(true); t.eq(kept(saved()), want, '… the same save');
     }
-    // a bat beside him does not keep the Lantern from him; a second scene on the stage lets the lid fall shut
+    // another scene on the stage as the lid is up: it falls shut, and the next Use gives the Lantern as ever
+    addScenes([{ id: 'test.stage', realm: 'under_roots', title: 'T', start: 'call', when: null, cast: {}, skippable: true, replay: true, steps: [{ wait: 1 }], after: [] }]);
+    try {
+      await start(); atChest(t); const q = kept(saved()), lid = () => game.modules.find((m) => m.name === 'dungeon').pz.chests.find((c) => c.id === CHEST).posed;
+      t.press('interact'); t.frames(5); t.ok(lid(), 'the lid goes up'); t.ok(D.scene.play('test.stage') && playing(t, 'test.stage'), 'another scene begins under it'); t.frames(50);
+      t.ok(playing(t, 'test.stage') && !lid() && !game.S.chests[CHEST] && !game.S.items.lantern && kept(saved()) === q, 'the lid is shut again, nothing given or saved', [lid(), game.S.chests, game.S.items]);
+      for (let i = 0; i < 120 && game.cutscene; i++) t.frames(1); delete game.S.flags['scene:test.stage']; t.frames(3);
+      t.eq(atChest(t), 'Open · Chest', 'it is offered again'); t.ok(open(t), '… and opens'); run(t, 'ch7-lantern'); t.frames(5); game.save(true); t.eq(kept(saved()), want, '… the same save');
+    } finally { removeScenes('test.stage'); }
+    // a bat beside him does not keep the Lantern from him
     await start(); atChest(t); D.freezeAI(true); D.spawn && D.spawn('bat', 1); t.ok(open(t), 'with a Dozy Bat about, all the same'); D.scene.skip(); t.dlgDone(); D.freezeAI(false); t.clearEnemies();
     await H.goRealm(t, 'home'); D.freezeTime(false);
   }],
@@ -189,6 +229,13 @@ export const rootsTests = (H) => [
         D.loadSave(saved()); await settle(t); t.ok(starts(t, 'ch7-keepsakes', 60) < 0 && shelf(t).filter((q) => q.keep > 0.95).length === found.length, 'on Continue they are there at once');
       }
     } finally { ui.toast = toast; }
+    // r6's Dimlings are up, and cannot come out of r6: they keep nobody waiting. One that can get to him does
+    await chapter(t, H, { at: 'wenna', seen: ['ch7-nook', 'ch7-lantern'], ...CALM, realm: 'under_roots' }); D.freezeAI(true);
+    D.dungeon.warp('r6'); for (let i = 0; i < 200 && !game.enemies.filter((e) => e.alive).length; i++) t.frames(1);
+    { const k = game.world.dungeon.ents['r9:I1'], p = tile(game.world, 21.3, 28), foes = () => game.enemies.filter((e) => e.alive && e.homeRoom != null && e.dist() < 24).length;
+      D.spawn('bat', 3); const bat = D.last; bat.pos.x = k.x; bat.pos.z = k.z - 5; D.teleport(p.x, p.z, Math.PI / 2, 0); t.ok(foes() > 1, 'the wave of r6 within 24 m, behind its walls', game.enemies.map((e) => [e.type, e.homeRoom, +e.dist().toFixed(1)]));
+      t.eq(starts(t, 'ch7-wenna-bottom', 60), -1, 'a bat in the Heartwood: not yet'); bat.remove(); bat.removed = true; const n = starts(t, 'ch7-wenna-bottom', 60);
+      t.ok(n >= 0 && n < 5 && foes() > 1, 'without it at once, whoever is about in r6', [n, foes()]); D.scene.skip(); D.freezeAI(false); t.clearEnemies(); }
     // cut off or skipped: the bottom's and the shelf's
     for (const how of ['skip', 'quit']) {
       await chapter(t, H, { at: 'wenna', seen: ['ch7-nook', 'ch7-lantern'], ...CALM, realm: 'under_roots' });
@@ -208,11 +255,15 @@ export const rootsTests = (H) => [
       for (const id of all) {
         const def = getScene(id);
         if (def.realm !== realm) { t.ok(!D.scene.replay(id), id + ': not from here'); continue; }
+        const SEE = { 'ch7-nook': ['n1', tile(game.world, 1, 1.5), game.world.dungeon.ents['n1:^1']], 'ch7-lantern': ['r5', game.world.dungeon.ents['r5:$1']] }[id], seen = [];
+        if (id === 'ch7-nook') { D.teleport(...Object.values(tile(game.world, 11, 3)), 0, 0); t.frames(90); game.save(true); }   // (from the Hollow beside it)
+        if (SEE) t.ok(game.world.roomAt(t.pl.pos.x, t.pl.pos.z) !== game.world.dungeon.rooms.findIndex((r) => r.id === SEE[0]), id + ': asked for in another room');
         const was = kept(game.S), p = t.pl.pos.clone(), shelfWas = realm === 'nook' ? JSON.stringify(shelf(t)) : ''; let filled = 0, bare = 0;
         t.ok(D.scene.replay(id) && starts(t, id, 30) >= 0, id + ': plays');
-        const said = run(t, id, () => false, (c) => { if (id === 'ch7-keepsakes') { const k = shelf(t)[1].keep; if (c.run.i === 4) bare += k < 0.1; if (k > 0.95) filled++; } });
+        const said = run(t, id, () => false, (c) => { if (SEE && t.ui.dlg && t.ui.dlg.t > 0.1) seen.push(SEE.slice(1).map((q) => picture(t, { x: q.x, y: (q.y || 0) + 0.6, z: q.z }))); if (id === 'ch7-keepsakes') { const k = shelf(t)[1].keep; if (c.run.i === 4) bare += k < 0.1; if (k > 0.95) filled++; } });
         t.eq(said.length, def.steps.filter((s) => s.say).length, id + ': all its lines, and no item-get', said); t.frames(10);
-        t.ok(kept(game.S) === was && near(t.pl.pos, p, 0.01) && !leftovers(t).length, id + ': the save, Pip and the room as before', leftovers(t));
+        t.ok(kept(game.S) === was && near(t.pl.pos, p, 0.01) && !leftovers(t).length, id + ': the save, Pip and the room as before', [leftovers(t), t.pl.pos.toArray(), p.toArray(), kept(game.S) === was]);
+        if (SEE) t.ok(seen.length > 3 && seen.every((s) => s.every((q) => q.room === SEE[0])) && SEE.slice(1).every((_, k) => seen.some((s) => s[k].at && s[k].at.every((v) => Math.abs(v) < 0.6))), id + ': the picture is of the room it is played in, and what she speaks of is in it', seen.slice(0, 3));
         if (id === 'ch7-keepsakes') t.ok(bare > 0 && filled > 0 && JSON.stringify(shelf(t)) === shelfWas, 'the shelf: empty, then filled', [bare, filled]);
       }
     }
@@ -220,17 +271,19 @@ export const rootsTests = (H) => [
   }],
   ['chapter 7\'s goals from where Pip is: the root door on the island, the stair in the Nook, the thing itself down there, the way out when Nell is next (S-067)', async (t) => {
     const { game, D, ui } = t, goal = () => { ui.markersDirty = true; ui.objT = 1; t.frames(3); return [ui.objText.textContent.split('\u00a0')[0], ui.obj && ui.obj.short]; }, P = (id) => game.world.portals.find((p) => p.id === id);
+    const pill = () => { const e = ui.root.querySelectorAll('.cmk.obj .dist'); return e.length === 1 ? e[0].textContent : e.length + ' badges'; };   // the objective's distance on the compass
     const seen = ['ch7-nook', 'ch7-lantern', 'ch7-wenna-bottom', 'ch7-keepsakes'], O = (id) => [text(`qt.mq-ch7.${id}.obj`), text(`qt.mq-ch7.${id}.short`)].join('|');
     await chapter(t, H, { at: 'lantern', seen });
-    t.eq(goal().join('|'), O('lantern'), 'on the island'); t.ok(!/\d/.test(ui.objText.textContent), 'no distance: it would be the door\'s', ui.objText.textContent); t.ok(near(ui.obj, P('home:rootdoor'), 0.01), 'at the root door', ui.obj);
+    t.eq(goal().join('|'), O('lantern'), 'on the island'); t.ok(!/\d/.test(ui.objText.textContent), 'no distance: it would be the door\'s', ui.objText.textContent); t.ok(near(ui.obj, P('home:rootdoor'), 0.01), 'at the root door', ui.obj); t.eq(pill(), '', 'nor on the compass');
     // the journal's marker goes there too
-    ui.openJournal('quests', 'play'); t.frames(1); ui.journal.select(ui.journal.rows.findIndex((r) => r.quest.id === 'mq-ch7')); t.ok(!!ui.journalEl.querySelector('[data-a="showmap"]'), 'the journal can show it on the map'); ui.closeMenu(true); t.frames(1);
+    ui.openJournal('quests', 'play'); t.frames(1); ui.journal.select(ui.journal.rows.findIndex((r) => r.quest.id === 'mq-ch7')); const map = ui.journalEl.querySelector('[data-a="showmap"]'), mark = () => navMarkers(game.world, game.S).find((m) => m.kind === 'waypoint');
+    t.ok(!!map && !mark(), 'the journal can show it on the map'); map.click(); t.frames(1); t.ok(mark() && near(mark(), P('home:rootdoor'), 0.5), 'its marker is on the root door', mark()); game.S.waypoint = null; ui.closeMenu(true); t.frames(1);
     await D.realm('nook'); await settle(t); t.eq(goal().join('|'), O('lantern'), 'in the Nook'); t.ok(near(ui.obj, P('nook:stair'), 0.01), 'at the stair');
     await D.realm('under_roots'); await settle(t); t.eq(goal().join('|'), O('lantern'), 'down there'); t.eq(ui.obj.x, undefined, 'nowhere in particular: he has to find it');
     const E = game.world.dungeon.ents;
-    for (const [id, e] of [['rollo', 'r8:M1'], ['wenna', 'r9:I1']]) { D.quest.set('mq-ch7', step(id)); t.eq(goal().join('|'), O(id), id); t.ok(near(ui.obj, E[e], 0.01), id + ': the compass to it', ui.obj); }
-    D.quest.set('mq-ch7', step('nell')); goal(); t.ok(near(ui.obj, E['r1:X1'], 0.6), 'Nell, from the entrance: the stair up', ui.obj);
-    await D.realm('nook'); await settle(t); goal(); t.ok(ui.obj.short === 'Nell' && near(ui.obj, P('nook:exit'), 0.01), 'from the Nook: the way out', ui.obj);
+    for (const [id, e] of [['rollo', 'r8:M1'], ['wenna', 'r9:I1']]) { D.quest.set('mq-ch7', step(id)); t.eq(goal().join('|'), O(id), id); t.ok(near(ui.obj, E[e], 0.01), id + ': the compass to it', ui.obj); t.ok(/^\d+\u00a0m$/.test(pill()) && ui.objText.textContent.endsWith(pill()), id + ': here, and so many metres off', pill()); }
+    D.quest.set('mq-ch7', step('nell')); goal(); t.ok(near(ui.obj, E['r1:X1'], 0.6), 'Nell, from the entrance: the stair up', ui.obj); t.eq(pill(), '', 'the way there, no distance');
+    await D.realm('nook'); await settle(t); goal(); t.ok(ui.obj.short === 'Nell' && near(ui.obj, P('nook:exit'), 0.01), 'from the Nook: the way out', ui.obj); t.eq(pill(), '', 'and its few metres are not hers');
     await H.goRealm(t, 'home'); D.freezeTime(false);
   }],
   ['Sir Rollo, once the jetty stands: woken in his hall he says what Digby asked of him, once, and then the rematch begins (S-067)', async (t) => {

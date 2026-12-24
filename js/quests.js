@@ -232,10 +232,10 @@ export function hudObjective(S, realm = 'home', ctx = {}) {
 }
 
 /** the way-finding marker of a quest objective with a target (js/hud/nav.js navMarkers adds it, so the compass and the
- *  minimap ring it as the objective), or null */
+ *  minimap ring it as the objective), or null. way: the point is only the way to the step's realm (the compass gives it no distance) */
 export function questMarker(obj) {
   if (!obj || typeof obj.id !== 'string' || !obj.id.startsWith('quest-') || !Number.isFinite(obj.x) || !Number.isFinite(obj.z)) return null;
-  return { id: obj.id, kind: 'quest', icon: 'icon_waypoint', x: obj.x, z: obj.z, name: obj.short || obj.text || '' };
+  return { id: obj.id, kind: 'quest', icon: 'icon_waypoint', x: obj.x, z: obj.z, name: obj.short || obj.text || '', way: obj.way };
 }
 
 // ---------------------------------------------------------------- the journal (S-037a)

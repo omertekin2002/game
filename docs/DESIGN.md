@@ -334,7 +334,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   out along a root with a spiral carved over its end. "You'll need a boat." The root lift takes him up to the Nook, and there **his keepsakes** pop into their niches one after the other: "✿ Your
   keepsakes found a home in the Nook" (with none found yet: "✿ The Nook has shelves for every keepsake you find"). The chapter goes on above ground with Nell and her jetty (below). The line under the compass names each step, and while that is in another
   realm it points at the way there: the root door, the stair in the Nook, the lift or the stair back up. What the Lantern's chest gives is safe: a player who quits in the middle finds the chest shut again, and watched, skipped or
-  cut off the save comes to the same. Sir Rollo sits and talks until Pip leaves ("Forty years of rolling..."), and naps after that; once the jetty stands he says something new the first time he is woken: he rolls Digby's tunnels now. "He asked nicely."
+  cut off the save comes to the same. Whoever skips it still holds the Lantern up and reads what it is and which button raises it. Sir Rollo sits and talks until Pip leaves ("Forty years of rolling..."), and naps after that; once the jetty stands he says something new the first time he is woken: he rolls Digby's tunnels now. "He asked nicely."
 - **Wenna at the pedestal** (S-065, `js/content/wenna.js`; bible: docs/roadmap/bible/story.md#wenna-lines): once the Great Tree is
   awake (`wennaAwake`, I.6 above) the empty-handed prompt there is **Talk · the Great Tree**, and from the front of it the look goes up to
   her face and comes back down after, unless the player has turned away meanwhile (from beside or behind, and with Motion comfort, it stays on the
@@ -578,7 +578,7 @@ and nothing to notice.
 **The Keepsake Hollow** (S-056b) has a shelf for each of the eleven lands, carved into the roots: four round niches over a brass
 plaque. A keepsake Pip has found stands in its niche (home's are the four landmark secrets, the bottle opened); an empty
 niche shows a faint dotted ring. Until he comes back from the bottom of Under the Roots (S-067) they are all empty, whatever he has found. A plaque carries its land's name only once Pip has been there; until then it is blank brass and
-offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all four the plaque lights up as he walks in, and
+offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4" (just the name while what he has found is not home yet). With all four the plaque lights up as he walks in, and
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 

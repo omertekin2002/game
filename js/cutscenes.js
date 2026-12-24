@@ -457,8 +457,9 @@ const ENTER = { r: 2, dy: 1.2 };
  *  horizontal field of view: `sky` on a far isle (narrow, so its windows are lights and not dots), `land` on a place of the island, `from` for a wide shot
  *  from a place of its own; at most `tall` on a portrait screen; a long turn opens it by up to `turn` on the way. A turn waits `lead` s, so the light
  *  it turns from goes out in the picture; with motion comfort it is a cut after `cut` s. `push`: how far a wide shot from its own place eases in (m). A
- *  camera farther than `far` m from Pip comes back to him behind a blink. A window goes out over `out` s. A sky:<card> anchor is `anchor` m off */
-export const FLY = { lookout: [0, 32, 0], over: [0, 34, 17], sky: 27, land: 36, from: 40, tall: 25, turn: 26, lead: 0.55, cut: 0.95, push: 1.5, far: 8, out: 0.8, anchor: 200 };
+ *  camera farther than `far` m from Pip comes back to him behind a blink. A window goes out over `out` s. A sky:<card> anchor is `anchor` m off.
+ *  `eye`: the field of view from a scene's `eye` (S-067: his own, there), and at most on a portrait screen */
+export const FLY = { lookout: [0, 32, 0], over: [0, 34, 17], sky: 27, land: 36, from: 40, eye: [80, 44], tall: 25, turn: 26, lead: 0.55, cut: 0.95, push: 1.5, far: 8, out: 0.8, anchor: 200 };
 /** a wide shot of somebody much taller than Pip (Wenna): from behind him, `up` m over his feet and `side` m to his right, or halfway to the villager of the
  *  cast who stands (or is walking) within `near` m of him, back until `top` m over the target and his feet both fit over the dialogue box (the picture's
  *  lowest `box`; more where the box of the lines to come is taller, on a phone held sideways, and `foot` over that), `gap` clear of the top, and the two of
@@ -623,7 +624,8 @@ export const SceneMixin = {
     const ri = W && typeof W.regionAt === 'function' ? W.regionAt(pl.pos.x, pl.pos.z) : this.curRegion;
     const R = W && W.regions && W.regions[ri];
     // (S-066) in a town, one that gave up at its edge and cannot come in (charter decision 4) keeps no scene waiting
-    const town = !!R && (R.town === true || (realm === 'home' && R.id === 'village')), kept = (e) => town && !e.attacking && e.canGo(e.pos.x, e.pos.z) && !e.canGo(pl.pos.x, pl.pos.z);
+    // nor does one of a dungeon's wave whose room he is not in (S-052b homeRoom: it never leaves it)
+    const town = !!R && (R.town === true || (realm === 'home' && R.id === 'village')), kept = (e) => !e.attacking && (e.homeRoom != null ? !!W.roomAt && W.roomAt(pl.pos.x, pl.pos.z) !== e.homeRoom : town && e.canGo(e.pos.x, e.pos.z) && !e.canGo(pl.pos.x, pl.pos.z));
     const near = this.enemies.some((e) => e.alive && !e.removed && (!shoo || e.attacking) && len2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < SC.calmR && !kept(e));
     const calm = !(f && f.phase !== 'won') && !ui.dlg && !ui.shop && !(ui.menu && ui.menu !== ignoreMenu) && pl.grounded !== false &&
       pl.state !== 'dizzy' && pl.state !== 'item' && pl.state !== 'frozen' && pl.state !== 'sled' && !near && !this.trans && !this.cutscene;
@@ -748,10 +750,11 @@ export const SceneMixin = {
       if (b && b.sat) { b.prevFacing = b.facing; b.facing = dampAngle(b.facing, yawOf(this.player.pos.x - b.pos.x, this.player.pos.z - b.pos.z), 3, dt); }
     }
     // {interact} held for SC.skipHold s skips the scene (a press still reads the lines); a ring fills while it is held.
-    // A finger held still anywhere does the same: the touch buttons are not there in a scene (touch.js)
+    // A finger held still anywhere does the same: the touch buttons are not there in a scene (touch.js). An item-get the scene has opened is read, not
+    // held away: the hold counts from its end
     if (c.def.skippable) {
       const finger = this.input.fingerHeld(), touch = this.input.touchVisible && this.input.lastDevice === 'touch';
-      c.holdT = this.input.held('interact') || finger ? c.holdT + dt : 0;
+      c.holdT = (this.input.held('interact') || finger) && this.player.state !== 'item' ? c.holdT + dt : 0;
       c.tipT = finger && !this.ui.dlg ? Math.max(c.tipT, SC.tipAgain) : c.tipT - dt;
       this.skipRing(c.holdT / SC.skipHold, touch && c.tipT > 0);
       if (c.holdT >= SC.skipHold) { this.skipCurrentScene(); return; }
@@ -986,6 +989,11 @@ export const SceneMixin = {
     if (preset === 'pov') { this.sceneClearShot(c, dur); return dur; }
     if (step.at === 'w:rootDoor') { c.door = true; this.rootDoorSet({ show: true }); }   // there for the picture, whatever the save says
     if (skyRef(step.at) || (step.from && (preset === 'look' || preset === 'wide'))) return this.sceneFly(c, step, dur);
+    if (preset === 'look' && c.run.replay && c.def.eye) {
+      // watched again from another room, his eye is where he stood the first time (S-067: the scene's `eye`)
+      const q = this.sceneAnchor(c, step.at || 'pip', _w);
+      if (q && this.sceneApart(c, q)) { c.stage = { x: q.x, z: q.z }; c.apart = true; return this.sceneFly(c, { ...step, from: c.def.eye, fov: step.fov ?? FLY.eye[0], tall: step.tall ?? FLY.eye[1] }, dur, !c.shot); }
+    }
     if (preset === 'look') {
       // from Pip's eye, the body hidden: first person (a TP view comes back at the end)
       if (c.shot) { view.clearShot(c.shot, { speed: shotOut(dur) }); c.shot = 0; }
@@ -1065,9 +1073,9 @@ export const SceneMixin = {
     return dur;
   },
   /** a shot of the free camera (S-066): at a card of the sky (`crane`: up to FLY.lookout; `orbit`: turning clockwise where it stands; `look`), or from
-   *  a place of its own (`from`): a `look` turns there, a `wide` cuts there and eases the last FLY.push m in */
-  sceneFly(c, step, dur) {
-    const view = this.view, cam = this.camera, preset = step.shot, wide = preset === 'wide', from = step.from && preset !== 'crane' ? this.sceneAnchor(c, step.from, new THREE.Vector3()) : null;
+   *  a place of its own (`from`): a `look` turns there (`there`: it is there at once, and has turned), a `wide` cuts there and eases the last FLY.push m in */
+  sceneFly(c, step, dur, there = false) {
+    const view = this.view, cam = this.camera, preset = step.shot, wide = preset === 'wide' || there, from = step.from && preset !== 'crane' ? this.sceneAnchor(c, step.from, new THREE.Vector3()) : null;
     const p0 = cam.position.clone(), p1 = preset === 'crane' ? new THREE.Vector3(...FLY.lookout) : from || p0.clone();
     c.eye = p1;
     const at = this.sceneAnchor(c, step.at, new THREE.Vector3());
@@ -1076,7 +1084,7 @@ export const SceneMixin = {
     const d = _v.subVectors(at, p1), y1 = yawOf(d.x, d.z), r1 = Math.atan2(d.y, Math.hypot(d.x, d.z));
     const f = _u.set(0, 0, -1).applyQuaternion(cam.quaternion), y0 = wide ? y1 : yawOf(f.x, f.z), r0 = wide ? r1 : Math.asin(clamp(f.y, -1, 1));
     const cut = this.settings.get('reduceMotion');
-    if (wide) p0.copy(p1).addScaledVector(d.normalize(), cut ? 0 : -FLY.push);
+    if (wide) p0.copy(p1).addScaledVector(d.normalize(), cut || there ? 0 : -FLY.push);
     const f1 = this.flyFov(Number.isFinite(step.fov) ? step.fov : wide ? FLY.from : skyRef(step.at) ? FLY.sky : FLY.land, step.tall), dy = preset === 'orbit' ? -((y0 - y1 + 2 * TAU) % TAU) : angDiff(y0, y1);
     c.shot = view.setShot({ pos: p0, quat: _qt.setFromEuler(_qe.set(r0, y0 + Math.PI, 0)), fov: wide ? f1 : cam.fov, snapIn: true, priority: 2, speed: 2 });
     c.move = { kind: 'fly', t: 0, dur, lead: preset === 'orbit' && dur > 2 ? FLY.lead : 0, cut, p0, p1, over: preset === 'crane' ? new THREE.Vector3(...FLY.over) : null, y0, dy, r0, r1, f0: wide ? f1 : cam.fov, f1,
@@ -1171,7 +1179,7 @@ export const SceneMixin = {
       apply(S, ['set:scene:' + id]);
       if (c.hour !== null) S.tod = c.hour / 24;   // the evening it was played in
     }
-    const away = c.shot && c.eye && this.camera.position.distanceTo(_w.set(pl.pos.x, pl.pos.y + 1, pl.pos.z)) > FLY.far;
+    const away = c.shot && c.eye && (c.apart || this.camera.position.distanceTo(_w.set(pl.pos.x, pl.pos.y + 1, pl.pos.z)) > FLY.far);
     this.clearSceneParts(c);
     const face = replay ? null : this.sceneEndFace(c);
     if (away) this.sceneCutBack(replay);
@@ -1210,7 +1218,8 @@ export const SceneMixin = {
     return list.length ? this.itemBeats(list) : 0;
   },
   /** skip (Use held, G.debug.scene.skip): close the open line, apply every unrun flag step and `after` in order, give the
-   *  item-gets still pending, then the same end as a watched scene: the save state matches → skipped */
+   *  item-gets still pending, then the same end as a watched scene: the save state matches → skipped. The last item-get stays up until it is read
+   *  (S-067: it may be all that tells him what he has and how to use it): one that `after` gives as well comes from there, once the scene is over */
   skipCurrentScene() {
     const c = this.cutscene;
     if (!c || c.type !== 'scene' || c.ended || !c.def.skippable) return false;
@@ -1224,18 +1233,18 @@ export const SceneMixin = {
     };
     if (this.player.state === 'item') closeBeats();
     else this.ui.closeDialogue();
-    const rest = c.run.rest();
+    const rest = c.run.rest(), item = (s) => s.emit === 'item', after = [].concat(c.def.after ?? []);
     c.run.skipRest(this.S);   // mark run done; apply unrun save-changing steps in script order; endScene applies `after`
     if (!c.run.replay) {
-      for (const s of rest) {
+      rest.forEach((s, i) => {
         const k = stepKind(s);
-        if (k === 'say') closeBeats();
+        if (k === 'say') { if (rest.slice(i).some(item)) closeBeats(); }
         else if (k === 'flag') this.sceneBeats(c, apply(this.S, c.run.effects(s, this.S)));
-        else if (keptOnSkip(s)) {
-          if (s.emit === 'item' && /^seed:/.test(s.id || '')) closeBeats();
+        else if (keptOnSkip(s) && !(item(s) && after.includes('give:' + s.id))) {
+          if (item(s) && /^seed:/.test(s.id || '')) closeBeats();
           this.sceneEmit(c, s);
         }
-      }
+      });
     }
     this.endScene(c, { skipped: true });
     return true;

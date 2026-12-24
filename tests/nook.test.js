@@ -255,10 +255,11 @@ describe('the Keepsake Hollow (S-056b)', () => {
     expect(shelfState(S, home).lit).toBe(true);
     expect(plaqueOf(S, 'home')).toEqual({ verb: 'Read', frame: 'letter', line: 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.' });
   });
-  test('S-067: until the scene ch7-keepsakes has played, nothing stands on a shelf, whatever has been found, and the plaque counts what is there', () => {
+  test('S-067: until the scene ch7-keepsakes has played, nothing stands on a shelf, whatever has been found; the plaque does not say that he has found none', () => {
     const S = save(home.ids, { flags: { wennaAwake: true, lanternGot: true, 'scene:ch7-wenna-bottom': true } });
     expect(shelfState(S, home)).toEqual({ found: [false, false, false, false], n: 0, visited: true, lit: false, name: 'Starseed Isle' });
-    expect(plaqueOf(S, 'home')).toEqual({ verb: 'Look', line: 'Starseed Isle · 0 of 4', frame: 'default' });
+    expect(plaqueOf(S, 'home')).toEqual({ verb: 'Look', line: 'Starseed Isle', frame: 'default' });
+    expect(plaqueOf(save([], { flags: S.flags }), 'home').line).toBe('Starseed Isle · 0 of 4');
     expect(shelfState(S, home, true).n).toBe(4);   // (the scene's own hand on them: js/shelves-mod.js show)
     S.flags['scene:ch7-keepsakes'] = true;
     expect(shelfState(S, home)).toMatchObject({ n: 4, lit: true });

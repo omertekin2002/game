@@ -1156,7 +1156,7 @@ data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes
   that GLB is exported in metres in the piece's frame. The kit reads no node of a GLB; `boss_rollo` (six nodes), `dimling` (`wick`) and
   `tool_lantern` (`bulb`) do, so those never go through the normaliser, which joins all meshes.
 - **Lit roots** (S-067, `dress.roots: [{ piece, ent }]`; `ROOTS` in `js/props-dungeon.js`, `RootLights` in `js/dungeon-roots.js`): a root placed at an entity and merged with the dressing (no draw call and no GLB slot of its own, because the light needs
-  its line), and over it a thin tube of the veins' material, hidden until `game.rootLight(piece, seconds)` lets a window of its draw range run from one end to the other with a spark at its head. `null` puts every light out.
+  its line), and over it a thin tube of the veins' material, hidden until `game.rootLight(piece, seconds)` lets a window of its draw range run from one end to the other with a spark at its head (its glow hangs on the camera's side of the root, which would cut it in half). `null` puts every light out.
 - **Dressings** (S-062, the data's `dress`): `wall_face` pieces lie a hair in front of a wall's own face (a round post is drawn in the set itself), and
   a plate among root walls keeps the kit's stone (`wallOf`); a set in `KIT_GLOW` shines
   where its painting is light (`toonMat` `glowLum`), one in `KIT_TINT` is tinted, because the warm lamps turn a brown painting
@@ -1216,7 +1216,7 @@ What differs:
     furniture `nook_shelf` with `land` and a Use record of kind `plaque` (in front of the shelf, `W.interact[].land`).
   - `js/shelves.js` is the rule, pure: `shelfState(S, shelf)` → `{ found, n, visited, lit, name }` and `plaqueOf(S, land)` → `{ verb,
     line, frame }` or null for a blank plaque. `targeting.js` labels and `interact.js` speaks from `plaqueOf`. S-067: nothing is `found`
-    before `keepsakesHome(S)` (scene `ch7-keepsakes`); a third argument overrides that, for the scene itself.
+    before `keepsakesHome(S)` (scene `ch7-keepsakes`); a third argument overrides that, for the scene itself. Until then the plaque of a shelf he has found keepsakes for has the land's name alone, no count.
   - `js/shelves-mod.js` (module `shelves`, after `dungeon`) draws what changes, in the dungeon module's kit: `secretModel(id)`
     fitted to 0.3 m on the niche's sill, else the dotted ring; the plaques, one canvas of eleven strips whose vertex colours
     and `glow` light a strip over 0.6 s once Pip has stepped into the Hollow. It looks at the save four times a second and at
@@ -2305,7 +2305,7 @@ disc with the initial) where a sprite would be, in third person or from afar as 
 is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock). The Catchers' three handovers
 (`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034).
 
-- **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }`. `start`
+- **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, eye?, seen? }`. `start`
   (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>` (`enter:w:<anchor>`: Pip steps within the scene's `r` m of it, 2 unless it says, on its floor; S-067: `enter:<realm>`, he is in it, just arrived or Continuing there, and `enter:room:<id>`, he is in that room of its dungeon; `walkIns()`, `sceneEntered`, asked every step). `cast` maps actor ids to anchors.
   **`chest`** (S-067, with `start: 'event:CHEST_OPEN'` and `whole: true`): the id of the chest whose gift the scene gives. `openChest` asks `chestScene(c)` as the lid's beat ends and starts it at once, whatever
   is about (nothing hurts Pip in a scene); `S.chests[id]` is set after the scene's opening save and gets into the stored save only with its end, so a quit in the middle leaves the chest shut. The chest's own reward is not given then.
@@ -2324,16 +2324,17 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   (`PERSIST_EVENTS`), and any emit marked `persist`, change the save.
 - **`calm`**: `canStart(def, S, ctx)` needs the scene's `when` and `ctx.calm`: no fight (a won one winding down is over),
   no boss intro, no dialogue, shop or menu, Pip grounded and in control, no enemy alive within `SC.calmR` (24 m; in a town, one that stands
-  outside it, cannot come in and is not attacking does not count, S-066), no fade. A scene with **`shoo: true`** (S-068b, `ch7-jetty`) is held up only by an enemy that is
+  outside it, cannot come in and is not attacking does not count, S-066, nor does one of a dungeon wave's while Pip is in another room than its own, S-067), no fade. A scene with **`shoo: true`** (S-068b, `ch7-jetty`) is held up only by an enemy that is
   attacking just then: it begins with a fade out, and in that dark `sceneShoo` sends every critter home (a replay only leaves them out of the picture). `playScene(id)` queues a scene (at most 2 waiting) until it can start.
 - **Skip**: `{interact}` held `SC.skipHold` (0.8 s; a ring fills) or `G.debug.scene.skip()`. The touch buttons are hidden in a scene, so there a finger
   held still anywhere does it (S-066, `input.fingerHeld()`; one already down as the scene starts does not count), and the ring's label says "Hold to
   skip" for the first `SC.tip` s and after a tap with no line up. `SceneRun.skipRest(S)`
   applies every unrun `flag` step and then `after`; the runtime also plays any unrun `emit: 'item'`, so a skipped
-  scene leaves the save of a watched one.
+  scene leaves the save of a watched one. The last item-get stays on the screen until it is read (S-067: its box may be all that says how the thing is used); an item that `after`
+  gives as well is given there, once the scene is over. While an item-get of the scene's is up a hold does not count: it is read, not held away.
 - **Replay**: `replayScene(id)` (the journal's Lore tab, §15f) runs with `flag` steps, `after` and save-changing emits
   dropped, puts Pip back where he stood with his view, and saves nothing. `replayable(def)` is `replay: true` and not on
-  `NO_REPLAY`. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
+  `NO_REPLAY`. A `look` out of Pip's eye is taken from the scene's `eye` (an anchor, S-067) when he is in another room than what it looks at, and the journal has him back at once. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
   watched or skipped one (not a replay) also sets `scene:<id>` and saves.
 - **Whole** (S-066, `whole(def)`): a scene with `start: 'auto'`, one that starts where Pip steps (`enter:`, S-068b), or one that says `whole: true` (S-067) is all or nothing. `startScene` saves once before it, `game.save` does nothing while
   it runs (`cutscene.whole`: Save & Quit, `beforeunload`, a hidden tab), and its end saves. One that is cut off never happened: its `when` still
@@ -2417,7 +2418,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   (≤ 32 characters) and `short` the compass label (≤ 15). `target`: null, `{ npc }`, `{ spawn }`, `{ anchor }` (S-066: `W[anchor]`), `{ course }`
   (S-158a: its start in `W.courses`), `{ ent }` (S-067: a thing on a dungeon's map), `[x, z]` or `{ realm }` alone (somewhere in it: no point), each with an optional `realm`. While that is another realm than Pip's,
   `stepPos` gives the way there: `wayTo(W, S, realm, pos)` (`js/realms/route.js`), the nearest open portal of this world toward it, through houses and dungeons one inside the other (home, the Nook, Under the Roots); an isle is
-  reached by no such way. The objective line, the compass and the journal's `Show on map` all use it, and a main quest counts as in reach when there is one. `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
+  reached by no such way. The objective line, the compass and the journal's `Show on map` all use it (the line and the compass's pill without a distance, `way: true` on `questMarker`: it would be the door's), and a main quest counts as in reach when there is one. `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
   `QUEST_IDS`. Pure; unit-tested in `tests/quests.test.js`.
 - **Adapters**: `adapter: 'act1'` or `'errand:<id>'` makes a read-only quest derived from v6 fields: not started while
   `start` fails, else the number of leading steps whose `done` holds, `'done'` when all do. Adapters never write
@@ -2433,7 +2434,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   activities whose own `start` does (with the feed line "✿ New in the Field Notes: {title}"; not on an island without
   their place), start on each `EV.SAVE` and session start (`EV.QUEST { id, step: 0 }`).
 - **Chapter banners** (S-067, `chapterDue`, `CHAPTER_T`): the first time a main quest with n ≥ 7 is active the region card says "Chapter {n}" and its title for 3 s of the game's time, once nothing else is going on (no scene or one waiting, no box,
-  menu, fade, fight or other card). `seen:banner.<questId>` is set when the time is up, so one cut short (a scene, a realm swap, a quit, an enemy near) comes again. `ui.showBanner(title, sub, { held: true })` keeps a card up until
+  menu, fade, fight or other card, and no enemy near that has noticed him: `notices.threat`). `seen:banner.<questId>` is set when the time is up, so one cut short (a scene, a realm swap, a quit, an enemy near) comes again. `ui.showBanner(title, sub, { held: true })` keeps a card up until
   `notices.releaseBanner()`; a region's card that comes meanwhile waits for it.
 - **Objective order**: `objective(S, realm, ctx)`: (1) the active main quest whose step's target is in `realm`, or can
   be reached from it (`ctx.reachable`); `mq-act1` answers `{ legacy: true }` up to the bloom, so the HUD keeps its shipped Act I rules;

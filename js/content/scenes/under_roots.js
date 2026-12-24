@@ -2,7 +2,7 @@
 // this table at import; the text is js/text/en/under_roots.js (the Nook's: home.js). (Sir Rollo's handover is built from his def: js/boss/rollo.js.) Places are tiles of the realm's
 // map (js/realms/dungeons/under_roots.js, js/realms/interiors/nook.js), with the height over its floor.
 // Each is all or nothing (js/scenes.js whole): a player who quits in the middle finds it before him again, and the save is the same whether it was watched
-// or skipped.
+// or skipped. `eye`: where Pip stood, for the `look`s of one that is watched again from another room.
 //  ch7-nook          his room, the first time: the bed, then the stair at the back
 //  ch7-lantern       the Lantern's chest (js/interact.js openChest starts it as the lid is up): what is in it is given here and nowhere else, by the item-get in
 //                    the middle or by `after`. Wenna's spark comes down the root behind the chest (fx.sparkDown, js/dungeon-roots.js)
@@ -17,7 +17,7 @@ export default [
   {
     id: 'ch7-nook', realm: 'nook', title: 'More Space Than I Knew',
     start: 'enter:nook', when: ['flag:wennaAwake', 'calm'],
-    cast: { wenna: STAIR }, skippable: true, replay: true, endFace: STAIR,
+    cast: { wenna: STAIR }, skippable: true, replay: true, endFace: STAIR, eye: 'tile:4,5.5,1.2',
     steps: [
       { fade: 'in', dur: 0.4 },
       { shot: 'look', at: 'tile:1,1.5,0.6', dur: 0.8 },
@@ -30,7 +30,7 @@ export default [
   {
     id: 'ch7-lantern', realm: 'under_roots', title: 'A Little of Me',
     start: 'event:CHEST_OPEN', chest: 'under_roots:r5:$1', whole: true, when: ['flag:wennaAwake', 'calm'],
-    cast: { wenna: CHEST }, skippable: true, replay: true, endFace: 'tile:25,20,0.9',
+    cast: { wenna: CHEST }, skippable: true, replay: true, endFace: 'tile:25,20,0.9', eye: 'tile:25,19.2,1.2',
     steps: [
       { shot: 'look', at: 'tile:25,20,0.9', dur: 0.5 },
       W(1, 'dg.ur.scene.lantern'),

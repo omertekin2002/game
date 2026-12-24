@@ -10,8 +10,8 @@ import { count, equipped } from '../js/items.js';
 import { ACT_CARDS } from '../js/content/cards.js';
 import { matchFlag } from '../js/content/flags.js';
 import SCENES from '../js/content/scenes/under_roots.js';
-import { SceneRun, canStart, getScene, keptOnSkip, stepKind, walkIns, whole } from '../js/scenes.js';
-import { QUESTS, advance, hudObjective, start } from '../js/quests.js';
+import { SceneRun, allScenes, canStart, getScene, keptOnSkip, replayable, stepKind, walkIns, whole } from '../js/scenes.js';
+import { QUESTS, advance, hudObjective, questMarker, start } from '../js/quests.js';
 import { CHAPTER_T, chapterDue } from '../js/quests-mod.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { nextRealm, wayTo } from '../js/realms/route.js';
@@ -20,7 +20,7 @@ import { compile } from '../js/realms/dungeon-compile.js';
 import UNDER_ROOTS from '../js/realms/dungeons/under_roots.js';
 import { ROOTS, ROOT_PIECES } from '../js/props-dungeon.js';
 import { layoutDungeon, pieceTris } from '../js/props-interior.js';
-import { t } from '../js/text/index.js';
+import { has, t } from '../js/text/index.js';
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const ch7 = (flags = {}, more = {}) => { const S = loadSave(JSON.parse(read('tests/fixtures/saves/ch7-start.json')), CFG.seed); Object.assign(S.flags, flags); return Object.assign(S, more); };
@@ -68,6 +68,15 @@ describe('the four scenes', () => {
     const S = ch7(); apply(S, LANTERN.after); apply(S, LANTERN.after);
     expect([count(S, 'lantern'), equipped(S)]).toEqual([1, 'lantern']);
   });
+  test('watched again: the Lore tab names the realm of every scene; one that looks out of Pip\'s eye says where that is, for when he is in another room', () => {
+    for (const d of allScenes().filter(replayable)) expect([d.id, has('ui.realm.' + (d.realm || 'home'))]).toEqual([d.id, true]);
+    expect(t('ui.realm.nook')).toBe(REALMS.nook.name);
+    expect(SCENES.filter((s) => s.steps.some((q) => q.shot === 'look')).map((s) => s.id)).toEqual(['ch7-nook', 'ch7-lantern']);
+    for (const [s, room] of [[NOOK, 'n1'], [LANTERN, 'r5']]) {
+      const W = generateRealm(s.realm), [col, row, h] = s.eye.slice(5).split(',').map(Number), x = col * 2 + 1 + 8 - W.half, z = row * 2 + 1 + 8 - W.half;
+      expect([s.id, W.dungeon.rooms[W.roomAt(x, z)].id, W.walkable(x, z), h > 0.8 && h < 1.5]).toEqual([s.id, room, true, true]);
+    }
+  });
   test('the item-get is one page; the shelves say something else to a Pip who has found nothing yet', () => {
     expect(t('item.get.lantern.1')).toBe('You got the Glowbud Lantern! It glows with the Great Tree\'s own light. Hold it up with {tool}.');
     const toast = KEEP.steps.find((s) => s.emit === 'toast'), said = (S) => { const alt = toast.tIf.find(([w]) => cond(S, w)); return alt ? alt[1] : toast.t; };
@@ -109,6 +118,11 @@ describe('the quest and the way to its steps', () => {
     expect([at(roots, 'nell', heart), at(roots, 'nell', door)]).toEqual([[...NEL, ...P(roots, 'under_roots:lift')], [...NEL, ...P(roots, 'under_roots:exit')]]);
     expect(at(nook, 'nell')).toEqual([...NEL, ...P(nook, 'nook:exit')]);
     expect([wayTo(nook, ch7(), 'under_roots') !== null, wayTo(nook, ch7({ wennaAwake: false }), 'under_roots')]).toEqual([true, null]);   // (a way that is shut is none)
+  });
+  test('the marker on the way to a step in another realm says so: the compass gives it no distance (it would be the door\'s)', () => {
+    const nook = generateRealm('nook'), at = (id, realm, W) => { const S = ch7({}, { quests: { 'mq-ch7': step(id) } }); return questMarker(hudObjective(S, realm, { W, npcs: [], way: (r) => wayTo(W, S, r, { x: 0, z: 0 }) })); };
+    expect(at('nell', 'nook', nook)).toMatchObject({ kind: 'quest', name: 'Nell', way: true });
+    expect(at('rollo', 'under_roots', generateRealm('under_roots')).way).toBeUndefined();
   });
   test('the stair is offered to every player from I.6 on, and to nobody before: a portal into a hidden realm never is', () => {
     const p = generateRealm('nook').portals.find((q) => q.id === 'nook:stair'), door = { id: 'x', needs: null, how: 'use', to: { realm: 'under_roots', spawn: 'entry' } };
