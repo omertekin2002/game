@@ -573,6 +573,8 @@ function portalFaults(w, reach) {
     const d = Math.hypot(s.x - p.x, s.z - p.z);
     if (d < 1.49 || d > 3.01) bad.push([p.id, 'back spawn at ' + d.toFixed(2) + ' m']);
     if (s.facing !== p.facing) bad.push([p.id, 'back spawn facing']);
+    // the lighthouse's door is a tall wall: 2.7 m out, so that a third-person camera has room behind Pip
+    if (row.backD && Math.abs(d - row.backD) > 0.01) bad.push([p.id, 'back spawn not at ' + row.backD + ' m']);
   });
   // record 9, the root-gate: within near(anchor, 0, 5) (or its doubled ring), on the default rule, back spawn at 1.5 m
   const g = w.portals[8], a = rootgateAnchor(w), s9 = w.spawns[g.back];
@@ -611,9 +613,9 @@ test('nine portal records in order on 7151, at their anchors, each back spawn wa
   const a = rootgateAnchor(w);
   expect([+a.x.toFixed(2), +a.z.toFixed(2)]).toEqual([-113.04, -11.51]);
   expect(Math.hypot(P['home:windmill_gate'].x - a.x, P['home:windmill_gate'].z - a.z)).toBeLessThanOrEqual(5);
-  // every back spawn at exactly 1.5 m out on its portal's facing side (the root door's 2.7 m), facing out
+  // every back spawn at exactly 1.5 m out on its portal's facing side (the root door's and the lighthouse's 2.7 m), facing out
   for (const p of w.portals.filter((q) => q.how === 'use')) {
-    const s = w.spawns[p.back], d = p.id === 'home:rootdoor' ? 2.7 : 1.5;
+    const s = w.spawns[p.back], d = ['home:rootdoor', 'home:lighthouse'].includes(p.id) ? 2.7 : 1.5;
     const off = Math.hypot(p.x + Math.sin(p.facing) * d - s.x, p.z + Math.cos(p.facing) * d - s.z);
     expect({ id: p.id, off: off < 0.01 }).toEqual({ id: p.id, off: true });
   }

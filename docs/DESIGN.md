@@ -681,7 +681,7 @@ work out or see off. The first, **Under the Roots**, is chapter 7 (S-067), open 
    floor runs between them; every door, bridge, key and lantern has its own sound as it answers.
 7. **He cannot get stuck.** A solver proves for every dungeon that whatever he does first, every chest and the way out stay within reach,
    on this visit and on the next. A block never leaves its room, and a lever there puts it back.
-8. **There is always a way on.** The compass, the minimap and the map card show the way out of the room he is in. **Ask the Tree** has a nudge and a
+8. **There is always a way on.** The compass, the minimap and the map card show the way out of the room he is in, in a Hollow too. **Ask the Tree** has a nudge and a
    plain answer for each puzzle, and picks the one for the room Pip is in.
 9. **Nothing there is dead, cursed or haunted.** Critters poof, the boss is thanked, and Dimlings are only shy.
 

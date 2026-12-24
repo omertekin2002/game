@@ -433,7 +433,7 @@ export default {
     if (r >= 0) this.room = r;
     if (this.room !== this.outOf) {   // S-060: the compass knows the way out of the room he is in (js/hud/nav.js)
       this.outOf = this.room;
-      const e = this.room >= 0 && ['dungeon', 'cave'].includes(W.data.kind) ? wayOut(W.dungeon, this.room) : null;
+      const e = this.room >= 0 && ['dungeon', 'cave', 'hollow'].includes(W.data.kind) ? wayOut(W.dungeon, this.room) : null;
       W.wayOut = e && { x: e.x, z: e.z };
     }
     g.darkRoom = this.room >= 0 && this.dark(this.room);

@@ -224,7 +224,7 @@ allowed once per scene when the same scene answers it with light. "Hurt" is allo
   and exits glow. With the Lantern, a 6 m warm circle (9 m with Bright Wick) lights fully.
 - Proof for every dark room or cavern realm: an in-page check captures one frame with the Lantern off at the room's
   entrance and asserts the mean sRGB luminance of the frame is at least 0.10, and that the exit marker is on screen
-  or on the compass (in a dungeon: the way out, dungeons.md decision 56).
+  or on the compass (in a dungeon, a cave or a Hollow: the way out, dungeons.md decision 56).
 - Night is pretty, not scary: stars, fireflies, lit windows, glowing mushrooms. Night-only enemies follow the same
   telegraph rules as day ones. No sound sting announces an enemy at night; the shipped "!" and chirp are the cue.
 

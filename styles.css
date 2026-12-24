@@ -1091,7 +1091,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land #compass { border-width: 2px; border-radius: 15px; }
 #ui.lay-land .seed-slot { --sz: 18px; border-width: 2px; }
 #ui.lay-land #seeds { padding: 1px 5px; border-width: 2px; gap: 4px; }
-#ui.lay-land #objline .obj { font-size: 13px; }
+#ui.lay-land #objline .obj { font-size: 13px; line-height: 1.15; white-space: normal; text-wrap: balance; }   /* its width: topFit, js/ui.js */
+@media (max-width: 800px) { #ui.lay-land #objline { margin-top: 8px; } }   /* under the Lock button, which it reaches there */
 #ui.lay-land #bossbar { width: 360px; }
 #ui.lay-land #bossbar .bn { font-size: 13px; padding: 1px 9px; border-width: 2px; }
 #ui.lay-land #bossbar .track { height: 16px; border-width: 3px; }

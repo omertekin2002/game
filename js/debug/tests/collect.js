@@ -5,6 +5,7 @@
 //   the top row's fit  every screen from 568 px up: hearts, ring and counters clear of the compass and the minimap
 //   the audit          14 hearts, and 13 with the petal ring, with the tool slot and a real boss fight's bar
 //   narrow phones      320 to 430 px wide, in a frame of that width: hearts, ring and counters clear of the top row's buttons
+//   sideways phones    568 to 932 px wide, in the same frame: a long objective line clear of the counters and the touch buttons
 //   the ring           hidden, then one to five petals, right of the last heart in its row
 //   a petal in the world   chime and glint once per approach, walked into: the box, the count, the save; gone for good
 //   rolled, swung through   taken on the ground as on a walk, in both cameras; the box outlasts the swings still coming
@@ -100,14 +101,14 @@ async function frame(w, h) {
   await new Promise((ok, no) => { css.rel = 'stylesheet'; css.href = document.querySelector('link[rel="stylesheet"][href*="styles.css"]').href; css.onload = ok; css.onerror = () => no(new Error('no style sheet')); doc.head.append(css); });
   return { f, doc };
 }
-/** the HUD's top as it stands, copied into a frame as a portrait phone's: the style sheet's width rules look at the frame
- *  → { width(px), set(n hearts, k petals, gems), rects() → { name: rect }, done() } */
-async function phoneFrame(t) {
-  const { ui } = t.game, KEEP = '#tl, #tc, #toolslot, #touch', { f, doc } = await frame(390, 740);
+/** the HUD's top as it stands, copied into a frame as a portrait phone's (`lay-land`: a sideways one's): the style sheet's width rules look at the frame
+ *  → { width(px), set(n hearts, k petals, gems), line(text, fit) the objective line as fitTop has it, rects() → { name: rect }, done() } */
+async function phoneFrame(t, lay = 'lay-port') {
+  const { ui } = t.game, KEEP = '#tl, #tc, #toolslot, #touch', { f, doc } = await frame(390, lay === 'lay-port' ? 740 : 360);
   // (copied by way of a page that loads nothing, and only its boxes: a picture still on its way when the frame goes is a failed request)
   const root = document.implementation.createHTMLDocument('').importNode(ui.root, true), q = (s) => root.querySelector(s);
-  root.classList.remove('lay-desk', 'lay-land'); root.classList.add('lay-port'); root.style.setProperty('--u', '1');
-  q('#touch').classList.remove('hidden'); q('#touch').style.display = '';
+  root.classList.remove('lay-desk', 'lay-land', 'lay-port'); root.classList.add(lay); root.style.setProperty('--u', '1');
+  q('#touch').classList.remove('hidden'); q('#touch').style.display = ''; if (lay === 'lay-land') q('.tb.tool').classList.remove('hidden');   // (it comes with the first tool, once the buttons are in use)
   for (const e of root.querySelectorAll('*')) if (e.matches('img, .tico') || !(e.closest(KEEP) || e.querySelector(KEEP))) e.remove();
   doc.body.append(root);
   await doc.fonts.load('700 15px Fredoka', '0123456789/'); await doc.fonts.ready;
@@ -120,10 +121,11 @@ async function phoneFrame(t) {
       R.classList.toggle('hidden', !k); R.style.setProperty('--rx', at[0]); R.style.setProperty('--ry', at[1]);
       q('.gems b').textContent = gems; q('.pots b').textContent = '3/3';
     },
+    line(txt, fit) { q('#objline').classList.remove('infight'); q('#objline .obj').textContent = txt; q('#objline').style.maxWidth = fit.ow + 'px'; q('#compass').style.width = fit.cw + 'px'; q('#compass').style.height = fit.ch + 'px'; },
     rects() {
       const out = {}, add = (name, e) => { const r = box(e); if (r.width && r.height) out[name] = r; };
       [...q('#hearts').children].forEach((e, i) => add('heart' + (i + 1), e));
-      add('petalring', q('#petalring')); add('counters', q('#counters')); add('compass', q('#compass')); add('toolslot', q('#toolslot'));
+      add('petalring', q('#petalring')); add('counters', q('#counters')); add('compass', q('#compass')); add('toolslot', q('#toolslot')); if (lay === 'lay-land') { add('seeds', q('#seeds')); add('objective', q('#objline .obj')); }
       for (const e of root.querySelectorAll('#touch .tb')) add('touch.' + e.dataset.a, e);
       return out;
     },
@@ -286,6 +288,7 @@ export default function register(suite) {
       for (const [w, notch] of [[568, 0], [640, 0], [667, 0], [740, 0], [844, 47], [932, 59]]) for (const touch of [0, 192 + notch]) for (const n of [3, 7, 8, 13, 14]) for (const ring of [false, true]) {
         const f = topFit('land', w, 1, n, true, 1, 130, ring, 16 + notch, touch), last = ringAt(n, f.cols)[0];
         const right = 16 + notch + Math.max(Math.min(n, f.cols) * 20 - 2, ring ? last * 20 + 16 : 0, n > f.cols ? 0 : 130), low = 16 + notch + Math.max(130, Math.min(n, f.cols) * 20 - 2);
+        if (!(f.ow >= 160 && low + 2 <= w / 2 - f.ow / 2 && (!touch || w / 2 + f.ow / 2 + 2 <= w - touch + 46))) bad.push(['land, the objective line', w, n, touch, Math.round(f.ow)]);
         if (!(right + 2 <= w / 2 - f.cw / 2 && low + 2 <= w / 2 - f.bw / 2 && f.cols === HEART_COLS && (!touch || w / 2 + Math.max(f.cw + 4, f.bw) / 2 + 2 <= w - touch))) bad.push(['land', w, n, ring, touch, f.cols, right, Math.round(w / 2 - f.cw / 2), Math.round(w / 2 - f.bw / 2)]);
       }
       t.eq(bad.length, 0, 'fits: ' + JSON.stringify(bad));
@@ -337,6 +340,38 @@ export default function register(suite) {
       t.note('heart', size);
       t.eq(bad.length, 0, 'overlaps: ' + JSON.stringify(bad.slice(0, 40)));
       t.ok(size[320] >= 14 && size[360] >= 16 && size[390] === 18, 'the hearts stay big enough to read', size);
+    }],
+
+    ['a sideways phone from 568 to 932 px wide: a long objective line wraps, clear of the counters, the hearts, the compass and the touch buttons', async (t) => {
+      await fresh(t); t.D.give('lantern'); t.frames(2);
+      const bad = [], lines = {}, F = await phoneFrame(t, 'lay-land');
+      try {
+        for (const w of [568, 640, 667, 740, 844, 932]) for (const [n, gems] of [[3, 180], [7, 1230], [14, 12345]]) {
+          F.width(w); F.set(n, 0, gems);
+          const c = F.rects().counters, fit = topFit('land', w, 1, n, true, 1, c.width, false, c.left, 192);
+          F.line('Find the Starseeds · Bridge to Frostbun\u00a0· 137\u00a0m', fit);
+          const r = F.rects(), mine = ['seeds', 'objective'];
+          if (mine.some((q) => !r[q]) || !r['touch.journal'] || !r['touch.lockOn'] || !r['touch.tool']) { bad.push([w, n, 'not the phone', Object.keys(r)]); continue; }
+          for (const a of mine) for (const b of Object.keys(r).filter((q) => !mine.includes(q))) { const px = inter(r[a], r[b]); if (px > 0.5) bad.push([w, n + 'h', gems, a, b, Math.round(px)]); }
+          lines[w] = Math.max(lines[w] || 0, Math.round(r.objective.height / 15));
+        }
+      } finally { F.done(); }
+      t.note('lines', lines);
+      t.eq(bad.length, 0, 'overlaps: ' + JSON.stringify(bad.slice(0, 40)));
+      t.ok(lines[568] <= 3 && lines[640] <= 2 && lines[932] === 1, 'on few lines', lines);
+    }],
+
+    ['a longer goal on a phone: the prompts and the coach keep below the objective line, however many lines it takes', async (t) => {
+      const { game } = t, { ui } = game, was = ui.obj, low = () => Math.round(Math.max(...[ui.compassEl, ui.objEl].map((e) => box(e).bottom)) + 6);
+      await fresh(t);
+      try {
+        const tops = ['Rest', 'Find the Starseeds · Bridge to Frostbun, then over the long bridge and on up to the Peaks, past the windmill and the second river'].map((text) => {
+          ui.obj = { id: 'x', text }; ui.updateObjective(game);
+          t.eq(ui.safeTop, low(), `"${text.slice(0, 20)}": the free area starts under the line`);
+          return ui.safeTop;
+        });
+        t.ok(ui.lay === 'desk' ? tops[1] === tops[0] : tops[1] > tops[0], ui.lay + ': lower for the longer one on a phone', tops);
+      } finally { ui.obj = was; ui.markersDirty = true; ui.updateObjective(game); t.frames(2); }
     }],
 
     ['the petal ring: hidden with none, one to five petals, right of the last heart in its row', async (t) => {

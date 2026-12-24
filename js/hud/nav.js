@@ -99,7 +99,7 @@ export function navMarkers(W, S, out = [], obj = null) {
     if (a) out.push({ id: 'arena-' + id, kind: 'arena', icon: ARENA_ICON[id], x: a.x, z: a.z, name: BOSSES[id].name, beaten: !!(S && S.bosses[id]) });
   }
   if (W.shop) out.push({ id: 'shop', kind: 'shop', icon: 'icon_shop', x: W.shop.x, z: W.shop.z, name: 'Miso\'s Shop' });
-  if (W.wayOut) out.push({ id: 'way-out', kind: 'exit', icon: null, x: W.wayOut.x, z: W.wayOut.z, name: 'Way out' });   // S-060: a dungeon's (js/dungeon-mod.js)
+  if (W.wayOut) out.push({ id: 'way-out', kind: 'exit', icon: null, x: W.wayOut.x, z: W.wayOut.z, name: 'Way out' });   // S-060: a dungeon's, a cave's or a Hollow's (js/dungeon-mod.js)
   const wp = S && markerStore(S, W).waypoint;
   if (wp && Number.isFinite(wp.x)) out.push({ id: 'wp', kind: 'waypoint', icon: 'icon_waypoint', x: wp.x, z: wp.z, name: 'Marker' });
   return out;

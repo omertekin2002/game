@@ -476,7 +476,7 @@ still name their realms by the older `home_*` spelling: `home_cottage_1..5` are 
 Exit spawns: each portal record also stores its return spawn in `W.spawns` (`nook_door`, `well`, `cottage_1..5`,
 `lighthouse_door`, `lighthouse_lookout`, `miso_back`, `rootgate`, `jetty_end`, `hollow_1`, `hollow_2`,
 `storm_cave`, `undercap`, `snowglobe`, `bell_hollow`, `stairfoot`, `bench_1..5`, `nook_balcony`): the walkable,
-reachable point 1.5 m out from the portal on its facing side. Cottage door lines change once the door opens: the
+reachable point 1.5 m out from the portal on its facing side (`nook_door` and `lighthouse_door` 2.7 m: decisions 48 and 51). Cottage door lines change once the door opens: the
 shipped line stays the **first** knock's text, then the portal prompt replaces Knock. Meeting each resident
 (`met:*` flags) is written in [side-content.md](./side-content.md) for that side story; the doorstep rules are:
 
@@ -1640,6 +1640,7 @@ CANON left these open; this file decides them. Writers of the other bible files 
     camera aside until he was out of the picture), above at (2,4) looking at the lamp and the shelf. A table and
     chair, a rug and a ship's lantern were added so the room is lived in and lit; the hammock hangs between two posts along the west
     wall. Two portholes flank the shelf upstairs: dressing (furniture), so the drawn map keeps its letters.
+    `lighthouse_door` stands **2.7 m** out (2026-12-24, review of the join), as `nook_door` does (decision 48): at 1.5 m the third-person camera hung on his back against the tower's wall.
 52. **The vistas and the Board as built** (2026-12-23, S-076). The Board draws nothing from its stream: it is the valid spot nearest to
     (r 15 m, bearing 300°), which is (300.8°, 15.1 m) on every seed tried, so the plaza is composed the same everywhere. It is also kept
     off the fruit cart's pitch, which would move otherwise, and takes the place of one flower box beside it. A post is solid too (r 0.3 m: Pip

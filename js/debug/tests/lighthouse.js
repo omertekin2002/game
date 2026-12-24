@@ -79,11 +79,12 @@ export const lighthouseTests = [
   ['the lighthouse door: as shipped until lanternGot, then Enter · Pinch\'s Lighthouse, in by the door and back onto the sand in under 100 ms, the name card once', async (t) => {
     const { game, D } = t, cards = [], banner = game.ui.showBanner, events = [];
     await bloomed(t);
-    const W = game.world, s = W.spawns.lighthouse_door, door = W.portals.find((p) => p.id === 'home:lighthouse'), at = (pitch) => { D.teleport(s.x, s.z, s.facing + Math.PI, pitch); t.frames(4); };
+    // s: the doorstep, 1.5 m before the door, where the prompt is; he comes out further on (sp), where a camera behind him has room
+    const W = game.world, sp = W.spawns.lighthouse_door, door = W.portals.find((p) => p.id === 'home:lighthouse'), s = { x: door.x + Math.sin(door.facing) * 1.5, z: door.z + Math.cos(door.facing) * 1.5, facing: door.facing }, at = (pitch) => { D.teleport(s.x, s.z, s.facing + Math.PI, pitch); t.frames(4); };
     const off = game.events.on(EV.REALM, (e) => events.push(e));
     game.ui.showBanner = function (...a) { cards.push(a.slice(0, 2).join(' / ')); return banner.apply(this, a); };
     try {
-      t.ok(W.walkable(s.x, s.z) && W.hAt(s.x, s.z) > 0, 'its doorstep is dry sand');
+      for (const q of [s, sp]) t.ok(W.walkable(q.x, q.z) && W.hAt(q.x, q.z) > 0, 'its doorstep and where he comes out are dry sand', [q.x, q.z]);
       at(0);
       t.ok(!game.interactables([]).some((c) => c.o === door), 'nothing new at the door', label(game));
       at(0.45);
@@ -129,7 +130,7 @@ export const lighthouseTests = [
       await out();
       const last = game.realms.last;
       t.ok(game.world === W && last.genMs === 0, 'the same home, nothing generated', last);
-      t.ok(Math.hypot(p.x - s.x, p.z - s.z) < 0.05, 'on the doorstep', [p.x, p.z]);
+      t.ok(Math.hypot(p.x - sp.x, p.z - sp.z) < 0.05, 'on the sand before it', [p.x, p.z]);
       const mine = () => cards.filter((c) => /^Pinch's Lighthouse/.test(c)).join('|');
       t.eq(mine(), 'Pinch\'s Lighthouse / Mind the stairs', 'its name card');
       at(0); await use(t); t.frames(60);

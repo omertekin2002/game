@@ -13,8 +13,8 @@
 //   the gem chests    forty gems each, from the edge of the prompt, in both cameras; none in a wall
 //                     quit while they fly: they are his on Continue, once
 //   down into a cellar   over the shoulder: the camera never within the steps
-//   the ways in       over the shoulder, on a wide screen: at the Nook's door, at the dungeon's and out by the Great Tree there is room between
-//                     the camera and Pip
+//   the ways in       over the shoulder: at the Nook's door, at the dungeon's and out by the Great Tree, into and out of Pinch's Lighthouse and
+//                     both Hollows there is room between the camera and Pip, and he is in the picture on a wide screen and on a portrait phone
 //   the cellars' marks   the Wick Wheel turns, the hatch's lid tips, the map card draws the stairs
 //   Ask the Tree      the next puzzle starts unasked, whatever was asked at the last
 //   the pause menu    counts the island's finds in the Nook and down here as at home
@@ -365,15 +365,19 @@ const tests = [
     t.eq([saved().coins, saved().owed].join(), `${c0 + 80},`, 'picked up: nothing owed');
   }],
 
-  ['Under the Roots, the ways in over the shoulder: at the Nook\'s door, at the dungeon\'s and out by the Great Tree the camera has room behind Pip', async (t) => {
-    const { game, D } = t, p = game.player.pos, cam = game.camera.position, rows = [];
+  ['Under the Roots, the ways in over the shoulder: at the Nook\'s door, at the dungeon\'s and out by the Great Tree, in and out of the lighthouse and the Hollows, the camera has room behind Pip', async (t) => {
+    const { game, D, view } = t, p = game.player.pos, cam = game.camera.position, rows = [];
+    /** where his middle is across the picture (-1 to 1) on a screen of this shape, the camera settled */
+    const across = (w, h) => { view.onResize(w, h); view.snap(); t.frames(60); const x = p.clone().setY(p.y + 0.5).project(game.camera).x; view.onResize(innerWidth, innerHeight); view.snap(); t.frames(1); return +x.toFixed(2); };
     awake(D); D.setView('tp', { instant: true });
     try {
-      for (const [realm, spawn] of [['nook', 'entry'], [ID, 'entry'], ['nook', 'stair'], ['nook', 'lift'], ['home', 'nook_door']]) {
+      for (const [realm, spawn] of [['nook', 'entry'], [ID, 'entry'], ['nook', 'stair'], ['nook', 'lift'], ['lighthouse', 'entry'], ['home', 'lighthouse_door'], ['hollow_home_1', 'entry'], ['home', 'hollow_1'], ['hollow_home_2', 'entry'], ['home', 'hollow_2'], ['nook', 'entry'], ['home', 'nook_door']]) {
         await D.realm(realm, spawn); let near = 9;
         for (let i = 0; i < 60; i++) { t.frames(1, { draw: i % 30 === 0 }); near = Math.min(near, Math.hypot(cam.x - p.x, cam.z - p.z)); }
-        rows.push([realm, spawn, +near.toFixed(2)]);
-        t.ok(near > 1.6 && game.view.bodyFade === 1, `${realm}, ${spawn}: ${near.toFixed(2)} m behind him, and he is there, whole`, game.view.bodyFade);
+        const fade = view.bodyFade, x = [[1280, 720], [390, 844]].map((s) => across(...s));
+        rows.push([realm, spawn, +near.toFixed(2), ...x]);
+        t.ok(game.realms.id === realm && near > 1.6 && fade === 1, `${realm}, ${spawn}: ${near.toFixed(2)} m behind him, and he is there, whole`, fade);
+        t.ok(x.every((k) => Math.abs(k) <= 0.6), `${realm}, ${spawn}: in the picture on a wide screen and on a portrait phone`, x);
       }
       // out of the root door the camera stands on the apron, not in the Tree's roots
       t.ok(cam.z < game.world.rootDoor.z - 0.3, 'before the door', [cam.x, cam.z]);

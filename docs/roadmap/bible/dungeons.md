@@ -4652,7 +4652,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     it. The compiler warns of any prop on such a tile. The hop itself is as it was: a tap from before the edge falls short of a tile, a held one
     does not, and after a tapped miss the game says "Whoops! Hold {jump} for a longer hop."
 56. **The exit marker of a dark room** (2026-12-23; charter.md#dark-places asks for one) is the **way out** on the compass and the maps, in every room of a
-    dungeon: an `X` of the room, the steps up of a cellar, else the way Pip came in. The way on is his to find.
+    dungeon, a cave (S-077) and a Hollow (S-073; there it is the door he came in by): an `X` of the room, the steps up of a cellar, else the way Pip came in. The way on is his to find.
 57. **The Wick Wheel answers Use** (2026-12-23, `Use · Wick Wheel`) as well as a whack: it is a hand wheel, and the hint says to turn it.
 58. **Shut doors say what they wait for** (2026-12-23): `r4:D1` and `r8:D1` have a line, and Ask the Tree four more pairs (R10's three are the least).
 59. **Chest gems stay in the room** (2026-12-23). A dungeon's chests stand against walls: what they throw comes out of the front, and no drop in a dungeon
