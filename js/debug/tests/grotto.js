@@ -1,13 +1,15 @@
 // Puddle's Grotto and side story 7 in the page (S-077; js/grotto-mod.js, js/realms/interiors/puddles_grotto.js, js/content/grotto.js): part of the `collect`
 // suite (js/debug/tests/collect.js; these alone: INPAGE_OPTS='{"only":"Puddle"}'). The `realm` suite has its budgets, fog and leaks.
-//   as shipped        before the end of the Lantern's story the well Peeks with its two lines, the frog is there at every hour, nothing hangs in it
-//   the whole story   on foot, by day, from the first Peek to Puddle's croak and back up to his uncle: every prompt, the curtain, the four lanterns, the stones, the pad, 30 gems
-//   by night          the empty pad's line begins it as well; the plip and its ring; once done the frog is home and the water glows gold
+//   as shipped        before the end of the Lantern's story the well Peeks with its two lines, the frog is there at every hour, nothing hangs in it, no plip
+//   the whole story   on foot, by day, from the first Peek to Puddle's croak and back up to his uncle: every prompt, the curtain, the four lanterns, the stones, the pad, his hello, 30 gems;
+//                     Hoot's two summaries in the Field Notes
+//   by night          the empty pad's line begins it as well; the plip and its ring; once done the frog is home and the water glows gold, as it is drawn
 //   the pond          whoever steps in comes out at the north door, unhurt; no hop crosses it; the stones carry him
 //   left half-way     Save & Quit with three lanterns lit and the pad in hand: all of it is kept, and Puddle asks for the last light
 //   the Dimlings      two, in g2 only; they poof; none ever in the other rooms
 //   the solver        plays the map in the game: the two agree
-//   how small he is   found by a level look in both cameras; the talk's camera dips to him: his face, and Pip on a wide screen, in the picture
+//   how small he is   found by a level look in both cameras; the talk's camera dips to him: his face, and Pip on a wide screen, in the picture; on an upright one Pip is not
+//                     drawn, however near he stands
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
@@ -19,6 +21,34 @@ const ID = 'puddles_grotto', NORTH = Math.PI, SOUTH = 0, LAMPS = ['g1:l1', 'g1:l
 const mod = (game, name) => game.modules.find((m) => m && m.name === name);
 const label = (game) => (game.target ? game.target.label : null);
 const feed = (game) => game.ui.feed.lines.map((l) => l.txt.textContent);
+/** run fn with every sound noted: fn(sounds) */
+async function hearing(t, fn) {
+  const A = t.G.audio, sfx = A.sfx, heard = [];
+  A.sfx = function (n, o) { heard.push(n); return sfx.call(this, n, o); };
+  try { await fn(heard); } finally { A.sfx = sfx; }
+}
+/** the Field Notes opened on side story 7 → Hoot's summary as it stands there, or null */
+function summary(t) {
+  const { game } = t;
+  t.press('journal'); t.frames(3);
+  const row = [...game.ui.journalEl.querySelectorAll('.jlist .jrow')].find((r) => r.querySelector('.jtt').textContent === 'Puddle\'s Grotto');
+  if (row) { row.click(); t.frames(2); }
+  const s = row && game.ui.journalEl.querySelector('.jdbody .jsum'), out = s ? s.textContent : null;
+  game.ui.closeMenu(true); t.frames(2);
+  return out;
+}
+/** the colour of the picture as drawn now at each world point ([r, g, b], 0-255, the mean of 3 × 3 px) */
+function colours(t, points) {
+  const el = t.game.renderer.domElement, c = document.createElement('canvas');
+  t.frames(1, { draw: true });
+  c.width = el.width; c.height = el.height;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(el, 0, 0);
+  return points.map(([px, py, pz]) => {
+    const v = new t.THREE.Vector3(px, py, pz).project(t.game.camera), d = x.getImageData(Math.round(((v.x + 1) / 2) * c.width) - 1, Math.round(((1 - v.y) / 2) * c.height) - 1, 3, 3).data;
+    return [0, 1, 2].map((k) => { let n = 0; for (let i = k; i < d.length; i += 4) n += d[i]; return Math.round(n / 9); });
+  });
+}
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
 const at = (W, col, row) => [col * TILE + 1 + MARGIN - W.half, row * TILE + 1 + MARGIN - W.half];
 const room = (game) => { const p = game.player.pos, i = game.world.roomAt(p.x, p.z); return i < 0 ? null : game.world.dungeon.rooms[i].id; };
@@ -98,7 +128,8 @@ async function down(t, more = {}) {
 export const grottoTests = [
   ['Puddle: before the Lantern the well is as it always was, by day and by night (S-077)', async (t) => {
     const { game, D } = t;
-    await start(t, { after: false });
+    // (Wenna is awake: before that, a night by the well may begin her own scene, I.6)
+    await start(t, { after: false, flags: { bloomDusk: true, nellHome: true, wennaAwake: true, 'scene:i6-wenna-wakes': true } });
     try {
       for (const [hour, view] of [[12, 'fp'], [23, 'fp'], [12, 'tp']]) {
         calm(t, hour); D.setView(view, { instant: true });
@@ -106,6 +137,11 @@ export const grottoTests = [
         t.eq(JSON.stringify(use(t, 'Peek · Well')), JSON.stringify(w.lines), `${view} at ${hour}: its two lines`);
         t.ok(f.who.visible && !D.grotto().home.rope && !D.grotto().home.gold, 'the frog at home, no rope, no gold', D.grotto());
       }
+      await hearing(t, async (heard) => {
+        let rings = 0;
+        for (let i = 0; i < 1500; i++) { t.frames(1); if (D.grotto().home.ring) rings++; }
+        t.ok(rings === 0 && !heard.includes('plip'), '25 s beside it: no plip, no ring', [rings, heard]);
+      });
       t.ok(stepOf(game.S, 'ss-07') === undefined && game.S.flags['ss07.peeked'] === undefined, 'and no story begun');
     } finally { await done(t); }
   }],
@@ -120,6 +156,7 @@ export const grottoTests = [
       t.ok(feed(game).some((l) => l.includes('New in the Field Notes: Puddle\'s Grotto')), 'the feed says so', feed(game));
       t.ok(store.get(SAVE_KEY).quests['ss-07'] === 1, 'and the save');
       t.eq(objective(t).text, 'Light Puddle\'s grotto (0/4)', 'the objective');
+      t.eq(summary(t), text('side.ss07.open'), 'the Field Notes have Hoot\'s paper on the wave');
       t.ok(D.grotto().home.rope, 'the bucket rope hangs in the well');
       atWell(t, -0.75, 1.6);
       t.eq(label(game), 'Peek · Well', 'who looks down into it can still Peek');
@@ -159,7 +196,7 @@ export const grottoTests = [
       // Puddle
       go(t, 4, 12); go(t, 4, 15, 0.4);
       const said = useAt(t, 'g3:n1', 0.45, 'Give · Lily pad');
-      t.ok(said && said.length === 1 && said[0].startsWith('(tiny voice) My lily pad!') && said[0].includes('RIBBIT'), 'he croaks', said);
+      t.eq(JSON.stringify(said), JSON.stringify(['puddle.1', 'puddle.2', 'puddle.3'].map((k) => text('side.ss07.' + k))), 'they have not met: he says hello first, then he has his pad, and croaks');
       t.ok(stepOf(S, 'ss-07') === 'done' && S.coins === coins + 30 && !S.items.lily_pad && S.flags['ss07.done'] === true, 'done: 30 gems, and he has his pad', [S.coins - coins, S.items]);
       t.ok(feed(game).some((l) => l.includes('Side story done: Puddle\'s Grotto')) && feed(game).some((l) => l.includes('+30 gems')), 'the feed says both', feed(game));
       t.ok(store.get(SAVE_KEY).quests['ss-07'] === 'done' && store.get(SAVE_KEY).coins === coins + 30, 'and the save');
@@ -170,6 +207,7 @@ export const grottoTests = [
       t.ok(LAMPS.every((l) => D.dungeon.state().lanterns[l]), 'the four lanterns lit');
       t.eq(String(useAt(t, 'g3:n1', 0.45, 'Talk · Puddle')), text('side.ss07.puddle.4'), 'what he says from now on');
       t.eq(S.coins, coins + 30, 'and pays no more');
+      t.eq(summary(t), text('side.ss07.done'), 'and Hoot\'s paper is on the croak now');
       go(t, 2, 15); go(t, 2, 18); go(t, 3.4, 18, 0.3);
       t.eq(String(useAt(t, 'g3:o1', 0.2, 'Look · Puddle\'s treasure box')), text('home.grotto.box'), 'his treasures');
       // up the rope
@@ -198,11 +236,14 @@ export const grottoTests = [
       const S = game.S, f = mod(game, 'wp9-world').frog;
       atWell(t, -0.4);
       t.ok(!f.who.visible && !f.arm.visible && f.g.visible && D.grotto().home.away, 'nobody on the lily pad');
-      const rings = until(t, () => D.grotto().home.ring, 400);
-      t.ok(rings >= 0, `a ring opens on the water with the plip (after ${rings} steps)`);
-      until(t, () => !D.grotto().home.ring, 200);
-      const next = until(t, () => D.grotto().home.ring, 1500);
-      t.ok(next > 1000 && next < 1200, `and again every 20 s (${next} steps after it had gone)`);
+      await hearing(t, async (heard) => {
+        const plips = () => heard.filter((k) => k === 'plip').length;
+        const rings = until(t, () => D.grotto().home.ring, 400);
+        t.ok(rings >= 0 && plips() === 1, `a ring opens on the water with the plip (after ${rings} steps)`, heard);
+        until(t, () => !D.grotto().home.ring, 200);
+        const next = until(t, () => D.grotto().home.ring || plips() > 1, 1500);
+        t.ok(next > 1000 && next < 1200 && D.grotto().home.ring && plips() === 2, `and again every 20 s, both (${next} steps after it had gone)`, heard);
+      });
       t.eq(String(use(t, 'Peek · Well')), 'The lily pad is empty. A tiny light glows far below.', 'the Peek by night');
       t.ok(stepOf(S, 'ss-07') === 1 && D.grotto().home.rope, 'begins the story as well: the rope is there');
       t.ok(!D.grotto().home.gold, 'no gold yet');
@@ -211,6 +252,17 @@ export const grottoTests = [
       S.flags['ss07.done'] = true; S.quests['ss-07'] = 'done';
       D.setTime(22); t.frames(5);
       t.ok(f.who.visible && D.grotto().home.gold > 0.5, 'done: he is there by night too, and the water glows', D.grotto());
+      // … and is gold in the picture: more red than green, and little blue (over blue water a thin gold is a pale green)
+      const w = game.world.interact.find((o) => o.kind === 'well'), y = mod(game, 'grotto').home.y, drawn = {};
+      for (const hour of [22, 0.5]) for (const view of ['fp', 'tp']) for (const up of [true, false]) {
+        const a = 2.6, [sx, sz] = [Math.sin(a), Math.cos(a)];
+        D.setTime(hour); D.setView(view, { instant: true }); D.teleport(w.x - sx * 1.7, w.z - sz * 1.7, a, view === 'tp' ? -0.75 : -0.55); D.lantern(up); t.frames(60);
+        // (four spots on the water behind the frog and beside him, as he looks at it: [further off, to the side])
+        const key = `${view} at ${hour}, the Lantern ${up ? 'up' : 'down'}`, c = (drawn[key] = colours(t, [[0.5, -0.4], [0.5, 0.4], [0.3, 0.4], [0.65, 0.2]].map(([f, s]) => [w.x + sx * f - sz * s, y, w.z + sz * f + sx * s])));
+        t.ok(c.every(([r, g, b]) => r > g + 10 && g > b + 40), key + ': gold', c);
+      }
+      t.note('the water', drawn);
+      D.lantern(false); D.setView('fp', { instant: true });
       D.setTime(12); t.frames(5);
       t.eq(D.grotto().home.gold, 0, 'by day it does not');
     } finally { await done(t); }
@@ -253,12 +305,12 @@ export const grottoTests = [
       const S = game.S;
       t.ok(game.realms.id === ID && S.items.lily_pad === 1 && S.flags['ss07.lamps'] === 3 && D.dungeon.state().bridges['g2:stones'] === 1, 'Continue: still down there, the pad, three lanterns, the stones up', [game.realms.id, S.items, S.flags['ss07.lamps']]);
       D.teleport(...at(game.world, 4, 15), SOUTH, -0.2); t.frames(5);
-      t.eq(String(useAt(t, 'g3:n1', 0.45, 'Talk · Puddle')), text('side.ss07.puddle.pad'), 'he would like some light first');
+      t.eq(JSON.stringify(useAt(t, 'g3:n1', 0.45, 'Talk · Puddle')), JSON.stringify(['puddle.1', 'puddle.2', 'puddle.pad'].map((k) => text('side.ss07.' + k))), 'his hello, and he would like some light first');
       t.ok(S.items.lily_pad === 1 && !S.flags['ss07.done'], 'and Pip keeps the pad till then');
       D.teleport(...at(game.world, 5, 3), 0, 0); t.frames(3);
       t.ok(kindle(t, 'g1:l2') && stepOf(S, 'ss-07') === 3, 'the last one: now he can have it', S.quests['ss-07']);
       D.teleport(...at(game.world, 4, 15), SOUTH, -0.2); t.frames(5);
-      useAt(t, 'g3:n1', 0.45, 'Give · Lily pad');
+      t.eq(String(useAt(t, 'g3:n1', 0.45, 'Give · Lily pad')), text('side.ss07.puddle.3'), 'no second hello');
       t.eq(stepOf(S, 'ss-07'), 'done', 'done');
     } finally { await done(t); }
   }],
@@ -291,18 +343,26 @@ export const grottoTests = [
       if (!t.ok(!!who && who.height === 0.12, 'he is there, 12 cm tall', who && who.height)) return;
       t.near(who.pos.y + who.height, 0.5, 0.05, 'his face half a metre up, on his stool');
       const spot = (v) => { const q = v.clone().project(game.camera); return [+q.x.toFixed(2), +q.y.toFixed(2)]; }, V = who.pos.clone();
-      for (const mode of ['fp', 'tp']) for (const [w, h] of [[innerWidth, innerHeight], [390, 844]]) {
+      for (const mode of ['fp', 'tp']) for (const [w, h] of [[1280, 720], [390, 844]]) for (const near of [false, true]) {
         D.setView(mode, { instant: true }); view.onResize(w, h);
+        const n = `${mode} ${w}x${h}${near ? ', right up to him' : ''}`, p = game.player.pos;
         D.teleport(...at(game.world, 4, 15), SOUTH, mode === 'fp' ? 0 : -0.12); t.frames(5);
-        t.eq(label(game), 'Talk · Puddle', `${mode} ${w}x${h}: a level look finds him`);
+        if (near) { D.move(0, 1); t.frames(90); D.move(0, 0); t.frames(10); const d = Math.hypot(who.pos.x - p.x, who.pos.z - p.z); t.ok(d < 0.8, n + ': as near as he gets on foot', d); }
+        t.eq(label(game), 'Talk · Puddle', n + ': a level look finds him');
         t.press('interact'); t.frames(90);
         const face = spot(V.copy(who.pos).setY(who.pos.y + 0.1)), top = spot(V.copy(who.pos).setY(who.pos.y + who.height)), foot = spot(V.copy(who.pos)), tall = (top[1] - foot[1]) / 2;
-        t.ok(Math.abs(face[0]) < 0.8 && face[1] > -0.35 && face[1] < 0.75, `${mode} ${w}x${h}: his face in the picture, over the box`, face);
-        t.ok(tall > (mode === 'fp' ? 0.055 : 0.025), `${mode} ${w}x${h}: large enough to see (${(tall * 100).toFixed(1)} % of the height)`);
-        if (mode === 'tp' && w > h) { const pip = spot(V.copy(game.player.pos).setY(game.player.pos.y + 0.8)); t.ok(Math.abs(pip[0]) < 0.95 && Math.abs(pip[1]) < 0.95, `${w}x${h}: Pip too`, pip); }   // (an upright phone's picture is Puddle's alone)
+        t.ok(Math.abs(face[0]) < 0.8 && face[1] > -0.35 && face[1] < 0.75, n + ': his face in the picture, over the box', face);
+        t.ok(tall > (mode === 'fp' ? 0.055 : 0.025), `${n}: large enough to see (${(tall * 100).toFixed(1)} % of the height)`);
+        if (mode === 'tp' && w > h) { const pip = spot(V.copy(p).setY(p.y + 0.8)); t.ok(view.bodyVisible && Math.abs(pip[0]) < 0.95 && Math.abs(pip[1]) < 0.95, n + ': Pip too', pip); }
+        if (mode === 'tp' && w < h) {   // (an upright phone's picture is Puddle's alone: Pip may stand right before the camera)
+          t.ok(!view.bodyVisible, n + ': and nothing of Pip before him', view.bodyFade);
+          view.onResize(h, w); t.frames(3); t.ok(view.bodyVisible, n + ': the phone turned on its side: Pip is there');
+          view.onResize(w, h); t.frames(3); t.ok(!view.bodyVisible, n + ': and back');
+        }
         t.dlgDone(); t.frames(60);
         const eye = view.bodyOut ? null : game.camera.position.y - game.player.pos.y;
-        if (eye !== null) t.ok(eye > 0.85, `${w}x${h}: and up again after it`, eye);
+        if (eye !== null) t.ok(eye > 0.85, n + ': and up again after it', eye);
+        else t.ok(view.bodyVisible && view.bodyFade > 0.9, n + ': and Pip is there again after it', view.bodyFade);
       }
     } finally { view.onResize(innerWidth, innerHeight); await done(t); }
   }],

@@ -3,7 +3,8 @@
 // dungeons' own walls and arches in blue-grey. Each has a commented `models` slot (int_<name>) in assets/manifest.js.
 //   bud_curtain   half of the curtain of sleeping glowbuds in a doorway (`:l`, `:r`; its origin the doorway's middle): strings of closed pale buds
 //                 from the arch; poseBud gathers each half at its jamb and lets it shine
-//   shy_stone     a round stepping stone, its top at the floor's height, a sleepy face carved in it (seen upright from the north)
+//   shy_stone     a stepping stone like a cushion, as wide as its tile, moss at its corners: side by side they leave no water one could stand on. Its
+//                 top at the floor's height, a sleepy face carved in it (seen upright from the north)
 //   lily_pad      Puddle's pad as it lies where it drifted to: 0.4 m, a notch where he sits, a pink flower
 //   mushroom_stool   what he sits on without it, 0.4 m
 //   treasure_box  his: a pebble that shines, a beetle wing, a very small spoon
@@ -46,15 +47,22 @@ function budCurtain(P, half) {
 
 function shyStone(P) {
   const o = parts(), b = o.prop, top = (x, y, z) => mix(G.stone, 0xb9c8d4, y > -0.02 ? 0.35 - Math.hypot(x, z) * 0.2 : 0);
-  b.lathe([[0.62, -0.62], [0.78, -0.3], [0.8, -0.1], [0.7, 0], [0.001, 0.012]], 0, { seg: 12, colorFn: (x, y, z) => (y < -0.28 ? G.stoneDark : top(x, y, z)) });
+  // (a round body pressed toward a square, |x|^8 + |z|^8 = r^8, its sixteen sides gathered at the corners, so that the long ones run straight)
+  const ring = [[0.72, -0.62], [0.93, -0.3], [0.97, -0.1], [0.88, 0], [0.001, 0.012]], g = new THREE.LatheGeometry(ring.map((q) => new THREE.Vector2(...q)), 16), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const n = Math.floor(i / ring.length), a = (Math.floor(n / 4) * 90 + [0, 36, 45, 54][n % 4]) * TAU / 360, x = Math.sin(a), z = Math.cos(a), r = ring[i % ring.length][0] / Math.pow(x ** 8 + z ** 8, 1 / 8);
+    p.setX(i, x * r); p.setZ(i, z * r);
+  }
+  g.computeVertexNormals();
+  b.add(g, 0, { colorFn: (x, y, z) => (y < -0.28 ? G.stoneDark : top(x, y, z)) });
   // the face: two closed eyes and a small smile, cut in; it looks up at whoever comes from the north
   for (const s of [-1, 1]) {
     b.torus(0.12, 0.022, G.line, { rs: 3, ts: 7, arc: Math.PI, rx: FLAT, rz: Math.PI, x: s * 0.27, y: 0.012, z: 0.02, ...plain });
     b.disc(0.075, 0xd99a9a, { seg: 8, rx: FLAT, x: s * 0.45, y: 0.006, z: -0.16, ...plain });
   }
   b.torus(0.1, 0.02, G.line, { rs: 3, ts: 7, arc: Math.PI, rx: FLAT, rz: 0, x: 0, y: 0.012, z: -0.14, ...plain });
-  b.ico(0.13, KIT.petal, { x: -0.62, y: -0.06, z: 0.34, sy: 0.4, ...plain });   // moss
-  b.ico(0.09, KIT.petal, { x: 0.66, y: -0.08, z: -0.26, sy: 0.4, ...plain });
+  // moss at the corners: where four stones meet it closes the gap (each a little lower than the next, so that they do not flicker where they overlap)
+  for (const [x, z, r, y] of [[-1, 1, 0.25, 0], [1, -1, 0.24, -0.006], [1, 1, 0.22, -0.012], [-1, -1, 0.23, -0.018]]) b.lathe([[r, -0.07], [r * 0.8, -0.02], [0.001, 0.008]], mix(KIT.petal, G.stoneDark, -y * 12), { seg: 8, x: x * 0.88, y, z: z * 0.88, ry: r * 9, ...plain });
   return o;
 }
 
@@ -146,7 +154,7 @@ function rise(sl, k, pos) { pos.set(sl.p.x, sl.p.y - STONE_DOWN * (1 - k - Math.
 
 export const GROTTO_PIECES = {
   bud_curtain: { size: [2, 2.6, 0.4], tris: 900, occ: true, build: budCurtain, open: gather },
-  shy_stone: { size: [1.6, 0.65, 1.6], tris: 320, occ: false, build: shyStone, rise },
+  shy_stone: { size: [2.26, 0.65, 2.26], tris: 410, occ: false, build: shyStone, rise },
   lily_pad: { size: [0.4, 0.12, 0.4], tris: 320, occ: false, build: lilyPad },
   mushroom_stool: { size: [0.55, 0.42, 0.55], tris: 420, occ: false, build: mushroomStool },
   treasure_box: { size: [0.5, 0.42, 0.5], tris: 220, occ: false, build: treasureBox },

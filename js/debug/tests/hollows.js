@@ -354,7 +354,11 @@ export const hollowTests = [
       t.frames(5);
       const d = D.hollow.state().doors;
       t.ok(d[0].solved && d[0].back === 'gold' && !d[1].solved && d[1].back === 'dull', 'its Spiral is gold, the other\'s is not', d);
+      // (the card as sharp as on a real screen: CI's TEST_DPR=0.5 would blur the Spiral's gold away)
+      const dpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+      Object.defineProperty(window, 'devicePixelRatio', { value: Math.max(1, window.devicePixelRatio), configurable: true });
       D.press('map', 0); t.frames(3);
+      Object.defineProperty(window, 'devicePixelRatio', dpr);
       t.eq(JSON.stringify(game.ui.mapCard.spirals), '["home:hollow1"]', 'and one gold Spiral on the map');
       const M = game.ui.mapCard, px = M.cv.width / M.cw, golden = home.hollowDoors.map((q) => {
         const r = 12 * px, d = M.x.getImageData(Math.round((M.cw / 2 + q.x * M.sc) * px - r), Math.round((M.cw / 2 + q.z * M.sc) * px - r), Math.round(2 * r), Math.round(2 * r)).data;

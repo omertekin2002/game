@@ -747,11 +747,11 @@ g1 Bucket Landing    g2 Lily Pond       g3 Puddle's Pool
   reachable from the entry with the Lantern.
 
 **ART BRIEF `grotto_kit`** (set) · a small wet cave of smooth blue-grey rock, drips, ferns, a pool with lily pads,
-glowbud curtains (strings of closed pale buds), round shy stepping stones with sleepy faces carved faintly ·
-stones 1.6 m, lily pads 0.8-2 m · `#4a5a6a` `#7a8a9a` rock, `#3fa79a` water, `#6aae3a` pads, `#f6f3d8` buds (lit
+glowbud curtains (strings of closed pale buds), shy stepping stones like cushions with sleepy faces carved faintly ·
+stones 1.94 m, square with round corners, moss at each (they fill their 2 m tiles), lily pads 0.8-2 m · `#4a5a6a` `#7a8a9a` rock, `#3fa79a` water, `#6aae3a` pads, `#f6f3d8` buds (lit
 `#ffe7a0`) · toon; buds `glow` 0 → 0.8 · stones rise 0.6 s · room set ≤ 4,000 tris · Prompt (concept): "a tiny
 friendly grotto under a village well, smooth blue-grey rock, a still pool with lily pads, curtains of sleeping pale
-glowing buds, round stepping stones peeking out of the water, lantern light, storybook style" · Fallback: kit pieces.
+glowing buds, cushion-shaped stepping stones side by side in the water, lantern light, storybook style" · Fallback: kit pieces.
 
 <a id="lighthouse"></a>
 ### Pinch's Lighthouse inside (S-075; Lookout S-102; the 13th letter S-290)
@@ -1689,3 +1689,4 @@ CANON left these open; this file decides them. Writers of the other bible files 
     The curtain wakes when the lit Lantern is 3 m off, by Kindle, or once both lanterns of g1 burn: the room is bright then, the Lantern goes down by itself, and nobody should have to raise it again.
     `[E] Climb · Bucket rope` hangs without a door round it. **The well keeps both its prompts**: from the first Peek on `Enter · The well` is what a level look finds, and a look down into the water still Peeks.
     By night, once the story is done, the water's gold has a soft light over it as well, or it could not be told from the Lantern's own light on the water.
+    The **shy stones** are cushions of 1.94 m, not round ones of 1.6 m: all of their tiles is floor, and between round ones Pip stood on open water. Moss at their corners closes the gap where four meet.

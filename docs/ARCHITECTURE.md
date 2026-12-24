@@ -1353,12 +1353,12 @@ with a row in `DUNGEON_DATA`; the `REALMS` entry has `kind: 'hollow'`, `size: 48
 - **Things** (`THINGS` in `dungeon-compile.js`; `DungeonWorld.things()`): a letter of the map's own that its `legend` calls `'npc'` (`who`, `lift`: a place in `W.spots`, `<realm>:<who>`, for a row of `js/content/folk.js`),
   `'item'` (`item`: `Pick up · <its name>`; `S.dungeons[id].open[ent]`, given, held up and saved in one go) or `'curio'` (`name`, `say`: `Look`). They stand on floor; `piece` draws them, `r` and `h` give them a body
   (`clearAt` keeps arrivals out of it), `off` moves them off their tile's middle, `lamp` lights them. The solver wants every one reached and never lost.
-- **Deep water** `~` is drawn by `Pond` (`js/dungeon-water.js`; `ring(x, z)` opens a ring on it), 0.3 m under the floor. Pip is out of it once he is 0.65 m down (`WATER_BELOW`). A bridge beside `~` tiles is `water` too while it is down.
-- A `g` with `near: true` opens as the lit Lantern comes within 3 m; a bridge's `piece` and `rise` (s) make it stones that come up all at once. A piece may bring its own `open(slot, k, pos, scale)` or `rise(slot, k, pos)`.
+- **Deep water** `~` is drawn by `Pond` (`js/dungeon-water.js`; `ring(x, z)` opens a ring on it), 0.3 m under each tile's own floor (`pondGeometry`, `pondLevel`). Pip is out of it once he is 0.65 m down (`WATER_BELOW`). A bridge beside `~` tiles is `water` too while it is down.
+- A `g` with `near: true` opens as the lit Lantern comes within 3 m; a bridge's `piece` and `rise` (s) make it stones that come up all at once. All of its tiles is floor, so such a piece must look it: a shy stone is as wide as its tile, with moss where four meet. A piece may bring its own `open(slot, k, pos, scale)` or `rise(slot, k, pos)`.
 - **The story**: `peekWell` (`js/interact.js`) asks `peek(S, ctx)` what the well shows; the first Peek sets `ss07.peeked` and calls `game.quests.begin('ss-07')` (§15e). The lanterns count into `ss07.lamps`. Puddle's `Give` is a dialogue entry with a
-  `prompt` (§15b). Module `grotto` draws the rest.
+  `prompt` (§15b); his hello is a `prepend` one, since who follows the objective has the pad before he meets him. Module `grotto` draws the rest.
 - **Somebody tiny** (a look record with `h` under 0.5: `npc.tiny`): a finer ink line (`sharedOutline('tiny')`), a smaller hop, found by a look anywhere over him (`lookOver`), and a Talk's camera that dips to him (`TUNE.view.talk` `tinyDip`, `tinyNear`, …;
-  `Shots.fpTalk`, `twoShot`). The rig family `frog` (`frogDef`) is built a metre tall and scaled (`def.scale`): its shapes are too fine to weld at 12 cm.
+  `Shots.fpTalk`, `twoShot`). On an upright phone the picture is his alone: a shot with `noPip` fades Pip's body out as it blends in (`Shots.noPip`, `view.bodyFade`). The rig family `frog` (`frogDef`) is built a metre tall and scaled (`def.scale`): its shapes are too fine to weld at 12 cm.
 
 ## 9c. Abilities and gates (`js/abilities.js`, `js/abilities-mod.js`, `js/gates.js`, `js/gates-mod.js`, `js/progress-graph.js`) — bible: `docs/roadmap/bible/systems.md#abilities`, `#gates`
 
@@ -2821,7 +2821,7 @@ Namespaces added by modules:
 | `G.debug.collect` | `petal(key)`: give a heart petal as a pickup does, item-get and all → `{ key, n, heart }`, null when Pip has it (S-072, module `collect`); `place('bottle' \| 'log', n, x, z, rot?)` puts a test letter in the world shown (with test text while its own is not in the game) → its record; `clear()` takes them away again (S-075a, module `letters`) |
 | `G.debug.lighthouse` | `state()` → `{ lamp: 0-1, turn, slots: [the bottles on the shelf], read: [those Use opens] }`, null outside it (S-075b, module `lighthouse`) |
 | `G.debug.hollow` | `state()` → `{ doors: [{ id, shown, open, k, glow, back ('gold' \| 'dull'), solved }], prize: { kind, key, x, y, z, waits } \| null }` of the world shown; `solve()` takes the prize from wherever Pip is in the Hollow → did it (S-073, module `hollow`) |
-| `G.debug.grotto` | `()` → `{ home: { rope, gold: 0-0.6, away (the pad in the well is empty), ring } \| null, cave: { pad, shaft: 0-1 } \| null }` (S-077, module `grotto`) |
+| `G.debug.grotto` | `()` → `{ home: { rope, gold: 0-0.88, away (the pad in the well is empty), ring } \| null, cave: { pad, shaft: 0-1 } \| null }` (S-077, module `grotto`) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)

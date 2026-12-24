@@ -60,15 +60,15 @@ export class Shots {
     this.x = 0;
     this.mix = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: null };
   }
-  /** o: { pos, look | quat, fov (vertical deg, optional), speed = 1.4, cut = false, priority = 1, snapIn = false } → token
-   *  (0 = refused). cam: the current rendered pose { pos, quat, fov }; a shot replacing a visible one blends from it */
+  /** o: { pos, look | quat, fov (vertical deg, optional), speed = 1.4, cut = false, priority = 1, snapIn = false, noPip = false
+   *  (S-077: Pip is not drawn in it; view.js fades him as the shot blends) } → token (0 = refused). cam: the current rendered pose { pos, quat, fov }; a shot replacing a visible one blends from it */
   set(o, cam = null) {
     if (this.cur && (o.priority ?? 1) < this.cur.priority) return 0;
     const pos = o.pos.clone();
     const quat = o.quat ? o.quat.clone() : new THREE.Quaternion().setFromRotationMatrix(_m.lookAt(pos, o.look, UP));
     this.from = null;
     if (this.w > 0.02 && cam && !o.cut && !o.snapIn) { this.from = { pos: cam.pos.clone(), quat: cam.quat.clone(), fov: cam.fov }; this.x = 0; this.w = 1; }
-    this.cur = { token: ++this.seq, pos, quat, fov: o.fov ?? null, speed: o.speed ?? 1.4, cut: !!o.cut, priority: o.priority ?? 1 };
+    this.cur = { token: ++this.seq, pos, quat, fov: o.fov ?? null, speed: o.speed ?? 1.4, cut: !!o.cut, priority: o.priority ?? 1, noPip: !!o.noPip };
     this.last = this.cur;
     if (this.cur.cut || o.snapIn) this.w = 1;
     return this.cur.token;
@@ -108,6 +108,8 @@ export class Shots {
     m.fov = p.fov != null && this.from.fov != null ? this.from.fov + (p.fov - this.from.fov) * e : p.fov;
     return m;
   }
+  /** the shot on the screen, or blending out, leaves Pip out (S-077) */
+  get noPip() { const p = this.cur || this.last; return !!(p && p.noPip); }
   reset() { this.cur = this.last = this.from = null; this.w = this.k = 0; }
 }
 
@@ -507,7 +509,8 @@ export class Cine {
     // second time). The candidates are scored with the speaker at rest, as fpTalk frames the face, so the pick never
     // depends on where in the hop the talk or a repick falls; the chosen shot then follows the hop
     const mx = (P.x + N.x) / 2, mz = (P.z + N.z) / 2, nh = npc.height || 1.2, rest = npc.pos ? npc.pos.y : N.y;
-    // on an upright phone the two of them would fill its width and he be a few pixels: he has the picture to himself
+    // on an upright phone the two of them would fill its width and he be a few pixels: he has the picture to himself, and Pip, who may stand
+    // between the camera and him, is not drawn (noPip)
     const tiny = !!npc.tiny, solo = tiny && (g.camera.aspect || 16 / 9) < 1, sD = K.shotDist * (tiny ? K.tinyD : 1), sH = tiny ? K.tinyH : K.shotH;   // (S-077: the camera dips to him)
     let ny = rest, gy = Math.max(P.y, rest);
     // subjects: Pip's head and chest, the speaker's face and head top (at the speaker's height `hop` above rest)
@@ -571,7 +574,7 @@ export class Cine {
         const r = pose(c, _fitT);
         // r4: the face must also clear Pip himself (an over-the-shoulder shot from his altar side put his head, sprout and
         // sword over Elder Shellby's face; colliders only were tested)
-        const sf = this.sees(r.pos, face, N, P) && !this.pipHides(r.pos, face, P), sp = this.sees(r.pos, head, P, N);
+        const sf = this.sees(r.pos, face, N, P) && (solo || !this.pipHides(r.pos, face, P)), sp = this.sees(r.pos, head, P, N);
         // r2: a shot whose camera ended in the subjects is out (badShot); Pip on the left (the side shot from his back's
         // side, or over his shoulder) is worth talk.leftBonus, so a blocked preferred side goes over the shoulder before
         // it flips (Pip right of the speaker at Ribbit, 4 m)
@@ -584,7 +587,7 @@ export class Cine {
     }
     subjects(npc.hop || 0);
     const c = C[tk.pick], r = pose(c, _fitT);
-    tk.side = c.s;
+    tk.side = c.s; tk.solo = solo;
     out.pos.copy(r.pos); out.fov = r.fov;
     tk.sight = this.sees(r.pos, face, N, P);
     return _fitT.look;
@@ -593,7 +596,7 @@ export class Cine {
     const tk = this.talk, K = T.talk;
     tk.mode = 'tp'; this.limit = null; this.backWant = 0;
     const o = this._ts || (this._ts = { pos: new THREE.Vector3(), fov: 0 }), look = this.twoShot(o, true);
-    tk.shot = this.setShot({ pos: o.pos, look, fov: o.fov, speed: shotIn(K.shotIn), priority: 1 });
+    tk.shot = this.setShot({ pos: o.pos, look, fov: o.fov, speed: shotIn(K.shotIn), priority: 1, noPip: tk.solo });
   }
   updateTalk(dt) {
     const tk = this.talk;
@@ -606,7 +609,7 @@ export class Cine {
       const o = this._ts;
       let look = this.twoShot(o);
       if (!tk.sight && (tk.repick = (tk.repick || 0) + dt) > 0.5) { tk.repick = 0; look = this.twoShot(o, true); }
-      view.shots.move(tk.shot, o.pos, look, null, o.fov);
+      if (view.shots.move(tk.shot, o.pos, look, null, o.fov)) view.shots.cur.noPip = tk.solo;   // (a phone turned in the middle of it)
     }
   }
   endTalk(npc) {

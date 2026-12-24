@@ -1,5 +1,5 @@
 // The deep water of a dungeon (S-077; docs/roadmap/bible/dungeons.md#legend): what lies over its `~` tiles, and under a hidden bridge's that is in the
-// water, LEVEL m under their floor. One mesh for all of it: a soft painted drift of light that moves over the palette's `water` colour, and rings
+// water, POND.level m under each one's own floor. One mesh for all of it: a soft painted drift of light that moves over the palette's `water` colour, and rings
 // where something drops in (ring) or stirs by itself now and then. Only a look: what falls in is js/dungeon-mod.js's.
 import * as THREE from 'three';
 import { toonMat } from './toon.js';
@@ -27,6 +27,26 @@ function ripples() {
   return t;
 }
 
+/** the water's surface over `tiles` ({ x, z, y: their floor's height }): a square 2 m wide on each, at that tile's own height */
+export function pondGeometry(tiles) {
+  const pos = [], uv = [], idx = [], glow = [];
+  for (const q of tiles) {
+    const i = pos.length / 3, y = q.y - POND.level;
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(q.x + a, y, q.z + b); uv.push((q.x + a) / 5, (q.z + b) / 5); glow.push(1); }
+    idx.push(i, i + 2, i + 1, i, i + 3, i + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+/** the height of the water at (x, z): of the tile there, else of the nearest */
+export function pondLevel(tiles, x, z) {
+  let best = tiles[0], d = Infinity;
+  for (const q of tiles) { const e = Math.max(Math.abs(q.x - x), Math.abs(q.z - z)); if (e < d) { d = e; best = q; } }
+  return best.y - POND.level;
+}
+
 export class Pond {
   /** the water of dungeon World W, or null when it has none */
   static of(W) {
@@ -37,16 +57,7 @@ export class Pond {
   }
   constructor(W, tiles) {
     this.tiles = tiles; this.t = 0; this.next = 1;
-    const y = tiles[0].y - POND.level, pos = [], uv = [], idx = [], glow = [];
-    this.y = y;
-    for (const q of tiles) {
-      const i = pos.length / 3;
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(q.x + a, y, q.z + b); uv.push((q.x + a) / 5, (q.z + b) / 5); glow.push(1); }
-      idx.push(i, i + 2, i + 1, i, i + 3, i + 2);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1));
-    geo.setIndex(idx); geo.computeVertexNormals();
+    const geo = pondGeometry(tiles);
     const data = (W.data && W.data.palette) || {};
     this.map = ripples();
     this.mat = toonMat({ map: this.map, color: hexOf(data.water || BLUE), vc: false, glow: true, glowBase: POND.glow, rim: 0, nearFade: false });
@@ -67,7 +78,7 @@ export class Pond {
   /** a ring opens at (x, z), `size` m at its widest */
   ring(x, z, size = 0.7) {
     const r = this.rings.reduce((a, b) => (b.userData.t > a.userData.t ? b : a));
-    r.position.set(x, this.y + 0.012, z); r.userData.t = 0; r.userData.size = size;
+    r.position.set(x, pondLevel(this.tiles, x, z) + 0.012, z); r.userData.t = 0; r.userData.size = size;
   }
   /** each step; a stir now and then, near Pip or not */
   update(dt, g) {

@@ -1976,8 +1976,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
     so nothing on a Completion page is cut from 1024 × 768 up or on a phone from 360 px; on a smaller phone a page scrolls under the finger.
 48. **The ledger as built** (2026-12-24, S-078). The table above has home's tool finds now (steps/M09-M12.md R24: 11,480 / 9,590 = 119.7 %), and rule 1 is R41's.
     What is built but hidden until its story counts, on both sides: Under the Roots' chests, Sir Rollo's rematch and his plushie. "A stock rule
-    that can hold" is read off a save in which everything built has been done, so a sink waits for the step that brings its tool, boss or flag. At M10: 805 gems and
-    120 of drops against 610 (151.6 %); the step's 740 had Puddle's 30 (S-077) and not Sledding's 80, built early. **Act by act** each thing counts in the act its land
+    that can hold" is read off a save in which everything built has been done, so a sink waits for the step that brings its tool, boss or flag. At M10: 835 gems and
+    93 of drops against 610 (152.1 %), Puddle's 30 (S-077) among them; the step's 740 did not have Sledding's 80, built early. **Act by act** each thing counts in the act its land
     opens or its story ends: Driftholm's in Act III, which ends there (chapter 18). The twelve chests of the four isles that wait for the Digging Paws, the Starsong or the
     Starsteel Sword count in Act III (`LATE_CHESTS`; 360 gems). By the end of Act I the plan is short: 1,015 gems for 1,500, because eight furnishings
     (640, S-302a) and a village project (250) are on sale from chapter 7. It is a warning, as rule 2 has it. Act II is close, 4,420 for 4,380 (100.9 %); Act III has 125.5 %, with what the Cloudstep opens (it is found halfway up the Spiral Stair), Act IV 130.3 %.

@@ -2405,5 +2405,5 @@ file without touching anything else.
 39. **Nell's portrait** (2026-12-23, S-068a) lies with the others in `assets/ui/portraits/portrait_<id>.webp` (S-062) and not in `assets/portraits/`. Her painted
     ground fades to white, so the white is taken out round the disc only, and the picture is set in a 24 px margin: her head is then the size of the others'.
     The disc that stands in for it is her scarf's red, since her first colour is the box's own cream.
-40. **Puddle's portrait** (2026-12-24, S-077): the whole small frog on his leaf, so it fills the 512² to a 2 px margin where a bust has 24. Its disc is his cap's brown. The well's gold (`#ffe9a8` at 0.4) is laid on as `#ffc45a` at 0.6: over blue water the pale one only looked
-    like less blue. `plip` is the step's own row, at most one in 3 s.
+40. **Puddle's portrait** (2026-12-24, S-077): the whole small frog on his leaf, so it fills the 512² to a 2 px margin where a bust has 24. Its disc is his cap's brown. The well's gold (`#ffe9a8` at 0.4) is laid on as `#ffb54e` at 0.88: over blue water the pale one only looked
+    like less blue, and at 0.6 the gold was drawn a pale green. What is drawn is about (238, 212, 129), the Lantern up or down; a test reads it off the picture. `plip` is the step's own row, at most one in 3 s.

@@ -609,7 +609,7 @@ function bridgeLayout(c, e, out) {
   e.tiles.forEach((t, nth) => {
     const x = (t % TW) * TILE + 1 - half, z = Math.floor(t / TW) * TILE + 1 - half;
     const alongX = own.has(t - 1) || own.has(t + 1) || (!own.has(t - TW) && !own.has(t + TW) && floor(t - 1) && floor(t + 1));
-    out.push({ piece: 'bridge_root', x, y: e.y, z, rot: e.piece ? (hash(t) - 0.5) * 0.6 : alongX ? Math.PI / 2 : 0, id: e.id, nth });
+    out.push({ piece: 'bridge_root', x, y: e.y, z, rot: e.piece ? (hash(t) - 0.5) * 0.05 : alongX ? Math.PI / 2 : 0, id: e.id, nth });
     if (e.piece) { out.at(-1).piece = e.piece; return; }   // (S-077: stones have no root ends on the banks)
     for (const [u, dx, dz] of alongX ? [[t - 1, -1, 0], [t + 1, 1, 0]] : [[t - TW, 0, -1], [t + TW, 0, 1]]) if (floor(u)) out.push({ piece: 'bridge_stub', x: x + dx, y: e.y, z: z + dz, rot: Math.atan2(-dx, -dz), id: e.id });
   });

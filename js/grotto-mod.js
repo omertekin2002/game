@@ -30,8 +30,9 @@ function lightTex(f, n = 64) {
   t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 }
-/** the gold on the well's water at night: its colour (the bible's #ffe9a8 is what it shows as over the blue), how much of it, and the soft light over it: its size (m), how strong */
-const GOLD = { color: 0xffc45a, a: 0.6, halo: 0xffd27a, size: 2.4, k: 0.28 };
+/** the gold on the well's water at night: its colour (the bible's #ffe9a8 is what it shows as over the blue), how much of it (less, and the blue makes it
+ *  green), and the soft light over it: its size (m), how strong */
+const GOLD = { color: 0xffb54e, a: 0.88, halo: 0xffc46e, size: 2.4, k: 0.2 };
 const own = (o, dist = 40) => { o.traverse((q) => { q.userData.cull = { dist }; q.userData.warm = true; q.raycast = () => {}; }); return o; };
 
 export default {

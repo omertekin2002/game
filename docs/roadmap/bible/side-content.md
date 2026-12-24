@@ -395,13 +395,14 @@ drifted off into the dark side-pool and he won't go after it.
 
 1. `peek` · "Peek into the well with the Lantern" · `[E] Peek · Well` now plays "Puddle waves. Then he points down,
    very seriously." (by night: "The lily pad is empty. A tiny light glows far below."); a bucket rope appears; `[E] Enter · The well`.
-2. `light` · "Light Puddle's grotto (n/4)" · `[E] Kindle · Wall lantern` at 4 glowbud wall-lanterns.
+2. `light` · "Light Puddle's grotto (n/4)" · `[E] Kindle · Lantern` at 4 glowbud wall-lanterns.
 3. `pad` · "Find Puddle's lily pad" · through a glowbud door into the side-pool; the lily pad floats by the far wall;
    `[E] Pick up · Lily pad`. The Lantern shows two Dimlings (the only enemies, in the side-pool only; the grotto's
    main room is a safe zone).
 4. `return` · "Give Puddle his lily pad" · `[E] Give · Lily pad`.
 
-Key lines (every line of Puddle's begins "(tiny voice)"; he croaks once, in `puddle.3`):
+Key lines (every line of Puddle's begins "(tiny voice)"; he croaks once, in `puddle.3`; the first Talk begins with `puddle.1` and `puddle.2`, also when Pip
+already has the pad, which lies on the way to him):
 - `puddle.1` "Oh! Hello. You waved back, once. ...Nobody waves back."
 - `puddle.2` "It's very dark down here. Uncle Ribbit says frogs don't mind the dark. Uncle Ribbit sleeps with a lamp."
 - `puddle.3` (done) "My lily pad! It's the best one. It's got a notch where I sit. ...Thank you, Pip. ...RIBBIT. Oh. That was loud."

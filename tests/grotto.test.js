@@ -27,13 +27,14 @@ import PRINT from './fixtures/realm-prints/puddles_grotto.json';
 
 // the prop modules load js/assets.js (js/core.js), which needs a window (as tests/nook.test.js does it)
 const NAMES = ['window', 'location'];
-let before = [], K, GROTTO_DRESS, GROTTO_PIECES;
+let before = [], K, GROTTO_DRESS, GROTTO_PIECES, WATER;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   K = await import('../js/props-interior.js');
   ({ GROTTO_DRESS, GROTTO_PIECES } = await import('../js/props-grotto.js'));
+  WATER = await import('../js/dungeon-water.js');
 });
 afterAll(() => { for (const [n, d] of before) if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; });
 
@@ -90,6 +91,10 @@ describe('the cave', () => {
     expect(new Set(at(e))).toEqual(new Set([CELL_BRIDGE]));
     W.setBridge(e, false);
     expect(new Set(at(e))).toEqual(new Set([CELL_DEEP]));
+    // drawn 0.3 m under each tile's own floor, and so are its rings: a dungeon may have water on two levels
+    const two = [{ x: 0, z: 0, y: 0 }, { x: 10, z: 0, y: 6 }], ys = [...WATER.pondGeometry(two).attributes.position.array].filter((v, i) => i % 3 === 1).map((v) => +v.toFixed(3));
+    expect(ys).toEqual([-0.3, -0.3, -0.3, -0.3, 5.7, 5.7, 5.7, 5.7]);
+    expect([[0.4, -0.9], [9.2, 0.7], [-3, 0]].map(([x, z]) => +WATER.pondLevel(two, x, z).toFixed(3))).toEqual([-0.3, 5.7, -0.3]);
     const { back } = C.rooms[1];
     expect([W.roomAt(back.x, back.z), standable(W, back.x, back.z), back.z < e.z, back.facing]).toEqual([1, true, true, 0]);
   });
@@ -166,12 +171,21 @@ describe('side story 7', () => {
     expect(said.filter((l) => l === news)).toHaveLength(1);
     expect(said.length).toBeGreaterThan(4);
   });
+  test('the pad in hand before they have met, as the objective leads him: Puddle says hello first, once, and the Give is still a Give', () => {
+    const S = after7(), P = (...k) => k.map((q) => t('side.ss07.puddle.' + q));
+    start(S, QUEST); S.flags[PEEKED] = true; advance(S, { type: 'TALK_END' }, DAY);
+    lit(S, 4); give(S, 'lily_pad'); advance(S, { type: 'ITEM_GET' }, IN);
+    expect(pick('puddle', S, IN).main.prompt).toEqual({ verb: 'Give', name: 'item.lily_pad.name' });
+    expect(talk(S, 'puddle').map((r, i) => (i ? r.map((q) => q.step) : r))).toEqual([P('1', '2', '3'), ['done']]);
+    expect(talk(S, 'puddle')[0]).toEqual(P('4'));
+  });
   test('the pad found before the last lantern: he asks for the light, does not take it yet, and the last lantern is enough', () => {
     const S = after7();
     start(S, QUEST); S.flags[PEEKED] = true; advance(S, { type: 'TALK_END' }, DAY);
     lit(S, 2); give(S, 'lily_pad');
     expect(advance(S, { type: 'ITEM_GET' }, IN)).toEqual([]);
-    expect(talk(S, 'puddle')).toEqual([['(tiny voice) You found it, big friend! ...Could you light the last lanterns first? I want to see it properly.'], []]);
+    expect(talk(S, 'puddle')).toEqual([[t('side.ss07.puddle.1'), t('side.ss07.puddle.2'), '(tiny voice) You found it, big friend! ...Could you light the last lanterns first? I want to see it properly.'], []]);
+    expect(talk(S, 'puddle')[0]).toHaveLength(1);
     expect([S.flags[DONE], count(S, 'lily_pad')]).toEqual([undefined, 1]);
     expect(lit(S, 4).map((r) => r.step)).toEqual([3]);   // over `pad`, which he has
     expect(talk(S, 'puddle')[1].map((r) => r.step)).toEqual(['done']);
@@ -214,6 +228,16 @@ describe('the looks', () => {
     const sum = Object.values(rows).reduce((a, b) => a + b, 0);
     console.log('[grotto kit] tris per piece', rows, sum);
     expect(sum).toBeLessThanOrEqual(4000);
+  });
+  test('the shy stones cover the floor they are: nowhere between them could Pip stand on open water', () => {
+    // seen from above, the six as they are laid: is every spot of their six tiles within half a foot's width (7 cm) of a stone or its moss?
+    const tri = [], laid = K.layoutDungeon(generateRealm('puddles_grotto')).filter((p) => p.piece === 'shy_stone');
+    for (const m of Object.values(K.pieceParts('shy_stone', K.kitColours()))) for (const g of m.parts) { const q = (g.index ? g.toNonIndexed() : g).attributes.position; for (let i = 0; i < q.count; i += 3) if (Math.min(q.getY(i), q.getY(i + 1), q.getY(i + 2)) > -0.15) tri.push([0, 1, 2].map((k) => [q.getX(i + k), q.getZ(i + k)])); }
+    const side = (a, b, x, z) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]), on = (x, z) => tri.some(([a, b, c]) => { const s = [side(a, b, x, z), side(b, c, x, z), side(c, a, x, z)]; return s.every((v) => v >= 0) || s.every((v) => v <= 0); });
+    const stone = (x, z) => laid.some((p) => { const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot); return Math.max(Math.abs(dx), Math.abs(dz)) < 1.3 && on(dx * c - dz * s, dx * s + dz * c); }), open = [];
+    expect(laid).toHaveLength(6);
+    for (const p of laid) for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) { const x = p.x + i / 9, z = p.z + j / 9; if (![[0, 0], [0.07, 0], [-0.07, 0], [0, 0.07], [0, -0.07]].some(([dx, dz]) => stone(x + dx, z + dz))) open.push([p.nth, i, j]); }
+    expect(open).toEqual([]);
   });
   test('the bucket rope hangs without an arch, the curtain in its arch, the six stones are one piece each with no root ends', () => {
     const W = generateRealm('puddles_grotto'), of = (id) => K.layoutDungeon(W).filter((p) => p.id === id).map((p) => p.piece);
