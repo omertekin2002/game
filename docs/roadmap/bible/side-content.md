@@ -2170,7 +2170,8 @@ in chapter 7 with a plain moss bed, a round west window and three empty shelves.
   is built (or at once if Pip is inside, with a soft poof). No arranging, no moving: fixed slots keep it testable.
 - Miso's twelve are in stock from `flag:lanternGot`. Kinako's four (#21-#24): each appears in his stock once its land
   is visited (`realm:<id>.visited`), at whichever jetty the bazaar is docked. A found piece's item-get line is its
-  sale line with "LIMITED!!" replaced by "Found it!" (Kinako, met later: "You FOUND one?! That's my stock!! ...Keep it!!").
+  sale line said calmly, without "!!" (Kinako's alone) and "LIMITED": the eight lines are in `CHEST_PRIZES`, `js/content/prizes.js`
+  ([systems.md](./systems.md) decision 48). Kinako, met later: "You FOUND one?! That's my stock!! ...Keep it!!"
 - **Gifts** are earned, not bought, and also have fixed slots. They never cost gems.
 - Budget: the Nook is an interior realm; with every furnishing and gift present it stays ≤ 120 draw calls and
   ≤ 150 k triangles, ≤ 6 point lights (the Little Star counts as one); textures ≤ 512 px webp.

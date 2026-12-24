@@ -5,7 +5,7 @@
 // tests/bestiary.test.js does.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { DROPS_PER_HOUR, LAND_ACT, PLANNED, RULES, SELLERS, byAct, byKind, canHold, shippedSinks, shippedSources, total } from '../js/content/economy.js';
+import { DROPS_PER_HOUR, LAND_ACT, LATE_CHESTS, PLANNED, RULES, SELLERS, byAct, byKind, canHold, shippedSinks, shippedSources, total } from '../js/content/economy.js';
 import { CHEST_PRIZES, prizeIn } from '../js/content/prizes.js';
 import { tierEffects } from '../js/content/activities.js';
 import { HOLLOW_GEMS } from '../js/content/collect.js';
@@ -36,7 +36,7 @@ afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(glo
 const fresh = () => freshState(CFG.seed), built = () => builtSave(fresh());
 const pct = (a, b) => (b ? Math.round((1000 * a) / b) / 10 : Infinity) + ' %';
 const list = (rows) => Object.entries(byKind(rows)).map(([k, n]) => `${k} ${n}`).join(' · ');
-const bible = (file) => readFileSync(new URL('../docs/roadmap/bible/' + file, import.meta.url), 'utf8');
+const roadmap = (file) => readFileSync(new URL('../docs/roadmap/' + file, import.meta.url), 'utf8'), bible = (file) => roadmap('bible/' + file);
 /** the rows, cell by cell, of the table whose header line starts with `head` */
 const tableOf = (md, head) => {
   const all = md.split('\n'), i = all.findIndex((l) => l.startsWith(head)), out = [];
@@ -46,6 +46,8 @@ const tableOf = (md, head) => {
 };
 const num = (s) => +s.replace(/[*,]/g, '');
 
+/** the one-time things on sale that are left out of `sinks`, their stock rule never holding: printed, so that a wrong one is seen */
+const waiting = (sinks) => SELLERS.flatMap((s) => s.items().filter((it) => it.once).map((it) => s.id + ':' + it.id)).filter((id) => !sinks.some((r) => r.id === id));
 /** the ledger's verdict on what is shipped (R41) → 'fail' | 'warn' | 'ok' */
 const verdict = (sources, sinks) => {
   const k = (total(sources) + DROPS_PER_HOUR * HOURS_SHIPPED) / total(sinks);
@@ -63,7 +65,7 @@ describe('the balance', () => {
   });
   test('(2) the game as built: sources and drops fail under 90 % of what can be bought, warn under 105 %', () => {
     const src = shippedSources(), sinks = shippedSinks(built()), a = total(src), d = DROPS_PER_HOUR * HOURS_SHIPPED, b = total(sinks);
-    console.log(`economy, shipped: ${a} + ${d} of drops (${HOURS_SHIPPED} h) = ${a + d} / ${b} = ${pct(a + d, b)}\n  sources: ${list(src)}\n  sinks: ${list(sinks)}`);
+    console.log(`economy, shipped: ${a} + ${d} of drops (${HOURS_SHIPPED} h) = ${a + d} / ${b} = ${pct(a + d, b)}\n  sources: ${list(src)}\n  sinks: ${list(sinks)}\n  not in stock yet: ${waiting(sinks).join(', ') || 'nothing'}`);
     const v = verdict(src, sinks);
     if (v === 'warn') console.warn('economy, shipped: under 105 %');
     expect(v).not.toBe('fail');
@@ -111,6 +113,18 @@ describe('the shops', () => {
     for (const when of [null, 'item:lantern', 'ability:lantern', 'shopOut', 'ending', 'boss:under_roots:rollo', '!item:lantern']) expect([when, total(sells(when)), sells(when)[0].acts]).toEqual([when, 40, [0, 1, 0, 0, 0]]);
     expect(sells(null, false)).toEqual([]);   // a potion is a running cost
     expect(canHold(S, null)).toBe(true);
+  });
+  test('what waits for something a shop sells is in stock once that can be bought (S-304\'s second potion belt)', () => {
+    const S = { ...built(), flags: { ...built().flags, ch8: true, act2done: true } }, had = JSON.stringify(S);
+    const belt = (id, price, when, item = 'potion_belt') => ({ id, price, when, item, once: true, kind: 'upgrades' });
+    const rows = [belt('belt2', 600, ['flag:act2done', 'item:potion_belt>=1']), belt('belt1', 300, 'flag:ch8')], ids = (...items) => shippedSinks(S, items.map((L, i) => ({ id: 's' + i, land: 'home', items: () => L }))).map((r) => r.id);
+    expect(ids(rows)).toEqual(['s0:belt2', 's0:belt1']);
+    expect(ids([rows[0]], [rows[1]])).toEqual(['s0:belt2', 's1:belt1']);   // (from another shop too)
+    expect(ids([belt('third', 90, 'item:potion_belt>=2', 'x'), ...rows])).toEqual(['s0:third', 's0:belt2', 's0:belt1']);
+    expect(ids([rows[0]])).toEqual([]);   // nobody sells the first
+    expect(ids([rows[0], belt('belt1', 300, 'flag:mainEnding')])).toEqual([]);   // nobody can buy it yet
+    expect(ids([belt('a', 10, 'item:thing_b', 'thing_a'), belt('b', 10, 'item:thing_a', 'thing_b')])).toEqual([]);   // each waits for the other
+    expect(JSON.stringify(S)).toBe(had);
   });
   test('the ledger of today has every one-time thing Miso sells, once', () => {
     const S = { ...built(), plushies: {} };
@@ -175,6 +189,66 @@ describe('the plan', () => {
       side: line('Side stories'), activities: line('Activity tiers'), dungeons: line('Dungeon chests'), hollows: line('Hollow gem bags'), dreams: line('Dream first'),
       chests: 150 + line('New overworld'), keepsakes: 100 + line('New keepsakes'), caches: line('Home thornvine') + line('Home tool finds') });
   });
+  // the act a step is played in: its milestone's in INDEX.md (a step cut in parts since: its first part's)
+  const stepAct = (() => {
+    const ACT = { I: 1, Interlude: 1, II: 2, III: 3, IV: 4, post: 5 }, md = roadmap('INDEX.md'), of = {}, ms = {};
+    let at = null;
+    for (const l of md.split('\n')) {
+      const m = /^\| \[(M\d\d)\]\(#m\d\d\) \| (\w+) \|/.exec(l), h = /^## (M\d\d) /.exec(l), s = /^\| \d+ \| \[(S-\d+[a-z]?)\]/.exec(l);
+      if (m) ms[m[1]] = ACT[m[2]]; else if (h) at = h[1]; else if (s) of[s[1]] = ms[at];
+    }
+    return (step) => of[step] ?? of[step + 'a'];
+  })();
+  /** 'The Rootdeep' | 'Kettle Isle' | 'Starseed Isle' … → the realm id */
+  const landId = (name) => (name === 'Starseed Isle' ? 'home' : name.toLowerCase().replace(/^the /, '').split(' ')[0]);
+  const spread = (list) => [1, 2, 3, 4, 5].map((a) => list.reduce((n, [act, k]) => n + (act === a ? k : 0), 0));
+  const actsOf = (id) => PLANNED.sources.concat(PLANNED.sinks).find((r) => r.id === id).acts;
+  test('a land opens in the act whose milestone unhides it', () => {
+    const realms = tableOf(bible('systems.md'), '| id | Name | kind | Grid'), by = Object.fromEntries(realms.map((r) => [r[0].replaceAll('`', ''), stepAct(r[9])]));
+    const lands = Object.keys(LAND_ACT).filter((l) => !['home', 'cloudbell'].includes(l));
+    expect(Object.fromEntries(lands.map((l) => [l, LAND_ACT[l]]))).toEqual(Object.fromEntries(lands.map((l) => [l, by[l]])));
+    expect([LAND_ACT.driftholm, LAND_ACT.starmeadow]).toEqual([3, 4]);
+  });
+  test('what a land has counts in its act: keepsakes, vistas, courses, chests, Kinako\'s pieces, its own stories', () => {
+    const lands = tableOf(bible('systems.md'), '| Land | Acorns | Keepsakes').filter((r) => LAND_ACT[landId(r[0])]), away = lands.filter((r) => landId(r[0]) !== 'home');
+    expect(away).toHaveLength(11);
+    const count = (k) => spread(away.map((r) => [LAND_ACT[landId(r[0])], parseInt(r[k], 10)]));
+    expect(actsOf('new keepsakes')).toEqual(count(2));
+    expect(actsOf('vistas')).toEqual(count(4).map((n, i) => n + [3, 0, 1, 0, 0][i]));   // home's: three open, the Crown Balcony's behind the Ivy Gloves
+    const side = bible('side-content.md');
+    expect(actsOf('dash')).toEqual(spread(tableOf(side, '| Course | Land').map((r) => [LAND_ACT[landId(r[1])], 1])));
+    expect(actsOf('kinako furnishings')).toEqual(spread(tableOf(side, '| # | Id | Name | Seller').map((r) => /^Kinako \((\w+)\)$/.exec(r[3])).filter(Boolean).map((m) => [LAND_ACT[landId(m[1])], 1])));
+    // a story that stays on one land ends in the land's act, or in the one its unlock or its last step waits for (ss-39's star splinter)
+    const own = tableOf(side, '| Id | Title | Owner').filter((r) => r[3] !== 'home' && LAND_ACT[landId(r[3])] && !/[,→(]/.test(r[3]));
+    expect(own.length).toBeGreaterThan(20);
+    for (const r of own) {
+      const id = r[0].match(/ss-\d+/)[0], told = side.split(`#### ${id} `)[1].split('\n#### ')[0], waits = r[4] + told.match(/^\d\. .* after `flag:\w+`/gm);
+      const act = Math.max(LAND_ACT[landId(r[3])], /mainEnding/.test(waits) ? 5 : /act2done/.test(waits) ? 3 : 1);
+      expect([id, actsOf(id).indexOf(1) + 1]).toEqual([id, act]);
+    }
+  });
+  test('a dungeon\'s chests, and what its tool opens on home, count in the act its steps are played in', () => {
+    const rows = tableOf(bible('dungeons.md'), '| Dungeon | Realm id').filter((r) => /^[do]\d/.test(r[0]));
+    expect(rows).toHaveLength(15);
+    expect(actsOf('dungeon chests')).toEqual(spread(rows.map((r) => [stepAct(r[8].split(',')[0]), +r[4]])));
+    const tool = (name) => stepAct(rows.find((r) => r[7].startsWith(name))[8].split(',')[0]), home = { glider: 'Leaf Glider', 'storm cave': 'Tide Bell', 'tide caches': 'Tide Bell', 'first ledge': 'Thistle Hook',
+      'gull\'s nest': 'Thistle Hook', 'dig spots': 'Digging Paws', 'dig spot 3': 'Digging Paws', 'star doors': 'Starsong', 'bell hollow': 'Ember Sling', ivy: 'Ivy Gloves', 'sky nook': 'Cloudstep' };
+    for (const [id, name] of Object.entries(home)) expect([id, actsOf(id).findIndex((n) => n > 0) + 1]).toEqual([id, tool(name)]);   // (home's finds open with a dungeon's tool)
+  });
+  test('a chest of Act II behind a tool of Act III counts in Act III, planned and built', () => {
+    const md = bible('atlas-isles.md').split(/^## /m), late = [];
+    for (const land of ['Duskwick', 'Pinewhistle', 'Archwater', 'Threemills']) {
+      const rows = md.find((s) => s.startsWith(land + '\n')).split('\n').map((l) => l.split('|').map((c) => c.trim())).filter((c) => /^`chest-\d+`$/.test(c[1]));
+      expect([land, rows.length]).toEqual([land, PLANNED.sources.find((r) => r.kind === 'chests' && r.id === land.toLowerCase()).count + 3]);
+      for (const c of rows) if (/Digging Paws|Starsong|Starsteel/.test(c[4])) late.push(`${land.toLowerCase()}:c${c[1].match(/\d+/)[0]}`);
+    }
+    expect(late).toHaveLength(12);
+    expect(LATE_CHESTS).toEqual(Object.fromEntries(late.map((id) => [id, 3])));
+    expect(late.filter((id) => prizeIn(id))).toEqual([]);
+    expect(['duskwick', 'pinewhistle', 'archwater', 'threemills'].map(actsOf)).toEqual([[0, 4, 3, 0, 0], [0, 8, 3, 0, 0], [0, 7, 2, 0, 0], [0, 7, 4, 0, 0]]);
+    const L = { chests: [], chestGems: { 'duskwick:c1': 30, 'duskwick:c8': 30 }, keepsakes: [], vistas: [], hollows: [], petals: [] };
+    expect(shippedSources({ duskwick: L }).filter((r) => r.kind === 'chests').map((r) => r.acts.indexOf(1) + 1)).toEqual([2, 3]);
+  });
   test('every row adds up: count × each', () => {
     for (const r of [...PLANNED.sources, ...PLANNED.sinks]) expect([r.id, r.total, r.acts.reduce((a, b) => a + b, 0)]).toEqual([r.id, r.count * r.each, r.count]);
     expect(PLANNED.sources.find((r) => r.id === 'new rematches').count).toBe(11);
@@ -205,9 +279,9 @@ describe('the plan', () => {
 
 describe('(1b) the prize chests', () => {
   const LANDS = ['duskwick', 'pinewhistle', 'archwater', 'threemills', 'rootdeep', 'glassway', 'kettle', 'saltglass'];
-  test('24, three to each land of Acts II and III: a furnishing, a trim, a sticker; no chest and no item twice', () => {
+  test('24, three to each land of Acts II and III but Moonmere and Driftholm: a furnishing, a trim, a sticker; no chest and no item twice', () => {
     expect(CHEST_PRIZES).toHaveLength(24);
-    expect(Object.keys(LAND_ACT).filter((l) => l !== 'moonmere' && [2, 3].includes(LAND_ACT[l]))).toEqual(LANDS);
+    expect(Object.keys(LAND_ACT).filter((l) => !['moonmere', 'driftholm'].includes(l) && [2, 3].includes(LAND_ACT[l]))).toEqual(LANDS);
     for (const land of LANDS) expect([land, CHEST_PRIZES.filter((p) => p.chest.startsWith(land + ':c')).map((p) => p.kind).sort()]).toEqual([land, ['furnishing', 'sticker', 'trim']]);
     for (const k of ['chest', 'item', 'name']) expect([k, new Set(CHEST_PRIZES.map((p) => p[k])).size]).toEqual([k, 24]);
     for (const p of CHEST_PRIZES) expect([p.chest, /^[a-z]+:c[1-9]\d?$/.test(p.chest), prizeIn(p.chest)]).toEqual([p.chest, true, p]);

@@ -2078,11 +2078,13 @@ What the game pays once and what there is to buy once, added up from the tables 
 
 - **A gem chest, cache, keepsake, vista or Hollow**: nothing but `node tools/realm-stats.mjs`; the ledger reads `STATS`. A Hollow without
   a petal in `STATS.<land>.petals` counts as a gem bag (`HOLLOW_GEMS`). A new land needs its act in `LAND_ACT`, or the ledger throws.
+  A chest behind a tool of a later act than its land's goes into `LATE_CHESTS` with that act.
 - **A quest's `reward` or `set` (`gems:+n`), an errand, a rematch, a tier** (`tierEffects()` in `js/content/activities.js`): nothing. Gems paid
   or taken by a dialogue entry or a scene fail the test, since the ledger does not look there.
 - **Something to sell**: a new shop is a line in `SELLERS`: `{ id, land, items() }`, each item `{ id, name, price, desc, when, once, kind }`, with
   `act` when it comes later than the land. `when` is the stock rule (`null`: always); an item counts as a sink once that rule can hold in the
-  game as built (`canHold`, on the save `tests/lib/built-save.js` makes). Miso's rules are checked against `shop.items`.
+  game as built (`canHold`, on the save `tests/lib/built-save.js` makes). An item whose purchase another rule asks for (`item:potion_belt>=1`)
+  has `item: '<item id>'`: what is on sale counts as bought. The test prints what is left out ("not in stock yet"). Miso's rules are checked against `shop.items`.
 - **Anything the plan does not have** goes into `PLANNED` and the bible's table: the test compares the two, and fails when more of a kind is
   built than planned. The drops count the hours `tools/hours.mjs` models
   for the game as built (§12c), so nothing has to be moved on.
