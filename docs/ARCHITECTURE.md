@@ -58,6 +58,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/content/registry.js` | the content id sets (`ITEM_IDS`, `QUEST_IDS`, `ABILITY_IDS`, `DUNGEON_IDS`, `SECRET_IDS`, `BOSS_KEYS`, `PLUSH_IDS`) the content lint validates against; pure, and never imported by `js/save.js` | §12 |
 | `js/content/collect.js` | the collectibles in the save (S-071): `has(S, kind, key)`, `count(S, kind)`, `mark(S, kind, key, v = true)` over `S.collect`; the hearts (S-072): `PETALS_PER_HEART` 6, `HEART_GOAL` 14, `PETALS` (the 24 petal keys), `HEARTS` (every source of a heart, what is still to be built marked with its step), `givePetal(S, key)` → `{ key, n, heart }` or null, `petalsHeld(S)`, `addHeart(S)` (pure; unit-tested in `tests/save.test.js` and `tests/collect.test.js`) | §12, §10.9 |
 | `js/collect-mod.js` | module `collect` (S-072): the finds of `W.pickups`, today the heart petals | §10.9 |
+| `js/content/economy.js`, `js/content/prizes.js` | the gem ledger (S-078, `docs/roadmap/bible/systems.md#economy`): `shippedSources(stats)` and `shippedSinks(S)`, derived from the content tables, `SELLERS` (every shop's rows with their stock rule), `PLANNED`, `RULES`, `byKind`, `byAct`; the 24 prize chests `CHEST_PRIZES` and `prizeIn(chestId)`. Pure, and no game module imports the ledger: `tests/economy.test.js` does | §12b |
 | `js/content/vistas.js`, `js/vistas.js`, `js/vistas-mod.js`, `js/vista-models.js`, `js/hud/sketches.js` | Hoot's vistas (S-076): the table `VISTAS` with what a sketch pays and opens; the rules `sketch`, `inView`, `tally`, `pages`, `marginNote` (pure; unit-tested in `tests/vistas.test.js`); module `vistas` (`game.vistas`): the easels, the Board, sketching; their models and the sheet they share; the sketch card, the Board's card, `sketchHtml` | §10.10 |
 | `js/content/letters.js`, `js/letters-mod.js`, `js/hud/letter.js` | the Bottle Chain and the Lamp Logs (S-075a, `docs/roadmap/bible/lore.md#bottles`, `#lamp-logs`): the tables `BOTTLES` and `LOGS`, their texts, writers and counts (pure; `tests/letters.test.js`); module `letters` draws a world's `W.bottles` and `W.logs`, their cues, and opens one; the letter card | §15h |
 | `js/cond.js` | the condition and effect language every content table uses (S-025, `docs/roadmap/bible/systems.md#conditions`): `test(S, cond, ctx)`, `apply(S, effects, ctx)` → events (`give:` also `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on), `parse` / `parseEffect` for the lint, the derived counts (`lanterns`, `act`, `storyAct`, `todBand`); no effect clears a flag (pure; unit-tested in `tests/cond.test.js`) | §12 |
@@ -2000,6 +2001,21 @@ code as a literal key (`S.flags['wennaAwake']`) or a key built from a prefix in 
 (`tests/content.test.js`); (4) `bun test tests/content.test.js`: it fails on a condition, effect, code-named key or
 fixture flag (`tests/fixtures/saves/*.json`) that matches no entry, on a story flag set from two places, and on a
 debug flag in content (§18).
+
+## 12b. The gem ledger (`js/content/economy.js`) — bible: `docs/roadmap/bible/systems.md#economy`
+
+What the game pays once and what there is to buy once, added up from the tables the game itself reads (S-078). What a later step has to do:
+
+- **A gem chest, cache, keepsake, vista or Hollow**: nothing but `node tools/realm-stats.mjs`; the ledger reads `STATS`. A Hollow without
+  a petal in `STATS.<land>.petals` counts as a gem bag (`HOLLOW_GEMS`). A new land needs its act in `LAND_ACT`, or the ledger throws.
+- **A quest's `reward` or `set` (`gems:+n`), an errand, a rematch, a tier** (`tierEffects()` in `js/content/activities.js`): nothing. Gems paid
+  or taken by a dialogue entry or a scene fail the test, since the ledger does not look there.
+- **Something to sell**: a new shop is a line in `SELLERS`: `{ id, land, items() }`, each item `{ id, name, price, desc, when, once, kind }`, with
+  `act` when it comes later than the land. `when` is the stock rule (`null`: always); an item counts as a sink once that rule can hold in the
+  game as built (`canHold`, on the save `tests/lib/built-save.js` makes). Miso's rules are checked against `shop.items`.
+- **Anything the plan does not have** goes into `PLANNED` and the bible's table: the test compares the two, and fails when more of a kind is
+  built than planned. `HOURS_SHIPPED` (the drops) moves on with each milestone.
+- **A prize chest** (`CHEST_PRIZES`) pays no gems: its land's `chestGems` has it at 0 or not at all.
 
 ## 13. Viewmodel (`js/view/viewmodel.js`, module `wp2-viewmodel`) — detail: [WP2](wp/WP2.md)
 

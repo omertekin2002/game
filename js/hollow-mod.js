@@ -22,7 +22,7 @@ import { sfx } from './core.js';
 import { EV } from './events.js';
 import { apply } from './cond.js';
 import { REALMS } from './realms/index.js';
-import { has, mark } from './content/collect.js';
+import { HOLLOW_GEMS as GEMS, has, mark } from './content/collect.js';
 import { gateFlag } from './gates.js';
 import { has as hasItem } from './items.js';
 import { solvedHollow } from './dungeon-puzzle.js';
@@ -39,9 +39,9 @@ import { damp, len2, smoothstep } from './util.js';
 export const DOOR = { glow: 6, open: 3, again: 9, t: 0.8, lit: [0.12, 3], back: [0.1, 3], far: 70 };
 /** a shining Spiral's tint: deeper than it looks, the tone mapping pales it to the lamplight's own gold (#ffcf7a) */
 const GOLD = new THREE.Color(0xffc65c), WHITE = new THREE.Color(0xffffff);
-/** the pedestal's top (m), a gem bag's gems, how near Pip comes to take the prize (its tile is solid: 1 m is the nearest), and from
+/** the pedestal's top (m), how near Pip comes to take the prize (its tile is solid: 1 m is the nearest), and from
  *  where it is heard and glints (m), every so often (s) */
-export const PEDESTAL = 0.8, GEMS = 60, REACH = 1.3, CUE = 8, GLINT = 2.4;
+export const PEDESTAL = 0.8, REACH = 1.3, CUE = 8, GLINT = 2.4;
 /** the light round the prize: its size (m), how much the fog may take of it, its breathing (a part of it, over s), its colours */
 export const SHINE = { size: 1.9, fog: 0.4, breath: 0.15, t: 3.2, petal: 0xff8fb4, gembag: 0x8fe0f0 };
 /** a door in the way of the camera: from how near it counts (m), how wide the line from Pip to the camera is (its radius, m), how fast the

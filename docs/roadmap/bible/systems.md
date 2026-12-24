@@ -1498,7 +1498,9 @@ Gems stay the only currency (UI word "gems", save field `coins`, LOCKED). The le
 keepsakes, quests' `reward`, activity tiers, rematch and Dream rewards, shop stock, Village Works, forging) and a unit
 test asserts:
 
-1. **fixed sources ≥ 105 % of one-time sinks**, for the full planned table and for the content shipped so far;
+1. **fixed sources ≥ 105 % of one-time sinks** for the full planned table. For the content shipped so far, fixed sources plus
+   drops (15 gems per shipped hour) fail below 90 % of the sinks whose stock rule can hold, and warn below 105 %: Kinako's 700
+   gems of goods arrive before the isles that pay for them (steps/M09-M12.md R41);
 2. **per act, warn only:** the fixed sources reachable by the end of each act ≥ 90 % of the sinks unlocked by then (a
    log line, not a failure, so a step can land in between);
 3. no single one-time price exceeds 1,000 gems;
@@ -1510,6 +1512,7 @@ test asserts:
 |---|---|---|
 | Home today (chests 150, keepsakes 100, errands 100, rematches 120) | - | 470 |
 | Home thornvine caches | 4 × 15 | 60 |
+| Home tool finds ([atlas-home.md#finds](./atlas-home.md#finds): glide 60, tide 80, hook 45, dig 70, star doors 90, Bell Hollow 60, thornglass 60, ivy 50, sky nook 40) | - | 555 |
 | New overworld gem chests (incl. buried; 24 of the 120 are prize chests, below) | 96 × 30 | 2,880 |
 | Dungeon chests | 48 × 40 | 1,920 |
 | New keepsakes | 40 × 25 | 1,000 |
@@ -1518,7 +1521,7 @@ test asserts:
 | New first rematch / duel / retake wins | 11 × 60 | 660 |
 | Hollow gem bags | 8 × 60 | 480 |
 | Dream first clears | 10 × 60 | 600 |
-| **Total** | | **10,925** |
+| **Total** | | **11,480** |
 
 | One-time sinks | Seller | Count × gems | Gems |
 |---|---|---|---|
@@ -1534,7 +1537,7 @@ test asserts:
 | Miso's Hundred-Year Hanky | Miso | 1 × 1,000 | 1,000 |
 | **Total** | | | **9,590** |
 
-Sources / sinks = 10,925 / 9,590 = **113.9 %**.
+Sources / sinks = 11,480 / 9,590 = **119.7 %**.
 
 **Prize chests** (CANON §10.4, review 2026-11-22). In each of the eight Act II-III overworlds three chests hold a unique
 prize instead of 30 gems, so exploration pays in things as well as gems. The chest ids are in each land's finds table:
@@ -1952,3 +1955,12 @@ CANON left these open; this file decides them. A later writer who needs a differ
     until Pip meets him again, as S-046 decided. A variant's finds go to its `variantOf` and not up its `parent`: the Remembered Isle hangs from the
     Rootdeep and counts for home. A land's page lists how many are still to go in two columns, and pictures and text go by the size of the card,
     so nothing on a Completion page is cut from 1024 × 768 up or on a phone from 360 px; on a smaller phone a page scrolls under the finger.
+48. **The ledger as built** (2026-12-24, S-078). The table above has home's tool finds now (steps/M09-M12.md R24: 11,480 / 9,590 = 119.7 %), and rule 1 is R41's.
+    What is built but hidden until its story counts, on both sides: Under the Roots' chests, Sir Rollo's rematch and his plushie. "A stock rule
+    that can hold" is read off a save in which everything built has been done, so a sink waits for the step that brings its tool, boss or flag. At M10: 805 gems and
+    120 of drops against 610 (151.6 %); the step's 740 had Puddle's 30 (S-077) and not Sledding's 80, built early. **Act by act** each thing counts in the act its land
+    opens or its story ends; chests behind a later tool count with their land. By the end of Act I the plan is short: 1,015 gems for 1,500, because eight furnishings
+    (640, S-302a) and a village project (250) are on sale from chapter 7. It is a warning, as rule 2 has it; the acts after it are over 100 %.
+    Prize chest ids are `<realm>:c<n>` without a leading zero ([Ids](#ids)), whatever the atlas label (`chest-4`, `c04`). The line under a found furnishing is
+    Kinako's sale line said calmly, since "!!" is his alone.
+

@@ -49,6 +49,8 @@ export const PETALS = [
   'act-dash', 'act-fishing', 'act-spore-rally', 'act-juggling', 'act-sling-gallery', 'act-steam-hop',
   'snowglobe:p1', 'hundred_lamps:p1',
 ];
+/** the bag of gems in a Hollow that has no petal (js/hollow-mod.js) */
+export const HOLLOW_GEMS = 60;
 /** where every heart comes from → how many. chest: a heart chest (its W.chests id; a dungeon's one: the realm); shop: whose
  *  row, and its land when that is not home; step: who builds one that is not in the game yet */
 export const HEARTS = [

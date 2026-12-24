@@ -304,11 +304,12 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   behind the peaks boulders, a hidden glade in the woods) and 10 gem chests hidden 8–40 m off the paths. A gem chest
   spills gems; a heart container (like a Starseed) is raised in Pip's paws in first person or over his head in third
   person while its line plays.
-- **Gem economy** (home island, seed 7151): the fixed one-time sources are the 10 gem chests 150 (each chest holds
-  10–30 gems, so 100–300 on other seeds), the four keepsakes 100, the two errands 100, the three rematches 120 and the
-  four thornvine pouches 4 × 15 = 60 (§9a, S-013): 470 → 530 with the thornvine. The sled run's first prize adds 80 (S-158a) and the
-  three vistas 3 × 5 = 15 (S-076): **625**. On top come drops and cuttables.
-  The one-time sinks are 120 (heart) + 150 (sword) + 240 (plushies) = 510, plus potions.
+- **Gem economy**: gems are the only currency. What the game pays once (gem chests and the caches behind tools, dungeon chests,
+  keepsakes, errands, side stories, activity prizes, sketches, first rematch wins, the gem bags of Hollows) and what there is to buy
+  once are added up from the content tables by `js/content/economy.js` (S-078). `bun test tests/economy.test.js` prints both sums, for the game as
+  it is and for the whole plan, and holds the rule: the whole game pays at least 105 % of what everything one-time costs, the game so far never under
+  90 % with its drops (about 15 gems an hour), and nothing costs over 1,000. Other seeds' ten gem chests hold 10–30 gems each, so 100–300
+  in all where the shipped island has 150. Potions are a running cost and no part of it.
 - **Pickups**: gems (worth 1, 3 or 5) and hearts (one heart) pop out, drift to Pip within 2.5 m and vanish after 12 s.
   In first person they pop out away from Pip and low, and drift in at his feet, never up past the eye.
   Bushes, pots and tall grass can be cut and sometimes hide them; they grow back out of view.
@@ -477,7 +478,7 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   resets after 4 s without a hit), and it withers over 0.8 s and stops blocking. That sets `gate:home:thorn-<region>`.
   The pouch inside (`Open · Gem pouch`) gives 15 gems once (`S.chests[id]`). In first person a dry rustle plays at the
   nearest uncut ring within 8 m every 5 s, and Miso hints at them while Pip has the Shiny Sword and a ring is uncut.
-  Rings are hidden past 45 m and pouches past 25 m. The economy gains 60 gems (§9).
+  Rings are hidden past 45 m and pouches past 25 m.
 
 ## 10. HUD and menus
 

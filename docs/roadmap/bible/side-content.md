@@ -2143,14 +2143,14 @@ from this file; this table is what the tables must contain.
 
 | Sink in this file | Gems | Detail |
 |---|---|---|
-| 24 Nook furnishings | **1,920** | 24 × 80 ([§8](#nook)) |
+| 16 bought Nook furnishings | **1,280** | 16 × 80 ([§8](#nook)); the other 8 are found in prize chests |
 | 13 new plushies | **1,300** | 13 × 100 ([§9](#plushies)); the 3 shipped plushies (3 × 80) are in "home today" |
 | Village Works | **2,000** | 8 × 250 ([§10](#village-works)) |
 | Starsteel forging | **600** | [ss-38](#ss-38) |
 
 Items and unlocks this file hands out (definitions in [systems.md#items-tools](./systems.md#items-tools)): the Chime
-Bell (ss-10), the Starsteel Sword (ss-38), the Snowdrift hood trim (ss-12, free; it is not one of the six 80-gem
-trims), Nell's spare rod (act-fishing), the herald's horn (ss-27, key item, kept as a keepsake of the festival), the
+Bell (ss-10), the Starsteel Sword (ss-38), the Snowdrift hood trim (ss-12, free, as every
+trim is), Nell's spare rod (act-fishing), the herald's horn (ss-27, key item, kept as a keepsake of the festival), the
 Sling quick-draw discount (act-sling-gallery). Key items used inside a story are removed from the Items tab when the
 story ends, except the horn and the rod.
 
