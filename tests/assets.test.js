@@ -91,14 +91,15 @@ describe('the manifest\'s ui atlases', () => {
     expect(cells('icons_hud')).toEqual(['chime', 'zpuff', 'marker_bench', 'marker_rootgate', 'marker_beacon', 'marker_stone', 'marker_dungeon', 'marker_jetty', 'marker_hollow', 'marker_memory', 'marker_star_door', 'marker_quest', 'boat', 'tool_ring', 'lock', 'fog']);
     expect(imageSize(join(ROOT, M.ui.ui_chart_world.src))).toEqual([1600, 1000]);
   });
-  test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools), cells of 128² in a 1024 × 256 sheet, ≤ 6 KB a cell, core', () => {
+  test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools) and row 2 (S-091, the last tools, the swords, the rod and the charts), cells of 128² in a 1024 × 384 sheet, ≤ 6 KB a cell, core', () => {
     // art-audio.md #ui 7.2: rows of 8 are appended with pack_atlas.py --append, so these cells keep their place
     const e = M.ui.icons_items, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8'));
     expect(e.realm).toBe(undefined);
     expect(Object.keys(j.cells)).toEqual(['key_small', 'key_boss', 'map_dungeon', 'compass', 'ships_bell', 'hanky_miso', 'hanky_shellby', 'bun',
-      'lantern', 'glider', 'tide_bell', 'hook', 'sunglass', 'mitts', 'starsong', 'sling']);
-    expect(j.size).toEqual([1024, 256]);
-    // no cell of the first row moved
+      'lantern', 'glider', 'tide_bell', 'hook', 'sunglass', 'mitts', 'starsong', 'sling',
+      'gloves', 'cloudstep', 'sword_wood', 'sword_shiny', 'sword_starsteel', 'rod', 'chart', 'chart_clover']);
+    expect(j.size).toEqual([1024, 384]);
+    // no cell of the first rows moved
     expect(Object.values(j.cells).every((c, i) => c.w === 128 && c.h === 128 && c.x === (i % 8) * 128 && c.y === Math.floor(i / 8) * 128)).toBe(true);
     expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(Object.keys(j.cells).length * 6 * 1024);
     // the glyphs, in cell order, are the ones js/hud/icons.js CELL_GLYPH gives the item-get portraits

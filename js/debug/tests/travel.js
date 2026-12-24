@@ -411,7 +411,7 @@ export default function register(suite) {
     }],
     ['the World tab: a sketch without the chart, the chart with it; hidden lands are fog and say why; arrows and clicks choose', async (t) => {
       const { ui } = t, { S } = await sandbox(t), F = S.flags, C = ui.chart;
-      F.jettyOpen = F.ch7 = true;
+      F.jettyOpen = true;   // (before chapter 7 is done: the fog has not lifted from Duskwick yet, S-091)
       openMap(t); key(t, 'KeyQ');
       const st = () => C.view.nodes.map((n) => n.id + ':' + n.state).join();
       t.eq([C.view.mode, st()].join(' '), 'sketch home:home,duskwick:fog', 'home and a fogged Duskwick');
@@ -427,7 +427,7 @@ export default function register(suite) {
       key(t, 'Enter'); t.frames(5);
       t.ok(ui.menu === 'map' && t.game.world === world && !t.game.trans, 'nobody sails into the fog');
       ui.closeMenu(true); t.frames(1);
-      for (const k of ['ch8', 'ch13', 'ch14']) F[k] = true;
+      for (const k of ['ch7', 'ch8', 'ch13', 'ch14']) F[k] = true;
       S.items.chart = 1;
       openMap(t); key(t, 'KeyQ');
       t.eq(C.view.mode + ' ' + C.view.nodes.length, 'chart 8', 'the chart with every listed land');

@@ -77,7 +77,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/content/folk.js`, `js/content/looks.js` | the villagers who come later (S-068a, `docs/roadmap/bible/cast.md`): `FOLK`, `personOf(id)`, `personSpot(W, def, S, ctx)`, `PLACES` (where somebody stands instead while a condition holds, S-068b), and the look records `NPC_LOOKS` that `js/models.js` builds from a rig family (pure; unit-tested in `tests/folk.test.js`) | §10.6 |
 | `js/moth.js`, `js/realms/duskwick/people.js` | Wickhaven's people (S-088): `mothParts(look)`, the parts of the `moth` rig family for `js/models.js buildRig`; and where they stand, with the lines' ids of the town's doors (pure data; `tests/wickhaven.test.js`) | §10.6 |
 | `js/content/jetty.js`, `js/jetty-mod.js`, `js/props-kit.js` | Nell's Jetty (S-068b, `docs/roadmap/bible/atlas-home.md#placeJetty`): its measures and conditions (pure); module `jetty`: the jetty and the *Dandelion* as they are drawn (`js/props.js` `dandelionModel`), the note, `G.debug.jetty`; the jetty kit's pieces | §9.6 |
-| `js/chart.js`, `js/hud/chart-card.js` | the sea chart (S-068b, `docs/roadmap/bible/systems.md#chart`): `CHART_NODES`, `chartView(S, REALMS)`, `chartHere`, `chartKnown`, `landProgress`, `tbc` (pure; unit-tested in `tests/chart.test.js`); `ChartCard`, the chart on a canvas | §9.6 |
+| `js/chart.js`, `js/hud/chart-card.js` | the sea chart (S-068b, `docs/roadmap/bible/systems.md#chart`): `CHART_NODES`, `chartView(S, REALMS)`, `chartHere`, `chartKnown`, `landProgress`, `darkBeacons` (pure; unit-tested in `tests/chart.test.js`); `ChartCard`, the chart on a canvas | §9.6 |
 | `js/hud/portraits.js` | the painted faces of the dialogue box: `FACES`, `isFace`, `faceHtml` (S-062, S-068a) | §15b |
 | `js/content/flags.js` | the flag registry `FLAGS` (story milestones, families, counters, toggles, choices, the shipped M01-M02 flags) and `matchFlag(key)`; the content lint (`tests/content.test.js`) checks conditions, effects, code-named flag keys and fixture saves against it | §12 |
 | `js/completion.js` | completion tally `completion(W, S)` for the chips of the tracker on the pause menu and map card (`js/hud/tracker.js`): the island's, so in any other realm the pause menu counts `game.homeFinds` (home's chests, kept by `setWorld`); and `completionV2(S, STATS, REALMS)`, the whole game by land (S-074), with `landOf`, `STORY_BEATS` and `openIds(S, STATS, REALMS, kind)`, the ids of one list where the save can go; pure, unit-tested in `tests/completion.test.js` and `tests/completion-v2.test.js` | §12, §15f |
@@ -612,9 +612,8 @@ A GLB in `home_jetty` (S-079) is the whole built jetty in metres, its origin the
 A portal with `how: 'sail'` has `to: null`: it is open while its `needs` hold, whatever lies in the fog, and Use calls `ui.openChart(S, realm)` (`ui.menu = 'chart'`): a card with the
 `ChartCard` view of `js/hud/chart-card.js`, its caption line and three ways out (`{pause}` or pad B, the ✕, a press beside the card). `chartView` (`js/chart.js`) says what is on the chart and which
 lands are fog (their realm missing, hidden, or its `open` condition failing). Before `item:chart` it is a sketch of home and Duskwick. A land in the fog says why nobody sails there, an open one asks whether to sail (S-081, 9a.9), the one Pip is in closes the card. S-080
-puts the same view on the map card's World tab. **To be continued** (until S-091): `tbc(S, REALMS)` holds while `ch7` is set and every land but home is fog. Then the objective line reads "To be continued ✿" instead of "The isle is
-blooming ✿" (`js/ui.js`), the journal ends its main quests with the greyed row of the placeholder quest `mq-ch8-tbc` (`placeholder: true`: no steps, never started, §15e), and Nell says the fog is thick (the condition atom `tbc`,
-from `game.talkCtx()`).
+puts the same view on the map card's World tab. **After chapter 8** (S-091): `darkBeacons(S, REALMS)` is the list of the isles of chapters 9-11 (`ISLES`) that can be sailed to and whose beacon is dark; `null` before `ch8` and once three burn. With no quest to follow,
+`js/hud/nav.js objective` answers "Relight a beacon" with the way to the nearest jetty (`{ id: 'quest-beacons', way: true }`, so it wears a quest's marker) while the list has one, and `js/ui.js` says "To be continued ✿" while it is empty.
 
 ## 9a. Realms (`js/realms/index.js`, `world-realm.js`, `recipes/*.js`, `manager.js`, `place.js`; `js/world-view.js`) — bible: `docs/roadmap/bible/systems.md#realms`, `#realm-registry`, `#realm-swap`
 
@@ -677,7 +676,7 @@ gate catches one that does not.
 | `enemies` | the land whose spawn tables fill its region rows (`REALM_SPAWNS` key, S-089, §10.4); none: the recipe's rows as they are |
 | `tod` | optional: a number 0-1 renders the realm frozen at that hour (`game.realmTod`) and holds `S.tod` (leaving resumes the global clock where it was) |
 
-Open to players: `home`, `cloudbell`, `nook` and `under_roots` (`hiddenTill` Wenna wakes), and behind home doors that wait for the Lantern `lighthouse`, `hollow_home_1`, `hollow_home_2` (kind `hollow`) and `puddles_grotto`; the hidden `duskwick` (S-083, 9a.8) and the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `jetty`, where one arrives (S-081; `W.spawn`, in its print, is still `centre`), `centre`, `north`, `east`, and `cottage` at its
+Open to players: `home`, `cloudbell`, `duskwick` (S-091; 9a.8; `open: 'flag:ch7'`), `nook` and `under_roots` (`hiddenTill` Wenna wakes), and behind home doors that wait for the Lantern `lighthouse`, `hollow_home_1`, `hollow_home_2` (kind `hollow`) and `puddles_grotto`; the hidden debug `sandbox` (96 m, seed 9001, `parent: 'home'`, spawns `jetty`, where one arrives (S-081; `W.spawn`, in its print, is still `centre`), `centre`, `north`, `east`, and `cottage` at its
 house front, S-054), with its debug children `sandbox_dungeon` (S-050) and `sandbox_cottage` (S-054), and `sandbox_gates`
 (S-048).
 
@@ -870,7 +869,7 @@ music and ambience are its own `tracks` and `beds` (9a.2), so a new land changes
   `beds`, then `bun test tests/palettes.test.js tests/audio.test.js` and the `realm` suite (fog applied, budgets).
 
 **9a.8 Duskwick: the lagoon recipe** (S-083, `js/realms/recipes/lagoon.js`; bible `atlas-isles.md#duskwick`). The first land beyond
-home, 448 m, seed 40211, hidden until S-091. `LAGOON` holds every number of the ground and `TOWN` those of Wickhaven, so the steps
+home, 448 m, seed 40211, open to players since chapter 8 (S-091): its print is frozen, and what comes later comes in post-passes. `LAGOON` holds every number of the ground and `TOWN` those of Wickhaven, so the steps
 that dress the land read the same coordinates.
 - **The ground** (`terrain()`): one pass over the grid composes the beach, the low inland ground, the dunes, Candle Knoll, the Coral
   Steps (`stepsAt`: terraces by the distance from the shore, ramps through them on three bearings), the headland, the lagoon and its
@@ -2366,14 +2365,14 @@ so §13 - §20 keep their numbers.
 
 **Conditions.** `test(S, cond, ctx)`: a condition is an atom string, an array (all hold), `{ any: [...] }` (one holds),
 or `null` / `[]` (holds); no whitespace inside an atom, and one leading `!` negates any atom. `ctx` is `{ realm, region,
-hour, calm, tbc }` for the runtime atoms (`game.talkCtx()`; the scene runtime adds `calm`, `js/cutscenes.js` `sceneCtx`). The
+hour, calm }` for the runtime atoms (`game.talkCtx()`; the scene runtime adds `calm`, `js/cutscenes.js` `sceneCtx`). The
 atom table is the bible's ([systems.md#conditions](roadmap/bible/systems.md#conditions): `flag:`, `item:`, `ability:`,
 `quest:` (`>=n`, `=done`, `.active`), the counts `seeds`, `seedsHome`, `beacons`, `stones`, `lanterns`, `secrets`,
 `sword`, `gems`, `act`, then `boss:`, `collect:`, `realm:<id>.visited`, `in:<realm>[.<region>]`, `met:`, `tod:`,
 `hour`, `ending`, `mainEnding`, `trueEnding`), plus the shipped game's own: `introDone`, `chest:<id>`, `rematch:<id>`,
 `errand:<id>=0|1|2`, `errandItems:<id>>=n`, `shopOut`, `carried:<seed>`, the counts `carried`, `rematches`,
 `plushies`, `plushStock` (S-032b, S-035a; the first two of the three guardians only), `plushiesNew` and `plushStockNew` (S-061b: the
-plushies of anyone else, bought and on sale), `calm` (S-034) and `tbc` (S-068b, §9.6; until S-091). A flag reads `true` as 1 and unset as 0, or as its
+plushies of anyone else, bought and on sale) and `calm` (S-034). A flag reads `true` as 1 and unset as 0, or as its
 registry entry's `absent` (an unset tide is high). The `quest:` atoms read a quest's step through the hook
 `setQuestStep(fn)`, which `js/quests.js` sets to its `stepOf` (S-036). `parse(atom)` throws `cond: unknown atom` on
 anything else.
@@ -2596,8 +2595,9 @@ needs no code change.
   cards' haze and the windows' alpha into the buffers only when one changed: haze 0.95 while `fogUntil` fails (e and f until
   `act2done`), else 0.5; the windows shine over night 0.35-0.65 while `lit` holds (a-d before `wennaAwake`, then with their own
   `beacon:<land>`; e and f with their `stone:<id>`). A scene drives an isle's light with `sky.setWin(cardKey, 0..1 | null)`
-  (`sky.winT`: never saved, empty again on every session and world). Other realms show the cards with every window dark. To add or
-  nudge a window, edit its row; a new card also needs its manifest key and fallback row. The atlas must stay within 2048 × 1024.
+  (`sky.winT`: never saved, empty again on every session and world). `SKY_TABLES` (S-091) has a table a realm: Duskwick's shows home (`horizon_home`) at 337.5°, Archwater 45° and Threemills 292.5°, the two with home's windows and
+  conditions; `Sky.onWorld` hands it to `SkySprites.setTable`, which lays the quads out again over the same atlas. A realm without a table shows home's cards with every window dark. To add a land's sky, write its row. To add or
+  nudge a window, edit its row; a new card also needs its manifest key and fallback row. The atlas must stay within 2048 × 1024 (`horizon_home` is packed 368 px wide for that).
 - Fog: `sky.js` replaces three.js's fog chunks at import: radial distance, coloured by the dome in the fragment's own
   direction (no seam at the horizon), per region near / far and tint (`TUNE.atmo.fog`), closer at dusk, night and in
   arenas, full before 270 m. The Great Tree and every `W.landmarks` entry are capped (0.30 / 0.45) so they read across the
@@ -2894,6 +2894,9 @@ Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
 - **S-067's events** (chapter 7 under the roots, `js/content/scenes/under_roots.js`): `fx.sparkDown` and `fx.rootGlow` let Wenna's light run along the dungeon's `spark_root` (1.2 s) and `spiral_root` (2.5 s;
   `game.rootLight(piece, s)`, §9b.8); `shelves.show { on }` empties the Keepsake Hollow's shelves for the picture, then lets each keepsake found grow into its niche (`game.keepsakes`, §9b.9); `toast { t, tIf: [[cond, id]] }` says the first
   that holds instead. `clearSceneParts` takes the light and the hand on the shelves back. In-page: `js/debug/tests/wenna-roots.js`; pure: `tests/chapter7.test.js`.
+- **`ch8-granny`** (S-091, `js/content/scenes/duskwick.js`): a scene in place of a Talk. `start: 'talk:<npc>'`: `game.talkTo` asks `talkScene(npcId)` (not played yet, `when` holds, whatever is about) and starts it at once (`startNow`, a chest's scene too), so
+  no `TALK_START` or `TALK_END` comes with it. `whole: true`: cut off, she has it still to say. Its two item-gets (`emit item`, and `give:` in `after`) follow each other out of the beat queue, each once, watched or skipped. The page marks itself found (an item's `collect`), and `tools/realm-stats.mjs` counts what a
+  scene hands over among the land's logs. In-page: `js/debug/tests/duskwick-ch8.js`; pure: `tests/chapter8.test.js`.
 - **`ch7-jetty`** (S-068b, story.md#ch7): the speech. Its marks are `W.jetty.stage`; the villagers are the real ones, put there and sent back in the dark.
 - **I.6** (`i6-wenna-wakes`) is story.md's block step for step (`tests/story-home.test.js` compares them). It waits for `bloomDusk` (module `story-home`).
   `npc:mote`) puts a `Starkin` at the anchor in `state` (`cloaked`, `open`, `bright`: `STATES`), looking at Pip. With `out` he hovers beside the anchor, at least that
@@ -2956,13 +2959,13 @@ Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
   condition holds (`stepText`), as `hintIf: [[cond, [nudgeId, answerId]]]` does for the hint. Kinds (`KINDS`) `main`, `side`, `activity`, `errand`;
   `n` in its kind's `N_RANGE` (main 1-99, side 101-153, activities 201-212, errands 301-302). `obj` is the objective line
   (≤ 32 characters) and `short` the compass label (≤ 15). `target`: null, `{ npc }`, `{ spawn }`, `{ anchor }` (S-066: `W[anchor]`), `{ course }`
-  (S-158a: its start in `W.courses`), `{ ent }` (S-067: a thing on a dungeon's map), `[x, z]` or `{ realm }` alone (somewhere in it: no point), each with an optional `realm`. While that is another realm than Pip's,
+  (S-158a: its start in `W.courses`), `{ site }` (S-091: `W.sites`, its height with it: the line and the compass count the metres up a stair too), `{ ent }` (S-067: a thing on a dungeon's map), `[x, z]` or `{ realm }` alone (somewhere in it: no point), each with an optional `realm`. While that is another realm than Pip's,
   `stepPos` gives the way there: `wayTo(W, S, realm, pos)` (`js/realms/route.js`), the nearest open portal of this world toward it, through houses and dungeons one inside the other (home, the Nook, Under the Roots); an isle is
-  reached by no such way. The objective line, the compass and the journal's `Show on map` all use it (the line and the compass's pill without a distance, `way: true` on `questMarker`: it would be the door's), and a main quest counts as in reach when there is one. `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
+  reached by its jetty, once the *Dandelion* sails there (S-081). The objective line, the compass and the journal's `Show on map` all use it (the line and the compass's pill without a distance, `way: true` on `questMarker`: it would be the door's), and a main quest counts as in reach when there is one. `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
   `QUEST_IDS`. Pure; unit-tested in `tests/quests.test.js`.
 - **Adapters**: `adapter: 'act1'` or `'errand:<id>'` makes a read-only quest derived from v6 fields: not started while
   `start` fails, else the number of leading steps whose `done` holds, `'done'` when all do. Adapters never write
-  `S.quests`. A **placeholder** (`placeholder: true`, S-068b: `mq-ch8-tbc`) is a title for the journal and no quest: no steps, never started. Act I and the errands are adapters: `mq-act1` (n 1: `talk`, `seeds`, `bloom`, and `dusk` until `wennaAwake`, S-066), `errand-clover` (301) and
+  `S.quests`. Act I and the errands are adapters: `mq-act1` (n 1: `talk`, `seeds`, `bloom`, and `dusk` until `wennaAwake`, S-066), `errand-clover` (301) and
   `errand-ribbit` (302). `act-sledding` (206, S-158a) is a data quest with a step per tier. A data quest keeps its step in `S.quests[id]` (an integer, `'done'`, or absent = not started).
 - **`advance(S, ev, ctx)`**: every started, not-done data quest moves on while its step's `on` matches `ev.type` (or is
   omitted) and its `done` holds, several steps at once if they all hold; past the last step it applies `reward`, then
@@ -2984,11 +2987,11 @@ Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
   (`targetPos`).
 - **`track`**: the `track` flag holds the tracked quest's `n` (0 = none); `tracked(S)` / `setTracked(S, n)`. The
   journal's Track button sets it.
-- **Journal**: `journalQuests(S, waits)` → `{ main, side, activities, done }` (errands sit in `side`; with `waits`, `js/chart.js tbc`, the placeholders end `main` with the step `'tbc'`); `doneSteps(q, step, k)`
+- **Journal**: `journalQuests(S)` → `{ main, side, activities, done }` (errands sit in `side`); `doneSteps(q, step, k)`
   → the last `k` step defs behind `step`. `journal: '<prefix>'` names Hoot's two summaries, `<prefix>.open` and `.done`, shown under the step (S-077). `G.debug.quest` lists, sets and advances quests.
 - **To add a chapter** (chapter 7 is the pattern; DESIGN §9b has the rules): (1) a main quest `mq-ch<n>` with `n` the chapter's number, which gives it its banner; `start` on what the chapter before it sets, `set: ['set:ch<n>']`, and
   `doneWhen: 'flag:ch<n>'` if it ships in parts (new steps after the shipped ones: `S.quests` holds the step's number; conditions elsewhere ask with `atStep(id, step)`). (2) Its scenes in `js/content/scenes/<realm>.js` (§15c); a step a scene completes
-  has no `on`, because the event it comes with is over before the scene's flag is set. (3) People: a look record and a `FOLK` row (§10.6). (4) `tbc` and the placeholder quest move on or go. (5) An act's last chapter: a row in `js/content/cards.js` and
+  has no `on`, because the event it comes with is over before the scene's flag is set. (3) People: a look record and a `FOLK` row (§10.6). (4) The chapters' order is the player's own: a step that he may have done before it was asked names no event (`on`) and holds at once (`mq-ch8`: the Tower's door before Granny Wick). A Talk that is a scene starts with `talk:<npc>` (§15c). (5) An act's last chapter: a row in `js/content/cards.js` and
   `ui.openEnding('<id>')`, in the release with what lies behind the card. (6) Its flags in `js/content/flags.js` and its chapter test (§18a). (7) Its steps and scenes in the playtime model (`BUILT_IN`, `WAYS`, `NO_ROW`
   in `tools/hours.mjs`, §12c), and whatever it pays or sells in the gem ledger (§12b).
 
@@ -3046,9 +3049,9 @@ is open (`EV.MODAL { modal: 'journal' }`).
   tab's. The effect `journal:<id>` tells of a new page in the feed and stores nothing: the page shows by its `when`.
 - **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S), pick?(row, S, journal) })`; a section with no
   rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
-  `.3b` when that wording was heard), Wenna said (15, S-065: a row per `seen:wenna.w<n>` in number order, the line in
+  `.3b` when that wording was heard; then, with Lamp Log 1, its eight lines on one page, S-091), Wenna said (15, S-065: a row per `seen:wenna.w<n>` in number order, the line in
   `.frame-wenna`), Keepsakes (20: the four `SECRETS`, then those of each land Pip has been to; an unfound one is "Keepsake {n} · ???"), Bottles and Lamp Logs (30, 40:
-  §15h; each only once a letter of its kind is found or lies in a land that is out for the save, `openIds`: the Lamp Logs with S-091), Hoot's
+  §15h; each only once a letter of its kind is found or lies in a land he can be in, `openIds`: the Lamp Logs from `ch7` on, when he can sail to Duskwick), Hoot's
   Sketchbook (50, S-076: the sketches, then the pages of ten, twenty and thirty, with his note on each in the margin) and
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
@@ -3234,7 +3237,7 @@ camera under the boards, no prompt through a floor, the ropes against a walk, a 
 the mast and the Tower from the jetty, and stand under the rock lids in third person. S-089's tests of the two creatures (`duskwickSpecies`) run on Ember Sands as well as in the sandbox, with the
 live spawner from six places of the land; both creatures at the Tower's foot let him be up on its stair; and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in. S-086a's (`findsTests`, `js/debug/tests/duskwick-finds.js`) walk from the nearest path to every bench, open chest,
 keepsake and the root-gate and use them, in both cameras by turns, open the two chests in the dark, try the others from every place near them, open the gates of earth and rock in the save, and look at the prizes. S-088's (`peopleTests`,
-`js/debug/tests/duskwick-people.js`) talk to all eight of the town in both cameras, follow Granny Wick to the Tower at dusk, hear and see each cue, wake a Wickling, knock at the eight doors and count the draw calls of the town with everybody in it. No creature comes
+`js/debug/tests/duskwick-people.js`) talk to all eight of the town in both cameras, follow Granny Wick to the Tower at dusk, hear and see each cue, wake a Wickling, knock at the eight doors and count the draw calls of the town with everybody in it. S-091's (`chapterTests`, `js/debug/tests/duskwick-ch8.js`) watch, skip, cut off and watch again Granny Wick's scene, hear her report, look at the horizon from here and read the page she gave him. No creature comes
 by itself in any other test (`enter` stops the spawner). `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting
@@ -3368,7 +3371,7 @@ flags in `js/content/flags.js`, and the lint checks every table against them:
 Each rule also has a planted-mistake test that must fail on the bad row and only there (`tests/fixtures/text/bad.js`
 for the text rules).
 
-Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI jobs `E2E chapters 1` and `2`) are §18a.
+Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI jobs `E2E chapters 1` to `3`) are §18a.
 
 Loaded only by `G.debug.test.run / list` (a dynamic import that needs `?debug=1`), so normal play never pays for them.
 Run them from the browser console on `http://localhost:8080/?debug=1`:
@@ -3449,7 +3452,7 @@ The runner puts the `start` save (relative to `tests/fixtures/`) in `localStorag
 |---|---|
 | `talk { npc, boxes, says }` | stands in front of the NPC (`G.debug.standAt`), keeps the aim on its face until it is the Use target, presses interact and reads every box, or only `boxes` of them; a dialogue of its own that is open already (a new game's intro) goes on. `says`: the text id the first box must be |
 | `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake, reason or chest id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through. Starseeds put on the pedestal are waited for: up to the Tree's word, or to the ending |
-| `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, `tile:<col>,<row>` of a dungeon's or a house's map, a reason or thornvine id |
+| `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, `tile:<col>,<row>` of a dungeon's or a house's map, `site:<name>` (`W.sites`, on its own floor), a reason or thornvine id |
 | `realm { id, spawn }` | `G.debug.realm` |
 | `killBoss { key }` | `G.debug.killBoss(key)`: the fight, the win and, for a first win, the handover skipped |
 | `flag { key, value }` | `G.debug.flags.set` |
@@ -3458,7 +3461,8 @@ The runner puts the `start` save (relative to `tests/fixtures/`) in `localStorag
 | `card { es }` | waits up to 30 s for an act's card, whose second line must read `es`, and closes it with a press |
 | `see { boughs, layer, windows, hour }` | what the world shows: the Great Tree's boughs in blossom (these and no others), the music's layer, the isles' windows at that hour (`{ <land>: 1 lit, 0 dark }`; the clock is put back) |
 | `assert { cond }` | a `js/cond.js` condition (§12a) on the live save |
-| `give`, `tool`, `sail` | fail as not supported yet: the steps that need them add them |
+| `sail { id }` | from this land's jetty the whole way: Use on the bollard, land `id` on the chart, Yes, the crossing (S-091) |
+| `give`, `tool` | fail as not supported yet: the steps that need them add them |
 
 At the end the game saves and the saved state is compared with `expect` (`flags`, `items`, `quests`, `seeds`,
 `collect`, `realm`, `lanterns`; `compareExpect`), one line per mismatch. A run fails on a mismatch, a failed step, a
@@ -3482,7 +3486,7 @@ Whatever moves what a chapter leaves in the save (a new flag, a reward, a save v
 
 **To add a chapter**: (1) its spec `tests/fixtures/chapters/<id>.json`; (2) its id in `ORDER.json` in story order and in its act's group in
 `GROUPS.json`; (3) its start save in `tests/fixtures/saves/`: any save under that name, then `node tests/chapter.mjs --record` puts the previous chapter's end there and beside the specs
-(`tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too); (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's two `E2E chapters` jobs run group `act1` in two shards
+(`tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too); (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's `E2E chapters` jobs run group `act1` in two shards and `act2a` (from `ch8` on) in a third
 (S-067, S-069) and pick it up: a chapter never adds a CI job, the first chapter of another group adds a row (`tests/chapters.test.js` holds ci.yml to every chapter once).
 
 ## 19. Known limits

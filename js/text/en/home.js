@@ -128,11 +128,11 @@ export default {
   'home.npc.nell.lantern.1': 'Now that\'s a lamp. Clip it on the mast and we\'ll see the reef from a mile off.',
   'home.npc.nell.lantern.2': 'I\'ll need a jetty, mind. The old one washed out before you were born. Ribbit\'s been \'about to build it\' for years.',
 
-  // the jetty stands (S-068b): while every land across the sea is still behind fog (js/chart.js tbc; S-091 takes `fog` out), then
-  'home.npc.nell.fog': 'The fog\'s thick past the reef this season. When it lifts, we sail. I\'ll know before you do.',
+  // by the bollard of another land (S-081), at home while the jetty stands and chapter 8 is not done (S-068b), and after it (S-091)
   'home.npc.nell.away.1': 'I\'ll be here, first mate. Back... eventually. You, I mean. Not me.',   // S-081: in every land but home
   'home.tip.sailing': 'Nell hums. The Dandelion creaks happily.',                                     // on the sailing card
   'home.npc.nell.ready': 'Lamp\'s on the mast. She\'s ready when you are.',
+  'home.npc.nell.ch8': 'Granny Wick waved at us from the jetty. Or swatted a fly. Hard to say with moths.',
 
   // ---- Nell's Jetty (S-068b; story.md #ch7): the note on her old mooring post before and after the Lantern, Mayor Ribbit's call and his speech
   'home.jetty.post.1': 'Nell\'s mooring. A note: \'Back... eventually. No sailing without a lamp. — N.\'',
@@ -151,6 +151,12 @@ export default {
   'home.npc.clover.ch7': 'You went UNDER the Tree? Was it dark? Were there bugs? Was one of them huge? I knew it!',
   'home.npc.hoot.ch7': 'A glowbud! Notoriously rare. I have written about them extensively. I have never seen one.',
   'home.npc.digby.ch7': 'A lantern? I\'ll take your word it\'s bright. Smells nice, though. Like her blossom.',
+  'home.npc.shellby.ch8': 'Granny Wick! Is she still... well, of course she is. Moths are stubborn. Give her my best.',   // S-091
+  'home.npc.ribbit.ch8': 'A whole other isle! With moths! I hereby declare them our friends. Pending paperwork.',
+  'home.npc.miso.ch8': 'Duskwick? My brother sails those waters. If you see a boat covered in junk, don\'t buy anything~',
+  'home.npc.clover.ch8': 'A whole new isle! Can you draw me a map? A little one? On anything?',
+  'home.npc.hoot.ch8': 'Moth folk! Lamplighters! My paper on them was thought to be fiction. By me, mostly.',
+  'home.npc.digby.ch8': 'Moths, is it? Soft things. I bumped into one once. Very polite about it.',
 
   // ---- Pip's Nook (S-056a)
   'home.nook.bed': 'Not sleepy. Too much to do.',

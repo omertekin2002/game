@@ -37,7 +37,7 @@ async function fixture(name) {
 /** act1-bloomed with I.6 and chapter 7 behind it (S-066): every main quest done, none active */
 async function quiet() {
   const f = await fixture('act1-bloomed');
-  return { ...f, flags: { ...f.flags, bloomDusk: true, nellHome: true, wennaAwake: true, ch7: true }, quests: { 'mq-ch7': 'done' } };
+  return { ...f, flags: { ...f.flags, bloomDusk: true, nellHome: true, wennaAwake: true, ch7: true, ch8: true }, quests: { 'mq-ch7': 'done', 'mq-ch8': 'done' } };
 }
 /** Continue `obj` (G.debug.loadSave) and run the session fade-in and its greeting out */
 function load(t, obj) {
@@ -223,7 +223,7 @@ export default function register(suite) {
       S.errands = { ...S.errands, clover: 1 };
       game.syncErrands();
       t.frames(1);
-      t.eq(objLine(t), 'To be continued ✿', 'nothing tracked: today\'s line');   // (chapter 7 done, every land behind fog: S-068b)
+      t.eq(objLine(t), 'To be continued ✿', 'nothing tracked: today\'s line');   // (chapter 8 done, the three isles behind fog: S-091)
       D.press('journal', 0); t.frames(2);
       let r = read(ui);
       const row = r.rows.find((x) => x.title === 'Rainbow shells');

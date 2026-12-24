@@ -3,6 +3,7 @@
 // (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034, Under the Roots' since S-067.
 //  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, eye?, seen? }
 //    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
+//    talk:<npc> (S-091): in place of a Talk with somebody (js/interact.js talkTo): at once, as Use is pressed
 //    enter:w:<anchor> (S-068b, S-090): Pip steps within `r` m of it (2 unless the scene says), on its floor; once, like an auto scene
 //    enter:<realm> (S-067): he is in that realm (the scene's own), just arrived or Continuing there · enter:room:<id>: in that room of its dungeon
 //    chest (S-067, with start event:CHEST_OPEN): the chest whose gift the scene gives. js/interact.js openChest starts it at once as the lid is up, and

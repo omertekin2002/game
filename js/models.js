@@ -1265,6 +1265,34 @@ export function lilyPadBuilt() {
     return { geo: leaf, ol: ol && up(ol) };
   });
 }
+/** the Lamplighter's Chart as he holds it up (S-091): rolled, a blue ribbon with a gold bead round it */
+export function chartBuilt() {
+  return cached('chart', () => {
+    const b = new GB(), rz = 0.95, on = (d) => ({ x: -Math.sin(rz) * d, y: 0.18 + Math.cos(rz) * d });
+    b.cyl(0.1, 0.1, 0.62, 0xf1dfb8, { ...on(0), rz, seg: 12, glow: 0.12 });
+    for (const k of [-1, 1]) {
+      b.cyl(0.112, 0.112, 0.05, 0xe2c790, { ...on(k * 0.285), rz, seg: 12, glow: 0.12 });      // the edge of the sheet, rolled over
+      b.cyl(0.05, 0.05, 0.012, 0xa9793f, { ...on(k * 0.312), rz, seg: 8, outline: false });    // looking into the roll
+    }
+    b.cyl(0.115, 0.115, 0.085, 0x7fa9d9, { ...on(0), rz, seg: 12, glow: 0.12 });
+    for (const k of [-1, 1]) b.sphere(0.085, 0x8fb8e6, { x: k * 0.09, y: 0.2 + k * 0.05, z: 0.13, sx: 1.25, sy: 0.7, sz: 0.4, rz: k * 0.5, ws: 8, hs: 5, glow: 0.12 });
+    for (const k of [-1, 1]) b.box(0.05, 0.17, 0.02, 0x7fa9d9, { x: k * 0.055, y: 0.06, z: 0.125, rz: k * 0.35, glow: 0.12 });
+    b.sphere(0.042, 0xf5c040, { y: 0.19, z: 0.15, ws: 8, hs: 6, glow: 0.3 });
+    return b.build();
+  });
+}
+/** a page of the Lamplighters' Book (S-091): cream, ruled, brass at the corners of its bound edge */
+export function logPageBuilt() {
+  return cached('logpage', () => {
+    const b = new GB();
+    b.box(0.4, 0.52, 0.025, 0xf3e8cc, { y: 0.16, glow: 0.14 });
+    b.box(0.05, 0.52, 0.035, 0x8a5a3c, { x: -0.185, y: 0.16, outline: false });
+    for (const y of [-0.06, 0.38]) b.box(0.075, 0.07, 0.045, 0xd9a441, { x: -0.175, y, glow: 0.1, outline: false });
+    for (let i = 0; i < 6; i++) b.box(i === 5 ? 0.14 : 0.25, 0.014, 0.03, 0xa98f6a, { x: i === 5 ? -0.03 : 0.025, y: 0.29 - i * 0.052, outline: false });
+    b.box(0.17, 0.03, 0.03, 0x6b4430, { x: 0.02, y: 0.355, outline: false });
+    return b.build();
+  });
+}
 export function giftBoxBuilt() {
   return cached('giftbox', () => {
     const b = new GB();

@@ -34,7 +34,9 @@ const portrait = (ch) => 'F-glyph:' + ch;
 export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dungeon', '▤'], ['compass', '✧'], ['ships_bell', '♫'],
   ['hanky_miso', '❀'], ['hanky_shellby', '❀'], ['bun', '◎'],
   // S-057, row 1: the tools (js/items.js icon)
-  ['lantern', '✺'], ['glider', '❧'], ['tide_bell', '♩'], ['hook', '✾'], ['sunglass', '☼'], ['mitts', '◒'], ['starsong', '♬'], ['sling', '✹']];
+  ['lantern', '✺'], ['glider', '❧'], ['tide_bell', '♩'], ['hook', '✾'], ['sunglass', '☼'], ['mitts', '◒'], ['starsong', '♬'], ['sling', '✹'],
+  // S-091, row 2: the last tools, the swords, the rod and the two charts
+  ['gloves', '✋'], ['cloudstep', '☁'], ['sword_wood', '⚔'], ['sword_shiny', '⚔'], ['sword_starsteel', '⚔'], ['rod', '⚲'], ['chart', '⌖'], ['chart_clover', '⌖']];
 /** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
  *  item-get portraits: js/ui.js say through js/hud/icons.js) */
 export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
@@ -128,6 +130,7 @@ export const FALLBACKS = {
   'billboards.horizon_isle_d': 'F-none',
   'billboards.horizon_isle_e': 'F-none',
   'billboards.horizon_isle_f': 'F-none',
+  'billboards.horizon_home': 'F-none',   // S-091
   'billboards.horizon_window': 'F-canvas:radial gradient #ffd98a (js/sky.js drawFallback)',   // S-064
   'billboards.boat_far': 'F-canvas:a warm dot #ffd36b in its glow (js/scene-fx.js)',   // S-066
   'billboards.fx_streak': 'F-canvas:vertical gradient #fff1c4 (js/scene-fx.js)',   // S-066
@@ -356,7 +359,7 @@ export const FALLBACKS = {
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
   'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',
-  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
+  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1, S-091 row 2: one per cell (CELL_GLYPH)
   'ui.ui_chart_world': 'F-canvas:a parchment sheet with home as a green isle (js/hud/chart-card.js draw)',   // S-080
   'ui.icons_lands': 'F-canvas:a coloured dot per land (js/chart.js CHART_NODES dot)',
   'ui.icons_hud': 'F-glyph:♫ z @ ◍ ♨ ◈ ∩ ≈ ◉ ✺ ★ ❧ ≈ ○ ⚿ ☁',   // one per cell, each caller's glyph (the fog is drawn: js/hud/chart-card.js)

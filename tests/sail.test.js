@@ -90,8 +90,7 @@ test('Nell away from home says that she waits, whatever chapter it is; at home s
 test('a quest\'s step on another isle: the way is this isle\'s jetty, once the Dandelion sails there', () => {
   const W = { realm: 'home', portals: [{ id: 'home:jetty', how: 'sail', to: null, needs: 'flag:jettyOpen', x: -12, z: 152 }, { id: 'x', how: 'use', to: { realm: 'nook', spawn: 'entry' }, needs: null, x: 1, z: 1 }] };
   const s = S({ jettyOpen: true, ch7: true });
-  expect([nextRealm('home', 'duskwick'), wayTo(W, s, 'duskwick')]).toEqual([null, null]);   // hidden: fog
-  forceOpen('duskwick');
+  expect([nextRealm('home', 'duskwick'), wayTo(W, S({ jettyOpen: true }), 'duskwick'), wayTo(W, s, 'threemills')]).toEqual([null, null, null]);   // before chapter 7, or not there: fog
   expect(wayTo(W, s, 'duskwick')).toEqual({ x: -12, z: 152 });
   expect(wayTo(W, S({ ch7: true }), 'duskwick')).toBeNull();                               // no jetty yet
   const D = generateRealm('duskwick');

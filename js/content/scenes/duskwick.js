@@ -1,7 +1,32 @@
 // Duskwick's scenes (docs/roadmap/bible/story.md#ch8; format js/scenes.js). js/scenes.js registers this table at import. The text is
-// js/text/en/cc.js. The places are the land's own: W.sites.towerF4, the top of the Tower's fourth flight, and W.sites.towerLedge, the
+// js/text/en/cc.js. ch8-granny (S-091) is Granny Wick's first word to him, in place of a Talk (start talk:wick): at her door, where she stands at that step
+// (js/content/folk.js PLACES), with Pip put 2.2 m before her on the side she looks to. It is all or nothing (whole): cut off, she has it still to say; watched or
+// skipped, he has one chart and the Book's first page, held up one after the other. The places are the land's own: W.sites.towerF4, the top of the Tower's fourth flight, and W.sites.towerLedge, the
 // balcony under its window (S-084b), each { x, z, y } with y its floor.
+import { atStep } from '../quests/duskwick.js';
+
+const G = (n) => ({ say: 'wick', t: `cc.scene.granny.0${n}` });
+
 export default [
+  {
+    id: 'ch8-granny', realm: 'duskwick', title: 'cc.scene.granny.title',
+    start: 'talk:wick', whole: true, when: [atStep('mq-ch8', 'meet'), '!flag:scene:ch8-granny'],
+    cast: { wick: 'npc:wick' }, skippable: true, replay: true,
+    steps: [
+      { fade: 'out', dur: 0.3 },
+      { emit: 'warp', who: 'wick', at: 'xyz:-34,1.6,99.5', face: 'xyz:-32,1.6,98.6' },
+      { emit: 'warp', who: 'pip', at: 'xyz:-32,1.6,98.6', face: 'npc:wick' },
+      { shot: 'two', at: 'npc:wick', from: 'pip', dur: 0 },
+      { fade: 'in', dur: 0.5 },
+      G(1), G(2), G(3), G(4),
+      { emit: 'sfx.ambPage' },   // (she gets the page out)
+      G(5),
+      { emit: 'item', id: 'chart' },
+      { emit: 'item', id: 'log:1' },
+      { shot: 'pov', dur: 0.4 },
+    ],
+    after: ['give:chart', 'give:log:1', 'set:met:wick'],   // (the page marks itself found: js/items.js collect)
+  },
   // The glimpse (S-090): a little light on the ledge over Pip's head, startled, and straight up. He hovers `out` over the ledge's edge and leans
   // over to look down: from the stair right under it the ledge would hide him. `fov`: the look goes nearer, he is small. `dur`: 60 m in
   // 2.5 s, faster and faster, over the Tower's cap

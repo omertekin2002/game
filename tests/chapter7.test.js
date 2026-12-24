@@ -149,7 +149,7 @@ describe('the quest and the way to its steps', () => {
     const p = generateRealm('nook').portals.find((q) => q.id === 'nook:stair'), door = { id: 'x', needs: null, how: 'use', to: { realm: 'under_roots', spawn: 'entry' } };
     expect([p.verb, p.name, portalState(p, ch7(), { realm: 'nook' }), portalState(door, ch7({ wennaAwake: false }), { realm: 'home' })]).toEqual(['Enter', 'Under the Roots', 'open', 'hidden']);
     expect(portalState({ ...door, to: { realm: 'sandbox', spawn: 'centre' } }, ch7(), { realm: 'home' })).toBe('hidden');
-    expect(Object.values(REALMS).filter((R) => !R.debug && (!R.hidden || (R.hiddenTill != null && cond(ch7(), R.hiddenTill)))).map((R) => R.id).sort()).toEqual(['cloudbell', 'hollow_home_1', 'hollow_home_2', 'home', 'lighthouse', 'nook', 'puddles_grotto', 'under_roots']);
+    expect(Object.values(REALMS).filter((R) => !R.debug && (!R.hidden || (R.hiddenTill != null && cond(ch7(), R.hiddenTill)))).map((R) => R.id).sort()).toEqual(['cloudbell', 'duskwick', 'hollow_home_1', 'hollow_home_2', 'home', 'lighthouse', 'nook', 'puddles_grotto', 'under_roots']);
   });
 });
 

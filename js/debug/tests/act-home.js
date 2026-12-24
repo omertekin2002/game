@@ -47,7 +47,7 @@ function load(t, obj) {
  *  already) */
 async function bloomed(t, tray = true) {
   const S = await fixture('act1-bloomed');
-  Object.assign(S.flags, { bloomDusk: true, nellHome: true, wennaAwake: true, ch7: true }); S.quests = { ...S.quests, 'mq-ch7': 'done' };
+  Object.assign(S.flags, { bloomDusk: true, nellHome: true, wennaAwake: true, ch7: true, ch8: true }); S.quests = { ...S.quests, 'mq-ch7': 'done', 'mq-ch8': 'done' };
   if (tray) S.items = { ...(S.items || {}), tea_tray: 1 };
   load(t, S);
   t.D.setTime(12); t.D.freezeTime(true);

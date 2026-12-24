@@ -754,8 +754,6 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jrow.sel { background: #f3ead0; }
 #journal .jrow.foc { border-color: #8aa83c; }
 #journal .jrow.done .jtt { opacity: 0.6; }
-#journal .jrow.tbc :is(.jtt, .jpor) { opacity: 0.6; }   /* chapter 8 while every land is behind fog (S-068b) */
-#journal .jrow.tbc .jpor.nop b { display: none; }
 #journal .jpor { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #fffaf0; border: 2px solid #d9b98a; display: grid; place-items: center; overflow: hidden; }
 #journal .jpor img { width: 100%; height: 100%; object-fit: contain; }
 #journal .jpor b { display: none; font-size: 18px; color: var(--ji); }

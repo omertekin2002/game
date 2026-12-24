@@ -353,7 +353,7 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
     ['its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut', run(async (t, W, S) => {
       const { game, D, ui } = t, feed = () => ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent), card = () => { const q = ui.letterEl.querySelector('.lsheet'); return { cls: q.className, head: q.querySelector('.ltitle').textContent, body: [...q.querySelectorAll('.ltext p')].map((p) => p.textContent).join(' '), sign: q.querySelector('.lsign').textContent }; };
       const bottle = W.bottles[0], log = (n) => W.logs.find((l) => l.n === n), pageOf = (o) => game.modules.find((m) => m.name === 'letters').items.find((i) => i.o === o).page;
-      for (const [o, cam, prompt, head, toast, up] of [[bottle, 'fp', 'Open · A bottle', 'Bottle 1 · about twelve hundred years old', '✿ A letter in a bottle! (1/2)', 0.15], [log(4), 'tp', 'Read · Lamp Log', 'The Firstlight', '✿ Lamp Log 4 (1/3)', 0.28], [log(9), 'fp', 'Read · Lamp Log', 'The Spiral', '✿ Lamp Log 9 (2/3)', 0.28]]) {
+      for (const [o, cam, prompt, head, toast, up] of [[bottle, 'fp', 'Open · A bottle', 'Bottle 1 · about twelve hundred years old', '✿ A letter in a bottle! (1/2)', 0.15], [log(4), 'tp', 'Read · Lamp Log', 'The Firstlight', '✿ Lamp Log 4 (1/4)', 0.28], [log(9), 'fp', 'Read · Lamp Log', 'The Spiral', '✿ Lamp Log 9 (2/4)', 0.28]]) {
         const name = o.key + ' by ' + cam, [fx, fz] = o.kind === 'log' ? ahead(o, 1.35) : [o.x, o.z];
         D.setView(cam, { instant: true });
         t.eq(JSON.stringify(goTo(t, W, fx, fz, o.kind === 'log' ? 0.75 : 1.3)), 'null', name + ': on foot to it');

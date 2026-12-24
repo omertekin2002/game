@@ -8,6 +8,17 @@ export default {
   'lore.bottle.1.sign': '— Oona, aged eight and a half, apprentice, Duskwick',
   'lore.bottle.12.head': 'Bottle 12 · about a hundred years old',   // unsigned: no .sign; the body is js/data.js SECRETS' line (LOCKED)
   'lore.bottle.12.body': 'To whoever finds this: the Great Tree sneezes about once every hundred years. Keep a hanky handy. P.S. The crabs are friendlier than they look.',
+  // Lamp Log 1 (S-091), which Granny Wick hands over: the myth in one breath, a paragraph a line; the Lore tab's page "The Myth" is these eight too
+  'lore.myth.1': 'Before the isles there was only the Wide Blue below and the Lantern Sky above, and nothing in between but wind.',
+  'lore.myth.2': 'The Starkin sang to each other across the dark. The littlest of them wanted to know what the sea sounded like.',
+  'lore.myth.3': 'So she leaned down to listen. She leaned too far, and she fell.',
+  'lore.myth.4': 'The sea caught her. It pushed up a little rock for her to land on, and she put down roots so she would not fall any further.',
+  'lore.myth.5': 'She grew, and she grew, and she became the Great Tree. Her light went into her seeds.',
+  'lore.myth.6': 'Every hundred years she misses the singing, and she sneezes three Starseeds up toward the sky. It is a letter. It says: *still here.*',
+  'lore.myth.7': 'The corners of the isle catch the seeds so the sky does not keep them, because the Tree needs her light to live.',
+  'lore.myth.8': 'And someone carries them home.',
+  'lore.log.1.title': 'The Song of the Sea-Caught Star',
+  'lore.log.1.sign': '— copied from the old song by Keeper Taper',
   'lore.log.4.title': 'The Firstlight',
   'lore.log.4.body': 'Before we gave the seed back, we lit one lamp from it and carried the flame home across the water in a clay pot. It burns now in the great lamp at the top of our Tower. Every lamp we own is lit from it, and every child\'s naming lamp. We call it the Firstlight. Do not let it go out. If it ever burns low, do not poke it. Wake it gently, with more light.',
   'lore.log.4.sign': '— Keeper Taper',

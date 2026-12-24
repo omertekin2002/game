@@ -102,6 +102,7 @@ window.ASSET_MANIFEST = {
     horizon_isle_d: { src: 'assets/sprites/horizon_isle_d.webp', deferred: true },
     horizon_isle_e: { src: 'assets/sprites/horizon_isle_e.webp', deferred: true },   // S-064: Kettle Isle
     horizon_isle_f: { src: 'assets/sprites/horizon_isle_f.webp', deferred: true },   // S-064: Saltglass Flats
+    horizon_home: { src: 'assets/sprites/horizon_home.webp', deferred: true },   // S-091: Starseed Isle and the Great Tree, from the other isles (js/sky-home.js SKY_TABLES)
     horizon_window: { src: 'assets/sprites/horizon_window.webp', deferred: true },   // S-064: the glow of a lit window on the isles, additive
     boat_far: { src: 'assets/sprites/boat_far.webp', deferred: true },             // S-066: the Dandelion coming home, far out (js/scene-fx.js)
     fx_streak: { src: 'assets/sprites/fx_streak.webp', deferred: true },           // S-066: a stolen light flying up, its head on top, additive (js/scene-fx.js)
@@ -388,7 +389,7 @@ window.ASSET_MANIFEST = {
     ui_letter_paper: { src: 'assets/ui/ui_letter_paper.webp' },
     ui_logpage: { src: 'assets/ui/ui_logpage.webp' },
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
-    // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
+    // --append, so cells never move): row 4, keys and dungeon, came first, then row 1 (S-057) and row 2 (S-091). Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
     // S-080 the map card: the World tab's painting (1600 × 1000: js/chart.js's node units; loaded on the first chart opened with
     // the item; fallback: drawn parchment), a roundel per land and the map markers (16 cells of 128² each)

@@ -311,7 +311,7 @@ describe('the finds of S-086b', () => {
     expect(far(W.bottles[0], [-170, 30])).toBeLessThanOrEqual(10);
     const L = Object.fromEntries(W.logs.map((l) => [l.n, l]));
     expect(far(L[4], [122, -127])).toBeLessThanOrEqual(2); expect(far(L[9], [-112, -58])).toBeLessThanOrEqual(6); expect(far(L[10], [170, 80])).toBeLessThanOrEqual(8);
-    expect(STATS.duskwick).toMatchObject({ acorns: [1, 2, 3, 4, 5, 6].map((n) => id('a' + n)), vistas: [id('v1'), id('v2')], bottles: ['duskwick:1'], logs: ['duskwick:4', 'duskwick:9', 'duskwick:10'] });
+    expect(STATS.duskwick).toMatchObject({ acorns: [1, 2, 3, 4, 5, 6].map((n) => id('a' + n)), vistas: [id('v1'), id('v2')], bottles: ['duskwick:1'], logs: ['duskwick:1', 'duskwick:4', 'duskwick:9', 'duskwick:10'] });   // (Lamp Log 1 is Granny Wick's to give: S-091)
     for (const q of [...W.bottles, ...W.logs]) expect([q.key, letterRow(q.kind, q.n).key, letterText(letterRow(q.kind, q.n)) !== null]).toEqual([q.key, q.key, true]);
   });
   test('the acorns: on ground one gets to, clear of paths, pools and each other; a3 in its box on N2\'s planks, a5 under the root\'s arch, in nobody\'s way through', () => {

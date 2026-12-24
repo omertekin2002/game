@@ -1,10 +1,14 @@
 // Wickhaven's dialogue (S-088; docs/roadmap/bible/cast.md#granny-wick, #flick, #the-wicklings; story.md#ch8, #act-II-reactions). js/dialogue.js registers this table at import; the text is
-// js/text/en/cc.js. Everybody has one entry that always holds, so that nobody is ever without a word. The chapter's own scene and Granny Wick's report are S-091's, at priorities 80-100.
+// js/text/en/cc.js. Everybody has one entry that always holds, so that nobody is ever without a word. Chapter 8 (S-091): her first
+// word at that step is the scene ch8-granny (js/content/scenes/duskwick.js; js/interact.js talkTo starts it in place of a Talk), and what she makes of the glimpse is her report's.
+import { atStep } from '../quests/duskwick.js';
+
 const W = (k) => 'cc.npc.' + k;
 
 export default [
   // ---- Granny Wick. The first Talk, whichever it is, is where Pip has met her: Flick looks to that
   ...[
+    { id: 'cc.wick.report', when: atStep('mq-ch8', 'report'), once: true, priority: 100, lines: [W('wick.report.1'), W('wick.report.2')] },
     { id: 'cc.wick.ch8', when: ['flag:ch8', '!flag:beat:beacon1'], priority: 50, lines: [W('wick.ch8')] },
     { id: 'cc.wick.idle', when: null, priority: 20, lines: [W('wick.idle')] },
   ].map((e) => ({ npc: 'wick', set: ['set:met:wick'], ...e })),

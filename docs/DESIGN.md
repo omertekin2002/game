@@ -146,7 +146,7 @@ the sky; never in the village. Drops: gems 45 %, a heart 15 % when Pip is hurt.
 
 A sword hit interrupts a slime's crouch or hop, a bat's or bee's attack and a snowpuff's throw.
 
-Duskwick has two of its own (built in S-089; no player meets one until chapter 8 opens the isle), each with one idea to teach:
+Duskwick has two of its own (S-089; Pip first sails there in chapter 8), each with one idea to teach:
 
 | Enemy | Where | HP | What it does (attack reach, wind-up) |
 |---|---|---|---|
@@ -379,15 +379,21 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   Pip has turned his back he is off to the beach himself. The speech (`ch7-jetty`, about 40 s, skippable, in the Lore tab after) begins as Pip comes up to the old posts, crabs or no crabs (only one that is just going for him holds it up, and they are all gone when the picture comes back): Ribbit, Nell, Clover and five ducks on the sand, Captain Pinch up on
   his gallery. "I hereby declare this jetty... jettied. RIBBIT!", and there it is: 22 m of planks on pilings with rope rails, a square end with bollards and a crate of nets, the *Dandelion* alongside. With it the chapter is done. Nell is on the
   jetty from five in the morning to six in the evening, else at her door.
-- **The sea chart** (S-068b, `js/chart.js`, `js/hud/chart-card.js`; bible: docs/roadmap/bible/systems.md#chart): **Sail · the Dandelion** on the mooring post at the jetty's end opens it. For now it is a sketch, "Nell knows the way to Duskwick.":
-  Starseed Isle, and Duskwick under a bank of fog. Arrows, the stick, a click or a tap choose a land; picking Duskwick says "Nell won't risk the fog yet.". Nobody sails anywhere until a land across the sea is open.
+- **The sea chart** (S-068b, `js/chart.js`, `js/hud/chart-card.js`; bible: docs/roadmap/bible/systems.md#chart): **Sail · the Dandelion** on the mooring post at the jetty's end opens it. At first it is a sketch, "Nell knows the way to Duskwick.":
+  Starseed Isle, and Duskwick, which lies under a bank of fog until chapter 7 is done. Arrows, the stick, a click or a tap choose a land; picking one in the fog says "Nell won't risk the fog yet.".
 - **Sailing** (S-081, `js/sail-mod.js`; bible: docs/roadmap/bible/systems.md#travel). Picking a land that is open asks "Sail to Duskwick?" (**Yes**, **Not yet**). Yes, and Nell's boat crosses on a painted card for four to six seconds, with
   a sea shanty on the ukulele and "Nell hums. The Dandelion creaks happily.", while the land behind it is made ready. Pip steps off at that land's jetty. The *Dandelion* lies beside it and Nell stands by the bollard for as long as he is there: "I'll be here,
-  first mate. Back... eventually. You, I mean. Not me." **Sail · the Dandelion** on the bollard takes him home, to the end of her jetty, at any hour. Picking the land he is in closes the chart. Nobody sails out of a fight. (No land is open to players yet.)
-- **To be continued** (S-068b): with chapter 7 done and every land still behind the fog, the line under the compass reads "To be continued ✿", the Field Notes end their main quests with a greyed "Chapter 8", and Nell says "The fog's thick past
-  the reef this season. When it lifts, we sail. I'll know before you do."
+  first mate. Back... eventually. You, I mean. Not me." **Sail · the Dandelion** on the bollard takes him home, to the end of her jetty, at any hour. Picking the land he is in closes the chart. Nobody sails out of a fight.
+- **Chapter 8, Duskwick** (S-091, `js/content/quests/duskwick.js`, `js/content/scenes/duskwick.js`; bible: docs/roadmap/bible/story.md#ch8). It begins by itself as chapter 7 ends: "Chapter 8 / Duskwick", and the compass points at the jetty. Five steps:
+  *Sail to Duskwick*; *Find out why Wickhaven is so sleepy*: Flick, the one moth awake, sends him to her great-grandmother, and the first Talk with **Granny Wick** at the Long House's door is a scene (`ch8-granny`, about 45 s, skippable, in the Lore tab after). She knows the light in his
+  hand. Every beacon held a share of it, the Tower's window went dark the night the Tree bloomed, and somebody is collecting them. She gives him the **Lamplighter's Chart**, which makes the sketch a painted sea chart, and the first page of the
+  Lamplighters' Book (**Lamp Log 1**, "The Song of the Sea-Caught Star": the myth of the Great Tree in eight lines; also in the Lore tab, under The Myth). Then *Visit the Lamplighters' Tower* (its door is locked from the inside) and *Climb the Tower's outside stair*, where he sees
+  the Lamp Thief (§9.1); and *Tell Granny Wick what you saw*: "Straight up, you say? Then somebody knows the way up." Wake the other isles first, she says: three lights should be enough to wake the old lamp. Whoever finds the Tower first may knock and climb first: what he has done
+  is not asked of him again. While a step sends Pip to her she waits at her door, at dusk too.
+- **After it**: the line under the compass reads "Relight a beacon" and leads to the nearest jetty once one of the next three isles is there; until then "To be continued ✿". The chart shows them under their fog. The six villagers and Nell each have a line about the moths, and Wenna four about Granny
+  Wick, the chart and what went up past the Tower.
 - **The village on the Lantern** (S-068a; bible: docs/roadmap/bible/story.md#act-II-reactions): once Pip has it, and until chapter 8 is done, each of the
-  six villagers has a line about it, over their everyday lines. What they still point at comes after it, every time, because nothing else in the game says it: Shellby's offer
+  six villagers has a line about it, over their everyday lines; from then to the first beacon, one about Duskwick (S-091). What they still point at comes after it, every time, because nothing else in the game says it: Shellby's offer
   of a rematch until all three are won, and that Sir Rollo can be woken too, Miso's plushies in stock and the thornvine still uncut, Digby's four heart chests and his keepsake hint until all are found. With nothing
   left, the Lantern line is the whole Talk; their greetings, thanks and general advice rest meanwhile. While Ribbit's parade or Clover's shells are still to do, it comes first,
   once, and their errand's own lines follow.
@@ -470,7 +476,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
 - **Friends** (S-090): under the Bestiary's guardians, whoever Pip has met who is neither creature nor guardian, with a painted face,
-  a card and Hoot's note, and no count. The first is **the Lamp Thief** (no player meets him until Duskwick opens): after knocking on the
+  a card and Hoot's note, and no count. The first is **the Lamp Thief** (chapter 8): after knocking on the
   Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
   hooded light, two gold eyes in the dark of a patched cloak, leans out by the ledge above to look at him. It starts, flickers and goes
   straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
@@ -491,7 +497,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Lore tab opens it as often as one likes.
 - **Lamp Logs** are thirty pages of the Lamplighters' Book, in small stone niches with a spiral on the keystone. A waiting
   page's spiral glows, and brightens with a soft light, a few sparks and three soft notes as Pip comes within 8 m: **Read · Lamp Log**, a ruled page in plain print. The
-  first ones are on Duskwick (S-086b); until that land is out the Lore tab does not mention them.
+  first ones are on Duskwick (S-086b, S-091), the very first from Granny Wick's own hands, which is also in the Items tab, to **Read again**; until Pip can sail there the Lore tab does not mention them.
 - **Completion** (S-074): what is left, land by land. The line on top is the whole percentage, the one the tracker (§10)
   shows. Under it a heading for each land that is out, with its share, then **Whole game**; a pick on a heading folds or
   unfolds it (the land Pip is in and Whole game start unfolded). A land's rows, each "found/total" with its picture:
@@ -553,7 +559,8 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
   Saltglass Flats (south-south-west) and Threemills (west). At night the four near ones have lit windows: the old pine, the arch,
   Duskwick's Tower and village, the three mills. They go out when Wenna wakes (I.6) and come back one isle at a time
   as its beacon is kindled. Kettle Isle and Saltglass Flats are only pale shapes in the mist until Act Two ends; their windows wait for
-  their Stair Stones. The scene I.6 (§9, Wenna wakes) is the first to point at them.
+  their Stair Stones. The scene I.6 (§9, Wenna wakes) is the first to point at them. From another isle the sky shows what lies round that one (`SKY_TABLES`, S-091): from Duskwick the Great Tree's isle, north-north-west, with
+  Archwater in the north-east and Threemills in the west-north-west; their windows burn by the same rule, and the Tree's crown glows at night once its first lantern hangs in it.
 - **The sky-isle light** (S-011b, `js/sky-home.js`): a small moving light on the sky isle on night 0 and every third
   night, 21:00–04:00, counted by the `clock.day` flag (+1 at 05:00 of the running clock). Once a seed is home, a Talk
   with Hoot at night starts with his star line, once (`seen:hoot.star`). Nothing explains it in Act I.
@@ -574,14 +581,14 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
 
 ## 9b. The acts
 
-The story has four acts and an ending after them, in 22 chapters (bible: docs/roadmap/bible/story.md). Act One and the Interlude can be played;
+The story has four acts and an ending after them, in 22 chapters (bible: docs/roadmap/bible/story.md). Act One, the Interlude and the first chapter of Act Two can be played;
 the rest is planned, and the table says what each act counts so that nothing built now stands in its way.
 
 | Act | Chapters | What Pip does, and in which order | Counted by | State |
 |---|---|---|---|---|
 | **One · The Sneeze** | 1-6 | calms three Catchers, **in any order**, and brings their Starseeds home; the Tree blooms, and at dusk she wakes (I.6) | Starseeds home, 0-3 | shipped |
 | The Interlude | 7 | goes down **Under the Roots**, gets the Lantern, gets a jetty built | the six steps of its quest | shipped |
-| **Two · The Dimming** | 8-12 | Duskwick first, then three isles **in any order**, the Tower last | beacons lit, 0-3 and the Tower | to come |
+| **Two · The Dimming** | 8-12 | Duskwick first, then three isles **in any order**, the Tower last | beacons lit, 0-3 and the Tower | chapter 8 shipped (S-091), 9-12 to come |
 | **Three · The Remembering** | 13-18 | the Rootdeep and the reef, then three Stair Stones **in any order**, then the stair they mend | stones set, 0-3 | to come |
 | **Four · The Lantern Sky** | 19-21 | one climb, from the Starmeadow up the Ladder of Lights | nothing: it is one road | to come |
 
@@ -591,8 +598,8 @@ the rest is planned, and the table says what each act counts so that nothing bui
   orders. Two chapter tests play the orders the chapters themselves do not (`act1-orders`), so that each Catcher comes first, second and third once.
 - **Act One turns twice.** The bloom is its end on the card, and its last word is a question ("...the lights are going out..."). The evening after, I.6 (§9, Wenna wakes) answers it with somebody to help: the Tree speaks,
   the four near isles go dark one by one, Nell comes home and a door opens. A player cannot miss it, only put it off, because the compass and the journal ask for it until it has played.
-- **The Interlude** lies between the acts so that Act Two starts with what it needs: the light that will wake the beacons, a reason, and a boat. It ends with the Mayor's speech on the beach. Until
-  Duskwick is there the story says so openly: "To be continued ✿".
+- **The Interlude** lies between the acts so that Act Two starts with what it needs: the light that will wake the beacons, a reason, and a boat. It ends with the Mayor's speech on the beach, and chapter 8
+  begins with the next step Pip takes. Where the story waits for a land that is not built yet, it says so openly: "To be continued ✿".
 - **Act cards.** An act ends with the card that has ended the game since its first version: painted art, a title, "End of Act One · The Sneeze", a last line, "Press any button to continue."
   (`js/content/cards.js`). A card ships only together with the content behind it; the one of Act One came with chapter 7. After a card the island is the player's again.
 - **Chapter banners.** From chapter 7 on a chapter opens with three quiet seconds under the compass, "Chapter 7 / Under the Roots", once, when nothing else is going on. Act One has none: its
@@ -609,24 +616,22 @@ docs/roadmap/bible/systems.md#collectibles). The kinds were built before the lan
 **now** and in the finished game. Three rules hold for all of them:
 
 - **A sound and a glint.** Pip's eye is 0.9 m up and the player may be looking elsewhere, so every hidden thing is heard as well as seen, once each time he comes near. What is never hidden (a view, a shop shelf) has no sound.
-- **"(n/N)" counts what is in the game so far.** N is the number the player could find today, in every land that is open to him, and it grows as lands open. The table's last column is the plan.
+- **"(n/N)" counts what is in the game so far.** N is the number the player could find today, in every land that is open to him, and it grows as lands open: Duskwick's count from the end of chapter 7 on, when Pip can sail there. The table's last column is the plan.
 - **Nothing is needed for the story.** Neither ending asks for a full row, no villager nags, and a missing thing is counted, never pointed at.
 
 | Kind | Job | Cue, and its twin for the eye | Picked up by | The words | Where it lives after | Now / finished |
 |---|---|---|---|---|---|---|
 | **Story tokens** | carry the plot | the compass | scenes and the pedestal | each beat's own | the pedestal's sockets, later the crown's lanterns | 3 / 11 |
-| **Keepsakes** (§9) | a small story behind every landmark, 25 gems | a faint twinkle within 6 m, no sound yet | `Look · Something glowing`, `Open · A bottle` | "Secret found 1/4" | the Keepsake Hollow's niches in Pip's Nook; four of a land bring a fifth line | 4 / 44 |
-| **The Bottle Chain** (§9.1) | twelve letters, one a century | a glassy clink within 15 m; a glint every 2.5 s, on the water or the sand | `Open · A bottle` | "✿ A letter in a bottle! (n/N)" | the shelf in the lighthouse's Lamp Room, and the Lore tab | 1 / 12 |
-| **Lamp Logs** (§9.1) | thirty pages of the Lamplighters' Book | three soft notes within 8 m; the niche's spiral brightens and sparks | `Read · Lamp Log` | "✿ Lamp Log 4 (n/N)" | the Lore tab, later Granny Wick's Library | 0 / 30 |
+| **Keepsakes** (§9) | a small story behind every landmark, 25 gems | a faint twinkle within 6 m, no sound yet | `Look · Something glowing`, `Open · A bottle` | "Secret found 1/4" | the Keepsake Hollow's niches in Pip's Nook; four of a land bring a fifth line | 8 / 44 |
+| **The Bottle Chain** (§9.1) | twelve letters, one a century | a glassy clink within 15 m; a glint every 2.5 s, on the water or the sand | `Open · A bottle` | "✿ A letter in a bottle! (n/N)" | the shelf in the lighthouse's Lamp Room, and the Lore tab | 2 / 12 |
+| **Lamp Logs** (§9.1) | thirty pages of the Lamplighters' Book | three soft notes within 8 m; the niche's spiral brightens and sparks | `Read · Lamp Log` | "✿ Lamp Log 4 (n/N)" | the Lore tab, later Granny Wick's Library | 4 / 30 |
 | **Heart petals** (below) | six make a heart | a bright chime within 8 m; a pink glint, again every few seconds | walking, rolling or swinging into it | "Heart petal 3/6"; at the sixth "✿ Your max hearts grew by one!" | the ring beside the hearts, then a heart | 2 / 24 |
 | **Hollows** (§11a) | one puzzle in one dark room, a petal or 60 gems | a low hum as the lit Lantern comes within 6 m; the spiral on the door glows | solving it and taking the prize | the Hollow's name as he comes in; the prize's own box | a gold spiral on its door and on the map | 2 / 24 |
-| **Hoot's vistas** (§9) | a view worth stopping for, 5 gems | none: the easel with the owl stands in plain sight | `Sketch · <the view's name>` | "✿ Sketched: … (n/N) · +5 gems" | the easel, Hoot's Board in the plaza, the Lore tab | 3 / 30 |
+| **Hoot's vistas** (§9) | a view worth stopping for, 5 gems | none: the easel with the owl stands in plain sight | `Sketch · <the view's name>` | "✿ Sketched: … (n/N) · +5 gems" | the easel, Hoot's Board in the plaza, the Lore tab | 5 / 30 |
 | **Plushies** (§9) | a use for gems, a souvenir of a fight | Miso says when one is in | bought from her | the shop's line | her counter; later a shelf in the Nook | 4 / 16 |
-| **The Bestiary** (§9.1) | what Pip has met | comes by itself at first sight | seeing it, poofing or calming it | "✿ New page in Hoot's Field Notes!" | the Bestiary tab | 11 / 53 |
-| *Sleeping Acorns* | to come, with the Sunglass | a tiny snore within 10 m; a golden "z" | `Wake · Sleeping Acorn` | "✿ An acorn woke up! (n/N)" | a sapling where it slept | 0 / 100 |
+| **The Bestiary** (§9.1) | what Pip has met | comes by itself at first sight | seeing it, poofing or calming it | "✿ New page in Hoot's Field Notes!" | the Bestiary tab | 13 / 53 |
+| *Sleeping Acorns* | to come, with the Sunglass | a tiny snore within 10 m; a golden "z" | `Wake · Sleeping Acorn` | "✿ An acorn woke up! (n/N)" | a sapling where it slept | 6, asleep / 100 |
 | *Fish* | to come, with Nell's rod | a plip within 12 m; ripples | `Fish` | "✿ New fish: …! (n/N)" | Nell's tank | 0 / 24 |
-
-Duskwick's are built and wait for the isle to open (chapter 8; S-091 moves them into *now*): four keepsakes, one bottle, three Lamp Logs, two vistas, six sleeping acorns and three pages of the Bestiary.
 
 A thing is found once, for good, and in the save the moment it is, before its toast: a player who quits with the letter still open has it. Six petals are any six, wherever they come from.
 
@@ -848,7 +853,7 @@ runs along the floor from each lit lantern (from the plate) to the pit, and on o
 solves a Hollow: its spiral shines gold in the open stump from then on, a gold spiral marks it on the map, and inside the bridge stays up and the lights stay lit.
 The third ring is just a ring.
 
-**Duskwick** (S-083: the ground of the first land beyond home; built, not yet open to players). A palm isle round a lagoon that opens to
+**Duskwick** (S-083: the first land beyond home, open from the end of chapter 7, S-091). A palm isle round a lagoon that opens to
 the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a
 wide square, boardwalks to three shores, eight house decks, a Long House and a pier. Three paths lead out. North, over Candle Knoll
 and a saddle, to **Tower Head** ("The last light"), a headland with cliffs into the sea; a lattice gate shuts the stair down its

@@ -66,8 +66,9 @@ export function peopleTests({ enter, put }) {
       for (const id of ['wick', 'wickling_taper']) { const n = npc(id); before(t, n, 2.2); t.move(0, 1); t.frames(70); t.move(0, 0); t.frames(10); t.ok(len(t.pl.pos, n.pos) >= n.berth + t.pl.r - 0.03, id + ': he stops before her', len(t.pl.pos, n.pos)); }
     })],
 
-    ['Granny Wick at dusk (S-088): from 18:00 to 21:00 at the Tower\'s foot, facing it, there again at her door by night; never while Pip looks at her', async (t) => visit(t, async (W, npc) => {
+    ['Granny Wick at dusk (S-088): from 18:00 to 21:00 at the Tower\'s foot, facing it, there again at her door by night; never while Pip looks at her', async (t) => visit(t, async (W, npc, S) => {
       const { game, D } = t, n = npc('wick'), door = W.npcSpots.wick, foot = W.spots.find((s) => s.id === 'duskwick:spot-wick-tower');
+      S.flags.ch8 = true;   // (in chapter 8 she waits for Pip at her door: duskwick-ch8.js, S-091)
       put(t, -8, 60, -8, 40);
       for (const [h, at, what] of [[17.8, door, 'her door'], [18.05, foot, 'the Tower'], [20.9, foot, 'the Tower still'], [21.05, door, 'home again'], [9, door, 'and by morning']]) {
         D.setTime(h); t.frames(40);

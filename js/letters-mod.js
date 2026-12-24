@@ -24,6 +24,8 @@ import { mark } from './content/collect.js';
 import { chainBottleModel, logNicheModel } from './props.js';
 import { LOG_NICHE } from './props-kit.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
+import { ITEM_MODELS } from './tool-run.js';
+import { logPageBuilt } from './models.js';
 import { addText, dropText, has as hasText, t as text } from './text/index.js';
 
 /** per kind: how near its cue plays (m) and how loud at that distance (it must carry that far; cueVol). bob: how far a bottle
@@ -55,6 +57,7 @@ export default {
     this.items = []; this.t = 0; this.planted = []; this.plantedText = [];
     this.root = new THREE.Group();
     this.root.name = 'letters';
+    ITEM_MODELS['log:1'] = ITEM_MODELS['log:2'] = logPageBuilt;   // the two pages Granny Wick hands over (S-091)
     this.root.userData.cull = { dist: Infinity };
     this.mat = toonMat({ glow: true, glowBase: 0.15, rim: 0.6 });   // everything but the spirals, which glow each on its own
     game.scene.add(this.root);

@@ -27,7 +27,7 @@ function ready(t) {
   const { game, D } = t, S = game.S, had = Object.fromEntries(Object.keys(FLAGS).map((k) => [k, S.flags[k]]));
   Object.assign(S.flags, FLAGS); S.travel = {}; delete S.items.chart;
   D.chart.open('sandbox'); D.freezeTime(true); game.spawnT = 1e9; t.frames(2);
-  return { S, off() { D.chart.shut(); for (const k in had) if (had[k] === undefined) delete game.S.flags[k]; else game.S.flags[k] = had[k]; game.S.travel = {}; D.freezeTime(false); if (t.ui.menu) t.ui.closeMenu(true); } };
+  return { S, off() { D.chart.shut(); for (const k in had) if (had[k] === undefined) delete game.S.flags[k]; else game.S.flags[k] = had[k]; if (!had.ch7) delete game.S.quests['mq-ch8']; game.S.travel = {}; D.freezeTime(false); if (t.ui.menu) t.ui.closeMenu(true); } };
 }
 /** Pip at the bollard (the mooring post) of the land he is in, looking at it → the prompt; Use opens the chart */
 function toChart(t) {
@@ -89,15 +89,16 @@ export const sailTests = [
       if (t.G.audio && !t.G.audio.stub) t.ok(t.G.audio.init(), 'there is sound to listen to');
       for (let round = 0; round < 2; round++) {
         t.eq(toChart(t), 'Sail · the Dandelion', 'the prompt'); t.eq(ui.menu, 'chart', 'Use opens the chart');
-        t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick fog,sandbox open', 'the sandbox is open');
+        t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick open,sandbox open', 'Duskwick (S-091) and the sandbox are open');
         if (!round) {
           // the question, and the ways to say no
           pickAt('sandbox'); t.eq(asks(ui), 'Sail to Sandbox?', 'a click on it asks'); t.eq(btns().map((b) => b.textContent + (b.classList.contains('sel') ? '*' : '')).join(), 'Yes*,Not yet', 'Yes and Not yet');
           key(t, 'Enter'); t.ok(ui.menu === 'chart' && !game.realms.busy, 'a second press on its heels says nothing yet');
           await t.wait(270); btns()[1].click(); t.frames(1); t.ok(asks(ui) === null && ui.menu === 'chart' && said(ui) === 'Sandbox', 'Not yet: the chart again', said(ui));
           key(t, 'Enter'); t.eq(asks(ui), 'Sail to Sandbox?', 'Enter on the chosen land asks too'); key(t, 'Escape'); t.ok(asks(ui) === null && ui.menu === 'chart', 'Esc takes the question away, not the chart');
-          pickAt('duskwick'); t.ok(asks(ui) === null && said(ui) === 'Duskwick · ' + text('ui.chart.fog'), 'one in the fog asks nothing', said(ui));
-          pickAt('sandbox'); pickAt('duskwick'); t.eq(asks(ui), null, 'and takes back a question that stood there');
+          pickAt('duskwick'); t.eq(asks(ui), 'Sail to Duskwick?', 'so does Duskwick'); ui.closeMenu(true); t.frames(2); await t.wait(130);
+          delete S.flags.ch7; toChart(t); t.eq(C.node('duskwick').state, 'fog', 'before chapter 7 is done it is in the fog'); pickAt('duskwick'); t.ok(asks(ui) === null && said(ui) === 'Duskwick · ' + text('ui.chart.fog'), 'one in the fog asks nothing', said(ui));
+          pickAt('sandbox'); pickAt('duskwick'); t.eq(asks(ui), null, 'and takes back a question that stood there'); S.flags.ch7 = true;
           pickAt('sandbox'); await t.wait(270); btns()[0].click();
         } else { pickAt('sandbox'); await t.wait(270); key(t, 'ArrowRight'); t.ok(btns()[1].classList.contains('sel'), 'the arrows go between the two'); key(t, 'ArrowLeft'); key(t, 'Enter'); }
         t.eq(ui.menu, null, 'Yes: the chart closes');
@@ -162,7 +163,7 @@ export const sailTests = [
       // every hidden land, on the full chart
       D.chart.shut(); Object.assign(S.flags, { ch8: true, ch13: true, ch14: true, act2done: true, act3done: true }); S.items.chart = 1; n = swaps(); toChart(t);
       for (const q of C.view.nodes) if (q.id !== 'home' && !(REALMS[q.id] && !REALMS[q.id].hidden)) { C.sel = q.id; ui.feed.clear(); C.pick(); t.ok(q.state === 'fog' && ui.sailTo === null && ui.menu === 'chart', q.id + ': fog, and no question', q); if (q.line) t.ok(ui.feedEl.textContent.includes(text(q.line)), q.id + ': why'); }
-      t.eq(REALMS.duskwick.hidden ? C.node('duskwick').state : 'fog', 'fog', 'Duskwick among them'); t.eq(swaps(), n, 'nobody sails');
+      t.eq(C.view.nodes.filter((q) => q.state === 'fog').length > 5, true, 'most of them are'); t.eq(swaps(), n, 'nobody sails');
     } finally { for (const k of ['ch8', 'ch13', 'ch14', 'act2done', 'act3done']) delete S.flags[k]; delete S.items.chart; off(); pl.frozen = false; if (game.realms.id !== 'home') await D.realm('home'); }
   }],
   ['the page closed under the sailing card: before the swap he is saved on this jetty, after it on the other, and Continue finds him there (S-081)', async (t) => {

@@ -16,6 +16,7 @@
 import { NPCS } from '../data.js';
 import { test } from '../cond.js';
 import { HOME_REALM } from '../save.js';
+import { atStep } from './quests/duskwick.js';
 
 export const FOLK = [
   {
@@ -34,7 +35,8 @@ export const FOLK = [
 
 export const PLACES = {
   nell: [{ spot: 'home:spot-nell-jetty', when: ['flag:jettyOpen', 'hour>=5', 'hour<18'] }],
-  wick: [{ spot: 'duskwick:spot-wick-tower', when: ['hour>=18', 'hour<21'] }],   // at dusk she goes and looks at the Tower's window (S-088)
+  // at dusk she goes and looks at the Tower's window (S-088), but stays at her door while chapter 8 sends Pip to her (S-091: its steps up to `meet`, and `report`)
+  wick: [{ spot: 'duskwick:spot-wick-tower', when: ['hour>=18', 'hour<21', { any: ['flag:ch8', [atStep('mq-ch8', 'door'), '!' + atStep('mq-ch8', 'report')]] }] }],
   ribbit: [{ stage: 'ribbit', when: ['flag:seen:home.ribbit.jetty', '!flag:jettyOpen'] }],   // called Pip to the beach: he waits there for his speech
 };
 

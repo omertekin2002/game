@@ -15,6 +15,8 @@ import { chartView, forceOpen, portOf, sailable } from './chart.js';
 import { bob, dandelion } from './jetty-mod.js';
 import { DANDELION } from './props.js';
 import { REALMS } from './realms/index.js';
+import { ITEM_MODELS } from './tool-run.js';
+import { chartBuilt } from './models.js';
 import { kitBollard, ropes } from './props-kit.js';
 import { GB, meshWithOutline, sharedOutline, toonMat } from './toon.js';
 import { t as text } from './text/index.js';
@@ -38,6 +40,7 @@ export default {
     game.sail = this;
     this.want = null; this.t = 0;
     this.wood = toonMat({ glow: true });
+    ITEM_MODELS.chart = chartBuilt;   // S-091
     const chart = () => chartView(game.S, REALMS, game.world.realm || 'home').nodes;
     if (game.registerDebug) game.registerDebug('chart', {
       open: (id) => (Object.hasOwn(REALMS, id) ? forceOpen(id) : null),

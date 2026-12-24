@@ -407,7 +407,7 @@ night Wickhaven's lanterns are half lit and the moths are drowsy; the Tower's wi
 | Land | ≈ 0.08 km² (test band: 74,000-86,000 m² reachable at high water) |
 | Recipe | `lagoon` (`js/realms/recipes/lagoon.js`) |
 | Palette · music | `duskwick` · `duskwick` (dusk marimba) |
-| Unlock | chart sailing from Nell's Jetty after `lanternGot` (ch7); realm `hidden: true` until S-091 sets `ch8` |
+| Unlock | chart sailing from Nell's Jetty after `lanternGot` (ch7); open since S-091 (`open: 'flag:ch7'`) |
 | Spawns | `jetty` (−8, 128) facing 0°; `tower` (124, −104) facing 225° (dungeon 5 exit); `rootgate` before the root-gate's door (about (50.8, −100.6)) facing 157°; `vault` (146, −134) facing 200° (Hundred Lamps exit) |
 | Tide | two-state from S-122: `tide:duskwick` (default high); one tide stone at the lagoon mouth |
 | Steps | S-083 recipe · S-084 props · S-085 art · S-086 finds · S-087 perf · S-088 people · S-089 enemies · S-090 Lamp Thief glimpse · S-091 ch8 · S-092 Kinako · S-093 Hollows · S-133 Dash and Lagoon Lights · S-162-S-165 Tower · S-167/S-168 side stories · S-297-S-299 Hundred Lamps |
@@ -2525,3 +2525,5 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     by the ropes, with 1.3 m and more to walk past. The bather's point (−116, −48) is on the path P2 and in no pool: she sits in the nearest one, the largest, at (−127.4, −51.95), across from its way in, up to her apron. Granny Wick stands at (−34, 99.5), 1.5 m before the
     Long House's door, where the land's spawn `library` is too, and at dusk on the spawn `tower`: whoever opens those ways in moves one of the two. The door itself is reached past her. Her hour at the Tower's foot is no second point of interest. With the eight, 99 points of
     interest; the fill pass still helps the same four cells. The eight house doors are `Knock · Door`, 3.1 m from the middle of their decks.
+40. **The horizon from Duskwick** (2026-12-25, S-091; #horizon). Home's card is 200 m wide at 337.5°, Archwater's and Threemills' as wide as from home. The painting of home had seven lamps burning in the Tree. They are taken out of it: the crown gets its lanterns one by one from the first beacon on, and until then nothing shines there. The
+    glow in the crown, (0.50, 0.22, 0.05), comes with `lanterns>=1`. The sky isle stands over Archwater's card, 135 m up, as the chart has them.

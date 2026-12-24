@@ -219,7 +219,9 @@ export default {
   'ui.sail.ask': 'Sail to {name}?',   // S-081: an open land picked at a jetty
   'ui.sail.yes': 'Yes',
   'ui.sail.no': 'Not yet',
-  // the story goes on past the fog (js/chart.js tbc): the objective line and chapter 8's row in the journal, until S-091
+  // after chapter 8 (S-091, js/chart.js darkBeacons): the objective line while there is an isle to sail to for its beacon, and while there is none yet
+  'ui.obj.beacon': 'Relight a beacon',
+  'ui.obj.beacon.short': 'The jetty',
   'ui.tbc': 'To be continued ✿',
   'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's
   'ui.nook.plaque.count': '{name} · {n} of 4',

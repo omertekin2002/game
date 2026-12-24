@@ -14,6 +14,7 @@ import { TOWN, LAGOON } from '../js/realms/recipes/lagoon.js';
 import { duskwickPeople } from '../js/realms/duskwick/people.js';
 import { shapeDist } from '../js/world-collide.js';
 import { freshState } from '../js/save.js';
+import { QUESTS } from '../js/quests.js';
 import { t } from '../js/text/index.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -88,7 +89,7 @@ describe('the moth rig', () => {
 describe('who stands where', () => {
   /** the atlas's places (atlas-isles.md#duskwick-poi "People") */
   const AT = { wick: [-34, 99.5], flick: [-4, 84], wickling_taper: [-16, 82], wickling_dimmity: [0, 94], wickling_1: [-50, 92], wickling_2: [40, 90], wickling_mallow: [-8, 50] };
-  const at = (id, hour, w = W) => personSpot(w, personOf(id), S(), { hour });
+  const at = (id, hour, w = W, s = S({ ch8: true })) => personSpot(w, personOf(id), s, { hour });
   test('each by its place of the atlas, on ground Pip gets to, clear of everything solid and of each other, and only on Duskwick', () => {
     expect(Object.keys(W.npcSpots).sort()).toEqual([...MOTHS].sort());
     for (const id of MOTHS) {
@@ -119,6 +120,8 @@ describe('who stands where', () => {
   test('Granny Wick faces the square; from 18:00 to 21:00 she is at the Tower\'s foot and faces the Tower', () => {
     const day = W.npcSpots.wick, dusk = W.spots.find((s) => s.id === 'duskwick:spot-wick-tower');
     expect([5, 12, 17.99, 18, 20.99, 21, 23.5, 0].map((h) => (at('wick', h) === day ? 'door' : at('wick', h) === dusk ? 'tower' : '?')).join()).toBe('door,door,door,tower,tower,door,door,door');
+    // S-091: and in chapter 8 she waits at her door whenever the quest sends Pip to her: up to her scene, and for his report
+    expect(['arrive', 'meet', 'door', 'stair', 'report'].map((k, i) => { expect(QUESTS['mq-ch8'].steps[i].id).toBe(k); return at('wick', 19, W, { ...S({ ch7: true }), quests: { 'mq-ch8': i } }) === day ? 'door' : 'tower'; })).toEqual(['door', 'door', 'tower', 'tower', 'door']);
     expect(turn(day.rot, Math.atan2(-8 - day.x, 88 - day.z))).toBeLessThan(0.02);
     expect([dusk.x, dusk.z]).toEqual([124, -104]);
     expect(turn(dusk.rot, Math.atan2(126 - 124, -124 + 104))).toBeLessThan(0.02);

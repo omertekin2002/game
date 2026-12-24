@@ -9,6 +9,8 @@
 //  - SKY_HOME (S-064): the six isles on the horizon at their true bearings, which two are still in the mist, and the windows
 //    that are lit there from dusk to dawn: before Wenna wakes the four near isles' lights burn, from I.6 on only a kindled
 //    beacon's (or a set Stair Stone's) do.
+//  - SKY_TABLES (S-091): the same for the sky of each isle, by realm: which cards stand where, seen from there. A realm without a row (a house has
+//    no sky, the garden isle and the test lands keep home's) shows home's cards with their windows dark.
 import { test } from './cond.js';
 import { clamp, smoothstep } from './util.js';
 export { CLOUD, KEYS, WATER } from './sky-keys.js';
@@ -90,6 +92,14 @@ export const SKY_HOME = {
     isle('horizon_isle_e', 'kettle', 67.5, 165, [[0.36, 0.89, 0.06], [0.68, 0.31, 0.04]], 'flag:stone:kettle', 'flag:act2done'),         // the forge, the spout
     isle('horizon_isle_f', 'saltglass', 202.5, 210, [[0.63, 0.57, 0.03]], 'flag:stone:saltglass', 'flag:act2done'),                      // the Academy's bell tower
   ],
+};
+
+/** from Duskwick (atlas-isles.md#horizon): home with the Great Tree north-north-west, Archwater and Threemills; Pinewhistle lies behind home. An isle's windows are the
+ *  same ones by the same rule from everywhere; the Tree's crown glows once the first lantern hangs in it (S-106) */
+const from = (land, deg, w = null) => { const c = SKY_HOME.cards.find((q) => q.land === land); return { ...c, deg, az: azOf(deg), w: w ?? c.w }; };
+export const SKY_TABLES = {
+  home: SKY_HOME,
+  duskwick: { ...SKY_HOME, cards: [isle('horizon_home', 'home', 337.5, 200, [[0.50, 0.22, 0.05]], 'lanterns>=1'), from('archwater', 45), from('threemills', 292.5)] },
 };
 
 /** is this card still in the mist for save S, and the haze it takes → { haze, fogged } */

@@ -25,7 +25,7 @@ import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { ChartCard } from './hud/chart-card.js';
-import { chartHere, chartKnown, sailable, setLandProgress, tbc } from './chart.js';
+import { chartHere, chartKnown, sailable, setLandProgress, darkBeacons } from './chart.js';
 import { completionV2 } from './completion.js';
 import { benchLabel, foundBenches, travelBlock } from './travel.js';
 import { REALMS } from './realms/index.js';
@@ -575,7 +575,7 @@ export class UI {
       const o = objective(g.world, S, g.player.pos, g.npcs), was = this.obj;
       if ((o && o.id) !== (was && was.id)) this.objT = 1;     // the line follows the compass at once
       this.obj = o;
-      this.rest = o || !S.ending ? '' : tbc(S, REALMS) ? text('ui.tbc') : 'The isle is blooming ✿';   // (the line when there is nothing to do next; S-068b: tbc)
+      this.rest = o || !S.ending ? '' : darkBeacons(S, REALMS) ? text('ui.tbc') : 'The isle is blooming ✿';   // (the line when there is nothing to do next; S-091: the story waits for a land that is not there yet)
       // the marker list is rebuilt only when what it reads changed (the world, the objective, beaten guardians, seeds,
       // the map marker), not on every 0.5 s objective check while Pip walks
       const sk = this.markerKey(g.world, S, o);
@@ -645,7 +645,7 @@ export class UI {
     // no-break spaces: the distance stays whole ("117 m"), on the line of its "·" (the portrait line wraps: a lone "m" did)
     // a quest step with no target (S-036): its text alone, no distance; nor one in another realm, whose way there is all the compass can point at (S-067: `way`)
     const far = o && !o.way && Number.isFinite(o.x) && Number.isFinite(o.z);
-    const txt = !o ? this.rest || '' : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
+    const txt = !o ? this.rest || '' : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z, o.y != null ? o.y - pl.y : 0)) + '\u00a0m';
     if (txt !== this.objShown) {
       this.objShown = txt;
       const tn = this.objText.firstChild;

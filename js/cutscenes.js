@@ -27,7 +27,7 @@
 //   back; `spawn` makes a body of a look record (js/content/looks.js: the ducks) or of a guardian, who is not in his arena meanwhile. jetty.none / jetty.old / jetty.build show Nell's
 //   Jetty as it was and as it is (js/jetty-mod.js). `shoo`: a scene the critters about do not keep waiting; they are sent home in its first dark (sceneShoo).
 // - S-067, for chapter 7 under the roots: a scene may start as Pip comes into a realm or a room (enter:<realm>, enter:room:<id>) or as a chest's lid is up (`chest`:
-//   chestScene, startChestScene; js/interact.js openChest), and names places by the tile of the realm's map (tile:<col>,<row>[,<m over the floor>]).
+//   chestScene, startNow; js/interact.js openChest), and names places by the tile of the realm's map (tile:<col>,<row>[,<m over the floor>]).
 import * as THREE from 'three';
 import { G, sfx, music, musicLayer } from './core.js';
 import { SEED_ORDER, SEEDS, BOSSES, progress } from './data.js';
@@ -715,8 +715,13 @@ export const SceneMixin = {
     const S = this.S, ctx = { ...this.sceneCtx(), calm: true };
     return allScenes().find((d) => d.chest === c.id && !test(S, 'flag:scene:' + d.id) && test(S, d.when ?? null, ctx)) || null;
   },
+  /** the scene that stands in for a Talk with `npc` (start talk:<npc>, S-091): not played yet, and its `when` holds; else null */
+  talkScene(npc) {
+    const S = this.S, ctx = { ...this.sceneCtx(), calm: true };
+    return allScenes().find((d) => d.start === 'talk:' + npc && this.sceneHere(d) && !test(S, 'flag:scene:' + d.id) && test(S, d.when ?? null, ctx)) || null;
+  },
   /** it starts, now, whatever is about (nothing hurts Pip in a scene) → did it? */
-  startChestScene(def) {
+  startNow(def) {
     if (this.cutscene || this.ui.dlg || this.trans || this.player.state === 'dizzy') return false;
     this.startScene(def);
     return true;

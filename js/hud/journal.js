@@ -35,8 +35,6 @@
 //    the save, and is never saved or counted. Asking writes nothing to the save.
 //    Once Wenna is awake she answers (S-065): the card wears her frame with a gold leaf for the portrait, and her music plays
 //    from the asking until the journal closes (js/wenna-mod.js).
-//  To be continued (S-068b, js/chart.js tbc): while every land across the sea is behind fog, chapter 8 is a greyed row at the end of the
-//    main quests that says so and offers nothing (mq-ch8-tbc in js/content/quests/home.js). S-091 takes it out.
 import { G, spriteUrl } from '../core.js';
 import { BOSSES, NPCS } from '../data.js';
 import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepPos, stepText, stepVars, tracked } from '../quests.js';
@@ -45,7 +43,6 @@ import { has, t } from '../text/index.js';
 import { faceHtml, isFace } from './portraits.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
-import { tbc } from '../chart.js';
 import { REALMS } from '../realms/index.js';
 import { wayTo } from '../realms/route.js';
 import { iconHtml, leafHtml, loadSheet } from './icons.js';
@@ -126,14 +123,13 @@ registerTab({
   glyph: '✎',
   visible: () => true,
   render(S, el) {
-    const secs = journalQuests(S, tbc(S, REALMS)), rows = [], tr = tracked(S);
+    const secs = journalQuests(S), rows = [], tr = tracked(S);
     let html = '';
     for (const sec of JOURNAL_SECTIONS) {
       if (!secs[sec].length) continue;
       html += `<div class="jsec">${esc(t('ui.journal.sec.' + sec))}</div>`;
       for (const r of secs[sec]) {
         const q = r.quest, i = rows.push(r) - 1;
-        if (r.step === 'tbc') { html += `<div class="jrow tbc" data-i="${i}" role="button">${portrait(null)}<span class="jrt"><span class="jtt">${esc(t(q.title))}</span><span class="jchips"><span class="jchip">${esc(t('ui.tbc'))}</span></span></span></div>`; continue; }
         const chips = (q.kind === 'errand' ? `<span class="jchip errand">${esc(t('ui.journal.errand'))}</span>` : '') + `<span class="jchip realm">${esc(REALM_TEXT(q.realm))}</span>`;
         html += `<div class="jrow${r.step === 'done' ? ' done' : ''}${tr && tr === q.n && r.step !== 'done' ? ' tracked' : ''}" data-i="${i}" role="button">${portrait(q.owner)}<span class="jrt"><span class="jtt">${esc(t(q.title))}</span><span class="jchips">${chips}</span></span><i class="jpin" aria-hidden="true">★</i></div>`;
       }
@@ -142,7 +138,6 @@ registerTab({
     return rows;
   },
   select(r, el, S, J) {
-    if (r.step === 'tbc') { el.innerHTML = `<h3 class="jdt">${esc(t(r.quest.title))}</h3><p class="jstep">${esc(t('ui.tbc'))}</p>`; return; }
     const q = r.quest, done = r.step === 'done', st = done ? null : q.steps[r.step];
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
     // a target belongs to its own realm's map; from another realm it is the way there (S-067: the root door, a stair), or nothing: a village

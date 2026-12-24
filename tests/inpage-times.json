@@ -123,7 +123,13 @@
   "their sounds and what is seen of each (S-088): the match every 30 s within 12 m, her lamp up and her candle out and in; Flick's buzz within 6 m, her lantern flickers; dust off a Wickling's wing; none in a Talk": 11.8,
   "drowsy and awake (S-088): lids half down, wings drooping 20 degrees, a sway of two seconds; no hello from the drowsy; Flick's wings go three times a second; one who is woken opens her eyes": 12.7,
   "the town with everybody in it (S-088): from its ends and its square at most 200 draw calls in the main pass and 300 in all; beyond 23 m a moth is one still shape that stands as she does, her rig again within 20 m": 9.3,
-  "the doors of the stilt houses (S-088): Knock at each of the eight from its plank, in both cameras; its line, and the other one once Act Two is over": 23.3
+  "the doors of the stilt houses (S-088): Knock at each of the eight from its plank, in both cameras; its line, and the other one once Act Two is over": 23.3,
+  "chapter 8 (S-091): Use on Granny Wick begins her scene in both cameras: her five lines with both of them in the picture, the chart and the first page held up one after the other, then the Tower to go to": 28.5,
+  "chapter 8: skipped at any moment Granny Wick's scene leaves the save of the watched one, with both item-gets still to be read; cut off by quitting it never happened, and begins again (S-091)": 38.3,
+  "chapter 8: Watch again shows Granny Wick at her door even while she is at the Tower's foot; nothing is given twice, and everybody is back where he was (S-091)": 14.4,
+  "chapter 8: she waits at her door whenever the quest sends Pip to her; his report ends the chapter, and the line says that the story goes on (S-091)": 12.9,
+  "the horizon from Duskwick (S-091): the Great Tree's isle north-north-west, Archwater and Threemills, dark at night until their beacons burn, over the one sheet the home sky has": 27.0,
+  "the first page of the Lamplighters' Book: Read in the Items tab opens it over the journal, the Lore tab has the myth on one page; the chart is a key item, and the map's World tab is the painted one (S-091)": 9.8
  },
  "realm": {
   "terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere": 33.1,
@@ -200,7 +206,7 @@
   "the speech skipped or cut off at any moment comes to the save of the watched one; quitting in the middle saves nothing of it, and it starts again (S-068b)": 3.3,
   "the speech watched again from the Lore tab, from the village: the old posts, then the jetty; nothing changes, and everybody is back where he stood (S-068b)": 1.1,
   "Sail · the Dandelion opens the sea chart: home and Duskwick in the fog, which says why; keys, the pad, a click on a land, and four ways to close it (S-068b)": 0.4,
-  "to be continued: with chapter 7 done and every land behind fog the objective line, a greyed Chapter 8 and Nell say so; with Duskwick there none of them does (S-068b)": 0.6,
+  "chapter 8 (S-091): the line points Pip at the jetty and the journal has the quest; after it, while no other isle is there, \"To be continued\"; Nell says neither that the fog is thick nor anything twice (S-068b)": 24.5,
   "on foot to the old posts among the critters of the Shores, stopping on the way: Mayor Ribbit begins as Pip gets there, and they are gone; only one just going for Pip holds him up, and he says so (S-068b)": 17.9
  }
 }

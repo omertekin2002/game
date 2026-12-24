@@ -175,13 +175,13 @@ export const REALMS = {
       { x: -8.6, z: -5, yaw: -1.35, pitch: -0.3 }, { x: -7, z: -9, yaw: Math.PI / 2, pitch: 0 },
     ],
   },
-  // S-083: Duskwick, the first land beyond home (js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick). Hidden until
-  // S-091 ships chapter 8. `open`: when the chart may list it; `bollard`: where the Dandelion ties up (S-081); `lit`: what ends
+  // S-083: Duskwick, the first land beyond home (js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick). Out since
+  // chapter 8 (S-091): from here on its prints are frozen, and what comes later comes in post-passes. `open`: when the chart may list it; `bollard`: where the Dandelion ties up (S-081); `lit`: what ends
   // its dimness (S-085: until then its track and its town's bed miss a voice, js/realms/duskwick.js). The views: the jetty spawn, the Tower's headland from the saddle, the
   // Coco Grove toward Wickhaven, the whole isle from the height of the Tower's window ledge
   duskwick: {
     id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon',
-    palette: 'duskwick', music: 'duskwick', hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty',
+    palette: 'duskwick', music: 'duskwick', hidden: false, open: 'flag:ch7', parent: null, arrive: 'jetty',
     tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: BENCH_NAMES, rootgate: true,
     bollard: { x: -6, z: 140 },
     tracks: DUSKWICK_TRACKS, beds: DUSKWICK_BEDS, lit: 'flag:beacon:duskwick',

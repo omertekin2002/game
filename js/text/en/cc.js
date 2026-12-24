@@ -6,6 +6,15 @@ export default {
   'cc.scene.thief.title': 'A Light on the Tower',
   'cc.scene.thief.1': 'A little cloaked light, and then nothing. It went straight up.',
   'cc.journal.thief.name': 'The Lamp Thief',
+  // chapter 8 (S-091): Granny Wick at her door, and what she makes of what he saw
+  'cc.scene.granny.title': 'The Last Lamplighter',
+  'cc.scene.granny.01': 'A little one in a green hood. With a light in his hand. ...Oh, my. That\'s her light, isn\'t it?',
+  'cc.scene.granny.02': 'I\'ve kept the Tower window lit for a hundred years, dear. It went out the night your Tree bloomed. All of them did.',
+  'cc.scene.granny.03': 'Every beacon holds a share of her light. Each isle keeps its rhythm by it: the songs, the tides, the harvest.',
+  'cc.scene.granny.04': 'Somebody is collecting them. Somebody who knows exactly where to look.',
+  'cc.scene.granny.05': 'Take this. The old Lamplighters\' chart. And this, the first page of our logbook. Read it when you\'re somewhere cozy.',
+  'cc.npc.wick.report.1': 'Straight up, you say? Then somebody knows the way up. Nobody\'s known the way up in a hundred years.',
+  'cc.npc.wick.report.2': 'The Tower can wait; whoever locked it isn\'t coming out today. Wake the other isles first, dear. Three lights should be enough to wake the old lamp.',
   // Wickhaven's people (S-088; js/content/dialogue/duskwick.js)
   'cc.npc.wick.idle': 'Hm. Hm. ...There. Lit again. My eyes aren\'t what they were, dear, but I can still see a light when one walks in.',
   'cc.npc.wick.ch8': 'Sit down, dear, sit. Mind the moth on the chair; that\'s Flick\'s cousin.',

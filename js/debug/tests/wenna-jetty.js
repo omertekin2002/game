@@ -7,8 +7,8 @@
 //   the speech           every beat of it, cuts that are cuts, one Captain Pinch; the world it leaves
 //   skipped, cut off     at any moment: the save of the watched one; quitting in the middle saves nothing of it and it starts again
 //   watched again        the old posts and then the jetty, from the far side of the island, changing nothing; a crab on the beach only steps out of the picture
-//   the chart            Sail opens it; home and Duskwick in the fog, which says why; keys, pad, a click and a press beside it
-//   to be continued      the objective line, the journal's row and Nell while every land is behind fog; none of it once one is not; a note of Hoot's on every page of act 2
+//   the chart            Sail opens it; home, and Duskwick in the fog until chapter 7 is done, which says why; keys, pad, a click and a press beside it
+//   chapter 8            (S-091) the line and the compass point at the jetty; after it, while no other isle is there, "To be continued"; a note of Hoot's on every page of act 2
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { getScene } from '../../scenes.js';
@@ -253,7 +253,7 @@ export const jettyTests = (H) => [
     D.freezeTime(false);
   }],
   ['Sail · the Dandelion opens the sea chart: home and Duskwick in the fog, which says why; keys, the pad, a click on a land, and four ways to close it (S-068b)', async (t) => {
-    const { game, ui, D, input } = t, F = D.flags, J = await waiting(t, H, { flags: { jettyOpen: true, ch7: true }, patch: { quests: { 'mq-ch7': 'done' } } }), C = ui.sailChart, FOG = text('ui.chart.fog'), line = () => ui.sailEl.querySelector('.ccap').textContent;
+    const { game, ui, D, input } = t, F = D.flags, J = await waiting(t, H, { flags: { jettyOpen: true } }), C = ui.sailChart, FOG = text('ui.chart.fog'), line = () => ui.sailEl.querySelector('.ccap').textContent;
     const fog = () => ui.feedEl.textContent.split(FOG).length - 1, open = () => { D.teleport(J.x + 0.7, J.z + 24.7, 0, 0); D.aimAt(J.portal.x, J.portal.y + J.portal.aim, J.portal.z); t.frames(3); t.press('interact'); t.frames(2); return ui.menu; };
     t.eq(open(), 'chart', 'Use on the mooring post'); t.eq(ui.sailEl.querySelector('h2').textContent, 'The Wide Blue', 'a sketch'); t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick fog', 'home, and Duskwick in the fog'); t.eq(line(), 'Nell knows the way to Duskwick.', 'its caption');
     const pt = game.S.playTime; t.frames(20); t.eq(game.S.playTime, pt, 'the world waits');
@@ -272,21 +272,22 @@ export const jettyTests = (H) => [
     tap(ui.sailEl.querySelector('.card')); t.eq(ui.menu, 'chart', 'a tap on the card keeps it'); tap(ui.sailEl); t.eq(ui.menu, null, 'one beside it closes it');
     t.eq(open(), 'chart', 'open'); ui.sailEl.querySelector('.card').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); ui.sailEl.dispatchEvent(new MouseEvent('click', { bubbles: true })); t.frames(1); t.eq(ui.menu, 'chart', 'a press that only ends beside it does not'); tap(ui.sailEl.querySelector('[data-close]')); t.eq(ui.menu, null, 'the cross');
     // with the Lamplighter's Chart, and a land that is there
-    game.S.items.chart = 1; F.set('ch8', true); t.eq(open(), 'chart', 'open'); t.eq(C.view.mode + ' ' + C.view.nodes.length + ' ' + C.view.nodes.filter((n) => n.state === 'fog').length, 'chart 5 4', 'the chart: every listed land, all behind fog'); ui.closeMenu(); t.frames(2);
-    const was = REALMS.duskwick; REALMS.duskwick = { id: 'duskwick', kind: 'overworld', hidden: false }; try { open(); t.eq(C.node('duskwick').state, 'open', 'a land that is there is clear'); ui.closeMenu(true); t.frames(2); } finally { if (was) REALMS.duskwick = was; else delete REALMS.duskwick; }
+    game.S.items.chart = 1; F.set('ch7', true); F.set('ch8', true); t.eq(open(), 'chart', 'open'); t.eq(C.view.mode + ' ' + C.view.nodes.length + ' ' + C.view.nodes.filter((n) => n.state === 'fog').length, 'chart 5 3', 'the chart: every listed land, the three isles behind fog'); ui.closeMenu(); t.frames(2);
     delete game.S.items.chart; D.freezeTime(false);
   }],
-  ['to be continued: with chapter 7 done and every land behind fog the objective line, a greyed Chapter 8 and Nell say so; with Duskwick there none of them does (S-068b)', async (t) => {
-    const { game, ui, D } = t; await waiting(t, H, { flags: { jettyOpen: true, ch7: true }, patch: { quests: { 'mq-ch7': 'done' } } });
+  ['chapter 8 (S-091): the line points Pip at the jetty and the journal has the quest; after it, while no other isle is there, "To be continued"; Nell says neither that the fog is thick nor anything twice (S-068b)', async (t) => {
+    const { game, ui, D } = t; await waiting(t, H, { flags: { jettyOpen: true, ch7: true, 'seen:banner.mq-ch8': true }, patch: { quests: { 'mq-ch7': 'done' } } });
     const obj = () => { ui.markersDirty = true; t.frames(40); return ui.objText.textContent; }, talk = () => { D.standAt('nell'); t.frames(3); t.press('interact'); t.frames(2); const l = ui.dlg && ui.dlg.lines.join(); t.dlgDone(); t.frames(2); return l; };
-    const rows = () => { ui.openJournal('quests', 'play'); t.frames(2); const e = [...ui.journalEl.querySelectorAll('.jrow.tbc')].map((r) => r.textContent), i = ui.journal.rows.findIndex((r) => r.step === 'tbc'); if (i >= 0) ui.journal.select(i); const d = i >= 0 ? ui.journalEl.querySelector('.jdbody') : null, out = [e.join(), d ? d.querySelector('.jstep').textContent + d.querySelectorAll('button').length : '']; ui.closeMenu(true); t.frames(1); return out.join('|'); };
-    t.eq(obj(), 'To be continued ✿', 'the objective line'); t.eq(rows(), 'Chapter 8To be continued ✿|To be continued ✿0', 'the journal: a row with nothing to press'); t.eq(talk(), text('home.npc.nell.fog'), 'Nell');
+    const rows = () => { ui.openJournal('quests', 'play'); t.frames(2); const out = [...ui.journalEl.querySelectorAll('.jrow:not(.done) .jtt')].map((e) => e.textContent).join(); ui.closeMenu(true); t.frames(2); return out; };
+    const p = game.world.jetty.portal; t.eq(obj(), 'Sail to Duskwick', 'the objective line, with no distance: it would be the jetty\'s'); t.ok(ui.obj && ui.obj.x === p.x && ui.obj.z === p.z, 'and the compass at the jetty', ui.obj);
+    t.ok(rows().split(',').includes('Duskwick'), 'the journal has the chapter'); t.eq(talk(), text('home.npc.nell.ready'), 'Nell is ready');
     // chapter 7 ends act 1: Hoot has a note for every page of act 2 too
     for (const tab of ['quests', 'items', 'bestiary', 'lore']) { ui.openJournal(tab, 'play'); t.frames(2); const m = ui.journalEl.querySelector('.jmargin'); t.ok(ui.journal.tab === tab && m.textContent === text(`hoot.margin.${tab}.2`) && m.offsetHeight > 0, tab + ': his note in the margin', [ui.journal.tab, m.textContent, m.offsetHeight]); ui.closeMenu(true); t.frames(1); }
-    t.eq(D.quest.set('mq-ch8-tbc', 0), false, 'it is no quest'); game.save(true); t.eq(store.get(SAVE_KEY).quests['mq-ch8-tbc'], undefined, 'and never in a save');
-    const was = REALMS.duskwick; REALMS.duskwick = { id: 'duskwick', kind: 'overworld', hidden: false };
-    try { t.eq(obj(), 'The isle is blooming ✿', 'Duskwick there: the shipped line'); t.eq(rows(), '|', 'no row'); t.eq(talk(), text('home.npc.nell.ready'), 'Nell is ready'); } finally { if (was) REALMS.duskwick = was; else delete REALMS.duskwick; }
-    D.flags.set('ch7', null); t.eq(obj(), 'The isle is blooming ✿', 'nor before the chapter is done'); D.freezeTime(false);
+    Object.assign(game.S.flags, { ch8: true }); D.quest.set('mq-ch8', 'done'); game.S.items.chart = 1;
+    t.eq(obj(), 'To be continued ✿', 'after chapter 8: the objective line'); t.eq(ui.obj, null, 'and the compass points nowhere'); t.ok(!rows().split(',').includes('Duskwick'), 'the chapter is done'); t.eq(talk(), text('home.npc.nell.ch8'), 'Nell has been there');
+    const was = REALMS.threemills; REALMS.threemills = { id: 'threemills', name: 'Threemills', kind: 'overworld', hidden: false };
+    try { t.eq(obj(), 'Relight a beacon', 'with an isle to sail to'); t.ok(ui.obj && ui.obj.x === p.x && ui.obj.way, 'by the jetty', ui.obj); } finally { if (was) REALMS.threemills = was; else delete REALMS.threemills; }
+    t.eq(obj(), 'To be continued ✿', 'and without it again'); delete game.S.items.chart; D.freezeTime(false);
   }],
 ];
 
@@ -305,7 +306,7 @@ export const jettyLayout = (H) => [
         const L = ui.sailChart.labels; t.near(ui.sailChart.cw / ui.sailChart.ch, 1.6, 0.01, what + ': 16 : 10'); t.ok(L.length >= (full ? 6 : 2) && L.every((p, i) => L.every((o, j) => j <= i || Math.abs(p.x - o.x) >= p.w + o.w || Math.abs(p.y - o.y) >= p.h + o.h)), what + ': its names stand apart', L.map((o) => o.id));
         ui.closeMenu(true); t.frames(1);
       }
-      ui.openJournal('quests', 'play'); t.frames(2); await t.nextFrame(); t.settle(); t.eq(audit().count, 0, 'the journal with Chapter 8 waiting: hud.audit()');
+      ui.openJournal('quests', 'play'); t.frames(2); await t.nextFrame(); t.settle(); t.eq(audit().count, 0, 'the journal with chapter 8 in it: hud.audit()');
     } finally { if (ui.menu) ui.closeMenu(true); input.setDevice(was || 'keyboard'); delete t.game.S.items.chart; t.D.freezeTime(false); t.frames(1); }
   }],
   ['"Sail to {land}?" and the sailing card at this viewport: all of it on the screen, the buttons apart and big enough, the name over the tip, both low on the card (S-081)', async (t) => {

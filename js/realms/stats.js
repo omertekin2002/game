@@ -42,7 +42,7 @@ export const STATS = {
     benches: ['bench:duskwick:b1', 'bench:duskwick:b2', 'bench:duskwick:b3', 'bench:duskwick:b4', 'bench:duskwick:b5'],
     toolFinds: [],
     bottles: ['duskwick:1'],
-    logs: ['duskwick:4', 'duskwick:9', 'duskwick:10'],
+    logs: ['duskwick:1', 'duskwick:4', 'duskwick:9', 'duskwick:10'],
     petals: [],
   },
 };

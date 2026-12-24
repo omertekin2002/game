@@ -74,9 +74,9 @@ function flood(walk, x, z, keep = () => true) {
 }
 
 describe('the registry', () => {
-  test('a hidden overworld on the lagoon recipe, the chart\'s from chapter 7 on, with a town dock and no resident parent', () => {
+  test('an overworld on the lagoon recipe, out since S-091, the chart\'s from chapter 7 on, with a town dock and no resident parent', () => {
     expect(R).toMatchObject({ id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon', palette: 'duskwick', music: 'duskwick',
-      hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty', tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: { b1: 'Jetty Bench', b2: 'Knoll Bench', b3: 'Tower Bench', b4: 'Pool Bench', b5: 'Fan Bench' }, rootgate: true, bollard: { x: -6, z: 140 } });
+      hidden: false, open: 'flag:ch7', parent: null, arrive: 'jetty', tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: { b1: 'Jetty Bench', b2: 'Knoll Bench', b3: 'Tower Bench', b4: 'Pool Bench', b5: 'Fan Bench' }, rootgate: true, bollard: { x: -6, z: 140 } });
     expect(R.debug).toBeUndefined();
     expect(R.lit).toBe('flag:beacon:duskwick');   // S-085: dim until the Tower's lamp burns (ch12)
     expect(PALETTES.duskwick.ambience).toEqual({ wickhaven: 'duskwick_town', towerhead: 'duskwick_shore', coralsteps: 'duskwick_shore', embersands: 'duskwick_shore' });

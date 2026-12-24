@@ -49,6 +49,7 @@ import { duskwickSpecies, spawnRules } from './duskwick-species.js';
 import { thiefTests } from './duskwick-thief.js';
 import { findsTests } from './duskwick-finds.js';
 import { peopleTests } from './duskwick-people.js';
+import { chapterTests } from './duskwick-ch8.js';
 import { stubHurt } from './wp5.js';
 import { t as text } from '../../text/index.js';
 
@@ -342,7 +343,7 @@ export default function register(suite) {
         t.eq(JSON.stringify(walk(t, [[142, -141]].concat(down.reverse()), { near: 0.35 })), 'null', 'and back up');
         t.near(p.y, 14, 0.2, 'to the headland');
       } finally { gate.collider.active = true; }
-      t.ok(REALMS[ID].hidden === true, 'and nobody is offered any of it yet');
+      t.ok(REALMS[ID].hidden === false && gate.collider.active !== false, 'the land is out (S-091), and this way down stays shut');
     }],
 
     ['its paintings (S-085): the ground\'s eight tiles at both qualities, the grass and the flowers, steam, moths and the glow; home\'s again back home', async (t) => {
@@ -1019,5 +1020,6 @@ export default function register(suite) {
     }),
     ...findsTests({ enter, put, putUp, walk, settle }),
     ...peopleTests({ enter, put }),
+    ...chapterTests({ enter, put }),
   ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b); its finds (S-086a)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { REALMS } from '../js/realms/index.js';
 import { freshState } from '../js/save.js';
 import { t } from '../js/text/index.js';
-import { CHART, CHART_NODES, chartHere, chartKnown, chartView, landFinds, landProgress, setLandProgress, tbc } from '../js/chart.js';
+import { CHART, CHART_NODES, chartHere, chartKnown, chartView, landFinds, landProgress, setLandProgress, darkBeacons, ISLES } from '../js/chart.js';
 
 const S = (flags = {}, items = {}) => ({ ...freshState(7151), flags, items });
 const ALL = { ch7: true, ch8: true, ch13: true, ch14: true, act2done: true, act3done: true, 'stone:bell': 1, 'stone:kettle': 2, 'stone:saltglass': 3 };
@@ -30,7 +30,8 @@ describe('chartView', () => {
   test('without the item: a sketch of home and Duskwick, whatever else is known', () => {
     const v = chartView(S(ALL), REALMS);
     expect([v.mode, ids(v), t(v.title), t(v.caption)]).toEqual(['sketch', ['home', 'duskwick'], 'The Wide Blue', 'Nell knows the way to Duskwick.']);
-    expect(states(v)).toEqual({ home: 'home', duskwick: 'fog' });
+    expect(states(v)).toEqual({ home: 'home', duskwick: 'open' });
+    expect(states(chartView(S({ jettyOpen: true }), REALMS))).toEqual({ home: 'home', duskwick: 'fog' });   // (chapter 7 not done yet)
     expect(t(v.nodes[1].line)).toBe('Nell won\'t risk the fog yet.');
   });
   test('with it: the lands listed so far', () => {
@@ -84,14 +85,14 @@ describe('chartView', () => {
   });
   test('after the main ending it is Clover\'s', () => expect(t(chartView(S({ mainEnding: true }, { chart: 1 }), REALMS).title)).toBe('Clover\'s Chart'));
 });
-test('tbc (S-068b, until S-091): chapter 7 is done and every land but home is still fog', () => {
-  const fog = Object.fromEntries(CHART_NODES.map((n) => [n.id, { hidden: n.id !== 'home' }])), done = S({ ch7: true });
-  expect(tbc(done, fog)).toBe(true);
-  expect(tbc(done, {})).toBe(true);                                       // none of them built yet
-  expect(tbc(S({ jettyOpen: true }), fog)).toBe(false);                   // the chapter goes on
-  for (const n of CHART_NODES) if (n.id !== 'home') expect({ id: n.id, tbc: tbc(done, { ...fog, [n.id]: { hidden: false } }) }).toEqual({ id: n.id, tbc: false });
-  expect(tbc(done, { ...fog, duskwick: { hidden: false, open: 'flag:ch8' } })).toBe(true);   // there, and not to be sailed to yet
-  expect(tbc(done, REALMS)).toBe(!CHART_NODES.some((n) => n.id !== 'home' && REALMS[n.id] && !REALMS[n.id].hidden));
+test('darkBeacons (S-091): the isles of chapters 9-11 that can be sailed to for a dark beacon; none yet is "to be continued"; null while the story asks for none', () => {
+  const there = (...ids) => Object.fromEntries(ids.map((id) => [id, { id, hidden: false }])), f = (o) => S({ ch7: true, ...o });
+  expect([darkBeacons(f({}), there(...ISLES)), darkBeacons(f({ ch8: true }), {}), darkBeacons(f({ ch8: true }), REALMS)]).toEqual([null, [], ISLES.filter((id) => REALMS[id] && !REALMS[id].hidden)]);
+  expect(darkBeacons(f({ ch8: true }), there('archwater', 'threemills'))).toEqual(['archwater', 'threemills']);
+  expect(darkBeacons(f({ ch8: true }), { archwater: { hidden: true } })).toEqual([]);
+  expect(darkBeacons(f({ ch8: true, 'beacon:archwater': 1 }), there('archwater', 'threemills'))).toEqual(['threemills']);
+  expect(darkBeacons(f({ ch8: true, 'beacon:archwater': 1 }), there('archwater'))).toEqual([]);
+  expect(darkBeacons(f({ ch8: true, 'beacon:archwater': 1, 'beacon:threemills': 2, 'beacon:pinewhistle': 3 }), there(...ISLES))).toBeNull();
 });
 test('chartHere: the land Pip is in, or the one his dungeon or house belongs to', () => {
   expect(['home', 'under_roots', 'nook', 'sandbox_cottage'].map((r) => chartHere(r, REALMS))).toEqual(['home', 'home', 'home', 'home']);

@@ -27,10 +27,14 @@ export default {
   'item.seed_peaks.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_shores.desc': 'Bring it to the pedestal by the Great Tree.',
   // S-075a: the two pages of the Lamplighters' Book that Granny Wick hands over
+  'item.chart.name': 'Lamplighter\'s Chart',   // S-091
+  'item.chart.desc': 'The Lamplighters\' chart of the Wide Blue. Open the map\'s World tab with {map}.',
+  'item.get.chart.1': 'You got the Lamplighter\'s Chart! The isles of the Wide Blue, drawn by the Lamplighters. Open it with {map}.',
+  'item.get.log_1.1': 'You got Lamp Log 1, the first page of the Lamplighters\' Book. Read it whenever you like: it is in your Field Notes.',
   'item.log_1.name': 'Lamp Log 1',
-  'item.log_1.desc': 'The first page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
+  'item.log_1.desc': 'The first page of the Lamplighters\' Book.',
   'item.log_2.name': 'Lamp Log 2',
-  'item.log_2.desc': 'The second page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
+  'item.log_2.desc': 'The second page of the Lamplighters\' Book.',
   // S-158a: Sledding with Frostbun
   'item.tea_tray.name': 'Tea Tray',
   'item.tea_tray.desc': 'Frostbun\'s frosty tea tray. It has never seen tea, only hills.',

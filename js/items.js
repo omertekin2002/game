@@ -68,9 +68,10 @@ addItems([
   { id: 'sword', kind: 'view', stat: txt('sword', 'stat'), icon: 'ui_icons:sword_shiny', view: 'swordLevel', stack: 2 },
   seed('seed_woods', 'seed_forest'), seed('seed_peaks', 'seed_frost'), seed('seed_shores', 'seed_sea'),
   { id: 'tea_tray', kind: 'key' },   // S-158a: Frostbun's, for the sled run; kept
+  { id: 'chart', kind: 'key', icon: 'icons_items:chart', beat: true },   // S-091: the Lamplighter's Chart (js/chart.js: the World tab is the painted one with it)
   // S-075a: the pages Granny Wick hands over (S-091): Lamp Logs 1 and 2, found as they are given
-  { id: 'log:1', kind: 'key', name: 'item.log_1.name', desc: 'item.log_1.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:1'] },
-  { id: 'log:2', kind: 'key', name: 'item.log_2.name', desc: 'item.log_2.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:2'] },
+  { id: 'log:1', kind: 'key', beat: true, name: 'item.log_1.name', desc: 'item.log_1.desc', icon: 'icons_collect:lamp_log', collect: ['log', 'duskwick:1'] },
+  { id: 'log:2', kind: 'key', name: 'item.log_2.name', desc: 'item.log_2.desc', icon: 'icons_collect:lamp_log', collect: ['log', 'duskwick:2'] },
   { id: 'lily_pad', kind: 'delivery', stack: 1 },   // S-077: Puddle's, until he has it back
   { id: 'nook_gift_sled_plaque', kind: 'furnishing', stack: 1, beat: true, gift: true },   // S-158a: for the Nook's trophy stand (S-302a)
   ...PRIZE_ITEMS,   // S-086a: what the lands' prize chests hold (js/content/prizes.js)

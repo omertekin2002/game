@@ -5,7 +5,8 @@
 //    rows (objects with at least `title`, a shown string, and optionally `chips` and `dim`); a section with no rows is
 //    hidden, and the tab is hidden when every section is. S-038a registers three, S-065 one:
 //    The Myth (10): one row per instalment Shellby told (flags inst:1-3), its text under "Elder Shellby told you"; .3b
-//      when the post-bloom wording was the one heard (seen:home.shellby.inst3b, js/dialogue.js seenKey), else .3.
+//      when the post-bloom wording was the one heard (seen:home.shellby.inst3b, js/dialogue.js seenKey), else .3. Then, once Pip has Lamp Log 1
+//      (S-091), the whole of it on one page: the eight lines of that log.
 //    Wenna said (15, S-065): one row per line she has said at the pedestal (flags seen:wenna.w<n>), in number order; its detail
 //      shows the line in her frame (.frame-wenna). A line her stage has moved past is only here (js/content/wenna.js).
 //    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order, then those of each other land Pip has been to
@@ -41,7 +42,8 @@ import { openIds } from '../completion.js';
 import { esc } from './keys.js';
 import { iconHtml } from './icons.js';
 import { REALM_TEXT, registerTab } from './journal.js';
-import { foundLetter, hasLetter, letterCount, letterRows, writerOf } from '../content/letters.js';
+import { foundLetter, hasLetter, letterCount, letterRow, letterRows, letterText, writerOf } from '../content/letters.js';
+import { inked } from './letter.js';
 import { marginNote, pages, sketches } from '../vistas.js';
 import { sketchHtml } from './sketches.js';
 import { uiSfx } from './sound.js';
@@ -72,12 +74,19 @@ export function loreRows(S) {
 // ------------------------------------------------------------------ The Myth
 /** the instalments (story.md#shellby-instalments): their flag numbers in order */
 export const MYTH = [1, 2, 3];
+/** Lamp Log 1, "The Song of the Sea-Caught Star": the myth, as the Lamplighters copied it */
+const SONG = letterRow('log', 1);
 /** the text id of instalment n as the player heard it (.3b when the post-bloom wording played) */
 export const mythText = (S, n) => (n === 3 && test(S, 'flag:seen:home.shellby.inst3b') ? 'home.npc.shellby.inst.3b' : 'home.npc.shellby.inst.' + n);
 registerLoreSection({
   id: 'myth', order: 10, title: 'ui.lore.myth',
-  rows: (S) => MYTH.filter((n) => test(S, 'flag:inst:' + n)).map((n) => ({ n, title: t('ui.lore.inst.' + n) })),
+  rows: (S) => [...MYTH.filter((n) => test(S, 'flag:inst:' + n)).map((n) => ({ n, title: t('ui.lore.inst.' + n) })), ...(foundLetter(S, SONG) && hasLetter(SONG) ? [{ song: true, title: letterText(SONG).head }] : [])],
   detail(r, el, S) {
+    if (r.song) {
+      const T = letterText(SONG);
+      el.innerHTML = `<h3 class="jdt">${esc(t('ui.lore.myth'))}</h3><div class="frame-letter jletter jsong">${T.body.map((p) => `<p>${inked(p)}</p>`).join('')}<p class="jlm">${esc(T.sign)}</p></div>`;
+      return;
+    }
     el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3><p class="jhint jtold">${esc(t('ui.lore.toldby'))}</p><p class="jstep jmyth">${esc(t(mythText(S, r.n)))}</p>`;
   },
 });

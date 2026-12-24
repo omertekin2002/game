@@ -502,7 +502,6 @@ game code to decide what is unlocked.
 | `sword>=<n>` | `S.swordLevel ≥ n` | `sword>=2` |
 | `gems>=<n>` | `S.coins ≥ n` | `gems>=250` |
 | `ending` / `mainEnding` / `trueEnding` | the bloom (v6 `S.ending`) / `flag:mainEnding` / `flag:trueEnding` | `ending` |
-| `tbc` | runtime, S-068b until S-091: `flag:ch7` and every land but home still fog on the chart | `tbc` |
 | `act>=<n>` | derived act: 1 until `flag:ch7`, 2 until `flag:act2done`, 3 until `flag:act3done`, 4 until `flag:mainEnding`, 5 after | `act>=3` |
 
 **Effects.** An array of strings applied in order by `apply(S, effects)`; it returns the list of events to emit.
@@ -2040,3 +2039,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
     of the swap (four seconds on a jetty with crabs about, and Pip cannot move), so neither the clock nor the playtime counts them. The land's name stands low on it, over the tip, clear of the boat; on an upright phone the picture shows Pip and the bow. *Arriving home* while there is no jetty
     (a tester's save) is by the Great Tree. *In the middle of a hop* he lands first. *Nell* is in every other land at any hour, whoever brought Pip there, with one line; what she says at home needs `in:home` now. *Her boat* is drawn at every land's bollard, tied to it:
     without her the prompt pointed at open water. *The sandbox* arrives at its new `jetty` spawn; its World's own `spawn` stays the centre stone, which the frozen print holds. *A quest's step on another isle* has its way by sea (`wayTo`), for S-091's "Sail to Duskwick".
+55. **Chapter 8 and the lands across the sea as built** (2026-12-25, S-091). *Order*: no step of `mq-ch8` names an event. Pip can knock at the Tower and climb it before he has met Granny Wick; with `on` as in the step's table the quest would have waited for
+    a `TALK_END` or a `SCENE_END` that was long over. *A Talk that is a scene* (`start: 'talk:<npc>'`) begins as Use is pressed, with no Talk around it. *What counts*: a land's finds are in "(n/N)", the Completion page, "Secret found n/N" and the Lore tab once the save can sail there (`REALMS.<id>.open`,
+    Duskwick from `ch7` on), not from a new game on: an island of Act I keeps its 100 %, as Under the Roots' chests wait for Wenna. *After the chapter* the line asks `darkBeacons` (`js/chart.js`), which holds until three beacons burn. `tbc`, the placeholder quest and Nell's fog line are gone (44).
+    *A target up a stair* has its height: at the Tower's foot the line says 12 m, not 1. The chart, and each page Granny Wick hands over, is a beat item with a mesh of its own; the pages have a Read again button in the Items tab.

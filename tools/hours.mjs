@@ -132,7 +132,7 @@ export const BUILT_IN = {
   'ss-07': ['M10', 'side'], puddles_grotto: null,   // (his cave is in the story's 20 minutes)
   hollow_home_1: ['M10', 'optional'], hollow_home_2: ['M10', 'optional'], 'home/hollows': ['M10', 'exploration'], 'home/vistas': ['M10', 'activities'],
   'duskwick/regions': ['M11', 'exploration'], 'duskwick/chests': ['M11', 'exploration'], 'duskwick/keepsakes': ['M11', 'hunting'], 'duskwick/acorns': ['M11', 'hunting'], 'duskwick/bottles': ['M11', 'hunting'], 'duskwick/logs': ['M11', 'hunting'],
-  'duskwick/vistas': ['M11', 'activities'], 'ch8-thief': ['M12', 'II'],
+  'duskwick/vistas': ['M11', 'activities'], 'ch8-thief': ['M12', 'II'], 'mq-ch8': ['M12', 'II'], 'ch8-granny': ['M12', 'II'],
 };
 
 /** what the steps still to come add: { milestone: [[step, where, ...rows]] }, from the bible's tables. rooms: dungeons.md's maps by the rules of
@@ -142,7 +142,6 @@ export const BUILT_IN = {
  *  moon-lanterns are ss-47's). An id with a `+` adds to a list that is there already. The steps that add no play are in NO_ROW */
 export const PLANNED_HOURS = {
   M12: [
-    ['S-091', 'II', steps('mq-ch8', 'arrive~40 meet*~80 door~260 stair~60 report*~270'), scene('ch8-granny', 60)],
     ['S-091b', 'II', before('mq-ch8:lampround', 20)],
     ['S-093', 'exploration', finds('duskwick', { hollows: 2 })],
     ['S-093', 'optional', rooms('hollow_duskwick_1', 'r1:1w'), rooms('hollow_duskwick_2', 'r1:2')],
@@ -308,7 +307,7 @@ export const PLANNED_HOURS = {
  *  that leaves PLANNED_HOURS comes here; tests/hours.test.js wants every step of INDEX.md in one of the two, so a new or split step is modelled */
 export const NO_ROW = `
   S-064 S-065 S-066 S-067 S-068a S-068b S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-077 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-083 S-084a S-084b S-085 S-086a S-086b S-087 S-088 S-089
-  S-090 S-090b S-092 S-094 S-095a S-095b S-097a S-097b S-098 S-099a S-100 S-102a S-108 S-109 S-116 S-118a S-118b S-119 S-120a S-121 S-122a S-127d S-130 S-133b
+  S-090 S-090b S-091 S-092 S-094 S-095a S-095b S-097a S-097b S-098 S-099a S-100 S-102a S-108 S-109 S-116 S-118a S-118b S-119 S-120a S-121 S-122a S-127d S-130 S-133b
   S-137 S-139a S-139b S-140 S-142 S-143a S-150 S-151 S-157a S-157b S-159 S-160 S-161b S-161c S-162a S-166 S-170 S-173 S-174 S-176 S-177 S-178 S-179
   S-181a S-182 S-187 S-188 S-189 S-196 S-197 S-198 S-199 S-201a S-201b S-202 S-204 S-205b S-213 S-218b S-221 S-223a S-223b S-224 S-225 S-226 S-227a
   S-235 S-241 S-242 S-244 S-245 S-246 S-247 S-248a S-252 S-256 S-257 S-260 S-261 S-263 S-265 S-266 S-273 S-275a S-275b S-276 S-277a S-277b S-279 S-287
@@ -321,7 +320,7 @@ const listed = (table) => Object.entries(table).flatMap(([milestone, L]) => L.fl
 /** the way to the steps of built quests and what is to be worked out there, in the notation of steps(): the data does not say it. A quest's list moves
  *  here from PLANNED_HOURS; a step that is in none counts as 120 m and nothing to work out. Act I's `seeds` is six walks, to each of the three
  *  corners and back with its Starseed */
-const WAYS = { 'mq-act1': 'talk*~10 seeds~125^6 bloom~10 dusk~110', 'mq-ch7': 'nook~20 nell*~60 jetty~130', 'errand-clover': 'return*~60', 'errand-ribbit': 'return*~60' };
+const WAYS = { 'mq-act1': 'talk*~10 seeds~125^6 bloom~10 dusk~110', 'mq-ch7': 'nook~20 nell*~60 jetty~130', 'mq-ch8': 'arrive~40 meet*~80 door~260 stair~60 report*~270', 'errand-clover': 'return*~60', 'errand-ribbit': 'return*~60' };
 const WAY = new Map(Object.entries(WAYS).flatMap(([q, list]) => steps(q, list)).map((r) => [r.id, r]));
 /** what is built and no table of the game can say, as in PLANNED_HOURS: a land's gates, the memories' minutes */
 const BY_HAND = { M11: [['S-086a', 'exploration', beats('duskwick/gates', 9)]] };   // (its nine: two dark mouths, a tide stone, a hookbloom, a leap, two of soft earth, a thicket, a star door)
@@ -342,9 +341,10 @@ export const dungeonRows = (d) => dungeonRooms(d).flatMap((r) => [row(`${d.id}:$
 /** the lists of js/realms/stats.js that are finds: its key → the ids of it that count. A dungeon's chests are its rooms' pickups; the shipped bottle is a
  *  keepsake of home's; benches are for getting about */
 const DEEP_LOGS = ['duskwick:10'];   // the Lamp Log a land's Deep Hollow takes in (dungeons.md §7; Duskwick's: S-093b): its reading nook's minutes have it
+const GIVEN_LOGS = ['duskwick:1'];   // handed over in a scene of the story (S-091), which has its minutes: nobody looks for it
 const LISTS = {
   chests: (ids) => ids.filter((id) => !DUNGEONS.some((d) => id.startsWith(d.id + ':')) && !id.startsWith('home:thorn')), thorns: null,
-  keepsakes: (ids) => ids, acorns: (ids) => ids, hollows: (ids) => ids, vistas: (ids) => ids, regions: (ids) => ids, bottles: (ids) => ids.filter((id) => id !== 'home:12'), logs: (ids) => ids.filter((id) => !DEEP_LOGS.includes(id)),
+  keepsakes: (ids) => ids, acorns: (ids) => ids, hollows: (ids) => ids, vistas: (ids) => ids, regions: (ids) => ids, bottles: (ids) => ids.filter((id) => id !== 'home:12'), logs: (ids) => ids.filter((id) => !DEEP_LOGS.includes(id) && !GIVEN_LOGS.includes(id)),
 };
 const DUNGEONS = Object.entries(DUNGEON_DATA).filter(([id]) => !REALMS[id]?.debug).map(([, d]) => d);
 /** what a land's finds are, from its STATS → rows */

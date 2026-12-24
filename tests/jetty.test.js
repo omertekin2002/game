@@ -142,14 +142,14 @@ describe('chapter 7, step jetty', () => {
   });
 });
 
-test('Nell, once the jetty stands: the fog while every land is behind it, her readiness when one is not; after chapter 8 neither', () => {
-  const FOG = 'The fog\'s thick past the reef this season. When it lifts, we sail. I\'ll know before you do.', READY = 'Lamp\'s on the mast. She\'s ready when you are.';
+test('Nell, once the jetty stands: she is ready to sail; after chapter 8 she has been there', () => {
+  const READY = 'Lamp\'s on the mast. She\'s ready when you are.', BACK = 'Granny Wick waved at us from the jetty. Or swatted a fly. Hard to say with moths.';
   const S = waiting({ jettyOpen: true, ch7: true });
-  expect([say(S, 'nell', { tbc: true }), say(S, 'nell', { tbc: false })]).toEqual([[FOG], [READY]]);
-  expect(say(waiting(), 'nell', { tbc: true })).not.toContain(FOG);
+  expect(say(S, 'nell')).toEqual([READY]);
   S.flags.ch8 = true;
-  expect(say(S, 'nell', { tbc: true }).some((l) => l === FOG || l === READY)).toBe(false);
-  expect([cond({}, 'tbc', { tbc: true }), cond({}, 'tbc', {}), cond({}, '!tbc', {})]).toEqual([true, false, true]);
+  expect(say(S, 'nell')).toEqual([BACK]);
+  S.flags['beat:beacon1'] = true;
+  expect(say(S, 'nell')).not.toContain(BACK);
 });
 
 test('the portal that sails: hidden until jettyOpen, open after it, though it leads to no realm', () => {

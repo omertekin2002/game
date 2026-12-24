@@ -534,7 +534,7 @@ At line 3: `fade white 0.3`, the jetty planks appear (the `placeJetty` built sta
 a ripple (`sfx.duckRipple`). `after: ['set:jettyOpen']`. `[E] Sail · the Dandelion` now works at the jetty
 ([systems.md#travel](./systems.md#travel)).
 
-**Before Duskwick ships**, every isle on the chart is a fog bank and picking one shows "Nell won't risk the fog yet." as a
+**Before Duskwick ships** (S-068b; it did with S-091), every isle on the chart is a fog bank and picking one shows "Nell won't risk the fog yet." as a
 toast; the compass reads "To be continued ✿", the journal ends with a greyed "Chapter 8 · To be continued ✿", and Nell says the fog
 is thick past the reef (S-068b; [decision 32](#decisions)). From the Duskwick release on, the compass reads "Sail to
 Duskwick" and the chart shows Duskwick clear.
@@ -1791,3 +1791,6 @@ radial gradient in the listed colours.
     doorway hides the north wall from where the lift lets him out. A Pip who has found no keepsake yet hears "✿ The Nook has shelves for every keepsake you find" instead of being told that they found a home. The spark and the gold run along two real
     roots, new in the dressing of r5 and r9 (the bible has the bud on a wall root; S-052's chest stands in the middle of the room, so the root comes down to it). The steps `lantern`, `rollo` and `wenna` move on with any event, not on `ITEM_GET` and `BOSS_DEFEATED`: those come before the flag
     they wait for is set, and a player may quit between Sir Rollo's word and the end of his scene. Sir Rollo sits only until Pip leaves the dungeon, so his line from `jettyOpen` on could never be heard sitting; he says it, once, as he is first woken after it. The item-get is one page (`item.get.lantern.1`), as the scene has it.
+38. **Chapter 8 as built** (2026-12-25, S-091; 37 is S-090b's). `ch8-granny` begins when Pip first Talks to Granny Wick, whoever he was looking for; it is all or nothing like I.6. He is put 2.2 m before her on the side she looks to, so the picture has both of them, the Long House's door and the water. Her fifth line comes
+    after the sound of the page she gets out: five boxes in a row would be over rule 8's four. The two item-gets are read after the scene, watched or skipped. While a step sends Pip to her (up to `meet`, and `report`) she stays at her door at dusk too; between the two her hour at the Tower's foot is as it was, and a Pip who climbs
+    then passes her. Between the scene and the report she says her everyday line. The step `door` is done by the knock alone. The compass labels are "The Long House", "The Tower", "The stair", "Granny Wick". After the chapter, "To be continued ✿" stays under the compass, with no point on it, until one of the three isles is there.

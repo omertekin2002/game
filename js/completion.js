@@ -77,9 +77,10 @@ export function landOf(REALMS, id) {
   for (let R = realmAt(REALMS, id); R && !LAND_KINDS.has(R.kind) && realmAt(REALMS, partOf(R)); R = realmAt(REALMS, id)) id = partOf(R);
   return id;
 }
-/** can save S have been in realm `id`: it and its land are not hidden, or their `hiddenTill` holds (as js/portals.js has it) */
-function reachable(S, REALMS, id) {
-  const open = (R) => !!R && (!R.hidden || (R.hiddenTill != null && test(S, R.hiddenTill)));
+/** can save S have been in realm `id`: it and its land are not hidden, or their `hiddenTill` holds (as js/portals.js has it), and the sea chart's `open` does
+ *  (S-091: Duskwick counts from chapter 7's end on; nothing that cannot be reached yet stands between an island and its 100 %) */
+export function reachable(S, REALMS, id) {
+  const open = (R) => !!R && (!R.hidden || (R.hiddenTill != null && test(S, R.hiddenTill))) && test(S, R.open ?? null);
   return open(realmAt(REALMS, id)) && open(realmAt(REALMS, landOf(REALMS, id)));
 }
 
