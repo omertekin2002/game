@@ -427,8 +427,8 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Wenna said (every line she has said at the
   pedestal, S-065), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
-  ???") and Scenes (every scene seen: the three handovers, Wenna Wakes). **Watch again** replays a scene: the journal closes,
-  the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
+  ???") and Scenes (every scene seen: the three Catchers' handovers and Sir Rollo's, Wenna Wakes, the Mayor's speech, and
+  the four of Under the Roots). **Watch again** replays a scene: the journal closes, the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?", and anywhere but in
   the land it happened in with "This one plays again where it happened: <the land>."
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s

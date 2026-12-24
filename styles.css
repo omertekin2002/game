@@ -1115,6 +1115,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 /* the scene skip ring (S-034, js/cutscenes.js skipRing): fills while {interact} is held on a skippable scene */
 #skip-ring { position: fixed; right: calc(18px + env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px)); z-index: 60; display: none; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(42, 26, 18, 0.55); color: #fff8ea; font: 600 14px/1 system-ui, sans-serif; pointer-events: none; }
 #skip-ring.show { display: flex; }
+#ui.lay-port.skipping #toolslot { opacity: 0; transition: none; }   /* portrait: both are in the top right corner, so the slot is gone at once */
 #skip-ring i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#fff8ea calc(var(--k, 0) * 360deg), rgba(255, 248, 234, 0.25) 0); -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px); mask: radial-gradient(circle, transparent 6px, #000 7px); }
 
 /* A staged scene (S-066, js/cutscenes.js startScene): the picture without the play HUD; the feed's lines stay */

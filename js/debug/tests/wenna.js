@@ -37,7 +37,7 @@
 //   S-068b, Nell's Jetty, Mayor Ribbit's speech and the sea chart: js/debug/tests/wenna-jetty.js
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
 // the name, the ornament on screen, her two paintings in their places (with no art: the gradient, no corner), no glint with motion comfort. I.6's wide shot
-// keeps Pip and Shellby above the box whatever the screen (CI runs it on a phone held sideways too)
+// keeps Pip and Shellby above the box whatever the screen (CI runs it on a phone held sideways too). A scene's "Hold to skip" and its ring lie clear of the tool slot
 import * as THREE from 'three';
 import { Assets } from '../../assets.js';
 import { KIND as SKY_KIND } from '../../sky.js';
@@ -994,6 +994,29 @@ export default function register(suite) {
         if (i < 2) { const l = ui.dlg.lines[ui.dlg.i]; for (let k = 0; k < 600 && (!ui.dlg || ui.dlg.lines[ui.dlg.i] === l); k++) { if (ui.dlg) t.press('interact'); t.frames(4); } }
       }
       t.note('lines', lines); t.D.scene.skip(); t.frames(60);
+    }],
+    ['how to skip a scene, and the ring that fills, lie clear of the tool slot, with the HUD (a handover) and without (I.6); the slot is back after them (S-066, S-057)', async (t) => {
+      const { game, ui, input, D } = t, ring = () => document.querySelector('#skip-ring.show'), slot = () => +getComputedStyle(ui.toolEl).opacity;
+      const over = () => { const a = ring(), b = ui.toolEl.getBoundingClientRect(), r = a && a.getBoundingClientRect(); return !!a && slot() > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; };
+      await bloomed(t); D.give('lantern'); D.equip('lantern'); t.dlgDone(); t.frames(2); t.settle();
+      try {
+        await onTouch(t, async () => {
+          for (const id of ['handover-woods', I6]) {
+            t.ok(!ui.toolEl.classList.contains('hidden') && slot() > 0.9, id + ': the Lantern is in its slot before it', [ui.toolEl.className, slot()]);
+            t.ok(D.scene.replay(id) && game.cutscene, id + ': it plays');
+            const seen = { tip: 0, held: 0, over: 0 }, look = (k) => { t.frames(1); if (ring()) seen[k]++; if (over()) seen.over++; };
+            for (let i = 0; i < 60 && !ui.dlg; i++) look('tip');   // (no box yet: that hides the slot by itself)
+            const tip = ring() && ring().textContent; finger(t, 'down', innerWidth / 2, innerHeight * 0.4);
+            for (let i = 0; i < 40; i++) look('held');
+            t.ok(seen.tip >= 20 && seen.held === 40 && tip === text('ui.scene.skip.touch'), id + ': the words, then the ring, are there', [seen, tip]);
+            t.eq(seen.over, 0, id + ': never over the slot');
+            t.frames(20); finger(t, 'up', innerWidth / 2, innerHeight * 0.4); t.ok(!game.cutscene && !ring(), id + ': held: skipped');
+            for (let i = 0; i < 200 && game.trans; i++) t.frames(1);
+            if (ui.menu) ui.closeMenu(true); t.frames(3); t.settle();
+          }
+          t.ok(slot() > 0.9, 'the slot is back', slot());
+        });
+      } finally { if (game.cutscene) D.scene.skip(); delete game.S.items.lantern; delete game.S.flags.equip; D.freezeTime(false); t.frames(1); }
     }],
     ...jettyLayout({ fixture, load }),
   ], { desc: 'Wenna\'s dialogue frame and the sea chart at this viewport (S-065, S-068b; run on a phone and with ?noassets)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });

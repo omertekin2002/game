@@ -1261,7 +1261,9 @@ export const SceneMixin = {
       document.body.appendChild(el);
     }
     if (el.tip !== tip) { el.tip = tip; el.lastChild.textContent = t(tip ? 'ui.scene.skip.touch' : 'ui.scene.skip'); }
-    el.classList.toggle('show', k > 0.02 || tip);
+    const on = k > 0.02 || tip;
+    el.classList.toggle('show', on);
+    this.ui.root.classList.toggle('skipping', on);   // (in portrait it lies where the tool slot is: styles.css)
     el.style.setProperty('--k', clamp(k, 0, 1).toFixed(3));
   },
 };
