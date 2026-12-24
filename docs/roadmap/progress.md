@@ -4,10 +4,49 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-24 · M11 Travel and the Duskwick land (S-080 - S-087); perf checkpoint 2
+
+- **State: complete on `feat/m11`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 31 jobs green, longest job ____ min · Pages: run ____.
+  *(whoever opens and merges the PR fills these in and puts "closed" here)*
+- Steps: S-080 (`d6fb143`), S-081 (`53ad5cf`), S-082a (`0393fe9`), S-082b (`dbdaaa0`), S-083 (`959c9ff`), S-084a (`2b05a03`), S-084b (`8e80ef6`), S-085 (`c27dd7b`), S-086a (`b131059`), S-086b (`7211447`), S-087 (this checkpoint). On the branch with them, ahead of their milestone:
+  S-089 (`02dd7b5`) and S-090 (`1308bc0`) of M12. S-080 and S-082a to S-085 were built ahead on three branches; feat/m10 came in with `a476ce2`. Splits as planned (S-082a/b, S-084a/b, S-086a/b). Fallbacks used: none for the pictures; every 3D thing is built in code and waits for its GLB (brief batch 04, S-094)
+- Hours: **+1.6 h modelled** (`node tools/hours.mjs`), all of it Duskwick's exploration and finds, which nobody can reach before S-091: **0 h visible**. Cumulative 7.8 h modelled, 6.2 of them open to players. The plan's budget for M11 was 0 h visible and 2 h for Duskwick in M12.
+  By bucket, the game as built, hidden realms included: main story 4.90 h, side stories 0.33, optional dungeons and Hollows 0.16, exploration 1.16, collectible hunting 0.54, activities 0.63, post-game 0.07, 100 % 7.79 h. CANON §11 buckets this milestone adds to: exploration, collectible hunting
+- Realms: shipped as M10 left them. New and **still hidden: `duskwick`** (`hidden: true`, S-091 opens it), beside sandbox, sandbox_gates, sandbox_dungeon, sandbox_dark, sandbox_cottage (`debug: true`). **Release check** on the sixteen committed saves and the end saves of ch5 to ch7: the chart shows home and Duskwick in
+  fog on every one, and nothing but fog with the Lamplighter's Chart in hand and every story flag set; the only act card is `act1`. What a player gets of M11 is home's five benches, the map's two tabs and travel between benches
+- Machine: hardware WebGL (`INPAGE_GPU=1`, AMD Radeon RENOIR through ANGLE), 1920 × 1080, dynamic resolution off. The GPU times ran with no other browser, but other agents' tests loaded the CPU, with which the iGPU shares its power: a single sweep moved the same view by up to 5 ms, so home's are each view's best of three
+- **Duskwick** (budget 200 main, 300 total, 1.3 M triangles, both cameras; `G.debug.perf.views`), at noon; at 22:00 the same main pass (±1) and up to 8 more in all:
+
+  | View | FP main / total, tris main / total | TP | GPU median / p90, FP · TP |
+  |---|---|---|---|
+  | 0 the jetty, over the town | 125 / 160, 0.28 M / 0.38 M | 133 / 163, 0.31 / 0.41 | 5.4 / 5.6 · 6.2 / 6.6 ms |
+  | 1 the Tower from the saddle | 75 / 96, 0.13 / 0.15 | 86 / 104, 0.15 / 0.17 | 4.2 / 4.6 · 4.3 / 4.4 |
+  | 2 across the lagoon from the west | 128 / 154, 0.33 / 0.41 | 133 / 155, 0.35 / 0.43 | 6.0 / 9.4 · 6.1 / 8.3 |
+  | 3 the isle from the Tower's ledge | 131 / 150, 0.31 / 0.35 | 132 / 147, 0.30 / 0.35 | 4.4 / 4.5 · 4.9 / 5.0 |
+
+  22 of 24 instanced types. Coverage: 73 land cells, 53 pass by a find, 14 by a view, 2 by a path, 4 (5.5 %, limit 12) by a filled curio; 91 points of interest on 84,860 m² (68 wanted)
+- **Home**: the WP7 sweep (`wp7-sweep`, 72 views, noon): main calls at most 181 / 177 (FP `peaks-W`, TP `village-N`), total 224, 1.12 M triangles in all and 0.95 M in the main pass; GPU median view 5.2 / 5.5 ms, worst 7.9 (`woods-S`), worst 90th percentile 8.4; 60-61 fps in all.
+  **The village after chapter 7 at 22:00 was over the target and is not any more**: from the plaza due north 194 / 249 in TP (204 / 260 before), from Hoot's first easel by the Peaks bridge 188 / 234 (FP) and 190 / 230 (TP) (208 / 255 and 209 / 250). Nothing was moved or left out (charter #budgets-over steps 1 and 2): ink lines that
+  have faded out by their distance are not drawn, a chest at rest is one shape, and a villager's arms have no line past 45 m. Test: `collect`, "after chapter 7, at ten in the evening"
+- The other realms (worst view, main calls FP / TP, triangles): cloudbell 70 / 80, 0.44 M · under_roots 99 / 104, 89 k · nook 47 / 59, 83 k · hollow_home_1 36 / 44, 56 k · hollow_home_2 35 / 43, 55 k · lighthouse 31 / 47, 68 k · puddles_grotto 43 / 52, 70 k · sandbox 74 / 85, 0.13 M
+- **genMs** (limit 1,200): duskwick 584-770 in the page, median 657 of five; home 458-568, median 520; in Bun, busier, 665 the median
+- **Swaps** (limit 1,500 between lands): by the *Dandelion* home → duskwick 1,356 and 1,372 ms of work, home again 1,265 and 1,448, under a card that stays 4.0 s; **the first voyage in a page 2,284 and 1,644**, for the shaders of a new land (the card hides it). Without the boat 1,300-1,460 and 1,158-1,312. home → sandbox 127-159, back 34-45.
+  **Back from the lighthouse 36-49 ms, 65-88 before** (limit 100): the arenas' vine walls and the sled run keep the shapes they are built from; 22 and 7 ms of it
+- **Precache: core 28.1 MB (218 files; the charter's 30)**, 33.4 MB before this step (M10 32.0). Left out of the first download, 5.2 MB in 22 files, all of which still ship: the in-page tests' code (1.29 MB), the eight first ground tiles (2.89: spares since the ktx2 set), two older title paintings (0.95), three faces of Mote that
+  nothing shows before S-128 (0.09). Moved: the Nook's two window paintings into `under_roots`. No picture was encoded again. The build warns from 30 MB on and fails at 40, as before. Bundles: duskwick 1.90 MB, under_roots 0.65, sandbox 0.29 (limit 2.5)
+- Save: v9, unchanged; the end of chapter 7 is 1.95 KB compact, the largest fixture (`v8-ch7`, much found) 2.65 KB
+- Economy (`tests/economy.test.js`): shipped 1,155 gems and 117 of drops for 610 of things to buy, 208.5 %, Duskwick's chests included
+- Tests, local, on this step's tree: `bun test` 1,577 pass (127-174 s); the Pages build; pwa; smoke, with and without art; the playthrough, the opening, the sky ride; on the GPU `duskwick` 49, `travel` 33, `travel-layout` at both sizes, `realm` 42, `collect` 62 at 1920 × 1080 and 62 at 390 × 844, `dungeons` 67, `wenna` 35,
+  `act1 act-home wp8 wp9 wp5 story` 122, `bosses species tools` 61, `story species journal journal-layout` 68, the core suites with `wp1`-`wp4`, `wp6` 215 (a run of `journal` straight after `wp6` in one page fails one handover test, before this step too; CI never does that); all ten chapters (69 s); `wp7-sweep` three times. Not run: the other heavy suites, `journal-layout` and `wenna-layout` at CI's phone sizes
+- CI: 31 jobs (5 `e2e`, 23 `inpage`): `duskwick-1` to `-3` and `travel` are new and **have never run on GitHub**
+- Art: no brief batch scheduled (the next is S-094's); M11's pictures are S-080's to S-086b's (`docs/art/prompts.md`), this step made none
+- Notes: R7-R13, R17, R20, R29, R32, R36, R39 and R40 are folded into the bible ("reconciled S-087"). ARCHITECTURE 9a.12 "How to build a land" with the table of an isle's passes; DESIGN §9d "Travel" and §14's new column. Names: Duskwick's sites and benches have their glossary rows; the 140 new texts were read, none changed.
+  **Owner decisions**: none new; CANON's defaults for the names still hold (M10's note). Known gaps: the first voyage's 2.3 s; the evening village has six draw calls left, so whoever adds a person or a thing to the plaza (Kinako at home, a festival) has to take something out; nobody has played M11 by hand with touch or a pad;
+  running `realm` in one page after `wenna` and `wp7` reads 25 geometries more than its baseline, on the code before this step too (CI gives `realm` pages of its own)
+
 ## 2026-12-24 · M10 Collections, hearts and the Completion page (S-071 - S-079)
 
-- **State: complete on `feat/m10`, pull request #203.** Its merge, CI and Pages numbers go in with M11's.
-  *(whoever opens and merges the PR fills these in and puts "closed" here)*
+- **State: closed.** PR: #203 (merge `31aca48`) · CI: run 51638670651, 27 of 27 jobs green in 9.1 min, longest job 8.7 min (`wp8 wp9 act1`), 75 job-minutes · Pages: run 51640127795.
 - Steps: S-071 (`f041660`), S-072 (`69e4aa7`), S-074 (`e3db199`), S-076 (`acaab4a`), S-075a (`9edcb4a`), S-075b (`8bdb36c`), S-073 (`f475b00`), S-078 (`1c0b4cd`), S-078b (`7f752d2`), S-077 (`16b931b`), S-079 (this close-out). The first seven were
   built ahead on two branches and joined in `427fa4e` and `822bfe1`; feat/m09 came in with `ce1c134` and `a66405e`; reviews fixed in `997d2ca`, `271863e`, `e906da3`, `f6e4dcf`, `43cf556`, `9a85058`, `0f58a47`, `71d7bf6`, `953479d`, `970c56a`, `bf8a51e`. Splits as planned (S-075a/b).
   Fallbacks used: none for the pictures; every new 3D thing is code-built and waits for its GLB (brief batch 03)

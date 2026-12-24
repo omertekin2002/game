@@ -151,6 +151,10 @@ async function main() {
     const bundleUrl = url + BUNDLE_FILE;
     const inCache = (version) => page.evaluate(async ([u, name]) => !!(await caches.match(u, { cacheName: name })), [bundleUrl, PREFIX + version]);
     if (await inCache(v1.version)) fail(`${BUNDLE_FILE} is in the cache after the install: the sandbox bundle must wait until it is asked for`);
+    // S-087: the in-page tests and the spare art ship, and nobody's first download has them
+    const extra = await page.evaluate(async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).map(Boolean), [v1.online.map((f) => url + f), PREFIX + v1.version]);
+    if (extra.length < 12 || extra.some(Boolean) || !v1.online.some((f) => /^js\/chunk-/.test(f))) fail(`left out of the first download: ${v1.online.filter((f, i) => extra[i]).join(', ') || v1.online.length + ' files'} (expected 12 or more, a chunk among them, none cached)`);
+    if (v1.online.some((f) => site.requests.includes(BASE + f))) fail(`the first visit asked for ${v1.online.filter((f) => site.requests.includes(BASE + f)).join(', ')}, which only a failure or a test should`);
     step(`service worker controls the page, ${cached - 1} core files precached (${ms} ms after the title); the sandbox bundle is not`);
     const man = await page.evaluate(async () => {
       const link = document.querySelector('link[rel=manifest]');
@@ -215,7 +219,7 @@ async function main() {
     await enterRealm('sandbox');
     if (!(await lilac())) fail('offline: the sandbox entered without its sandbox_lilac_hd texture');
     await enterRealm('under_roots');
-    const unlit = await page.evaluate(() => { const A = window.G.assets; return ['wall_rootwood_hd', 'wall_glowroot_hd'].filter((k) => !A.textures[k]).concat(['decal_glowbud_door', 'fx_drip'].filter((k) => !A.billboards[k])); });
+    const unlit = await page.evaluate(() => { const A = window.G.assets; return ['wall_rootwood_hd', 'wall_glowroot_hd'].filter((k) => !A.textures[k]).concat(['decal_glowbud_door', 'fx_drip', 'nook_window', 'nook_window_night'].filter((k) => !A.billboards[k])); });
     if (unlit.length) fail(`offline: Under the Roots entered without ${unlit.join(', ')}`);
     await enterRealm('duskwick');
     const bare = await page.evaluate(async () => {

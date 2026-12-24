@@ -1365,8 +1365,8 @@ overworld chest count. Home's tool-gated caches (thornvine 4 × 15 gems and the 
 
 | Kind | Land → numbers |
 |---|---|
-| Lamp Logs (1-30) | Duskwick 1-5 (1 and 2 are handed over by Granny Wick in ch8 and at the first beacon beat; 3-5 found) · Pinewhistle 6-7 · Archwater 8-9 · Threemills 10-11 · home old beacons 12-15 · the Rootdeep 16-18 · the Glassway 19-21 · Kettle Isle 22-24 · Saltglass Flats 25-30 |
-| Bottles (1-12, by century, oldest first) | the Glassway 1, 5, 8, 10 · Archwater 2 · Kettle Isle 3 · Duskwick 4 · Saltglass Flats 6 · Pinewhistle 7 · Threemills 9 · Moonmere 11 (kept by Mote) · home 12 (the shipped bottle, Shellby's) |
+| Lamp Logs (1-30) | Duskwick 1, 2, 4, 9, 10 (1 and 2 are handed over by Granny Wick in ch8 and at the first beacon beat; 4, 9 and 10 lie there; R7, reconciled S-087). The other lands' are [lore.md#lamp-logs](./lore.md#lamp-logs)'s too, which numbers them; the split this row had (Pinewhistle 6-7, Archwater 8-9, Threemills 10-11, home 12-15, the Rootdeep 16-18, the Glassway 19-21, Kettle Isle 22-24, Saltglass Flats 25-30) only says how many each has |
+| Bottles (1-12, by century, oldest first) | (lore.md numbers these too: Duskwick's is Bottle 1, key `duskwick:1`; R7, reconciled S-087) the Glassway 1, 5, 8, 10 · Archwater 2 · Kettle Isle 3 · Duskwick 4 · Saltglass Flats 6 · Pinewhistle 7 · Threemills 9 · Moonmere 11 (kept by Mote) · home 12 (the shipped bottle, Shellby's) |
 
 Bottle keys are `<realm>:<number>` (the shipped one is `home:12`); Lamp Log keys `<realm>:<number>`.
 
@@ -1440,7 +1440,7 @@ counts its anchors) and checked by a unit test that regenerates and compares (a 
 // js/realms/stats.js — generated; do not edit
 export const STATS = {
   duskwick: { chests: ['duskwick:c1', ...], keepsakes: [...], acorns: [...], hollows: [...], vistas: [...],
-                regions: ['wickhaven', 'ember_sands', 'coral_steps', 'tower_head'], benches: [...] },
+                regions: ['wickhaven', 'towerhead', 'coralsteps', 'embersands'], benches: [...] },
   ...
 };
 ```

@@ -864,8 +864,8 @@ the Book's own order, by subject, not by date; each page is signed by the keeper
 | 6 | The Catchers' Rule | Sconce | Archwater | niche on the Basalt Stairs | `archwater:6` | A |
 | 7 | No Catcher in the West | Sconce | home | the old beacon on the Meadow Windmill (Sunglass) | `home:7` | B |
 | 8 | A Kind Hand | Glim | Threemills | niche on Tumble Hill | `threemills:8` | A |
-| 9 | The Spiral | Glim | Duskwick | niche on a ruin ring at Ember Sands | `duskwick:9` | A |
-| 10 | Wickhaven | Chandry | Duskwick | niche under the stilts at Wickhaven | `duskwick:10` | A |
+| 9 | The Spiral | Glim | Duskwick | niche in a bit of old wall among the hot pools, Ember Sands (as built, R7) | `duskwick:9` | A |
+| 10 | Wickhaven | Chandry | Duskwick | niche behind the star door on the Reef Shelf (Starsong, S-208; R7, R32, reconciled S-087) | `duskwick:10` | A |
 | 11 | The Whistling Pine | Glim | Pinewhistle | niche in Misthollow Ravines | `pinewhistle:11` | A |
 | 12 | The Moon Pool | Chandry | Archwater | niche at the Tidepool Shelf | `archwater:12` | A |
 | 13 | The Granary Lamp | Chandry | Threemills | niche in Orchard Rows | `threemills:13` | A |

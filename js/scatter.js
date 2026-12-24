@@ -42,6 +42,8 @@ import { deckMeshes, latticeGate, poolsGeo } from './realms/decks-view.js';
 import { airCards } from './realms/air-cards.js';
 import { landmarkParts } from './realms/landmarks-view.js';
 
+/** how far a chest's lid opens (rad) */
+const CHEST_LID = 1.9;
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
 const THORN_GLB = { ring: 'thornvine_ring', pouch: 'home_gem_pouch' };   // S-013 model slots
@@ -1055,10 +1057,18 @@ export class Scenery {
   buildAir() {
     for (const { mesh, own } of airCards(this.W)) { own.forEach((o) => this.own(o)); this.root.add(mesh); }
   }
+  /** S-087: a chest is its box and its lid only while the lid moves; shut or open, both are one shape (`still`: one draw and one ink line, not two of each) */
   buildChests() {
     const solid = mats().solid;
     // cached for the session (props.js chestParts is pure) and welded for drawing: never own() them
-    const part = (key, make) => cached(key, () => { const P = make(); return { body: weldBuilt(P.body), lid: weldBuilt(P.lid) }; });
+    const part = (key, make) => cached(key, () => {
+      const P = make(), still = [null, null];
+      const at = (open) => {
+        const lid = (g) => g.clone().rotateX(-open * CHEST_LID).translate(...CHEST.hinge), both = (k) => (P.body[k] && P.lid[k] ? mergeGeometries([P.body[k], lid(P.lid[k])], false) : null);
+        return weldBuilt({ geo: both('geo'), ol: both('ol') });
+      };
+      return { body: weldBuilt(P.body), lid: weldBuilt(P.lid), still: (open) => still[open] || (still[open] = at(open)) };
+    });
     const parts = { coins: part('chestfalse', () => chestParts(false)), heart: part('chesttrue', () => chestParts(true)) };
     for (const c of this.W.chests) {
       const p = c.look === 'lamplighter' ? part('chestlamplighter', lamplighterChestParts) : parts[c.kind];
@@ -1073,11 +1083,21 @@ export class Scenery {
       lidPivot.position.fromArray(CHEST.hinge);
       const lid = meshWithOutline(p.lid, mat, solid.ol);
       lidPivot.add(lid);
-      g.add(body, lidPivot);
+      const still = meshWithOutline(p.still(0), mat, solid.ol, { receive: true });
+      body.userData.warm = lidPivot.userData.warm = true;   // (hidden until a lid moves: the warm-up draws them all the same)
+      g.add(body, lidPivot, still);
       if (c.kind === 'heart') g.scale.setScalar(CHEST.heartScale);
       this.root.add(g);
-      this.chests.set(c.id, { group: g, lid: lidPivot, data: c, open: 0, target: 0, shade });
+      const ch = { group: g, lid: lidPivot, body, still, part: p, data: c, open: 0, target: 0, shade };
+      this.chests.set(c.id, ch);
+      this.stillChest(ch);
     }
+  }
+  /** show chest `ch` as one shape while its lid rests, as box and lid while it moves */
+  stillChest(ch) {
+    const rests = ch.open === ch.target;
+    if (rests) { const q = ch.part.still(ch.open), [m, ol] = ch.still.children; m.geometry = q.geo; if (ol) ol.geometry = q.ol; }
+    ch.still.visible = rests; ch.body.visible = ch.lid.visible = !rests;
   }
   /** one small group per rainbow shell, hidden (game.syncErrands shows the ones that are out). Model and procedural
    *  only: rainbowShellModel is the decorative shell's shape in rainbow colours, so it needs no asset */
@@ -1323,7 +1343,8 @@ export class Scenery {
     const ch = this.chests.get(id);
     if (!ch) return;
     ch.target = open ? 1 : 0;
-    if (instant) { ch.open = ch.target; ch.lid.rotation.x = -ch.open * 1.9; }
+    if (instant) { ch.open = ch.target; ch.lid.rotation.x = -ch.open * CHEST_LID; }
+    this.stillChest(ch);
   }
   update(dt) {
     const t = (this._t = (this._t || 0) + dt);
@@ -1362,7 +1383,8 @@ export class Scenery {
         ch.open = ch.target > ch.open ? Math.min(ch.target, ch.open + dt * sp) : Math.max(ch.target, ch.open - dt * sp);
         const t = ch.open;
         // overshoot wobble
-        ch.lid.rotation.x = -(t * 1.9 + Math.sin(t * Math.PI) * 0.25);
+        ch.lid.rotation.x = -(t * CHEST_LID + Math.sin(t * Math.PI) * 0.25);
+        if (ch.open === ch.target) this.stillChest(ch);
       }
     }
   }

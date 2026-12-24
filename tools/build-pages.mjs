@@ -25,6 +25,10 @@
 // assets/realms/<realmId>/ directory is that realm's bundle (BUNDLES[realmId], cached when the game asks for it). The
 // build fails when a file is in neither or in two, when core is over 40.0 MB, or a bundle over 2.5 MB (4.0 MB when it
 // holds a .glb): docs/roadmap/bible/art-audio.md#bundles. Sizes are decimal MB (1 MB = 1,000,000 bytes), as printed.
+// Not in the first download (S-087): a file whose manifest entry says `precache: false` (a spare that loads only when the
+// art in front of it fails, or art no code asks for yet), and the code only js/debug/ asks for (the in-page tests). They
+// ship, and the browser fetches them if they are ever wanted; the build prints them, and warns when core is over the
+// charter's 30 MB (docs/roadmap/bible/charter.md#budgets-assets).
 // The other modules import { buildPages, checkPwa } (tests/pwa.mjs, tests/pwa.test.js).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -49,6 +53,8 @@ export const BUNDLE_DIR = 'assets/realms/';
 /** decimal megabyte: the unit of the limits below (art-audio.md#bundles) and of what the build prints */
 export const MB = 1e6;
 export const LIMITS = { core: 40.0 * MB, bundle: 2.5 * MB, bundleGlb: 4.0 * MB };
+/** the charter's own budget for core (charter.md#budgets-assets): over it the build says so, and passes */
+export const CORE_BUDGET = 30.0 * MB;
 /** the realm bundle a site path belongs to (assets/realms/<realmId>/<file>), or null (core, or a stray file directly
  *  in assets/realms/, which the check reports) */
 export function bundleOf(path) {
@@ -58,6 +64,7 @@ export function bundleOf(path) {
 
 let out = null;   // the site being built or checked (set by buildPages)
 let errors = [];
+let debugChunks = [];   // the chunks only js/debug/'s own imports lead to (set by bundle)
 const fail = (msg) => errors.push(msg);
 
 async function exists(p) {
@@ -113,8 +120,12 @@ const COMMON = ['--minify', '--target=browser', '--format=esm', '--splitting'];
 async function bundle() {
   const js = join(out, 'js');
   await mkdir(js, { recursive: true });
+  const meta = join(out, 'bundle-meta.json');
   if (!bun([MAIN_SRC, '--outdir', js, ...COMMON, '--entry-naming=[name].bundle.[ext]', '--chunk-naming=chunk-[hash].[ext]',
-    '--define', 'STARSEED_BUNDLE=true'])) return;
+    '--define', 'STARSEED_BUNDLE=true', `--metafile=${meta}`])) return;
+  debugChunks = debugOnly(JSON.parse(await readFile(meta, 'utf8')));
+  await rm(meta);
+  if (!debugChunks.length) fail('bundle: no chunk of js/debug/ found in the metafile: the in-page tests would be in the first download');
   // the worker: its own chunks (never shared with the page's: a chunk runs every module in it, and the page's touch the DOM)
   if (!bun(['js/world-worker-bundle.js', '--outdir', js, ...COMMON, '--entry-naming=world-worker.bundle.[ext]',
     '--chunk-naming=wchunk-[hash].[ext]', '--define', `STARSEED_WORLD_TAG=${JSON.stringify(WORKER_TAG)}`])) return;
@@ -126,6 +137,8 @@ async function bundle() {
   for (const f of (await readdir(js)).filter((f) => /^wchunk-.*\.js$/.test(f)).sort()) h.update(f + '\n').update(await readFile(join(js, f)));
   await writeFile(wfile, wsrc.split(WORKER_TAG).join('b' + h.digest('hex').slice(0, 16)));
   if (!bun(['js/audio.js', '--outfile', join(js, 'audio.js'), '--minify', '--target=browser', '--format=iife'])) return;
+  // the asset manifest (a classic script too): without its comments, two thirds of it
+  if (!bun(['assets/manifest.js', '--outfile', join(out, 'assets', 'manifest.js'), '--minify', '--target=browser', '--format=iife'])) return;
   // index.html: the bundle instead of js/main.js, no import map (nothing bare is left to map), its static chunks preloaded
   const indexPath = join(out, 'index.html');
   let html = await readFile(indexPath, 'utf8');
@@ -139,6 +152,20 @@ async function bundle() {
   html = html.replace(/<script type="module" src="js\/main\.js"><\/script>/, `<script type="module" src="${MAIN_OUT}"></script>`);
   if (html === before || !html.includes(`src="${MAIN_OUT}"`) || /importmap|vendor\/three/.test(html)) fail('index.html: could not point it at the bundle (its <script> / modulepreload / import map lines changed?)');
   await writeFile(indexPath, html);
+}
+
+/** bun's metafile of the page's bundle → the site paths of the chunks that only a dynamic import of a js/debug/ module
+ *  leads to (`await import('./tests.js')` behind ?debug=1): no player's page ever asks for them */
+export function debugOnly(meta) {
+  const outs = Object.fromEntries(Object.entries(meta.outputs).map(([k, o]) => [posix.basename(k), o])), seen = new Set();
+  const walkTo = (name) => {
+    const o = outs[name];
+    if (!o || seen.has(name) || /^(?:\.\/)?js\/debug\//.test(o.entryPoint || '')) return;
+    seen.add(name);
+    for (const i of o.imports || []) walkTo(posix.basename(i.path));
+  };
+  walkTo(posix.basename(MAIN_OUT));
+  return Object.keys(outs).filter((n) => !seen.has(n)).map((n) => 'js/' + n).sort();
 }
 
 /** a file bundle() wrote (js/main.bundle.js, js/world-worker.bundle.js, js/chunk-*.js, js/wchunk-*.js) */
@@ -203,8 +230,19 @@ async function check() {
 const toUrlPath = (file, base) => relative(base, file).split(sep).join('/');
 const sriOf = (buf) => 'sha256-' + createHash('sha256').update(buf).digest('base64');
 
-/** Add the marker to index.html, then write sw.js: PRECACHE (core, every file not under assets/realms/) and BUNDLES
- *  (each assets/realms/<realmId>/ directory's files). */
+/** the core files of the site that the first download leaves out: the debug chunks and every file of a manifest entry
+ *  tagged `precache: false` */
+async function onlineFiles() {
+  const sandbox = { window: {} }, files = new Set(debugChunks);
+  vm.runInNewContext(await readFile(join(out, 'assets', 'manifest.js'), 'utf8'), sandbox);
+  for (const entries of Object.values(sandbox.window.ASSET_MANIFEST || {})) for (const e of Object.values(entries || {})) {
+    if (e && e.precache === false) for (const f of [e.src, e.lo, e.atlas, e.loAtlas]) if (f) files.add(posix.normalize(f));
+  }
+  return files;
+}
+
+/** Add the marker to index.html, then write sw.js: PRECACHE (core: every file not under assets/realms/, but for
+ *  onlineFiles) and BUNDLES (each assets/realms/<realmId>/ directory's files). */
 async function writeServiceWorker() {
   const indexPath = join(out, 'index.html');
   const html = await readFile(indexPath, 'utf8');
@@ -213,8 +251,9 @@ async function writeServiceWorker() {
     else await writeFile(indexPath, html.replace('</head>', `  ${SW_MARKER}\n</head>`));
   }
   const files = (await walk(out)).map((f) => toUrlPath(f, out)).filter((p) => p !== SW_FILE).sort();
-  const precache = [], bundles = {};
+  const precache = [], bundles = {}, online = await onlineFiles();
   for (const p of files) {
+    if (online.has(p)) continue;
     const buf = await readFile(join(out, p)), e = [encodeURI(p), sriOf(buf)];
     if (!p.startsWith(BUNDLE_DIR)) precache.push(e);
     else if (bundleOf(p)) (bundles[bundleOf(p)] ||= []).push(e);   // a stray file in assets/realms/ itself: checkPwa reports it
@@ -230,7 +269,8 @@ async function writeServiceWorker() {
     `const BUNDLES = {${Object.entries(bundles).map(([id, l]) => `\n  ${JSON.stringify(id)}: ${list(l)}`).join(',')}${Object.keys(bundles).length ? '\n' : ''}};\n`;
   await writeFile(join(out, SW_FILE), head + body);
   const sizes = await listSizes(out, precache, bundles);
-  return { precache, bundles, version, bytes: sizes.core, bundleBytes: sizes.bundles };
+  const left = [...online].filter((p) => files.includes(p)).sort();
+  return { precache, bundles, version, bytes: sizes.core, bundleBytes: sizes.bundles, online: left, onlineBytes: await bytesOf(out, left.map((p) => [encodeURI(p)])) };
 }
 
 /** the bytes of the files a list names (missing ones count 0: checkPwa reports them) */
@@ -256,12 +296,13 @@ const isPlainRel = (u) => typeof u === 'string' && u !== '' && !isRemote(u) && !
  * required members, 192 and 512 icons with one maskable, every path relative and present) and the service worker's
  * lists (every entry relative, inside the site, present and with a sha256 integrity; core entries outside
  * assets/realms/, bundle entries inside their realm's directory; every site file but sw.js in core or in exactly one
- * bundle; core ≤ 40.0 MB, each bundle ≤ 2.5 MB or ≤ 4.0 MB with a .glb). Returns the problems.
+ * bundle, or left out on purpose (`online`); core ≤ 40.0 MB, each bundle ≤ 2.5 MB or ≤ 4.0 MB with a .glb). Returns the problems.
  * @param {string} site absolute path of the built site
  * @param {Array<[string, string]>} precache [relative URL, integrity] core entries as written into sw.js
  * @param {Record<string, Array<[string, string]>>} bundles realm id → its bundle's entries (BUNDLES in sw.js)
+ * @param {string[]} online site paths that are left out of the first download on purpose: in no list, and not under assets/realms/
  */
-export async function checkPwa(site, precache, bundles = {}) {
+export async function checkPwa(site, precache, bundles = {}, online = []) {
   const problems = [];
   const bad = (m) => problems.push(m);
   const present = async (url, what) => {
@@ -327,6 +368,10 @@ export async function checkPwa(site, precache, bundles = {}) {
   for (const f of (await walk(site)).map((p) => toUrlPath(p, site))) {
     if (f === SW_FILE) continue;
     const at = listed.get(f) || [];
+    if (online.includes(f)) {
+      if (at.length || f.startsWith(BUNDLE_DIR)) bad(`${SW_FILE}: ${f} is left out of the first download, but it is ${at.length ? `listed (${at.join(', ')})` : `under ${BUNDLE_DIR}`}`);
+      continue;
+    }
     if (!at.length) bad(`${SW_FILE}: site file ${f} is not precached (core) nor in a bundle${f.startsWith(BUNDLE_DIR) && !bundleOf(f) ? ` (a bundle file goes in ${BUNDLE_DIR}<realmId>/)` : ''}`);
     else if (at.length > 1) bad(`${SW_FILE}: site file ${f} is listed ${at.length} times (${at.join(', ')}); it belongs in core or in exactly one bundle`);
   }
@@ -342,7 +387,7 @@ export async function checkPwa(site, precache, bundles = {}) {
 
 /**
  * Build (copy, unless `copy` is false: re-finish a site already in `outDir`) and check the site.
- * @returns {Promise<{ errors: string[], files: number, bytes: number, precacheBytes: number, version: string }>}
+ * @returns {Promise<{ errors: string[], files: number, bytes: number, precacheBytes: number, online: string[], version: string }>}
  */
 export async function buildPages(outDir = '_site', { copy = true } = {}) {
   out = resolve(root, outDir);
@@ -351,11 +396,11 @@ export async function buildPages(outDir = '_site', { copy = true } = {}) {
   if (copy) await build();
   await check();
   const sw = await writeServiceWorker();
-  errors.push(...(await checkPwa(out, sw.precache, sw.bundles)));
+  errors.push(...(await checkPwa(out, sw.precache, sw.bundles, sw.online)));
   const files = await walk(out);
   const bytes = (await Promise.all(files.map((f) => stat(f)))).reduce((n, st) => n + st.size, 0);
   const bundles = Object.fromEntries(Object.entries(sw.bundles).map(([id, l]) => [id, { files: l.length, bytes: sw.bundleBytes[id] }]));
-  return { errors, files: files.length, bytes, precacheFiles: sw.precache.length, precacheBytes: sw.bytes, bundles, version: sw.version, out };
+  return { errors, files: files.length, bytes, precacheFiles: sw.precache.length, precacheBytes: sw.bytes, online: sw.online, onlineBytes: sw.onlineBytes, bundles, version: sw.version, out };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -366,6 +411,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
   console.log(`build-pages: ${relative(root, r.out)}/ ready, ${r.files} files, ${mb(r.bytes)} MB`);
   console.log(`build-pages: ${SW_FILE} version ${r.version} precaches core: ${r.precacheFiles} files, ${mb(r.precacheBytes)} MB (limit ${mb(LIMITS.core)} MB)`);
+  if (r.precacheBytes > CORE_BUDGET) console.warn(`build-pages: WARNING core is over the charter's ${mb(CORE_BUDGET)} MB (docs/roadmap/bible/charter.md#budgets-assets)`);
+  console.log(`build-pages: not in the first download: ${r.online.length} files, ${mb(r.onlineBytes)} MB (the in-page tests, the art tagged precache: false)`);
   for (const [id, b] of Object.entries(r.bundles)) {
     console.log(`build-pages: bundle ${id}: ${b.files} file${b.files === 1 ? '' : 's'}, ${(b.bytes / 1000).toFixed(1)} KB (limit ${mb(LIMITS.bundle)} MB, ${mb(LIMITS.bundleGlb)} MB with a .glb)`);
   }

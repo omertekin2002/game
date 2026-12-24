@@ -287,7 +287,7 @@ shipped key is never allowed (the shipped keys in `assets/manifest.js` are LOCKE
 | Shared card | `card_fx_<name>` or `sky_<name>` | `billboards` | `sky_ladder` |
 | Horizon isle | `horizon_isle_<a-f>` (+ `_night`) | `billboards` | `horizon_isle_e` |
 | Decal | `decal_<name>` | `billboards` | `decal_spiral` |
-| Portrait | `portrait_<castId>` | `ui` | `portrait_granny_wick` |
+| Portrait | `portrait_<castId>` | `ui` | `portrait_wick` |
 | Bestiary card | `card_<enemyOrBossId>` | `ui` | `card_sizzle_beetle` |
 | Loading card | `load_<realm>` (+ `lo`) | `ui` | `load_kettle` |
 | Map art | `map_<realm>` | `ui` | `map_saltglass` |
@@ -326,7 +326,7 @@ found) and at entry at the latest.
 
 | Thing | Limit | Check |
 |---|---|---|
-| Core precache | ≤ 30.0 MB | `tools/build-pages.mjs` sums `PRECACHE` and fails above it |
+| Core precache | ≤ 30.0 MB | `tools/build-pages.mjs` sums `PRECACHE`, warns above it and fails above 40.0 (the owner's `3c137fb`) |
 | One realm bundle without GLBs | ≤ 2.5 MB | same, per `BUNDLES[id]` |
 | One realm bundle with owner GLBs | ≤ 4.0 MB | same, when any `.glb` is in it |
 | One texture | ≤ 1024² (except key art and loading cards) | `tests/assets.test.js` reads image headers |
@@ -341,6 +341,8 @@ limit, or a key with no fallback named in `js/realms/fallbacks.js` (a table `{ k
 
 ### 4.2 Core growth plan (today ≈ 26 MB total site)
 
+**Measured at S-087: 28.1 MB** (33.4 before it; decision 50), with 1.9 MB of room. The plan's removal of the two old title paintings, 0.95 MB, is in that already: they ship, but are not downloaded up front.
+
 | Addition | KB | Step(s) |
 |---|---|---|
 | Home art (blossom, crown, horizon e/f, night windows, fog bank, ladder and starstair sky cards, decals) | 620 | S-009, S-064, S-165, S-264 |
@@ -352,7 +354,7 @@ limit, or a key with no fallback named in `js/realms/fallbacks.js` (a table `{ k
 | Chart art (Lamplighter's and Clover's) + sailing card | 560 | S-080, S-081, S-286 |
 | Home vista sketches 4 × 45 | 180 | S-076 |
 | Key art refresh (new title + ending) | 620 | S-307 |
-| Removed: `assets/ui/title.jpg` and `assets/ui/title_fp.jpg` (superseded since WP1) | −929 | S-307 |
+| Removed: `assets/ui/title.jpg` and `assets/ui/title_fp.jpg` (superseded since WP1; out of the first download since S-087) | −929 | S-307 |
 | **Net core growth** | **≈ 4,336** | |
 
 That lands core at about 30.3 MB, so S-307 also measures the `sprites` section (6.4 MB of PNG today): every sprite
@@ -444,7 +446,7 @@ Fog per region `[near, far, tint, tintK]` and the seven layers:
 
 | Realm | Fog per region | Layers (slots 0-6) · cliff |
 |---|---|---|
-| `duskwick` | `wickhaven [30, 230, #f6e2c0, .12]` · `ember_sands [34, 250, #f2d6b8, .18]` · `coral_steps [32, 245, #e9f2ee, .15]` · `tower_head [36, 262, #f4e8d8, .12]` | `duskwick_palmgrass`, `duskwick_jungle`, `duskwick_blossom`, `duskwick_goldsand`, `duskwick_coral`, `duskwick_redearth`, `duskwick_basalt` · `duskwick_cliff` |
+| `duskwick` | (region ids are the atlas's: R9, reconciled S-087) `wickhaven [30, 230, #f6e2c0, .12]` · `embersands [34, 250, #f2d6b8, .18]` · `coralsteps [32, 245, #e9f2ee, .15]` · `towerhead [36, 262, #f4e8d8, .12]` | `duskwick_palmgrass`, `duskwick_jungle`, `duskwick_blossom`, `duskwick_goldsand`, `duskwick_coral`, `duskwick_redearth`, `duskwick_basalt` · `duskwick_cliff` |
 | `pinewhistle` | `acornet_hollow [26, 210, #e8efe9, .20]` · `misthollow_ravines [14, 150, #dfe8e4, .55]` · `sawmill_run [24, 200, #e4ebe0, .25]` · `whistle_rise [34, 255, #eef3f0, .20]` | `pinewhistle_moss`, `pinewhistle_needles`, `pinewhistle_heather`, `pinewhistle_gravel`, `pinewhistle_rime`, `pinewhistle_loam`, `pinewhistle_granite` · `pinewhistle_cliff` |
 | `archwater` | `the_raft [32, 240, #eef6f4, .12]` · `basalt_stairs [30, 240, #dfe6ea, .20]` · `tidepool_shelf [34, 255, #e8f4f2, .15]` · `kelp_shallows [28, 220, #d6efe6, .25]` | `archwater_saltturf`, `archwater_kelpmat`, `archwater_thrift`, `archwater_sand`, `archwater_tideflat`, `archwater_shingle`, `archwater_hextop` · `archwater_columns` |
 | `threemills` | `haybury [32, 240, #f6ecd0, .10]` · `tumble_hill [36, 262, #f4efd8, .12]` · `orchard_rows [28, 225, #eef0d0, .18]` · `millpond_marsh [24, 200, #dfeedd, .30]` | `threemills_pasture`, `threemills_orchard`, `threemills_wheat`, `threemills_pondsand`, `threemills_chalk`, `threemills_furrow`, `threemills_flint` · home `cliff_hd` |
@@ -748,7 +750,7 @@ Contrast check: every frame's body text meets 4.5:1 (S-037's `hud.audit()` gains
 
 | Key | What | Size | Prompt subject | Fallback |
 |---|---|---|---|---|
-| `chart_world` | the Lamplighter's Chart: the Wide Blue from above, home in the centre, the four near isles at their compass bearings (Pinewhistle N-NW, Archwater E-SE, Duskwick S-SE, Threemills W-SW), Kettle Isle E-NE and Saltglass Flats S-SW farther out, the Glassway's islets as a scatter between home and the far two, the sky isle as a faint painted shape in the NE corner; spirals at each isle | 1536×1024 webp ≤ 260 KB (exception) | kind `map`: "An old sea chart of a small archipelago painted on cream parchment, a big central island with one great tree, four smaller islands around it at north-north-west, east-south-east, south-south-east and west-south-west, two farther islands at east-north-east and south-south-west, a scatter of tiny islets between, a faint floating island in the north-east corner, small pale-blue spiral marks on each island, soft sea washes. Palette: #f6ecd2 #7fb6c9 #c9a24a #8aa83c." | `F-canvas`: nodes and links (ENGINE §5, S-080) |
+| `chart_world` (as built `ui_chart_world`, 1600×1000: the node table of `./systems.md#chart` is in its pixels; R20, reconciled S-087) | the Lamplighter's Chart: the Wide Blue from above, home in the centre, the four near isles at their compass bearings (Pinewhistle N-NW, Archwater E-SE, Duskwick S-SE, Threemills W-SW), Kettle Isle E-NE and Saltglass Flats S-SW farther out, the Glassway's islets as a scatter between home and the far two, the sky isle as a faint painted shape in the NE corner; spirals at each isle | 1536×1024 webp ≤ 260 KB (exception) | kind `map`: "An old sea chart of a small archipelago painted on cream parchment, a big central island with one great tree, four smaller islands around it at north-north-west, east-south-east, south-south-east and west-south-west, two farther islands at east-north-east and south-south-west, a scatter of tiny islets between, a faint floating island in the north-east corner, small pale-blue spiral marks on each island, soft sea washes. Palette: #f6ecd2 #7fb6c9 #c9a24a #8aa83c." | `F-canvas`: nodes and links (ENGINE §5, S-080) |
 | `chart_clover` (S-286, epilogue) | Clover's painted chart: the same geography in bright crayon-and-watercolour, little drawings of the friends at each isle, a bunny-paw stamp | 1536×1024 webp ≤ 280 KB | "A child's bright watercolour-and-crayon map of the same archipelago, cheerful wobbly coastlines, tiny drawings of a lighthouse, a tall pine, a sea arch, three windmills, a volcano shaped like a kettle, a bell tower in dunes, a floating island with an arch, a ladder of little lights in the sky, a small paw-print stamp in a corner. Palette: #ffd98a #8be07a #7fd3d0 #ff9f8f." | `chart_world` |
 | `map_<realm>` | per-land map art behind the This-land map card | 1024² webp ≤ 200 KB | per land section | `F-canvas`: today's `buildMapCanvas(W)` |
 
@@ -863,8 +865,8 @@ the CANON §5.3 compass points as degrees; if `./atlas-home.md#sky` gives exact 
 | `horizon_isle_d` (shipped) | Threemills | 245 degrees (W-SW) | 1024×307 | shipped | `F-none` |
 | `horizon_isle_e` | Kettle Isle | 65 degrees (E-NE) | 1024×307 webp ≤ 60 KB | "A far-away volcanic island shaped like a round teakettle, a single soft plume of white steam from its spout-like peak, a few dark trees on its terraced flank, black sand at its foot. Palette: #3b3540 #e66f4f #f4d1a6 #8fc7a0." | `F-none` |
 | `horizon_isle_f` | Saltglass Flats | 200 degrees (S-SW) | 1024×307 webp ≤ 60 KB | "A far-away long flat pale desert island with low wind-shaped dunes, a single half-buried old bell tower standing up in the middle, a few glints of glass in the sand. Palette: #efe3c8 #c9a46b #8ec9d8 #b55d4c." | `F-none` |
-| `horizon_night_windows` | the night glow overlay | 512×128 webp alpha ≤ 15 KB, 4 cells of 128×128 | `sheet-items` N = 4: "four soft glows: a single warm window glow, a cluster of three tiny window glows, a lighthouse lamp glow with a faint beam, a round soft beacon glow. Palette: #ffd98a #f2b45a." | white-key → slice → pack | `F-canvas`: radial `#ffd98a` |
-| `horizon_fogbank` | the fog bank that veils an isle not yet reachable | 1024×307 webp alpha ≤ 40 KB | `horizon`: "a low soft bank of lilac-grey sea fog lying on the horizon line, no island visible." | white-key | draw the isle card at 25 % alpha |
+| `horizon_night_windows` (not made: one shared glow, `horizon_window`, 64²; R17, reconciled S-087) | the night glow overlay | 512×128 webp alpha ≤ 15 KB, 4 cells of 128×128 | `sheet-items` N = 4: "four soft glows: a single warm window glow, a cluster of three tiny window glows, a lighthouse lamp glow with a faint beam, a round soft beacon glow. Palette: #ffd98a #f2b45a." | white-key → slice → pack | `F-canvas`: radial `#ffd98a` |
+| `horizon_fogbank` (not made: fog at 0.95 haze, `./atlas-home.md#sky`; R17) | the fog bank that veils an isle not yet reachable | 1024×307 webp alpha ≤ 40 KB | `horizon`: "a low soft bank of lilac-grey sea fog lying on the horizon line, no island visible." | white-key | draw the isle card at 25 % alpha |
 | `sky_ladder` (S-165) | Mote's Ladder of Lights hanging in the NE sky | 256×1024 webp alpha ≤ 50 KB, additive | `card`: "A tall thin vertical ladder made of small floating lights, each rung a soft glowing dot pair, getting fainter toward the top, slight sway. Palette: #f7f2ff #c9b6ec #ffe9a8." | white-key; drawn additive; height = 40 degrees of sky | `F-canvas`: 24 dot pairs on a line |
 | `sky_starstair` (S-264) | the Starstair flights seen from other realms | 512×512 webp alpha ≤ 50 KB, 3 cells (1, 2, 3 flights) stacked vertically | `sheet-items` N = 3: "a floating stone stair in the sky rising toward a small floating island: one flight / two flights / three flights of pale stone steps with spiral marks, seen from far away." | slice → pack | `F-none` |
 | `sky_isle` (shipped) | Driftholm, NE | shipped | shipped | `F-none` |
@@ -960,6 +962,9 @@ programs (wall, floor, prop, emissive) shared by every dungeon; per-dungeon look
 <a id="lamplighter-kit"></a>
 
 ### 9.2 The Lamplighter kit (S-082)
+
+**Built to `./atlas-isles.md#shared`, not to this section** (R12, reconciled S-087): warm pale limestone and moss with gold spirals, `kit_bench` 1.8 m wide, the Spiral `kit_spiral` (not `decal_spiral`), the Hollow door `kit_hollow_door` (not `kit_spiral_door`), the jetty's `kit_jetty_*`, the
+star door `gate_star_door`; no moonstone tile. What follows is the first sketch; its beacon flame and kindle cards still stand for the steps that ask for them.
 
 The Lamplighters were moon-moth folk; their work is pale moonstone, brass and spiral inlay, gently rounded, slightly
 leaning, always with a lamp. It is the same kit on every isle (`./atlas-isles.md#shared` places it).
@@ -2446,3 +2451,8 @@ file without touching anything else.
     bible (`lighthouse_inside`, `grotto_kit`) is one brief a slot. `home_jetty` and `npc_duck` got the slots they lacked, and the slots of the easel and the Board, which nothing read, are read. Somebody under half a metre keeps his fine ink line in a GLB. Out of doors
     each separate shape of a GLB is inked, so a deck's seams and a face are painted, and a sail has a thickness.
     A villager's GLB is moved as a whole; the code step that moves its nodes has no number yet.
+50. **What the first download holds** (2026-12-24, S-087, perf checkpoint 2). It stood at 33.4 MB against the charter's 30. Nothing was encoded again and nobody's art was touched: 5.2 MB of it were files no player's page asks for. The
+    code of the in-page tests (1.29 MB, a chunk of its own behind `?debug=1`); the eight first ground tiles (2.89 MB of png: since the ktx2 set each key boots on its `_hd` key's `lo`, and they are left for the day that one fails); the title paintings
+    `title` and `title_fp` (0.95 MB: spares behind `title_fp_v2`); three of Mote's faces, which nobody shows before S-128 (0.09 MB). They still ship, tagged `precache: false`, and come from the network if they are ever asked for. The Nook's two window paintings (0.07 MB) went
+    into the bundle whose walls it wears, `under_roots`, and the manifest ships without its comments (0.03 MB). **What that costs**: offline, a page whose own ground tile is broken as well has a plain colour instead of the old tile, and the in-page tests run online only.
+    *The next levers*, if core comes near 30 again: the sprites as lossless webp (§4.2; measured: 1.56 MB of png come to 1.03), portraits of one land into its bundle, `load_sailing` (0.2 MB) with the first land. The home island still plays offline whole, from the first install.

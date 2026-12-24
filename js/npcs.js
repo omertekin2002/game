@@ -32,6 +32,9 @@ function mvOpts(n, pl) {
   return _mv;
 }
 
+/** the radius of a part's shape (m; the villagers' rigs are built in metres) */
+const partR = (g) => { if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius; };
+
 export class NPC {
   constructor(def, spot) {
     this.def = def;
@@ -75,6 +78,9 @@ export class NPC {
       this.painted = !!r.painted;
     }
     if (!glb && !look) this.root.scale.setScalar(def.id === 'shellby' ? 1.1 : 1.05);   // (a look record's rig has its height built in)
+    // S-087: the lines round his small parts (arms, a pouch, a rod's tip) end before the rest of him does (js/perf/perf.js culls them)
+    const [inkFar, inkR] = TA.npcInk;
+    this.root.traverse((o) => { if (o.isMesh && o.material.userData.px > 0 && partR(o.geometry) < inkR) o.userData.cull = { dist: inkFar }; });
     G.scene.add(this.root);
     // model height (once): hurtbox top and the face point the crosshair aims at
     this.root.position.copy(this.pos);

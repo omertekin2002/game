@@ -8,7 +8,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { FALLBACKS, fallbackKind, CELL_GLYPH } from '../js/realms/fallbacks.js';
-import { PALETTES, generateRealm } from '../js/realms/index.js';
+import { PALETTES, REALMS, generateRealm } from '../js/realms/index.js';
 
 const ROOT = join(import.meta.dir, '..');
 /** the KTX2 file identifier («KTX 20»\r\n\x1A\n) */
@@ -189,13 +189,28 @@ describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {
   });
 });
 
-test('S-056b: the Nook\'s window paintings: core, 512², ≤ 50 KB by day and ≤ 40 KB by night', () => {
+test('S-056b, S-087: the Nook\'s window paintings: in the bundle the Nook loads, 512², ≤ 50 KB by day and ≤ 40 KB by night', () => {
   const M = manifest();
   for (const [k, max] of [['nook_window', 50], ['nook_window_night', 40]]) {
     const e = M.billboards[k];
-    expect([k, !!e, e && e.realm, e && imageSize(join(ROOT, e.src))]).toEqual([k, true, undefined, [512, 512]]);
+    expect([k, !!e, e && e.realm, e && imageSize(join(ROOT, e.src))]).toEqual([k, true, REALMS.nook.bundle, [512, 512]]);
     expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(max * 1000);
   }
+});
+
+test('S-087: what the first download leaves out (precache: false): spares of art that ships, and Mote\'s three later faces, which no code shows yet', () => {
+  const M = manifest(), out = entries(M).filter(([, , e]) => e.precache !== undefined).map(([sec, k, e]) => [`${sec}.${k}`, e.precache, e.realm]);
+  const TILES = ['grass', 'forest', 'meadow', 'sand', 'snow', 'dirt', 'water', 'rock'], FACES = ['portrait_mote', 'portrait_mote_cross', 'portrait_mote_bright'];
+  expect(out).toEqual([...TILES.map((k) => 'textures.' + k), 'ui.title', 'ui.title_fp', ...FACES.map((k) => 'ui.' + k)].map((k) => [k, false, undefined]));
+  // a first tile loads only when its _hd key's lo fails, a title only when title_fp_v2 does
+  for (const k of TILES) expect([k, M.textures[k + '_hd'].precache, typeof M.textures[k + '_hd'].lo]).toEqual([k, undefined, 'string']);
+  const boot = readFileSync(join(ROOT, 'js/assets.js'), 'utf8').match(/const BOOT_LO = \[([^\]]*)\]/)[1];
+  expect([...boot.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()).toEqual([...TILES].sort());
+  expect(readFileSync(join(ROOT, 'js/ui.js'), 'utf8')).toContain("const keys = ['title_fp_v2', 'title_fp', 'title'];");
+  // the first step that shows one of the three faces (S-128) takes its tag off: this fails until it does
+  const code = readdirSync(join(ROOT, 'js'), { recursive: true }).filter((f) => /\.js$/.test(f) && !/^debug\b|realms\/fallbacks\.js$/.test(f)).map((f) => readFileSync(join(ROOT, 'js', f), 'utf8')).join('\n');
+  expect(code).toMatch(/'portrait_mote_cloaked'/);
+  expect(FACES.filter((k) => new RegExp(`['"\`]${k}['"\`]`).test(code))).toEqual([]);
 });
 
 describe('S-062 Under the Roots and Sir Rollo (art-audio.md #under-roots)', () => {
@@ -212,7 +227,7 @@ describe('S-062 Under the Roots and Sir Rollo (art-audio.md #under-roots)', () =
     const files = new Set(SECTIONS.flatMap((s) => Object.values(M[s]).filter((e) => e && e.realm === 'under_roots').flatMap((e) => [e.src, e.lo].filter(Boolean))));
     const total = [...files].reduce((s, x) => s + size(x), 0);
     console.log('[assets] S-062 the under_roots bundle', (total / 1000).toFixed(1), 'KB in', files.size, 'files');
-    expect(files.size).toBe(8);
+    expect(files.size).toBe(10);   // (S-087: the Nook's two window paintings came in from core)
     expect(total).toBeLessThanOrEqual(800 * 1000);
   });
   test('core: Sir Rollo\'s portrait (512² ≤ 60 KB) and card (384²); the step\'s new core files ≤ 110 KB together; his turnaround sheet stays in the docs', () => {

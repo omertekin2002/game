@@ -184,6 +184,55 @@ export default function register(suite) {
       const inst = P.objs.filter((o) => o.isInstancedMesh);
       t.ok(!inst.some((o) => ours.has(o) || !o.userData.cull), 'no scatter layer, hull or near grass (and no untagged instanced mesh) in the generic culler', inst.map((o) => o.name || o.parent && o.parent.name));
     }],
+    ['S-087: an ink line past its material\'s fade is not drawn, and no pixel of the picture knows it', (t) => {
+      const { game } = t, P = mod(game), cam = game.camera, f = new THREE.Vector3(), geo = new THREE.BoxGeometry(1, 1, 1), end = TP.outline.char.far[1];
+      const ink = new THREE.Mesh(geo, sharedOutline('char')), fill = new THREE.Mesh(geo, toonMat({ vc: false })); ink.raycast = () => {};
+      let drawn = 0;
+      ink.onBeforeRender = () => { drawn++; };
+      const at = (d) => { cam.getWorldDirection(f); fill.position.copy(cam.position).addScaledVector(f, d); fill.updateMatrixWorld(true); t.frames(1); return ink.layers.test(cam.layers); };   // (undrawn frames: a drawn one takes seconds in software)
+      fill.add(ink); game.scene.add(fill);
+      try {
+        P.scanObjects();
+        t.eq(JSON.stringify([at(20), at(end - 1), at(end + 4), at(end - 1)]), '[true,true,false,true]', `the camera has it to the end of its fade (${end} m), not past it, and again on the way back`);
+        at(end + 4); ink.layers.set(3); at(end + 4); at(20);
+        t.eq(ink.layers.mask, 8, 'a layer its owner gives it while it is away is the one it comes back to');
+        ink.layers.set(0);
+        // the warm-up draws what waits (its camera has every layer on)
+        at(end + 4); drawn = 0; P.drawSet(game.renderer, game.scene, cam, false, [fill]); P.lightsOn = null; P.updateLights();
+        t.ok(drawn > 0, 'the warm-up draws it', drawn);
+      } finally { game.scene.remove(fill); P.scanObjects(); geo.dispose(); fill.material.dispose(); }
+      // the village from the plaza, with and without the lines that wait: the same picture to the last bit
+      t.frames(1, { draw: true });
+      const shot = () => { game.renderer.render(game.scene, cam); return readCanvas(game); }, away = [...P.inks].filter(([, e]) => e.hid);
+      const a = shot(), b = shot();
+      for (const [o, e] of away) o.layers.mask = e.mask;
+      const c = shot();
+      for (const [o] of away) o.layers.set(29);
+      const same = (p, q) => { for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false; return true; };
+      t.note('ink', { lines: P.inks.size, away: away.length });
+      t.ok(away.length >= 5 && same(a, b), 'lines wait in this view, and two pictures of it are equal', away.length);
+      t.ok(same(a, c), 'the picture with every line drawn is that picture', pxDiff(a, c, 0));
+    }, { prepare: { pose: 'village', view: 'tp' } }],
+    ['S-087: a chest at rest is one shape, shut and open, and its box and lid only while the lid moves; both stand in the same place', (t) => {
+      const { game } = t, sc = game.scenery, ch = [...sc.chests.values()][0], id = ch.data.id, was = ch.target;
+      const shown = () => [ch.still.visible, ch.body.visible, ch.lid.visible].map(Number).join('');
+      const box = (...o) => { const b = new THREE.Box3(); ch.group.updateMatrixWorld(true); for (const q of o) b.expandByObject(q, true); return [...b.min.toArray(), ...b.max.toArray()]; };
+      try {
+        const seen = [];
+        for (const open of [0, 1]) {
+          sc.setChestOpen(id, !!open, true);
+          const a = box(ch.still), b = box(ch.body, ch.lid);
+          t.ok(shown() === '100' && a.every((v, i) => Math.abs(v - b[i]) < 1e-4), `${open ? 'open' : 'shut'}: one shape, as large as its two parts`, [shown(), a, b]);
+        }
+        sc.setChestOpen(id, false, false); seen.push(shown());
+        for (let i = 0; i < 10; i++) sc.update(1 / 60);
+        seen.push(shown());
+        for (let i = 0; i < 40; i++) sc.update(1 / 60);
+        seen.push(shown());
+        t.eq(seen.join(), '011,011,100', 'falling shut: two parts, then one again');
+        t.ok(ch.lid.rotation.x > -1e-6, 'and shut', ch.lid.rotation.x);
+      } finally { sc.setChestOpen(id, !!was, true); }
+    }],
     ['C10: the warm-up\'s draw (drawSet) puts back what an object\'s owner said of it, also of one the culler is hiding, and draws it once meanwhile', (t) => {
       const { game } = t, P = mod(game), p = game.player.pos, holder = new THREE.Group(), geo = new THREE.BoxGeometry(0.4, 0.4, 0.4), mat = toonMat({});
       const make = (vis) => { const m = new THREE.Mesh(geo, mat); m.userData.cull = { dist: 20 }; m.userData.warm = true; m.visible = vis; holder.add(m); return m; };

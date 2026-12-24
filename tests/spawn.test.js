@@ -203,5 +203,5 @@ describe('Duskwick itself', () => {
     const palms = W.colliders.some((c) => c.kind === 'tree_palm') ? ['embersands:coco_clonk', 'coralsteps:coco_clonk', 'towerhead:coco_clonk'] : [];
     for (const k of ['embersands:sizzle_beetle', 'coralsteps:sizzle_beetle', 'towerhead:sizzle_beetle', ...palms]) expect({ k, n: seen[k] > 0 }).toEqual({ k, n: true });
     expect(Object.keys(seen).some((k) => k.endsWith(':dimling'))).toBe(true);
-  });
+  }, 30000);   // (it generates the land: 7.5 s on a busy laptop, over the default 5)
 });

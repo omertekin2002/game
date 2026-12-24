@@ -1,7 +1,8 @@
 // Module wp7-perf: rendering core + performance (arch §9.2, RULINGS perf budget).
 // - afterCamera: the view's XZ cone (sampled frustum edges + margin) and the sun's light-space box → Scenery.cull (instanced
 //   props: distance classes, tree LOD, shadow-only casters), the generic object culler (C10 userData.cull), night-only
-//   point lights (two light sets, both compiled at boot), the near-field grass tiles (perf/grass.js)
+//   point lights (two light sets, both compiled at boot), the near-field grass tiles (perf/grass.js); S-087: ink lines whose
+//   material has faded them out by their distance are not drawn (cullInk)
 // - resolution: DPR cap per quality (auto 1.5, low 1.0, high 2.0) for the canvas; dynamic resolution 0.70–1.0 scales
 //   only the main pass, which is drawn into the lower-left part of the canvas and stretched over it (copy + one quad), so
 //   a step re-allocates nothing and costs nothing (arch §9.2-7 steps: ±0.05, ≥ 0.5 s apart); driven by a GPU timer around
@@ -24,6 +25,8 @@ import { NearGrass } from './grass.js';
 
 const D2R = Math.PI / 180;
 const WARM_LAYER = 30;   // the boot warm-up's shadow-depth casters (warmDepth): seen by the sun's shadow camera only, only then
+const INK_LAYER = 29;    // S-087: an ink line past its material's fade waits on this layer (cullInk): the warm-up's camera has every layer on, so it is still warmed
+const INK_MARGIN = 1;    // m
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** C10: a tracked object's `visible` becomes "the owner's value and not culled" (the culler only flips e.hid) */
 function ownVisible(o, e) {
@@ -72,7 +75,7 @@ export function dprFor(quality) {
 
 const perf = {
   name: 'wp7-perf',
-  game: null, dyn: 1, dynHold: false, pass: null, up: null, lightsOn: null, lightsForced: null, lights: [], objs: [], objHidden: 0, lastLightScan: -1e9, keep: [], warmed: 0,
+  game: null, dyn: 1, dynHold: false, pass: null, up: null, lightsOn: null, lightsForced: null, lights: [], objs: [], objHidden: 0, inks: new Map(), inkHidden: 0, lastLightScan: -1e9, keep: [], warmed: 0,
   view: { x: 0, z: 0, fx: 0, fz: 1, cosH: -1, half: Math.PI, full: true, rawFull: true, box: null },
   gt: null, frameN: 0, hiWins: 0, loWins: 0, lastDyn: -1e9, loNeed: 0, probe: 0, pace: 0, paceRaf: 0, rafDts: [], timing: true, ctxLost: false, stats: { cullMs: 0, grassMs: 0, objMs: 0 },
   shadowCache: true, _shadowForced: 0, _shValid: false, _shSig: [], _shCur: null, _shTol: null, _shSun: { dx: 0, dy: 0, dz: 0, tx: 0, ty: 0, tz: 0 }, _shCasters: null, _shCastersDirty: true, _shWatched: null, _shDirtyFn: null, shadowSkips: 0, shadowDraws: 0,
@@ -188,6 +191,7 @@ const perf = {
     const t1 = performance.now();
     this.stats.cullMs = t1 - t0;
     this.cullObjects(cam);
+    this.cullInk(cam);
     this.updateLights();
     const t2 = performance.now();
     this.stats.objMs = t2 - t1;
@@ -279,7 +283,7 @@ const perf = {
    *  direct children of scenery.root without it, classified by bounding radius (TUNE.perf.objCull). Instanced meshes manage
    *  themselves (scatter layers, near grass) unless they carry userData.cull. Re-scanned every objScanEvery s */
   scanObjects() {
-    const game = this.game, root = game.scenery && game.scenery.root, list = [], lights = [];
+    const game = this.game, root = game.scenery && game.scenery.root, list = [], lights = [], inks = new Map();
     const add = (o, auto) => {
       const c = o.userData.cull;
       if (!c && (!auto || o.isInstancedMesh || o.isLight || o.isCamera)) return;
@@ -311,7 +315,10 @@ const perf = {
     game.scene.traverse((o) => {
       if ((o.isPointLight || o.isSpotLight) && !o.userData.alwaysOn) lights.push(o);
       if (o !== game.scene && o.parent !== root && o.userData.cull) add(o, false);
+      if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.material && o.material.userData && o.material.userData.px > 0 && o.geometry) inks.set(o, this.inks.get(o) || { mask: o.layers.mask, hid: false });
     });
+    for (const [o, e] of this.inks) if (e.hid && !inks.has(o)) o.layers.mask = e.mask;
+    this.inks = inks;
     // an object that left the scene (or the culler) while culled gets its own visibility and scale back
     const inList = new Set(list);
     for (const o of this.objs) if (!inList.has(o)) release(o);
@@ -351,6 +358,29 @@ const perf = {
       if (e.hid) hidden++;
     }
     this.objHidden = hidden;
+  },
+
+  /** S-087: the ink of a single mesh (toon.js outlineMat in its pixel mode) fades to nothing over its material's `far` band,
+   *  by view depth: past the band's end every fragment is discarded, so the whole draw is for nothing. Such a line is
+   *  taken off the camera's layers while the nearest point of its hull (its bounding sphere, INK_MARGIN m to spare for the
+   *  frame its matrix is behind) lies beyond that depth. No pixel changes. Instanced hulls fade by each instance's
+   *  distance: their owners cull those (scatter.js, world-mod.js spanCull) */
+  cullInk(cam) {
+    const off = this.game.scenery && this.game.scenery.cullOff, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+    let n = 0;
+    cam.getWorldDirection(_d);
+    for (const [o, e] of this.inks) {
+      const g = o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const S = g.boundingSphere, m = o.matrixWorld.elements;
+      _w.copy(S.center).applyMatrix4(o.matrixWorld);
+      const k = Math.sqrt(Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10]));
+      const near = (_w.x - cx) * _d.x + (_w.y - cy) * _d.y + (_w.z - cz) * _d.z - S.radius * k, hid = !off && near > o.material.userData.far.value.y + INK_MARGIN;
+      if (e.hid && o.layers.mask !== 1 << INK_LAYER) { e.mask = o.layers.mask; e.hid = false; }   // its owner moved it to another layer meanwhile
+      if (hid !== e.hid) { if (hid) { e.mask = o.layers.mask; o.layers.set(INK_LAYER); } else o.layers.mask = e.mask; e.hid = hid; }
+      if (hid) n++;
+    }
+    this.inkHidden = n;
   },
 
   // ------------------------------------------------------------------ shadow cache

@@ -34,7 +34,7 @@ the entry says "on path", ≥ 2.5 m from any chest, interactable or NPC spot, an
 test asserts each placed find lies within `R` of its anchor; if a regenerated recipe ever moves the ground so an
 anchor has no valid cell, the test fails loudly instead of silently relocating the find.
 
-**Ids.** Every new find is namespaced `<realm>:<kind>-<n>` (`duskwick:chest-3`, `archwater:acorn-7`) and lives in
+**Ids.** (In the save and in code the short ids of [systems.md#ids](./systems.md#ids): `chest-3` below is `duskwick:c3`, `acorn-7` `a7`, `vista-1` `v1`, a bench `b1`, a keepsake `k1`-`k4`; the labels map by number. R8, reconciled S-087.) Every new find is namespaced `<realm>:<kind>-<n>` (`duskwick:chest-3`, `archwater:acorn-7`) and lives in
 the existing per-id maps (`chests`, `secrets`) or the v9 `collect` maps (`./systems.md#collectibles`). Keepsakes use a
 word id (`duskwick:keep-wick`). Enemy ids are the snake-case keys `./creatures.md` defines; this file lists ids only.
 
@@ -433,6 +433,8 @@ All numbers are targets the recipe step tests (prints, reachability, `genMs ≤ 
    (wavelength 30 m). **Hot pools:** six flat basins at h 2.0-3.5 centred (−118, −52) within r 18 (radii 3, 3.5, 4,
    4, 4.5, 5 m; floor 0.3 m below rim; steam cards). **The Three Chimneys:** basalt stacks in the surf at
    (−152, −22) top 18 m, (−160, −8) top 14 m, (−145, −2) top 11 m; radii 5, 4, 3.5; slope > 1.5 (unclimbable).
+   (A heightfield has no overhangs: as built the Tube is a channel through a basalt ridge under a lid of rock, the outline below has a Coral Steps lobe, `+ 28·max(0, cos(θ − 115°))^6`, the terraces are measured from the shore, the Coral Cupboard is a cut in the h-3 riser on
+   bearing 120° (`W.sites.coralCupboard`), and the Vault door has a 6 m ledge at h 1.2: R39, reconciled S-087; decision 31.)
    **Sizzle Sands Tube:** a lava-tube tunnel 4 m wide, 3.2 m high (ceiling `over` boxes), from a mouth at
    (−62, −40) on the knoll's west flank 26 m west to a dark chamber at (−86, −58) (dark zone, Dimlings).
 6. **Coral Steps (east).** Bearings 70°-175°: four terraces concentric to the shore at h 12, 9, 6, 3 m, each 12-16
@@ -483,9 +485,9 @@ Region weights blend over 12 m (`W.regions` order below = region index).
 | # | id | Card (name · subtitle) | Entry point (sightline source) | Music layer · ambience | Enemies `[[id, weight]]` · max |
 |---|---|---|---|---|---|
 | 0 | `wickhaven` | **Wickhaven** · "Stilts, moths and lamplight" | jetty spawn (−8, 128) | town · `lagoon` (lapping, wing rustle, wind chimes) | `[]` · 0 (safe zone) |
-| 1 | `towerhead` | **Tower Head** · "The last light" | P1 at (44, −40) | high · `cliffwind` (wind, gulls, far surf) | `[['coco_clonk', 3], ['sizzle_beetle', 2]]` · 5 |
-| 2 | `coralsteps` | **Coral Steps** · "Mind the coral" | P3 at (64, 36) | bright · `reef` (surf on coral, clicks, drips) | `[['sizzle_beetle', 3], ['coco_clonk', 2]]` · 6 |
-| 3 | `embersands` | **Ember Sands** · "Black sand, warm toes" | P2 at (−64, 28) | warm · `hotpools` (bubbling, hiss, palms) | `[['sizzle_beetle', 4], ['coco_clonk', 3]]` · 6 |
+| 1 | `towerhead` | **Tower Head** · "The last light" | P1 at (44, −40) | high · `cliffwind` (wind, gulls, far surf) | `[['sizzle_beetle', 2], ['coco_clonk', 2]]` · 5 (R10, reconciled S-087) |
+| 2 | `coralsteps` | **Coral Steps** · "Mind the coral" | P3 at (64, 36) | bright · `reef` (surf on coral, clicks, drips) | `[['coco_clonk', 3], ['sizzle_beetle', 2]]` · 5 (R10) |
+| 3 | `embersands` | **Ember Sands** · "Black sand, warm toes" | P2 at (−64, 28) | warm · `hotpools` (bubbling, hiss, palms) | `[['sizzle_beetle', 4], ['coco_clonk', 2]]` · 6 (R10) |
 | - | dark zones | Sizzle Sands Tube, the Coral Cupboard | - | - | `[['dimling', 1]]` · 3 (only while dark; `./creatures.md#enemy-dimling`) |
 
 <a id="duskwick-landmarks"></a>
@@ -502,7 +504,7 @@ Region weights blend over 12 m (`W.regions` order below = region index).
 **The Tower, outside.** A round stacked-stone tower, 9 m across at the base tapering to 6 m, one round window 1.4 m
 across at 18 m on the south-west face, a glass lamp room 3.5 m tall at the top holding the great lamp (`kit_beacon`
 at 2.4×), a conical slate cap with the Spiral finial. **The outer stair**: six straight flights of bridge deck
-(1.2 m wide, rope rail), each ~7 m long and 3 m high, wrapping the south and west faces from the door to the
+(1.2 m wide, rope rail), each ~7 m long and 3 m high, a switchback on two lines up the west face (x 120.0 and 118.6, z −120.5 to −127.5; R40, reconciled S-087) from the door to the
 **window ledge** (a 3 × 2.4 m balcony at h 32 under the window). The door (121, −119) faces 225°; it shows a brass
 gear-lock with a moth face: `Look · A locked door` → "The door is locked from the inside. Something behind it is
 ticking." It becomes `[E] Enter · the Lamplighters' Tower` at `towerOpen` (`./story.md#beacon-3`), portal to dungeon
@@ -587,13 +589,13 @@ benches and 1 root-gate stub. Chests hold 30 gems each.
 | `vista-2` | Steam and Stacks | Ember Sands dune top (−110, −8) r 8 | the Chimneys at dusk | "The Three Chimneys at sunset. I counted them four times and got three every time, which I find suspicious." |
 
 **Bottle** `duskwick:bottle`: Ember Sands shore, bobbing at the waterline (−170, 30) r 10 (on sand within 3 m of
-water). Letter: Bottle Chain letter 3 (`./lore.md#bottles`; see [Decisions](#decisions)).
+water). Letter: Bottle 1, Oona's (`./lore.md#bottle-1`, key `duskwick:1`; R7, reconciled S-087).
 
 **Lamp Logs** (5): `log-1` given by Granny Wick in ch8 (Long House door); `log-2` given at the first-beacon beat when
 she reads it over the chart (`./story.md#beacon-1`); placed niches (`kit_log_niche`): `log-3` the Tower base,
 north-west wall, (122, −127) r 2; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` Coral Steps, behind a
 star door on the Reef Shelf (170, 80) r 8 (Starsong, night only, S-208). Default numbers 1-5 (text in
-`./lore.md#lamp-logs`).
+`./lore.md#lamp-logs`). By lore.md's numbers they are Logs 1 and 2 (given) and, in the slots `log-3`, `log-4`, `log-5`, Logs 4, 9 and 10; the star door of the last is a sealed stand-in (`gate_star_door`) until S-208 opens it (R7, R32, reconciled S-087).
 
 **Hollow doors** (`kit_hollow_door`; rooms in `./dungeons.md#hollows`): `hollow-1` Ember Sands, in a dune bank
 (−96, 4) r 8, the Lantern Hollow (dark-room puzzle); `hollow-2` Coral Steps, in the 9 m riser (128, 92) r 8, the
@@ -754,7 +756,7 @@ dirt → `duskwick_path`, rock → `duskwick_basalt`. Fallback: home layers tint
 
 ### Duskwick: music and ambience notes
 
-Track `duskwick` (note data in `./art-audio.md#duskwick`): warm dusk marimba, 84 bpm, D major pentatonic, 16-bar
+Track `duskwick` (note data in `./art-audio.md#duskwick`, which owns key, tempo and beds: B♭, 96 bpm, `duskwick_town` and `duskwick_shore`; R11, reconciled S-087): warm dusk marimba, 16-bar
 loop; the motif rises four notes and holds the fifth "like a lamp being lifted". **Dim state** (ch8 to ch12):
 marimba alone, and the fourth bar of every phrase drops its final note (the missing light). **Restored** (`act2done`):
 the dropped note returns, soft bells double the melody, a shaker and a warm pad enter. Region layers: Wickhaven adds
@@ -2336,7 +2338,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
 6. **Two-state tide everywhere a tide stone exists**: `waterY` 0 / −1.4. Duskwick and Threemills get one tide stone
    each (lagoon mouth, Old Sluice House) from S-122 and are tested in both states; Archwater is stuck low until its
    beacon. Pip is lifted to the nearest walkable cell with a 0.4 s fade if the tide floods his cell.
-7. **Lamp Log default numbers**: Duskwick 1-5 (1 given in ch8, 2 given at the first-beacon beat, 3-5 placed),
+7. **Lamp Log default numbers** (lore.md numbers them differently and wins, as this says: Duskwick 1, 2, 4, 9, 10; R7, reconciled S-087): Duskwick 1-5 (1 given in ch8, 2 given at the first-beacon beat, 3-5 placed),
    Pinewhistle 6-7, Archwater 8-9, Threemills 10-11. `./lore.md#lamp-logs` owns the texts; if lore.md numbers the
    logs differently, the placement ids here (`<realm>:log-n`) are renumbered to match in the same PR.
 8. **Bottle Chain letter defaults** (1 = oldest, 12 = the shipped bottle): Duskwick 3, Pinewhistle 5, Archwater 7,

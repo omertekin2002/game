@@ -3805,7 +3805,7 @@ Rules shared by all 24:
 
 - Door: `[E] Enter · Spiral door` on the isles and far lands, `[E] Enter · Fairy ring` on home's two stumps
   ([systems.md#portal-table](./systems.md#portal-table)) (the atlas files place each door; the solved door glows gold outside afterwards and the
-  map shows a gold spiral). No name card; a toast shows the Hollow's name.
+  map shows a gold spiral). No name card; a toast shows the Hollow's name (R29, reconciled S-087).
 - Inside: R3-R7 apply (dizzy wakes Pip at `@`, pits respawn, at most 2 attackers). A Hollow never needs a tool
   from a land Pip cannot have reached when its step ships (the tool column below is the full list).
 - Prize: petal item-get "You found a heart petal! Six petals make a whole heart." (systems.md owns the count line);

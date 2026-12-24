@@ -760,6 +760,10 @@ or the card's frame), `buildMs` the build, `setWorld` and warm-up (`worldMs`, `w
 `homeNow()` (home at once, no fade, save or event: New Game, Continue, the in-page tests), `RealmManager.mode =
 'reload'` (debug only: reloads with `?realm=`).
 
+**The way home is meant to be quick** (under 100 ms from an interior; tested at the root door and the lighthouse). The resident World and its view only come back into the scene, but every module's `onWorld` runs, so what it works out there is paid each time.
+  A shape that follows from the World alone is kept with it, in a `WeakMap` keyed by the record it is made from: the arenas' vine walls (`js/fight.js`) and the sled run (`js/sled/sled.js`), 28 of 71 ms before S-087. `dispose()` on such a shape is fine: it only frees the GPU's copy.
+  Where the rest goes at home (2026-12, this laptop): about 13 ms `renderer.compile`, 6 the gulls' and shafts' programs, 4 the dungeon module, 3 each the run and the easels.
+
 **9a.5 Debug hooks and gates.** `G.debug.realm(id, spawn)` → `realms.last` (hidden realms included; runs the fade
 frames itself under the manual clock); a debug load's `?realm=<id>&spawn=<id>`; `G.debug.world.rebuild()`;
 `G.debug.perf.views(id)` (the budget rows at the realm's views, §17). The in-page `realm` suite (§18; CI jobs `realm-1` to `realm-3`)
@@ -1074,6 +1078,40 @@ in the kit's palette (`KIT`).
 - **Proof.** `graphFromLand(W)` (§9c.3) with `walkFaults` holds the table against the ground.
 - **To give a land its finds**: a table like Duskwick's; the `postPasses` line; keepsakes in `js/content/keepsakes.js` (`land(realm, short, 4)`), their texts and models (`KEEP_MODELS`); bench names in `REALMS`; rows in `VISTAS` with captions and paintings, letters' texts; its id in `tests/realm-coverage.test.js` (it fails until an overworld is there); `node tools/realm-stats.mjs`;
   `tools/hours.mjs`; a test like `tests/isle-finds.test.js`.
+
+**9a.12 How to build a land.** Duskwick was the first and is the example; its eight steps are the order for the next ones too. A land is `hidden: true` until its story opens it, and every step leaves a game that can ship.
+
+  | | Step | Files | What proves it |
+  |---|---|---|---|
+  | 1 | **The ground** (S-083): the `REALMS` entry (9a.2) and the recipe. All its numbers in one object, so that later steps read the same coordinates; each stage that draws from chance on a stream of its own. Decks with `addDeck`, sites, dark ground, spawns, a region table | `js/realms/recipes/lagoon.js`, `js/realms/index.js`, `palettes.js` | the print (`tools/realm-print.mjs`), reach from the arrival, walking tests, the `realm` suite's four views |
+  | 2 | **What grows there** (S-084a): the land's own prop types and the scatter table. Keep the shipped types where they fit: they bring colliders, sounds and creatures' habits with them | `js/realms/props/<land>.js`, `js/realms/scatter-table.js` | types ≤ 24, sightlines bare, no spot shut off |
+  | 3 | **Landmarks and houses** (S-084b): one prop type each, far proxies, one a region in `W.landmarks` | `js/realms/props/<land>-*.js` | seen from every entry; solid as drawn |
+  | 4 | **Look and sound** (S-085): eight ground tiles, cards, the loading card, the map, `W.air`, a track and beds. All in the bundle, each with a fallback | `assets/realms/<land>/`, `assets/manifest.js`, `fallbacks.js` | `tests/assets.test.js`; bundle ≤ 2.5 MB; `tests/pwa.mjs` plays it offline |
+  | 5 | **Finds** (S-086a, b): the table of anchors for `isleFinds`, last after every solid thing (9a.11). It throws when the ground under an anchor has moved | `js/realms/<land>/finds.js`, `js/content/*` | `graphFromLand`, `tests/realm-coverage.test.js`, `tools/realm-stats.mjs`, `tools/hours.mjs` |
+  | 6 | **Its jetty** (`addBerth`, 9a.9) and its chart row | the recipe's `postPasses`, `js/chart.js` | `tests/sail.test.js` |
+  | 7 | **Creatures** (S-089, §10.7) and people (`W.npcSpots`), who count for the coverage | `js/realms/<land>/enemies.js`, `js/content/folk.js` | the `species` tests |
+  | 8 | **Measure** (S-087): `await G.debug.perf.views('<land>', { tod })` by day and night, `genMs`, the way there and back (`G.debug.chart.sail`), the build's sizes | `docs/roadmap/progress.md` | the budgets below |
+
+  *What Duskwick costs*, for the next land to compare (1920 × 1080, `progress.md` has all of it): at most 133 main-pass calls, 166 in all and 0.44 M triangles of 200 / 300 / 1.3 M; generated in about 0.65 s of 1.2 (the finds 0.2 of it); 22 of 24 instanced types; bundle 1.90 of
+  2.5 MB, 1.05 of it the ground. The way there by sea takes 1.3-1.5 s of work under a card that stays four; the first time in a page about a second more, for its shaders.
+
+  *The passes after the recipe* (`isleFinds`, S-086a, b), each on `new RNG(seed × 71 + c)`; none is in the land's print. New ones for later steps take the `seed × 73 + c` family: the table and its next free number are in `atlas-isles.md#passes`.
+
+  | Runs | Pass | c | Writes | Duskwick has |
+  |---|---|---|---|---|
+  | 1 | `placeIsleBenches` | 1 | `W.waystones` | 5 |
+  | 2 | `placeIsleChests` | 3 | `W.chests` (and the `W.rocks` round one) | 10 |
+  | 3 | `placeIsleKeepsakes` | 5 | `W.secrets` | 4 |
+  | 4 | `placeIsleHollowDoors` | 15 | `W.portals`, `W.rocks` | 2 |
+  | 5 | `placeIsleRootGate` | 17 | `W.rootGates`, the spawn `rootgate` | 1 |
+  | 6 | `placeIsleGates` | 23 | `W.gates` | 9 |
+  | 7 | `placeIsleAcorns` | 7 | `W.acorns` | 6 |
+  | 8 | `placeIsleVistas` | 9 | `W.vistas` | 2 |
+  | 9 | `placeIsleBottle` | 11 | `W.bottles` | 1 |
+  | 10 | `placeIsleLogs` | 13 | `W.logs` (its bit of wall in `W.rocks`) | 3 |
+  | 11 | `placeIsleSites` | 19 | `W.sites` (`named: true`) | 15 |
+  | 12 | `placeIsleCurios` | 21 | `W.curios` | 39 |
+  | 13 | `placeIsleFill` | 29 | `W.curios` (`fill: true`), last | 4 |
 
 ## 9b. Dungeons and interiors (`js/realms/dungeon-compile.js`, `recipes/dungeon.js`, `recipes/interior.js`, `dungeons/*.js`, `interiors/*.js`; `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`) — bible: `docs/roadmap/bible/dungeons.md#format`, `atlas-home.md#interiors`
 
@@ -2535,7 +2573,7 @@ needs no code change.
   50–60 m, small props over 80–90 m; boulders, buildings, bridges and the Great Tree are never culled. Trees and heavy
   props have generated proxies (`perf/lod.js`) with their own ink hull, crossfaded over 38–48 m. Full models cast their
   own shadow within 20 m, proxies beyond and behind the view (`LAYER_SHADOW`). Stable prop ids: `p._inst = { L, k }`;
-  `scenery.hide(p) / show(p)`.
+  `scenery.hide(p) / show(p)`. A chest is one mesh and one line while its lid rests, shut or open (`ch.still`), and box and lid only while it moves (`stillChest`, S-087).
 - Canopy cutaway: a scatter tree whose axis is within its canopy radius + 1.2 m of the camera (ground plane) is dithered
   out above its canopy base, back in full 0.8 m further out; the trunk and the shadow stay. `U.uCutK` turns it on as the
   camera leaves the eye (0.2–1.2 m), so it is off in FP and ramps in through the V blend. Only trees beside or behind
@@ -2550,6 +2588,9 @@ needs no code change.
   never writes the owner's `visible` flag, and the warm-up's forced draw (`drawSet`, `userData.warm`) puts back the owner's own value, also of an object
   the culler is hiding then. World-space meshes built at the world origin (edge stones, waymarkers, signs,
   window cards, bunting) are tagged `Infinity` and culled by `wp9-world`'s own `spanCull` instead.
+- Ink past its fade (S-087, `cullInk`): the line of a single mesh fades to nothing over its material's `far` band (characters 70-85 m, big things 90-130 m, props 40-55 m), and past it the whole draw was thrown away pixel by pixel. While the nearest
+  point of its hull lies deeper than the band's end + 1 m the mesh waits on layer 29, which no camera but the warm-up's has: the picture is the same to the last bit (`wp7`). It finds new lines with the object scan (every 2 s, and with a new world), and asks
+  nothing of an owner; one that sets the layer meanwhile gets it back. Instanced hulls fade by each instance's distance and are their owners' to cull. A villager's small parts (under 0.32 m: arms, a pouch, a rod) lose their line at 45 m (`TUNE.actors.npcInk`).
 - Lights: point and spot lights are visible only at night (`sky.night ≥ 0.02`, with hysteresis) unless they carry
   `userData.alwaysOn`; both light sets are compiled at boot. The whole pool also stays on while `sky.lightHeld` (S-057):
   `sky.reserveLight(id)` lends one of the four lamp lights (the farthest slot; the lamps share the rest),
@@ -2653,9 +2694,13 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
 
   | | What | Cached | In memory | Limit (decimal MB) |
   |---|---|---|---|---|
-  | core | every site file not under `assets/realms/` (code, home's art, the UI) | at install (`PRECACHE`) | from boot (`Assets.loadAll`, `loadDeferred`) | 40.0 MB |
+  | core | every site file not under `assets/realms/` (code, home's art, the UI) but for the row below | at install (`PRECACHE`) | from boot (`Assets.loadAll`, `loadDeferred`) | 40.0 MB; over the charter's 30.0 (`CORE_BUDGET`) the build warns |
+  | not in the first download (S-087) | files of manifest entries tagged `precache: false`, and the chunks only `js/debug/` imports | never: the browser fetches one if it is asked for | - | - |
   | bundle `<realmId>` | the files of `assets/realms/<realmId>/`, its manifest keys tagged `realm: '<realmId>'` | when the game first sees a portal to the realm (`EV.PORTAL_SEEN`) or enters it, or the Bestiary opens on a creature of it that Pip has met (S-089), through `requestBundle(id)` (`BUNDLES`) | from entry (`Assets.loadRealm(id)` under the loading card, 9a.4 step 5) until a third realm enters (`Assets.unloadRealm`, `keepAssets`) | 2.5 MB, 4.0 MB with a `.glb` |
 
+  **`precache: false`** is for art no player's page asks for: a spare behind other art that ships (the eight first tiles, which load only when an `_hd` key's `lo` fails; the two older title paintings) or
+  art no code shows yet (three of Mote's faces: S-128 takes their tags off, and `tests/assets.test.js` fails until it does). The debug chunks are found in bun's metafile (`debugOnly`): what only a dynamic
+  import of a `js/debug/` module leads to. A `?debug=1` page can run the in-page tests online only. Art that belongs to a realm goes into its bundle instead.
   The build fails when a file is in neither list or in two, or a list is over its limit, and prints core's MB and each
   bundle's KB. Every key may be missing at run time: `Assets.tex` and the model loaders fall back, and
   `js/realms/fallbacks.js` names each key's fallback (§14.1). `tests/assets.test.js` (part of `bun test`) checks every
@@ -2669,12 +2714,13 @@ bible `art-audio.md#bundles`). Only `_site/` has a service worker.
   under `/game/`), `display: fullscreen`, `background_color` `--cream`, `theme_color` `--green`, icons 192 and 512 plus
   a maskable 512 (`assets/ui/app-icon-*.png`, drawn by `tools/make-app-icons.mjs` as a vector redraw of
   `assets/ui/icon.png`).
+- `assets/manifest.js` ships without its comments (40 KB → 15).
 - The build adds `<meta name="starseed-sw" content="sw.js">` to `_site/index.html` and writes `_site/sw.js`: `VERSION`
-  (a hash of every file's SRI hash), `PRECACHE` (core: `[relative URL, sha256 integrity]` for every site file not under
-  `assets/realms/`) and `BUNDLES` (S-029: `{ realmId: [[url, integrity], …] }`, the files of each
+  (a hash of every listed file's SRI hash), `PRECACHE` (core: `[relative URL, sha256 integrity]` for every site file not under
+  `assets/realms/` and not left out on purpose) and `BUNDLES` (S-029: `{ realmId: [[url, integrity], …] }`, the files of each
   `assets/realms/<realmId>/`), then the template. `checkPwa(site, precache, bundles)` fails the build on a missing or
   invalid manifest member, a missing 192 / 512 / maskable icon, a root-absolute or missing path, a site file in neither
-  core nor a bundle or in two lists, a core over 40.0 MB, or a bundle over 2.5 MB (4.0 MB with a `.glb`); decimal MB
+  core nor a bundle (nor left out on purpose) or in two lists, a core over 40.0 MB, or a bundle over 2.5 MB (4.0 MB with a `.glb`); decimal MB
   (`art-audio.md#bundles`). The build prints core MB and each bundle's KB.
 - `sw.js` install: precache into `starseed-isle <scope> <VERSION>` (`cachePrefix(scope)`: deployments under two paths of
   one origin never delete each other's caches). A file with the same integrity in an older version's cache
