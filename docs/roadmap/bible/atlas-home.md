@@ -841,7 +841,7 @@ Two of the three Woods fairy rings hide Hollow doors in their centre stumps: rin
 ring (23.6, −106.9) → `hollow_home_2`. The third ring (−36.1, −44.8) stays a plain ring (it is a Planting spot,
 [#planting](#planting)). The door is a spiral-carved bark panel on the stump's side facing the ring's game trail (the
 only draw: which of the two trail-facing quarters when both are clear). When the lit Lantern is within 6 m the
-spiral glows; within 3 m the panel slides open in 0.8 s and stays open (flag `find:home:hollow-<n>`). Prompt
+spiral glows; within 3 m the panel slides open in 0.8 s and stays open (flag `gate:home:hollow<n>`). Prompt
 `[E] Enter · Fairy ring` ([systems.md#portal-table](./systems.md#portal-table)). Rooms, puzzle and heart petal: [dungeons.md#hollows](./dungeons.md#hollows). Spawns
 `hollow_1`, `hollow_2` on the ring floor in front of each stump.
 
@@ -1627,6 +1627,13 @@ CANON left these open; this file decides them. Writers of the other bible files 
     cottages keep the drawn sky.
 48. **Where Pip comes out** (2026-12-23, review of M08). `nook_door` stands 2.7 m from the root door (its apron, tested as before, is 1.5 m out), and the Nook's `entry` 1 m past its
     `@` (`entryIn`), as Under the Roots' does: over the shoulder the camera hung on his back at both. On 7151 the spot is (−0.181, −10.7), on all tested seeds it is dry, clear and reached.
+51. **Pinch's Lighthouse as built** (2026-12-23, S-075b). The two rooms are square maps with every corner cut across, so they read as the
+    inside of a round tower. The stair is a spiral up through the Keeper's Room ceiling and a roped well in the Lamp Room's floor; both are
+    solid, and Pip climbs from beside them by Use (`Climb · Stairs`), as at the Nook's stair, so a fade never takes him by surprise.
+    He steps off below at (4,3) looking west across the room (looking at the door, the spiral right behind him pushed the third-person
+    camera aside until he was out of the picture), above at (2,4) looking at the lamp and the shelf. A table and
+    chair, a rug and a ship's lantern were added so the room is lived in and lit; the hammock hangs between two posts along the west
+    wall. Two portholes flank the shelf upstairs: dressing (furniture), so the drawn map keeps its letters.
 52. **The vistas and the Board as built** (2026-12-23, S-076). The Board draws nothing from its stream: it is the valid spot nearest to
     (r 15 m, bearing 300°), which is (300.8°, 15.1 m) on every seed tried, so the plaza is composed the same everywhere. It is also kept
     off the fruit cart's pitch, which would move otherwise, and takes the place of one flower box beside it. A post is solid too (r 0.3 m: Pip
@@ -1640,3 +1647,20 @@ CANON left these open; this file decides them. Writers of the other bible files 
     the Board's names in pencil for the views whose easels he can reach. Pinned sketches keep their place in id order (row by row), so none moves
     when another is found. The first and the last word on the Board are side-content's `hoot.vista.1` and `.2` (`home.hoot.board.none`, `.all`). `act-vistas` is no
     quest yet: its top tier needs all thirty posts, and Completion's Activities row would be out of reach until then.
+54. **The great lamp and the shelf** (2026-12-23, S-075b). The lamp burns by the rule of the lamp seen from outside (the beam's: with the night, and by
+    day while `dayLamp`, js/act1-mod.js), so the two never disagree; out, it neither glows, turns nor lights the room. A found bottle whose
+    letter has no text in this build stands on the shelf without a prompt. The bottle keeps its glass and its message, washed with
+    the letter's paper colour. The shelf has a closed cupboard under the two rows, which puts both near Pip's eyes (0.57 m and 1.11 m up).
+    The lamp is the ART BRIEF's 1.6 m, its glass `#ffe08a` with every other facet a deeper `#eb9a2c`, so that it is seen to turn. The shelf is
+    flat, not curved: it stands on the straight north wall, between two corners cut across, and only its top is a curve. The set is 4,483
+    triangles with the glass and the bottle (one model for all twelve); the Lookout (S-102) is not in it but in ART BRIEF `lookout_deck` (≤ 400).
+55. **The Hollow doors as built** (2026-12-23, S-073). The panel and its hood are drawn, and solid, once Pip has the Lantern (the table's
+    "Visible when"); before that the three rings are as they shipped. The two trail-facing quarters are the 90° to the left and to
+    the right of the trail's bearing (its point 5 m from the stump); in the one drawn the panel looks out between the two mushrooms of
+    the ring nearest the quarter's middle, so none stands in the doorway. Its front is 1.0 m from the middle of the stump, whose roots
+    fill the first 0.8 m. The stump is 0.6 m tall and the panel 1.1 m, so a hood of root grows over it. The rings are found by the
+    nearest clearing to each anchor, on any seed. The flag is `gate:home:hollow1` / `2` (the gates' family), saved as the panel comes to rest.
+    Shut, the panel answers `Look · Spiral panel` with a line about lantern light: by day the Lantern does not raise itself, and
+    nothing else tells the player to. A solved Hollow's gold is on the back of the open doorway, since the panel itself is down in the stump.
+    Both prompts are offered from before the panel only: the hood is blank bark on its other sides. In third person the camera goes through the hood,
+    which fades out while it stands between the camera and Pip, since `hollow_1` / `hollow_2` put him 1.5 m before it with the camera behind it.

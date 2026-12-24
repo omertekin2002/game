@@ -393,11 +393,20 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Keepsakes (the four landmark keepsakes:
   a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
-  ???"), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
+  ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
   note on it in the margin) and Scenes (every scene seen, today the three handovers). **Watch again** replays a scene: the journal closes,
   the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?", and anywhere but in
   the land it happened in with "This one plays again where it happened: <the land>."
+- **The Bottle Chain** (S-075a; bible: docs/roadmap/bible/lore.md#bottles) is twelve letters "to whoever finds this", one a
+  century. The keepsake bottle by the lighthouse is the twelfth, found with its shipped lines and toast; nobody signed it, so its
+  writer is "?". The other eleven come with their lands. Such a bottle glints every 2.5 s and clinks once as Pip comes within 15 m,
+  bobbing at the waterline or lying on the sand: **Open · A bottle** unfolds the letter on a sheet of old paper in the
+  middle of the screen, in its writer's own hand; folded up, "✿ A letter in a bottle! (n/N)" counts it. **Read again** in the
+  Lore tab opens it as often as one likes.
+- **Lamp Logs** are thirty pages of the Lamplighters' Book, in small stone niches with a spiral on the keystone. A waiting
+  page's spiral glows, and brightens with a soft light, a few sparks and three soft notes as Pip comes within 8 m: **Read · Lamp Log**, a ruled page in plain print. The
+  first ones are on Duskwick; until then the Lore tab does not mention them.
 - **Completion** (S-074): what is left, land by land. The line on top is the whole percentage, the one the tracker (§10)
   shows. Under it a heading for each land that is out, with its share, then **Whole game**; a pick on a heading folds or
   unfolds it (the land Pip is in and Whole game start unfolded). A land's rows, each "found/total" with its picture:
@@ -559,6 +568,14 @@ offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all fou
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
 
+**Pinch's Lighthouse** (S-075b; built, not yet open to players). Once Pip has the Lantern, the striped lighthouse's blue door reads
+`Enter · Pinch's Lighthouse` ("Mind the stairs"); until then it only has Pinch's chalk marks (still there to read afterwards: look up at them). Inside is his round Keeper's Room:
+a hammock ("A hammock with a crab-shaped dent in it. Pinch naps here between shifts."), a tiny ship in a bottle, a coil of rope,
+his table under a ship's lantern and a porthole. `Climb · Stairs` fades up the spiral stair to the Lamp Room. The great lamp there burns when it does
+outside: at night, and by day too until Nell is home; lit, it turns and fills the room with light. On the wall behind it is the
+**bottle shelf**: twelve niches in two rows of six, one for each letter of the Bottle Chain. A bottle Pip has found stands in its
+own niche, and `Read · Bottle 12` opens its letter again; an empty niche says nothing. Shellby's is the last one.
+
 ## 11a. Dungeons
 
 A dungeon is a small world of its own under an isle: rooms joined by doors, no sky, its own music, and in every room one thing to
@@ -642,6 +659,16 @@ heartwood, a knot of roots in the shape of a heart, its amber veins glowing slow
 soft gold light. Roots hang from the ceilings of four rooms and sway a little, in the Drip Hall the sleeping bats among them; somewhere in every room a
 drop falls now and then and leaves a small gold ring. A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
+
+**The fairy rings and their Hollows** (S-073; built, for whoever has the Lantern). Two of the three fairy rings in the Whispering Woods have a round-topped
+panel of bark in the side of their stump, with a spiral carved in it. `Look · Spiral panel` says "A spiral, carved deep in the bark. The little mushrooms all lean
+in, as if they were waiting for some lantern light." Bring the lit Lantern within 6 m and the spiral glows; within 3 m the panel sinks into the stump and
+stays open: `Enter · Fairy ring`. Behind each is a **Hollow**, one dark room with a puzzle and a heart petal in sight on the far side of a pit too wide to hop.
+In **the Glow-Ring Hollow** two shy little lights drift about; kindle the four wall-lanterns and a bridge of roots grows across. In **the Moonring Hollow** a
+carved stone goes four times east and twice south onto a square plate, and the bridge stands only while it lies there; the lever puts the stone back. In both a gold light
+runs along the floor from each lit lantern (from the plate) to the pit, and on over the bridge once it is up, and stays, so that he sees it whichever way he was looking. Taking the petal
+solves a Hollow: its spiral shines gold in the open stump from then on, a gold spiral marks it on the map, and inside the bridge stays up and the lights stay lit.
+The third ring is just a ring.
 
 ## 12. Atmosphere and sound
 

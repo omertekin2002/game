@@ -34,6 +34,20 @@ export default {
   'ui.lore.sketchbook': 'Hoot\'s Sketchbook',
   'ui.lore.scenes': 'Scenes',
   'ui.lore.unfound': 'Keepsake {n} · ???',
+  // the Bottle Chain and the Lamp Logs (S-075a): their slots, and the toast as a letter's card closes
+  'ui.lore.bottles': 'Bottles',
+  'ui.lore.bottle': 'Bottle {n} · {name}',
+  'ui.lore.logs': 'Lamp Logs',
+  'ui.lore.log': 'Lamp Log {n}',
+  'ui.lore.log.found': 'Lamp Log {n} · {title}',
+  'ui.lore.reread': 'Read again',
+  'ui.letter.bottle': 'A bottle',
+  'ui.letter.log': 'Lamp Log',
+  'ui.letter.shelf': 'Bottle {n}',   // S-075b: on the shelf in Pinch's Lamp Room
+  'ui.letter.close': 'Close',
+  'ui.letter.more': 'read on',   // the key hint while a page goes on below
+  'ui.letter.toast.bottle': '✿ A letter in a bottle! ({n}/{total})',
+  'ui.letter.toast.log': '✿ {name} ({n}/{total})',
   'ui.lore.replay': 'Watch again',
   'ui.lore.busy': 'Not right now. Somewhere quieter?',
   'ui.lore.away': 'This one plays again where it happened: {name}.',
@@ -207,6 +221,10 @@ export default {
   // the Lantern's Kindle on a dungeon's wall-lantern, with and without the Lantern (S-057, js/tools/lantern.js)
   'ui.kindle.name': 'Lantern',
   'ui.kindle.no': 'An unlit lantern.',
+  // the Hollows (S-073, js/hollow-mod.js): the name as Pip comes in; a heart petal's box and count while S-072 is not in the build
+  'ui.hollow.toast': '✿ {name}',
+  'ui.hollow.petal': 'You found a heart petal! Six petals make a whole heart.',
+  'ui.hollow.petal.count': 'Heart petal {n}/6',
   'ui.gate.thornvine.name': 'Thornvine',
   'ui.gate.thornvine.no': 'Too tough for this sword.',
   'ui.gate.thornglass.name': 'Thornglass',

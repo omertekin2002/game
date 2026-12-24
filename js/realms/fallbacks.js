@@ -213,6 +213,7 @@ export const FALLBACKS = {
   'models.int_wick_wheel': MESH,
   'models.int_wick_rim': MESH,
   'models.int_root_curtain': MESH,                // S-062 (js/props-interior.js root_curtainParts)
+  'models.kit_spiral_door_stump': MESH,           // S-073 (js/props.js hollowDoorBuilt)
   'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)
   'models.home_table': MESH,
   'models.home_chair': MESH,
@@ -230,6 +231,16 @@ export const FALLBACKS = {
   'models.nook_frame': MESH,
   'models.nook_sconce': MESH,
   'models.nook_shelf': MESH,                      // S-056b
+  'models.lh_hammock': MESH,                      // S-075b, Pinch's Lighthouse inside (js/props-interior-lighthouse.js)
+  'models.lh_ship': MESH,
+  'models.lh_lantern': MESH,
+  'models.lh_rope': MESH,
+  'models.lh_corner': MESH,
+  'models.lh_porthole': MESH,
+  'models.lh_stair': MESH,
+  'models.lh_well': MESH,
+  'models.lh_lamp': MESH,
+  'models.lh_shelf': MESH,
 
   // ---------------------------------------------------------------- ui
   'ui.title': 'F-canvas:the drawn title sky (js/ui.js titleArt)',
@@ -273,6 +284,8 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
+  'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
+  'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
   'ui.icons_collect': 'F-glyph:' + COLLECT_CELLS.map(([, g]) => g).join(' '),   // S-074: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046

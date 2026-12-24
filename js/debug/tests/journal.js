@@ -14,7 +14,8 @@
 //            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title), every
 //            page of the Completion tab whole, whatever is chosen (S-074; run on a sideways phone too, 667x375),
 //            touch: Notes among the top buttons with the audit clean, the letter frame's 4.5:1 contrast and the audit with a
-//            keepsake open, and the bestiary's painted card (or the cream disc).
+//            keepsake open, and the bestiary's painted card (or the cream disc); the map card's title clear of its ✕ (S-075b);
+//            the letter card (S-075a, letters.js).
 import { Assets } from '../../assets.js';
 import { EV } from '../../events.js';
 import { audit, frameContrast } from '../../hud/hud.js';
@@ -25,6 +26,8 @@ import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 import { SECRETS } from '../../data.js';
 import { REALMS } from '../../realms/index.js';
 import { STATS } from '../../realms/stats.js';
+import { letterLayoutTests } from './letters.js';
+import { HOME_PORTALS } from '../../content/portals.js';
 import { t as text } from '../../text/index.js';
 
 /** a save fixture by name (fetched from the served repo) → a fresh copy */
@@ -312,8 +315,8 @@ export default function register(suite) {
       try {
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'Keepsakes', 'act1-fresh: no myth heard, no scene seen, only the keepsakes');
-        t.eq(JSON.stringify(r.rows.map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
+        t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'act1-fresh: no myth heard, no scene seen, only the keepsakes and the bottles');
+        t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'Keepsakes').map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
         t.eq(r.margin, 'History is just yesterday with better handwriting.', 'Hoot\'s margin note');
         for (const [i, s] of [[0, SECRETS[0]], [2, SECRETS[2]]]) {
           J(ui).select(i); t.frames(1);
@@ -335,7 +338,7 @@ export default function register(suite) {
         S.flags['inst:1'] = true; S.flags['inst:3'] = true;
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'The Myth|Keepsakes', 'The Myth first, then the keepsakes');
+        t.eq(r.secs.join('|'), 'The Myth|Keepsakes|Bottles', 'The Myth first, then the keepsakes and the bottles');
         t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'The Myth').map((x) => x.title)), JSON.stringify([`The sky she came from`, 'Someone very small']), 'exactly the instalments whose flags are set', r.rows);
         t.eq([r.title, r.told, r.myth].join('|'), [`The sky she came from`, 'Elder Shellby told you', text('home.npc.shellby.inst.1')].join('|'), 'the first: its title, "Elder Shellby told you" and its text');
         J(ui).select(1); t.frames(1);
@@ -874,5 +877,22 @@ export default function register(suite) {
         } else t.ok(!i3, 'no art: the drawing alone');
       } finally { if (ui.menu) ui.closeMenu(true); S.bestiary = {}; t.frames(1); }
     }],
+    ['the map card: every realm\'s name, and every name on a door that leads to one, fits its title clear of the ✕ (S-075b)', async (t) => {
+      const { game, ui } = t;
+      load(t, await fixture('act1-fresh'));
+      try {
+        ui.openMap(game.player.pos, game.view.yaw, game.S); t.frames(2);
+        await t.nextFrame(); t.settle();
+        const h2 = ui.mapEl.querySelector('.mhead h2'), x = ui.mapEl.querySelector('.mhead .x').getBoundingClientRect(), card = ui.mapEl.querySelector('.card').getBoundingClientRect(), R = document.createRange(), near = [];
+        for (const name of new Set([...Object.values(REALMS), ...HOME_PORTALS].map((r) => r.name))) {
+          h2.textContent = name; R.selectNodeContents(h2);
+          const q = R.getBoundingClientRect(), free = Math.max(x.left - q.right, q.top - x.bottom);
+          near.push([name, Math.round(free)]);
+          t.ok(free >= 4 && q.left >= card.left + 4, `${name}: clear of the ✕, on the card`, [q.left, q.right, x.left, card.left]);
+        }
+        t.note('closest', near.sort((a, b) => a[1] - b[1]).slice(0, 3));
+      } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+    ...letterLayoutTests,   // S-075a: the letter card
   ], { desc: 'Hoot\'s Field Notes layout: the tab icons, the HUD audit with the journal open, touch Notes, the letter frame contrast and the painted bestiary card (run on a phone and with ?noassets)', heavy: true, prepare: { view: 'fp', pose: 'spawn', god: true } });
 }

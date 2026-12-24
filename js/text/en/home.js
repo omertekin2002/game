@@ -142,6 +142,16 @@ export default {
   'home.hoot.sketch.20': 'Twenty! My board is full of places I have never been. I have been to none of them.',
   'home.hoot.sketch.30': 'Thirty. Every view in the Wide Blue. I shall frame them. And then I shall frame the frames.',
 
+  // ---- Pinch's Lighthouse inside (S-075b)
+  'home.lh.hammock.name': 'Hammock',
+  'home.lh.hammock': 'A hammock with a crab-shaped dent in it. Pinch naps here between shifts.',
+  'home.lh.ship.name': 'Ship in a bottle',
+  'home.lh.ship': 'A tiny ship in a bottle. The ship has a tiny crab on it. Of course it does.',
+
+  // ---- the panels in the fairy rings' stumps (S-073), shut and with no light near
+  'home.hollow.name': 'Spiral panel',
+  'home.hollow.shut': 'A spiral, carved deep in the bark. The little mushrooms all lean in, as if they were waiting for some lantern light.',
+
   // ---- Under the Roots, the first dungeon (S-059)
   'home.ur.sign.1': 'Lanterns by the Lamplighters. If one goes out, please light it again.',
 

@@ -235,6 +235,20 @@ window.ASSET_MANIFEST = {
     // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place:
     // kit_vista: { src: 'assets/models/kit_vista.glb', height: 1.3 },
     // hoots_board: { src: 'assets/models/hoots_board.glb', height: 2.3 },
+    // S-075b Pinch's Lighthouse inside (js/props-interior-lighthouse.js, ART BRIEF lighthouse_inside in atlas-home.md#lighthouse):
+    // lh_hammock: { src: 'assets/models/lh_hammock.glb', height: 1.48 },
+    // lh_ship: { src: 'assets/models/lh_ship.glb', height: 1.37 },
+    // lh_lantern: { src: 'assets/models/lh_lantern.glb', height: 2.12 },
+    // lh_rope: { src: 'assets/models/lh_rope.glb', height: 0.4 },
+    // lh_corner: { src: 'assets/models/lh_corner.glb', height: 3 },
+    // lh_porthole: { src: 'assets/models/lh_porthole.glb', height: 2.17 }, // the pane is the game's own card
+    // lh_stair: { src: 'assets/models/lh_stair.glb', height: 2.9 },
+    // lh_well: { src: 'assets/models/lh_well.glb', height: 0.96 },
+    // lh_lamp: { src: 'assets/models/lh_lamp.glb', height: 1.6 },          // its glass stays the game's own: it turns and is lit
+    // lh_shelf: { src: 'assets/models/lh_shelf.glb', height: 1.76 },       // its niches where BOTTLE_SLOTS has them
+    // S-073 the Hollow door in a fairy ring's stump (code-built in js/props.js hollowDoorBuilt; ART BRIEF: dungeons.md#hollows): facing +z,
+    // the panel's front at z = 0; its node `panel` is the part that sinks; the Spirals stay the game's own cards (HOLLOW_DOOR)
+    // kit_spiral_door_stump: { src: 'assets/models/kit_spiral_door_stump.glb', height: 1.42 },
   },
   ui: {
     title: { src: 'assets/ui/title.jpg' },
@@ -281,6 +295,10 @@ window.ASSET_MANIFEST = {
     // js/hud/icons.js; fallback: each caller's glyph) and its cover painting (js/hud/journal.js; fallback: the CSS spread)
     icons_journal: { src: 'assets/ui/icons_journal.webp', atlas: 'assets/ui/icons_journal.json' },
     ui_journal_cover: { src: 'assets/ui/ui_journal_cover.webp' },
+    // S-075a the letter card's papers (js/hud/letter.js; 768 × 1024): a bottle's letter, cut out along its torn edge, and a
+    // page of the Lamplighters' Book, whose rules styles.css sets the lines on (fallback: plain CSS sheets)
+    ui_letter_paper: { src: 'assets/ui/ui_letter_paper.webp' },
+    ui_logpage: { src: 'assets/ui/ui_logpage.webp' },
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
     // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },

@@ -278,6 +278,7 @@ Console helpers live on `G.debug` (full list in `docs/ARCHITECTURE.md` §17), fo
 `standAt('secret', i)` puts Pip in front of keepsake `i` of `G.world.secrets` (0 acorn, 1 stone, 2 bottle, 3 pouch) aimed
 at it, so Use reads it; `G.game.S.secrets` holds the ones found (the tracker's Secrets chip counts them).
 `standAt('reason', id)` does the same for a guardian's reason (`G.world.reasons`, e.g. `'home:reason-grumble-2'`).
+`collect.place('bottle', 1, x, z)` or `collect.place('log', 4, x, z)` puts a Bottle Chain letter or a Lamp Log there to be found.
 `thorns()` lists each thornvine ring of `G.world.thorns` (cut, hits, blocking, pouch opened, position).
 To write a dungeon or a house interior, follow `docs/ARCHITECTURE.md` §9b.10.
 In a dungeon (`G.debug.realm('sandbox_dungeon')`), `dungeon.state()` shows its keys, doors, plates and chests,
@@ -295,10 +296,15 @@ handover and come back, and he naps: Use wakes him for his rematch.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it); `G.debug.realm('nook')` goes straight into Pip's Nook;
-`G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it, and the open stair (or
+`G.debug.flags.set('lanternGot', true)` opens the Keepsake Hollow beside it and the lighthouse's door on the Sunny Shores
+(`G.debug.realm('home', 'lighthouse_door')` stands before it, `G.debug.realm('lighthouse')` goes in: up the stair is the bottle
+shelf, filled from `G.game.S.collect.bottle`), and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, Under the Roots: `G.debug.give('lantern')`, then
 `G.debug.dungeon.warp('r7')` stands Pip in the Glow Pit, and `G.debug.dungeon.open('r8:D1')` opens the door its boss will.
 `await G.debug.dungeon.solve('under_roots', { to: 'r10:s1' })` plays the solution up to the Wick Wheel, for a look at what it does (leave `to` out for all of it).
+With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
+first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
+doors and the prize.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 

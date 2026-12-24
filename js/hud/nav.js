@@ -12,7 +12,8 @@ import { drawIcon, iconImg, iconUrl } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
-import { mapModel, MAP_DOOR_PLAIN, MAP_ROOM, MAP_WALL } from '../dungeon-puzzle.js';
+import { mapModel, MAP_DOOR_PLAIN, MAP_ROOM, MAP_WALL, solvedHollow } from '../dungeon-puzzle.js';
+import { drawSpiral } from '../spiral.js';
 
 const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -416,12 +417,15 @@ export class MapCard {
     // region names (unvisited: ???), each moved off the marker badges (the village name sat under the tree + shop) and
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));
+    // the solved Hollows (S-073): a gold Spiral at each door, which the names keep off too
+    const gold = ((c.W && c.W.hollowDoors) || []).filter((d) => solvedHollow(c.S, d.portal.to.realm)), marks = [...c.list, ...gold];
+    this.spirals = gold.map((d) => d.id);   // (tests: which)
     x.font = `700 ${fpx}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     const placed = [], seen = (r) => !!(c.S && c.S.visited && r.key != null && c.S.visited[r.key]);   // r.key: ui.setMap (S-027)
     for (const r of (c.labels || []).slice().sort((a, b) => seen(b) - seen(a))) {
       const vis = seen(r), t = vis ? r.name : '???';
       const tw = x.measureText(t).width, lx = r.x * s;
-      const freeOfMarks = (ly) => !c.list.some((m) => { const br = (m.kind === 'landmark' ? 9 : 12) + 3; return Math.abs(m.x * s - lx) < tw / 2 + br && Math.abs(m.z * s - ly) < fpx / 2 + br; });
+      const freeOfMarks = (ly) => !marks.some((m) => { const br = (m.kind === 'landmark' ? 9 : 12) + 3; return Math.abs(m.x * s - lx) < tw / 2 + br && Math.abs(m.z * s - ly) < fpx / 2 + br; });
       const freeOfNames = (ly) => !placed.some((p) => Math.abs(p.x - lx) < (p.w + tw) / 2 + 6 && Math.abs(p.y - ly) < fpx + 4);
       let ly = null;
       for (const dy of [-22, -46, 20, -70, 44]) if (freeOfMarks(r.z * s + dy) && freeOfNames(r.z * s + dy)) { ly = r.z * s + dy; break; }
@@ -441,6 +445,7 @@ export class MapCard {
       if (!drawIcon(x, 'icon_chest', ch.x * s, ch.z * s, 16)) { x.fillStyle = '#c8873a'; x.fillRect(ch.x * s - 4, ch.z * s - 3, 8, 6); }
       x.restore();
     }
+    for (const d of gold) drawSpiral(x, d.x * s, d.z * s, 10, [[6, '#4a2c1a'], [2.6, '#ffcf4a']], 40);
   }
   /** S-052b: a dungeon's rooms (mapModel), each tile a 2 m square: cream floors, brown walls, the doors, the Chime
    *  Stone's marks. this.dmodel keeps what was drawn (tests) */

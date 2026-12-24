@@ -23,6 +23,11 @@ export default {
   'item.seed_woods.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_peaks.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_shores.desc': 'Bring it to the pedestal by the Great Tree.',
+  // S-075a: the two pages of the Lamplighters' Book that Granny Wick hands over
+  'item.log_1.name': 'Lamp Log 1',
+  'item.log_1.desc': 'The first page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
+  'item.log_2.name': 'Lamp Log 2',
+  'item.log_2.desc': 'The second page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
   // S-158a: Sledding with Frostbun
   'item.tea_tray.name': 'Tea Tray',
   'item.tea_tray.desc': 'Frostbun\'s frosty tea tray. It has never seen tea, only hills.',

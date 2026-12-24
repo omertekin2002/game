@@ -184,6 +184,23 @@ export default function register(suite) {
       const inst = P.objs.filter((o) => o.isInstancedMesh);
       t.ok(!inst.some((o) => ours.has(o) || !o.userData.cull), 'no scatter layer, hull or near grass (and no untagged instanced mesh) in the generic culler', inst.map((o) => o.name || o.parent && o.parent.name));
     }],
+    ['C10: the warm-up\'s draw (drawSet) puts back what an object\'s owner said of it, also of one the culler is hiding, and draws it once meanwhile', (t) => {
+      const { game } = t, P = mod(game), p = game.player.pos, holder = new THREE.Group(), geo = new THREE.BoxGeometry(0.4, 0.4, 0.4), mat = toonMat({});
+      const make = (vis) => { const m = new THREE.Mesh(geo, mat); m.userData.cull = { dist: 20 }; m.userData.warm = true; m.visible = vis; holder.add(m); return m; };
+      const shown = make(true), hidden = make(false), state = () => [shown.visible, hidden.visible];
+      const at = (dx) => { for (const m of holder.children) m.position.set(p.x + dx, p.y + 0.5, p.z); holder.updateMatrixWorld(true); t.frames(2); return state(); };
+      game.scene.add(holder);
+      try {
+        P.scanObjects();
+        const far = at(40);
+        let drawn = 0;
+        shown.onBeforeRender = hidden.onBeforeRender = () => { drawn++; };
+        P.drawSet(game.renderer, game.scene, game.camera, false, [holder]); P.lightsOn = null; P.updateLights();
+        const n = drawn, after = state();
+        t.eq(JSON.stringify([far, after, at(5)]), '[[false,false],[false,false],[true,false]]', 'far away, after the draw, and near again (what its owner shows, what he hides)');
+        t.eq(n, 2, 'both were drawn once');
+      } finally { game.scene.remove(holder); P.scanObjects(); geo.dispose(); mat.dispose(); }
+    }],
     ['scatter: every instance the camera can see is packed (48 random views, FP and TP), nothing packed past its range', (t) => {
       const { game, D, W } = t;
       let seen = 0; const misses = [], over = [];

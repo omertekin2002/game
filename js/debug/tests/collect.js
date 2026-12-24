@@ -27,6 +27,10 @@
 //   a full Board       thirty pinned up, in windows of many sizes: no card on the row below, the chosen one scrolled to
 //   the first easel    off the Peaks bridge, at its back: the line sends Pip round to its card, and says what it is for there
 //   what it costs      draw calls of the posts and the Board; the first sight of a sketch compiles nothing
+// In files of their own:
+//   js/debug/tests/letters.js      the Bottle Chain and the Lamp Logs (S-075a)
+//   js/debug/tests/lighthouse.js   Pinch's Lighthouse inside, with the bottle shelf (S-075b)
+//   js/debug/tests/hollows.js      the Hollows, from the fairy rings to the prize (S-073)
 import { CFG, SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { EV } from '../../events.js';
@@ -45,6 +49,9 @@ import { BOARD, VISTAS } from '../../content/vistas.js';
 import { cellStyle, sheetReady } from '../../hud/icons.js';
 import { COLLECT_CELLS } from '../../realms/fallbacks.js';
 import { Assets } from '../../assets.js';
+import { letterTests } from './letters.js';
+import { lighthouseTests } from './lighthouse.js';
+import { hollowTests } from './hollows.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -989,5 +996,6 @@ export default function register(suite) {
       t.ok(V(game).view.shown.includes('home:v1') && S.collect.vista['home:v1'], 'sketched'); t.eq(info.programs.length, programs, 'programs');
       V(game).finish(); t.frames(1);
     }],
-  ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072), the Completion tab (S-074), Hoot\'s vistas and his Board (S-076)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
+    ...letterTests, ...lighthouseTests, ...hollowTests,
+  ], { desc: 'the collectible kinds: heart petals and rows of hearts (S-072), the Completion tab (S-074), Hoot\'s vistas and his Board (S-076), bottles and Lamp Logs (S-075a), Pinch\'s Lighthouse (S-075b), the Hollows (S-073)', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true, time: 12 } });
 }

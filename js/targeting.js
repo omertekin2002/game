@@ -6,7 +6,9 @@
 // × 1.6), nothing blocks the ray (terrain, colliders other than its own), and (signs, chests) it is faced from the front.
 // FP casts from the eye, TP from the camera through the crosshair; TP falls back to the nearest thing just in front of
 // Pip's body. The smallest angle wins, with hysteresis (the current target holds +4° / +0.3 m, is dropped 150 ms after it
-// fails while the look is still within keepGrace of it, and a rival must beat it by 3°). The result carries prompt data for the HUD: { verb, name, label, kind, key }.
+// fails while the look is still within keepGrace of it, and a rival must beat it by 3°). Chalk marks on a door with a portal
+// (the lighthouse's) and that portal are one thing to aim at: the half nearer the crosshair answers. The result carries
+// prompt data for the HUD: { verb, name, label, kind, key }.
 // Attack never interacts (interact.js).
 //
 // Lock-on (contract C1). Inputs: lockOn (Q / MMB / R3) toggles; lockHold (RMB / LT) locks while held. settings.lockMode
@@ -40,22 +42,27 @@ import { plaqueOf } from './shelves.js';
 import { has as hasAbility } from './abilities.js';
 import { inView, vista } from './vistas.js';
 import { SKETCH } from './content/vistas.js';
+import { has as hasFound } from './content/collect.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle' };
+const VERB = { sign: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read' };
 const NAME = { sign: 'Sign', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
+const LETTER_LISTS = ['bottles', 'logs'];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
-/** signs are read (from the viewer's side) and chests opened (from Pip's side) from the front hemisphere only: a chest's
- *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward */
+/** signs are read (from the viewer's side), chests opened and Lamp Logs read (from Pip's side) from the front hemisphere only: a chest's
+ *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward. A record may say where its front is
+ *  (`front`, a bearing; from Pip's side and the viewer's both): a Hollow door's hood is blank bark on its other sides (S-073) */
 function frontOk(c, x, z) {
-  const r = c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : null;
+  const r = c.o.front != null ? c.o.front : c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
 const isBoss = (o) => o instanceof Boss;
+/** are candidates a and b the chalk tally (W.reasons) and the use portal of the door it is on? */
+const marksOnDoor = (a, b) => (a.kind === 'reason' ? a.o.kind === 'tally' && b.kind === 'portal' : b.kind === 'reason' && b.o.kind === 'tally' && a.kind === 'portal') && Math.abs(a.px - b.px) < 0.5 && Math.abs(a.pz - b.pz) < 0.5;
 // aimCheck's result (read at once by findTarget) and losClear's hoisted probe filter: no object / closure per candidate
 const _ac = { ang: 0, dist: 0 };
 let _lcX = 0, _lcZ = 0, _lcLow = 0;
@@ -176,6 +183,12 @@ export const TargetingMixin = {
       const a = A.secret || [0.25, 0.5];
       cand(out, it, 'secret', it.x, it.y + a[0], it.z, a[1], TC.secretRange || 1.6, it.x, it.y, it.z, 0.8);
     }
+    // a bottle of the Bottle Chain and a Lamp Log in its niche (W.bottles, W.logs; S-075a, js/letters-mod.js) until found
+    if (S) for (const list of LETTER_LISTS) for (const it of this.world[list] || []) {
+      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || hasFound(S, it.kind, it.key)) continue;
+      const a = A[it.kind], y = it.kind === 'bottle' ? Math.max(it.y, 0) : it.y;   // (afloat: at the water's surface)
+      cand(out, it, it.kind, it.x, y + a[0], it.z, a[1], TC.secretRange, it.x, y, it.z, 0.8);
+    }
     // the Catchers' reasons (W.reasons, S-004): the middle night-light, the door tally and the snow cradle answer Look,
     // before and after the bloom. Aimed 0.3 m up (the tally: at the decal's centre, its stored y)
     if (S) for (const it of this.world.reasons || []) {
@@ -211,7 +224,8 @@ export const TargetingMixin = {
     }
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
-    if (c.kind === 'chest' ? !frontOk(c, pl.pos.x, pl.pos.z) : !frontOk(c, o.x, o.z)) return null;
+    const own = c.kind === 'chest' || c.kind === 'log';
+    if ((own || c.o.front != null) && !frontOk(c, pl.pos.x, pl.pos.z) || !own && !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
     const touch = this.input && this.input.lastDevice === 'touch' ? TC.touchTol : 1;
@@ -283,6 +297,17 @@ export const TargetingMixin = {
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
+    // the chalk marks and the door they are on: the one nearer the crosshair, the one held for markDeg longer. (In third person
+    // the marks are never beatDeg nearer than the door, and close to it the crosshair reaches neither: the door kept them)
+    if (pick.kind === 'portal' || pick.kind === 'reason') {
+      const p = pick;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (!marksOnDoor(c, p)) continue;
+        const hold = !cur ? 0 : cur.o === c.o ? TC.markDeg : cur.o === p.o ? -TC.markDeg : 0;
+        if (this.rayAngle(c, _o, _d) < this.rayAngle(p, _o, _d) + hold * D2R) { c.ang = p.ang; c.dist = p.dist; pick = c; }
+      }
+    }
     if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
@@ -324,6 +349,9 @@ export const TargetingMixin = {
     else if (t.kind === 'vista') { t.verb = 'Sketch'; t.name = text(vista(o.id).text); }   // 'Sketch · The Isle from the Bridge' (S-076)
     else if (t.kind === 'hootsboard') { t.verb = 'Read'; t.name = text('ui.vista.board'); }   // 'Read · Hoot's Board'
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
+    else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)
+    else if (t.kind === 'shelfbottle') { t.verb = VERB[t.kind]; t.name = text('ui.letter.shelf', { n: o.n }); }   // 'Read · Bottle 12'
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
       t.name = NAME[t.kind] || o.name || t.kind;

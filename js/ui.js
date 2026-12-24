@@ -30,6 +30,7 @@ import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-04
 import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
 import './hud/journal-completion.js';   // registers the journal's Completion tab (S-074)
 import { BoardCard, SketchCard } from './hud/sketches.js';
+import { LetterCard } from './hud/letter.js';
 import { equipped, item as itemDef, itemText } from './items.js';
 import { t as text } from './text/index.js';
 
@@ -101,7 +102,7 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'board' | 'ending' | null
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'letter' | 'board' | 'ending' | null
     this.shown = { hp: -1, maxHp: -1, petals: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
@@ -178,6 +179,8 @@ export class UI {
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
       <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
     this.boardEl = this.overlay('board', '<div class="card panel bcard"></div>');   // Hoot's Board (S-076, js/hud/sketches.js)
+    // a letter or a page of the Lamplighters' Book (S-075a, js/hud/letter.js): one sheet of paper
+    this.letterEl = this.overlay('lettercard', `<div class="card lcard"><div class="lview"></div><div class="lfoot"><span class="small fkeys"></span><button class="btn sm" data-close>${esc(text('ui.letter.close'))}</button></div></div>`);
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et">✿ Starseed Isle is blooming again! ✿</div><div class="es">Thanks for playing</div>
       <div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
@@ -212,6 +215,7 @@ export class UI {
     this.mapCard.onChange = (wp) => { uiSfx(wp ? 'waypoint' : 'uiBack'); this.markersDirty = true; };
     this.journal = new Journal($('.card', this.journalEl), this);
     this.board = new BoardCard($('.card', this.boardEl), this);
+    this.letter = new LetterCard($('.card', this.letterEl), this);
     $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
     this.pauseList = new MenuList([...this.pauseEl.querySelectorAll('.menu button')], (i) => this.onPauseChoice(i));
     this.menuNav = new Nav();
@@ -505,7 +509,7 @@ export class UI {
     if (pt && !busy) this.setPrompt(_v.set(pt.x, pt.y + Math.min(pt.h, 1.6), pt.z), pt, cam, v.bodyOut ? 'world' : 'fp', tt ? 'tool' : 'interact');
     else this.setPrompt(null);
     this.updateHud(S);
-    this.feed.frame();
+    this.feed.frame(this.menu === 'letter');
     this.updateFloaters(dt, cam);
     // way-finding: markers (rebuilt when something changed), compass every frame it changes, objective 4×/s
     const pl = g.player.root.position;
@@ -717,7 +721,7 @@ export class UI {
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell', dng = this.W.dungeon || null;
     // S-052b: a dungeon's card is titled with its name (dungeons.md R8), its legend the rooms' colours; a house's
-    // (S-054: one to three rooms, never a boss) has none
+    // (S-054: one to three rooms, never a boss) and a Hollow's (S-073: one room, nothing locked) have none
     $('.mhead h2', this.mapEl).textContent = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : garden ? this.W.R.name : 'Starseed Isle';
     this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
@@ -725,7 +729,7 @@ export class UI {
     const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
     const has = (g) => Object.values(dng.ents).some((e) => e.glyph === g);
     const swatch = (col, n, cls = '') => `<span><i class="lsw ${cls}" style="background:${col}"></i>${esc(text('ui.map.dungeon.' + n))}</span>`;
-    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && this.W.R.kind === 'interior' ? '' : [swatch(MAP_ROOM, 'room'), swatch(MAP_DOOR.L, 'locked'), has('g') ? swatch(MAP_DOOR.g, 'bud', 'bud') : '', swatch(MAP_DOOR.B, 'boss'), has('^') ? swatch(STAIRS[0], 'stairs', 'stairs') : '', `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
+    $('.legend', this.mapEl).innerHTML = dng ? this.W.R && ['interior', 'hollow'].includes(this.W.R.kind) ? '' : [swatch(MAP_ROOM, 'room'), swatch(MAP_DOOR.L, 'locked'), has('g') ? swatch(MAP_DOOR.g, 'bud', 'bud') : '', swatch(MAP_DOOR.B, 'boss'), has('^') ? swatch(STAIRS[0], 'stairs', 'stairs') : '', `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
       : garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
     $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml(this.W, S);
     const dev = deviceKind();
@@ -1147,6 +1151,19 @@ export class UI {
     this.board.top();
     uiSfx('uiOpen');
   }
+  /** the letter card (S-075a) with letter n of 'bottle' or 'log', from play or over the journal, which waits under it and
+   *  comes back as it was; onClose runs once it is closed (not on a silent close) → false without its text */
+  openLetter(kind, n, { onClose = null } = {}) {
+    if (!this.letter.show(kind, n)) return false;
+    this.letterFrom = this.menu === 'journal' ? 'journal' : 'play';
+    this.letterDone = onClose;
+    if (this.menu === 'journal') this.showOverlay(this.journalEl, false);
+    this.menu = 'letter';
+    this.showOverlay(this.letterEl, true);
+    this.letter.hints();
+    sfx('ambPage');
+    return true;
+  }
   openEnding() {
     this.menu = 'ending';
     const a = $('.eart', this.endingEl), u = G.assets ? G.assets.url('ui', 'ending_art') : null;
@@ -1163,10 +1180,17 @@ export class UI {
   closeMenu(silent) {
     const m = this.menu;
     this.menu = null;
-    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl, this.boardEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
+    for (const o of [this.pauseEl, this.mapEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl, this.letterEl, this.boardEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
     if (m === 'fitting') this.fitting.close();
+    if (m === 'letter') {
+      const done = this.letterDone, back = this.letterFrom === 'journal';
+      this.letterDone = this.letterFrom = null;
+      if (back && !silent) { this.menu = 'journal'; this.showOverlay(this.journalEl, true); uiSfx('uiBack'); return; }
+      if (back) { this.journal.hide(); this.journalFrom = null; }
+      if (done && !silent) done();
+    }
     if (m === 'journal') {
       this.journal.hide();
       const from = this.journalFrom; this.journalFrom = null;
@@ -1204,6 +1228,8 @@ export class UI {
       if (this.journal.input(input, dt)) this.closeMenu();   // 'close', or 'map' ({tabPrev} on the first tab: back to it)
     } else if (m === 'board') {
       if (this.board.input(input, dt)) this.closeMenu();
+    } else if (m === 'letter') {
+      if (this.letter.input(input, dt)) this.closeMenu();
     } else if (m === 'log') {
       if (input.cancel() || input.menuPressed('interact') || input.menuPressed('jump') || input.menuPressed('pause')) { this.closeMenu(); return; }
       const nav = input.menuNav(); if (nav) $('.lbody', this.logEl).scrollTop += nav * 70;

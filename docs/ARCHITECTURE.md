@@ -59,6 +59,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/content/collect.js` | the collectibles in the save (S-071): `has(S, kind, key)`, `count(S, kind)`, `mark(S, kind, key, v = true)` over `S.collect`; the hearts (S-072): `PETALS_PER_HEART` 6, `HEART_GOAL` 14, `PETALS` (the 24 petal keys), `HEARTS` (every source of a heart, what is still to be built marked with its step), `givePetal(S, key)` → `{ key, n, heart }` or null, `petalsHeld(S)`, `addHeart(S)` (pure; unit-tested in `tests/save.test.js` and `tests/collect.test.js`) | §12, §10.9 |
 | `js/collect-mod.js` | module `collect` (S-072): the finds of `W.pickups`, today the heart petals | §10.9 |
 | `js/content/vistas.js`, `js/vistas.js`, `js/vistas-mod.js`, `js/vista-models.js`, `js/hud/sketches.js` | Hoot's vistas (S-076): the table `VISTAS` with what a sketch pays and opens; the rules `sketch`, `inView`, `tally`, `pages`, `marginNote` (pure; unit-tested in `tests/vistas.test.js`); module `vistas` (`game.vistas`): the easels, the Board, sketching; their models and the sheet they share; the sketch card, the Board's card, `sketchHtml` | §10.10 |
+| `js/content/letters.js`, `js/letters-mod.js`, `js/hud/letter.js` | the Bottle Chain and the Lamp Logs (S-075a, `docs/roadmap/bible/lore.md#bottles`, `#lamp-logs`): the tables `BOTTLES` and `LOGS`, their texts, writers and counts (pure; `tests/letters.test.js`); module `letters` draws a world's `W.bottles` and `W.logs`, their cues, and opens one; the letter card | §15h |
 | `js/cond.js` | the condition and effect language every content table uses (S-025, `docs/roadmap/bible/systems.md#conditions`): `test(S, cond, ctx)`, `apply(S, effects, ctx)` → events (`give:` also `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on), `parse` / `parseEffect` for the lint, the derived counts (`lanterns`, `act`, `storyAct`, `todBand`); no effect clears a flag (pure; unit-tested in `tests/cond.test.js`) | §12 |
 | `js/items.js` | items and tools (S-035a, `docs/roadmap/bible/systems.md#items-tools`): the `ITEMS` registry (`addItems` also fills `ITEM_IDS`; this build registers the Glowbud Lantern and the view items potion, sword and the three Starseeds), `KINDS`, `TOOL_ORDER`, `EQUIPPABLE`; `give` / `take` / `has` / `count` / `owned` over the v8 container `S.items`, `equip` / `equipped` (the rewritable choice flag `equip` = the tool's number). A `view` item mirrors a v6 field (`S.potions`, `S.swordLevel`, a carried `S.seeds[id]`) and is never stored; the stack cap applies when read or given, never by rewriting the save; only `consumable` and `delivery` items are ever taken. `js/cond.js` `give:` / `take:` call it (pure; unit-tested in `tests/items.test.js`) | §15d |
 | `js/tool-run.js` | the tool action and the item-get beat (S-035b, Game mixin `ToolMixin`): `TOOL_USE` / `registerTool(id, { use, hold?, release? })`; `useTool()` on a press of `tool` uses the context tool (`game.toolTarget.needs`, owned; S-048's gates fill it) else the equipped one, and emits `EV.TOOL { id }` (no tool or no handler: nothing happens); `toolFrame(input, dt)` runs `hold` while the button stays down and `release` once; `itemGetFor(id)` is the shipped item-get for any registered item (`builtFor(id)`: `ITEM_MODELS`, else a gift box; lines `item.get.<id>.1/.2`, else its name and description); `itemBeats(evs)` plays the `ITEM_BEAT`s and new heart petals `cond.apply` returns, one at a time (the scene runner and a Talk's effects call it); `givePetal(key)` (S-072) | §11, §15d |
@@ -79,9 +80,10 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/index.js`, `js/realms/world-realm.js`, `js/realms/recipes/*.js` | the realm registry (S-018, `docs/roadmap/bible/systems.md#realm-registry`): `REALMS` (pure data), `generateRealm(id, o)`, `decorateHome`, `RealmWorld` (a `World` built by a recipe pipeline), `RECIPES`; the hidden 96 m debug `sandbox` recipe. Main boots through `generateRealm('home', { seed })` (unit-tested in `tests/realms.test.js`; frozen prints in `tests/fixtures/realm-prints/<id>.json`, written by `tools/realm-print.mjs`) | §9a |
 | `js/realms/manager.js`, `js/realms/place.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `walkableNear`, `savedRealm`, `bootRealm`, `realmSave` | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
-| `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, its rules one move at a time (`machine`, `replay`, S-060b), with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
+| `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/hollows/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, its rules one move at a time (`machine`, `replay`, S-060b), with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`; the Hollows `hollow_home_1`, `hollow_home_2`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
 | `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`, `js/props-dungeon.js` | dungeons at play (S-050 - S-053, S-057, S-060): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, hidden bridges, stairs and hatches, the flip, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); `dungeon-drips.js`, its drips (S-062, 9b.8); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) and the dungeons' own pieces (`DUNGEON_PIECES`); `js/debug/dungeon-solve.js`, `G.debug.dungeon.solve` | §9b |
-| `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/content/nook.js`, `js/shelves.js`, `js/shelves-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`) (`tests/interior-realm.test.js`) | §9b.9 |
+| `js/hollow-mod.js`, `js/spiral.js` | the Hollows (S-073, `docs/roadmap/bible/dungeons.md#hollows`): module `hollow` (their doors in the fairy rings of `W.hollowDoors`, the prize on its pedestal, the toast, `G.debug.hollow`); the Lamplighters' Spiral as points and canvas strokes (`tests/hollows.test.js`) | §9b.11 |
+| `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/props-interior-lighthouse.js`, `js/content/nook.js`, `js/content/lighthouse.js`, `js/shelves.js`, `js/shelves-mod.js`, `js/lighthouse-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`, `nook`, `lighthouse`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`); what changes in Pip's Nook (module `shelves`) and in Pinch's Lighthouse (module `lighthouse`) (`tests/interior-realm.test.js`, `nook.test.js`, `lighthouse.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`) | §9.5 |
@@ -182,7 +184,7 @@ fire from fixed steps: render-side listeners should record what happened and do 
 | `DASH_START` / `DASH_END` | player (any exit from the dash) | `{ dirX, dirZ }` / `{}` |
 | `JUMP` / `LAND` | player at take-off / touchdown (not for a TP knockback hop) | `{}` / `{ impact (m/s), surface }` |
 | `STEP` | player footstep, grounded only | `{ foot: 'L'\|'R', surface: 'grass'\|'dirt'\|'sand'\|'snow'\|'wood'\|'water'\|'stone', speed }` |
-| `COLLECT` / `POTION` | pickups / potion | `{ kind, value }`, a heart petal `{ kind: 'petal', key }` / `{}` |
+| `COLLECT` / `POTION` | pickups / potion | `{ kind, value }`, a heart petal, a bottle or a Lamp Log `{ kind, key }` (S-072, S-075a) / `{}` |
 | `ITEM_GET` / `ITEM_DONE` | item-get start / its dialogue done | the same object `{ built, portrait, kind }` |
 | `INTERACT` | `interact` | `{ kind, target }` |
 | `TOOL` | `useTool` (S-035b, §15d) | `{ id }`: the tool a press of `tool` used (the context tool, else the equipped one) |
@@ -232,7 +234,9 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g), `collect` (`collect-mod.js`, S-072, §10.9), `vistas` (`vistas-mod.js`, S-076, §10.10).
+`sled` (`sled/sled.js`, S-158a, §15g), `collect` (`collect-mod.js`, S-072, §10.9), `vistas` (`vistas-mod.js`, S-076, §10.10),
+`letters` (`letters-mod.js`, S-075a, §15h), `lighthouse` (`lighthouse-mod.js`, S-075b, §9b.9: after `dungeon`,
+whose kit it draws with), `hollow` (`hollow-mod.js`, S-073, §9b.11: after `dungeon` and `collect`).
 
 - World-bound state (S-020): a module that builds from the world (meshes from `W`, lists or references into
   `game.scenery`) builds it in `onWorld(W, prev)`, disposing its old build first, and calls `this.onWorld(game.world,
@@ -434,7 +438,8 @@ streams, so the main stream (and with it the scatter) of a seed stays stable.
 | `W.secrets [{ id, landmark, kind: 'secret', x, y, z, rot, at }]` | The landmark keepsakes (`SECRETS` in `js/data.js`: `acorn` woods, `stone` peaks, `bottle` shores, `pouch` meadow; none at the Great Tree). `placeSecrets()` runs last in `generate()`, after `placeLanterns()`, as a pure scan with no RNG draws and the same guarantees: nothing added to any other list (a keepsake has no collider), `W.walk` / `W.reach` restored. Each spot is on rings 0.6–3 m outside its landmark's collider (`prop.r`), every 5°: dry, walkable (slope < 0.7), off bridges and arenas, clear of every solid and collider but its own landmark's (by 0.5 m), of chests, interactables, NPC spots, rainbow shells and parade lanterns, and reachable. The lowest cost wins: the angle (`at`, rad) off the side away from the region's path (the lighthouse: toward the nearest sea), then 0.35 per metre out. Only with nothing valid within 3 m (the cairn's needle summit, unreachable on most seeds) does it widen out to 40 m (`SECRET_RING`), so the stone lies as close below the cairn as Pip can stand. `rot`: facing out from the landmark. `generateWorld(seed, { secrets: false })` skips the pass. Not in `W.interact`: `interactables()` offers the ones not found |
 | `W.reasons [{ id, kind, x, y, z, rot, attach?, local?, solid?, rings? }]` | The Catchers' kind reasons (S-004, `docs/roadmap/bible/atlas-home.md#placeReasons`), in this save-stable order: `home:reason-grumble-2`, `-1`, `-3` (`nightlight`: three unlit night-lights 1.2 m apart along the Woods arena sign's facing, the middle one 1.5–3.5 m from the sign on its side away from the path), `home:reason-rings` (`rings`: per woods clearing, the indices of the `glowshroom` deco within 2.2 m of its fairy ring; data only until S-011), `home:reason-pinch-spyglass` and `-tally` (`attach: 'shores'`: on the lighthouse gallery at r 1.3 m, bearing 200°, and on its door; positions go through the landmark's model transform, `LIGHTHOUSE` in `js/props.js`), `home:reason-frost-scarf` (`solid: { r: 0.5 }`) and `-cradle`, ≥ 20 m from the Peaks arena centre, then entry 9, `home:heal-spring` (`spring`: the warm spring of the healed Peaks, S-011, ≥ 20 m from the Peaks arena centre within 8 m of (arena − 18, arena + 13); appended last, so entries 1-8 and their draws are unchanged and prints stay the same; not an interactable, Scenery draws it once the Frost Starseed is placed). `placeReasons()` runs after `placeSecrets()` on its own stream `RNG(seed × 67 + 13)` with the atlas default rule (dry, walkable, slope < 0.5, off the path band, off bridges and arenas, clear of solids, colliders, chests, interactables, NPC spots and every earlier pass item, reachable); nothing added to any other list, `W.walk` / `W.reach` restored. `generateWorld(seed, { reasons: false })` skips it. `attachPost(W)` (`js/world-post.js`, called by `main.js` only) adds the scarf rock's circle collider (kind `post`) after generation, so prints and walk are unchanged. The middle night-light, the tally and the cradle are interactables of kind `reason` (`Look`, `REASONS` in `js/data.js`) |
 | `W.portalAnchors [{ id, x, y, z, r: 1.2, facing, to: { realm, spawn }, how: 'use', verb, name, needs, locked: null, bundle, back }]` | The home portals (S-026, `docs/roadmap/bible/atlas-home.md#placePortals`), in `HOME_PORTALS` order (`js/content/portals.js`, append-only): `home:well` (the well), `home:cottage1`-`5` (the five house doors, `W.houses` order), `home:lighthouse` (the `shores` landmark's door through its transform, `LIGHTHOUSE.door`), `home:miso_back` (the shop door), `home:windmill_gate`. `placePortals()` runs after `placeThorns()` on its own stream `RNG(seed × 61 + 11)`; only the root-gate draws: `postNear(meadow windmill + 7 m on bearing 315° (0 = north = −Z, clockwise), 0, 5)` where the default rule holds, ≥ 2 m from every earlier pass item, with its back spawn walkable and reached. Each record's `back` spawn goes into `W.spawns` (1.5 m out on its facing side; for records 1-8, when that point fails, the nearest bearing within ±90° at 1.5-3 m). Its reach is `postWalkWith(postSolids(['reasons', 'thorns']))`. `generateWorld(seed, { portals: false })` skips it. It adds no prop, collider or interactable; `W.portals` is assembled from it at the end of `generate()`. None is offered in play until its realm is in `REALMS` (§9a.6) |
-| `W.rootDoor { id: 'rootDoor', x, y, z, rot: π, portal }` | The door to Pip's Nook in the Great Tree's north side (S-056a, `docs/roadmap/bible/atlas-home.md#pips-nook`): (0, −8) jittered ≤ 0.6 m along x (at x −0.181 on 7151). `placeRootDoor()` runs after `placePortals()` on `RNG(seed × 73 + 19)`: draw 1 the jitter, draw 2 reserved, then the nearest x in 0.1 m steps whose apron, 1.5 m out, is dry, walkable, slope < 0.5, ≥ 1 m from solids and colliders and reached (the apron is on the plaza where the Woods path starts, so the path band does not count). `portal` is `ROOT_DOOR` of `js/content/portals.js`, last in `W.portals`; its back spawn `W.spawns.nook_door` stands `ROOT_BACK_D` (2.7 m) out, where a third-person camera has room behind Pip (on the apron where that is no ground). Null with `generateWorld(seed, { placeRootDoor: false })`. `wp9-world` `buildRootDoor` draws it (`js/props.js` `rootDoorBuilt`), makes it solid (one `rootdoor` box) and leaves the festival planting out where it stands, all only while its portal is offered (needs `flag:wennaAwake`); `rootDoorSet({ show, open })` is for the I.6 scene (S-066) |
+| `W.rootDoor { id: 'rootDoor', x, y, z, rot: π, portal }` | The door to Pip's Nook in the Great Tree's north side (S-056a, `docs/roadmap/bible/atlas-home.md#pips-nook`): (0, −8) jittered ≤ 0.6 m along x (at x −0.181 on 7151). `placeRootDoor()` runs after `placePortals()` on `RNG(seed × 73 + 19)`: draw 1 the jitter, draw 2 reserved, then the nearest x in 0.1 m steps whose apron, 1.5 m out, is dry, walkable, slope < 0.5, ≥ 1 m from solids and colliders and reached (the apron is on the plaza where the Woods path starts, so the path band does not count). `portal` is `ROOT_DOOR` of `js/content/portals.js`, after the anchors' in `W.portals`; its back spawn `W.spawns.nook_door` stands `ROOT_BACK_D` (2.7 m) out, where a third-person camera has room behind Pip (on the apron where that is no ground). Null with `generateWorld(seed, { placeRootDoor: false })`. `wp9-world` `buildRootDoor` draws it (`js/props.js` `rootDoorBuilt`), makes it solid (one `rootdoor` box) and leaves the festival planting out where it stands, all only while its portal is offered (needs `flag:wennaAwake`); `rootDoorSet({ show, open })` is for the I.6 scene (S-066) |
+| `W.hollowDoors [{ id, kind: 'hollowdoor', x, y, z, rot, portal }]` | The Hollow doors in the stumps of two of the Woods' three fairy rings (S-073, `docs/roadmap/bible/atlas-home.md#hollows`): `home:hollow1` → `hollow_home_1`, `home:hollow2` → `hollow_home_2` (`HOLLOW_DOORS` in `js/content/portals.js`, append-only). `placeHollowDoors()` (pass row 7) runs after `placeRootDoor()` on `RNG(seed × 89 + 31)`, one draw a door: which of the two quarters beside the ring's game trail its panel faces when both are clear. It stands `PANEL_D` (1 m) out from the middle of the stump and looks out between two of the ring's mushrooms; the way to its back spawn (`W.spawns.hollow_1`, `hollow_2`, 1.5 m before it) is dry, walkable, reached, slope < 0.5, ≥ 0.8 m from solids and colliders and ≥ 1.5 m from every earlier pass item. The portals come last in `W.portals`. `[]` with `generateWorld(seed, { hollowDoors: false })`. Module `hollow` draws them, solid, once Pip has the Lantern (§9b.11) |
 | `W.thorns [{ id, region, kind: 'thornvine', x, y, z, solid: { r: 1.9, h: 1.1 }, cache: { gems: 15 } }]` | The thornvine rings the Shiny Sword cuts (S-013, `docs/roadmap/bible/atlas-home.md#placeThorns`), in this save-stable order: `home:thorn-woods`, `-peaks`, `-shores`, `-meadow` (`THORNS` in `js/gates.js`: anchors (−22, −60), (85, 30), (30, 95), (−80, 40)). `placeThorns()` runs after `placeReasons()` on its own stream `RNG(seed × 71 + 17)`: `postNear(anchor, 0, 14)` (the ring doubled when nothing is valid) where the default rule (`postOk`) holds in the anchor's region, every 1 m cell centre within 2.4 m is walkable, reached and clear of solids and colliders (1 m), interactables and NPC spots (2.5 m), ≥ 6 m from chests and ≥ 2 m from every earlier pass item. Its reach is `postWalkWith(postSolids(['reasons']))`: a copy of the shared walk grid with the scarf rock stamped in. `generateWorld(seed, { thorns: false })` skips it. `attachPost` gives each ring a circle collider of kind `thornvine` from the highest ground under it to 1.1 m above; a cut ring's collider goes inactive. The pouch at the centre is an interactable of kind `pouch` (`Open · Gem pouch`) once the ring is cut, until `S.chests[id]`; it is no `W.chests` entry |
 | `W.courses [{ id, kind, x, y, z, rot, solid, … }]` | The activity courses (S-158a, `docs/roadmap/bible/atlas-home.md#courses`), append-only: `home:course-sled` (`sled`: its start post, `surface`, `width`, `len`, `line` [[x, z]] every 1 m with the run-out past `len`, `sides` [[left, right]] how far the snow reaches at each metre, `cells` under it, eight `gates [{ s, x, y, z, rot }]`, `finish`, `par` in ms) and `home:sled-board` (`sledboard`). `placeCourses()` runs last on `RNG(seed × 107 + 47)` (only the board draws): `js/sled/route.js sledRoute` searches the Peaks for the smoothest and most open 120 m descent from the arena's mouth (about 300-350 ms), `sledSides` keeps the snow off whatever stands beside it, `js/sled/ride.js careful` rides it for the par. An island without such a line has an empty list. Solids: `sledpost` colliders, active only once the activity is open |
 | `W.vistas [{ id, x, y, z, rot, look: { yaw, pitch }, to: [x, y, z], solid }]`, `W.hootsBoard { id, x, y, z, rot, solid }` | Hoot's vista posts and his Board (S-076, `docs/roadmap/bible/atlas-home.md#vistas`, §10.10). `id` is the save's key (`home:v1`-`v3`; `js/content/vistas.js` has the names), `look` the view in radians, `to` the top of what is seen, `rot` where the easel's card faces: back at the sketcher. `placeVistas()` runs after `placeCourses()` on `RNG(seed × 97 + 37)`. The Board draws nothing: the valid spot nearest to (r 15 m, bearing 300°) at r 13-17, both ends clear, level, with room to read it, and `STALL_ROOM` off the market carts' pitches (`js/village-layout.js STALLS`), so only one flower box makes way for it. Each post is `postNear()` its anchor on the default rule, where a ray from 1.5 m up reaches `to` over the ground from the post and from the sketcher's place a step back, itself open and reached, in a spot with no tree, bush or boulder in the first 16 m of the view and 2.6 m of room behind the sketcher for the third person's camera (nothing solid within 0.4 m, no bank, on five lines 2.8 m across) if its ring has one, else in the clear spot with the most of that room, else anywhere in the ring. `home:v3` looks at the river as far down it (45 to 25 m) as such a spot allows, not at the Peaks bridge, which is 70 m off behind the Woods' bushes and trees. A realm's finds pass fills `W.vistas` the same way |
@@ -685,7 +690,10 @@ locked: null | { needs, say }, bundle, back }`. `portalState(p, S, ctx)` (ctx: `
 
 A `use` portal is a targeting candidate of kind `portal` (`js/targeting.js`): one standing on an interactable (within
 0.01 m: the well, a door) takes that interactable's place, aim point and reach; one on nothing (the lighthouse door, the
-root-gate) is aimed like a door (or `aim` m up: a stair in the floor) with reach `TUNE.combat.portalRange` (1.6 m). Its prompt is `verb · name` (`Enter ·
+root-gate) is aimed like a door (or `aim` m up: a stair in the floor) with reach `TUNE.combat.portalRange` (1.6 m). Pinch's chalk marks are on
+the lighthouse door over its portal's aim (`aim: 1`): of the two the one nearer the crosshair answers, by angle and in the third-person fallback alike
+(`findTarget`; the one held for `markDeg` 0.5° more). A portal, or any interactable, with a `front` (a bearing) is offered only while Pip and the
+camera are both on that side of it (a Hollow's door, §9b.11). Its prompt is `verb · name` (`Enter ·
 Puddle's Grotto`). Use (`game.usePortal`, `js/interact.js`) on an open one sets `realms.lastPortal` and calls
 `realms.enter(to.realm, to.spawn, 'portal')`. A `walk` / `climb` portal is checked each fixed step
 (`RealmManager.stepPortals`, module `portals` `afterStep`): Pip grounded inside `r`, the portal open, at least
@@ -717,7 +725,11 @@ systems ids and realm ids of `systems.md#portal-table` and `#realm-registry` (re
 applied to `atlas-home.md#placePortals`): `home:well` → `puddles_grotto`, `home:cottage1`-`5` → `cottage_dormy`,
 `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown`, `home:lighthouse` → `lighthouse`,
 `home:miso_back` → `miso_back`, `home:windmill_gate` → `rootdeep` (spawn `windmill`). Every one stays hidden until the
-step that builds its realm adds it to `REALMS` and makes it whole.
+step that builds its realm adds it to `REALMS` and makes it whole. The lighthouse's is (S-075b): a `door: true` record that waits
+for `flag:lanternGot`.
+
+The two fairy rings' (`home:fairyring1`, `home:fairyring2`, S-073; pass row 7) need `item:lantern` and `flag:gate:home:hollow1` / `2`, which the
+lit Lantern sets by opening the panel: §9b.11.
 
 **To add a portal**: on home, a new row at the end of `HOME_PORTALS` (`anchor` one of the kinds `placePortals` resolves;
 a new kind is added there, drawing only from the pass's stream and only after the earlier rows); a portal owned by
@@ -830,7 +842,7 @@ nothing.
 | `c` | small chest: gems | solid | ✓ |
 | `&` / `%` | small chest: the dungeon map / the Chime Stone | solid | ✓ |
 | `H` | big chest: a heart container | solid | ✓ |
-| `+` / `*` | heart petal / gem bag on a pedestal | solid | the bare pedestal only |
+| `+` / `*` | heart petal / gem bag on a pedestal | solid | in a Hollow ✓ (9b.11); elsewhere the bare pedestal |
 | `p` | plate: down under Pip or a block | floor | ✓ |
 | `P` | hold plate: down under a block only; with `kind: 'pitplate'` a boss's (9b.3) | floor | ✓ |
 | `b` | push-block | floor | ✓ |
@@ -841,7 +853,7 @@ nothing.
 | `g` | glowbud door (an extension letter: declare it in `legend`) | door | ✓ its `lit` lanterns, or Kindle within 3 m |
 | `e` | where a wave's enemies rise | floor | ✓ |
 | `M` | the boss's spot | floor | ✓ with `boss` in the data; the map card's spiral |
-| `^` | stair warp to its `pair`: `Enter · <the room it leads to>`. With a condition or `lanternOnly` a **hatch** (a lid over a well), with `up: true` steps up: both solid, used from beside | floor (those two: solid) | ✓ |
+| `^` | stair warp to its `pair`: `Enter · <the room it leads to>`, in a house (S-075b, 9b.9) `Climb · Stairs`, offered only while its `when`, if it has one, holds. In a dungeon one with a condition or `lanternOnly` is a **hatch** (a lid over a well), with `up: true` is steps up: both solid, used from beside | floor (those two: solid) | ✓ |
 | `I` | pillar | solid | ✓ |
 | `?` | sign | solid | ✓ `Read · Sign`, with a `say` |
 | `!` | beacon or great lamp | solid | a cold brazier; S-095a kindles it |
@@ -861,8 +873,9 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 
 | Field | On | |
 |---|---|---|
-| `when` | `D` `k` `^` `B`, a bridge | the condition below. A `D` with none is open whenever Pip is within 4 m (and gives a warning); a `k` with none is always there. On a `^` it makes a hatch. On a `B` it is a **second bar** beside the Root Key: both at the moment he unlocks it, then open for good |
+| `when` | `D` `k` `^` `B`, a bridge | the condition below. A `D` with none is open whenever Pip is within 4 m (and gives a warning); a `k` with none is always there. On a dungeon's `^` it makes a hatch. On a `B` it is a **second bar** beside the Root Key: both at the moment he unlocks it, then open for good |
 | `kind: 'bridge'`, `when`, `tiles` | an id of its own, `<room>:<any name>` | a **hidden bridge**: `'r7:bridge': { kind: 'bridge', when: 'lit:[…]', tiles: [[6, 20], [5, 20], …] }`. The `=` tiles named (default: all of the room's) are a pit until `when` has held **once**; then root planks rise in 1.0 s in the order listed (`bridge_rise`) and stay for good (`open[id]`), a plate in the condition or not. A root end waits on each bank from the start, and each lantern `when` names sends a gold vein toward it as it is lit |
+| `live: true` | a hidden bridge | it follows its `when` both ways, like a door (S-073): up while a plate or a switch holds it, sinking (`creak`) and a pit at once when it lets go. Only `plate`, `plates` and `switch` may be in its `when`; it is never in the save; its plates send the vein |
 | `kind: 'pitplate'` | `P` | a **pit-plate**, a round grate (radius `PIT_R`, 1.2 m) only a boss presses: `game.dungeonPress(id, true)`, and `null` to let it up. Neither Pip nor a block holds it, and for the solver nothing does |
 | `steps: true` | an `X` | the `piece` in it is a flight of steps (`'root_stair'`): the outer half of its tile is a wall to Pip too |
 | `piece` | any prop, a door | a kit piece drawn in place of the letter's own (`'heartwood'` on an `I`), or a list, `[name, y]` one off the floor (`['wick_wheel', ['wick_rim', 0.7]]`); a door keeps its arch and stands it in it (`'root_lift'` on an `X`) |
@@ -881,7 +894,7 @@ digit up or down. The solver and the game share these rules (`reachStep`, `pushT
 | `flip: '<flag>'` | one `s` | hit once, for good: the dungeon's flip. Use turns it as well as a hit does (`Use · <name>`; `name`: a text id). `say`: the line after it |
 | `piece: 'block:root'` | `b` | the block is bound in two roots (S-062) |
 | `lights: [ids]` | `s` | wall-lanterns `l` its first "on" lights for good, with a gold vein along the floor |
-| `pair: id` | `^` | the warp at the other end (write both) |
+| `pair: id` | `^` | the warp at the other end (write both). A plain one with `facing` is taken from the floor tile on that side and steps off there (`stairFoot`); a house's stair must have it, and a `piece` of `STAIRS` (`js/realms/recipes/interior.js`). Pip looks at the middle of the room he comes out in, from a house's stair the way it faces, and from any along its `look` (rad) when it has one |
 | `lanternOnly`, `up`, `pipe`, `say`, `facing` | `^` | `lanternOnly: true`: a hatch that Lantern light opens for good, the raised Lantern within 3 m or Kindle. `up: true`: steps out of the room. `pipe: [[col, row], …]`: the corners of an oil pipe along the floor (halves too), to show what opens it. `say`: its line while shut. `facing`: the side the well or the steps open to; Pip comes out there |
 | `facing` | `@` | the way Pip arrives looking, in radians (0 south, π north, π/2 east). Default: away from the room's `X` |
 | `to`, `piece` | `u`, `O` in a house | 9b.9 |
@@ -962,7 +975,7 @@ Opened chests are not here but in `S.chests['<dungeon>:<ent>']`, like every cont
 Loading checks shape only, so an unknown dungeon keeps its record. None of this needs a save version.
 
 **9b.5 The solver.** `solve(compile(data))` searches every state the dungeon can get into: which tiles Pip can reach,
-keys taken, doors unlocked, chests open, switches, lanterns, cleared waves, hidden bridges, where each block stands (a bridge rises
+keys taken, doors unlocked, chests open, switches, lanterns, cleared waves, hidden bridges, where each block stands (a `live` bridge only stands while blocks hold it; any other rises
 as soon as its condition holds: it never costs anything, and a gap of one tile it fills can still be hopped). It fails unless:
 
 1. every `X` (and a house's `u`) and every `B` can be reached from `@`;
@@ -1032,6 +1045,7 @@ message, `or` lists alternatives: any one of them would do.
 | `r7:bridge is a hidden bridge: it needs the condition that raises it (when)` | give it a `when` that is not `always`; planks that are always there are plain `=` |
 | `r7:bridge has no = tiles in r7` / `r7:bridge tile (3,1) is not a free = of r7` | draw `=` there; no two bridges share a tile |
 | `r1:s1 is a pitplate but no P` | only a `P` can be one |
+| `r1:bridge is a live bridge: its when may only name plates and switches` | what `live` follows must be able to let go again: take the other conditions, or the `live`, out |
 | `an interior has no enemies (spawns, e or M)` | take them out: a house is safe |
 | `spawns name unknown room r9` | the keys of `spawns` are room ids |
 | `spawns r2 wave 1 (slime) cannot start at (15,12)` | a tile of `at` must be floor of that room (a flyer's may be a pit) |
@@ -1051,6 +1065,7 @@ message, `or` lists alternatives: any one of them would do.
 |---|---|
 | `r3:c1 (3,7) unreachable; needs r1:L1 opened` | nothing ever opens that door: a key too few, or behind it |
 | `… needs r1:D1 opened (plate:r1:p1)` | its condition cannot stay true. On a `p`, Pip steps off to walk through: use a `P` and a block, or a `switch` |
+| `… needs r7:bridge raised (lit:[…])` | its condition can never hold from this side |
 | `… needs r1:b1 moved` | a block stands in the only way and cannot be pushed out of it |
 | `… needs r7:bridge raised (lit:[…])` | its condition can never hold from this side |
 | `… needs r4:^1 opened (the lantern)` | the only way there is under that hatch, and nothing ever opens it |
@@ -1106,8 +1121,8 @@ data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes
   dungeon whose own stone is so dark that its walls go black (`under_roots`); fog 6 - 60 m in the `dark` colour, far plane 120 m. Torches
   join the lamp pool: the nearest 4 give light, so four or five a room is plenty.
 - **Dark rooms** (`dark: true`; R10): over 0.6 s ambient goes to **0.22** and fog to 2 - 14 m (`game.roomDark`). With no
-  lamp at all the mean luminance at the entrance must stay ≥ 0.10 (tested for r3 of the sandbox and for every way into Under the
-  Roots' four, in both cameras). `light.dark` asks for more ambient where the stone itself is dark (`under_roots`: 0.34; never less
+  lamp at all the mean luminance at the entrance must stay ≥ 0.10 (tested for r3 of the sandbox, for every way into Under the
+  Roots' four and for both Hollows, in both cameras). `light.dark` asks for more ambient where the stone itself is dark (`under_roots`, the Hollows: 0.34; never less
   than 0.22). The fog closes on the `dark` colour exactly as the empty space beyond shows it. A **lit** lantern's glass has a
   material of its own whose fog stops at a quarter (`LAMP_FOG`), so the ones Pip has lit can be counted from across the room; a torch's flame too.
 - **The kit** (`PIECES`): what is carved or painted by itself (a keystone, a block's inlay) goes on the `prop` part: on `wall` it is a patch of the wall's painting. Four shared material programs and a lit lantern's glass (a fifth, warmed with the realm), so nothing compiles
@@ -1188,6 +1203,26 @@ What differs:
   - A land's keepsake step: its models in `SECRET_MODELS` (`js/props.js`) under the ids `<land>:k1`-`k4`. Its atlas step: the text
     `<short>.nook.plaque`. The name on the plaque is `REALMS[land].name`, shown once `realm:<land>.visited` holds.
 
+- **Pinch's Lighthouse** (S-075b, `js/realms/interiors/lighthouse.js`; tests `tests/lighthouse.test.js`) is the first house of two floors:
+  - Two levels side by side (L2 at `base: 3.2`), joined by a pair of `^`. In a house such a stair needs a `facing` and a `piece` of
+    `STAIRS` (`recipes/interior.js`): the solid box round it, where Use aims, and `well: true` for one that goes down (its tile
+    goes to `W.holes`; `stairWell` in `js/props-interior-home.js` builds the well under it). `reachability()` follows the stairs.
+    A solid piece right behind Pip as he steps off leaves the third-person camera no room (on a phone it slid until he was out of the
+    picture): `look` turns him, as the spiral's does, across the room. `tests/lighthouse.test.js` runs the camera's rig at both ends.
+    The fade is every dungeon's (`dungeon-mod.js` `stairs()`, `climb(w)`; `w.house` is its row of `STAIRS`): a house's stair has no lid, says
+    `Climb · Stairs` and sounds four treads.
+  - A furniture row's `use` may be a list, each with `at: [x, y]` (m on the piece's face): the shelf's twelve niches. `use.name` (a text id)
+    names a `look` (`Look · Hammock`), `use.tall` lets a look anywhere along the piece find it.
+  - An `O` with `lamp: { light, halo, power }` is a `W.lamps` record as well as a solid tile. `haloOut` on a lamp record is how far along its
+    `rot` the halo hangs (0.52 m, under a lantern's arm, without it); an `O`'s is 0, round the lamp.
+  - Furniture `lh_corner` cuts each corner of a square room across, so it reads as round. Any kit piece may be furniture once it has a
+    footprint row (`LIGHTHOUSE_FURNITURE`): the Lamp Room's portholes beside the shelf are.
+  - Module `lighthouse` (`js/lighthouse-mod.js`, after `dungeon`, drawn with its kit) stands the chain's bottle, tinted with its letter's `paper`,
+    in the slot of every bottle in `S.collect.bottle` (`BOTTLE_SLOTS`, `js/content/lighthouse.js`) and opens its card again
+    (`Read · Bottle n`; a bottle whose letter has no text yet is only shown). The great lamp's glass turns and glows, and its light
+    burns, by `lampLevel(nightAmount(h), healFor(S).dayLamp)`: the rule of the lamp seen from outside.
+  - S-102 gives `l2:u1` its `to` (Pinch's Lookout): the wall in column 0 of L2 becomes its door, and the prints change then.
+
 **To add one**: the six steps below with `js/realms/interiors/<id>.js`, `kind: 'interior'` and a row in `INTERIOR_DATA`
 (`recipes/interior.js`); its `REALMS` entry has `kind: 'interior'`, `recipe: 'interior'`, `palette: 'home_interior'`,
 `music: 'nook'` and no `tod`. Then its door's portal (§9a.6). New furniture: a row in `FURNITURE`, a builder and a
@@ -1238,6 +1273,31 @@ What differs:
    `dungeons` suite (`js/debug/tests/dungeons.js`) a test that plays the map's `solution` as "full solution" does for
    the sandbox, and one for anything new in it. A dungeon players reach also needs its door: a portal in the parent
    (§9a.6) whose back spawn is `exit.spawn`.
+
+**9b.11 Hollows** (S-073; bible `dungeons.md#hollows`): one-room puzzle caves. The data is a dungeon's, `kind: 'hollow'`, in `js/realms/hollows/<realm id>.js`
+with a row in `DUNGEON_DATA`; the `REALMS` entry has `kind: 'hollow'`, `size: 48`, `music: 'hollow'` (a core track), `tod: 0.5` and the land it is in as
+`parent`. What differs from a dungeon:
+- **The prize** is the map's one `+` or `*` (module `hollow`, `js/hollow-mod.js`), taken by walking up to its pedestal; a soft light over it (`SHINE`, a card whose
+  fog stops at `FOG_CAP`) is seen from the way in, whatever draws the prize. A heart
+  petal, key `<realm>:p<n>` (a `W.pickups` record for S-072's `js/collect-mod.js`; without `game.givePetal` in the build a stand-in here), or a bag of 60 gems.
+- **Solved** is `S.collect.hollow[<realm>]`, marked as the prize is taken and before the save. At that moment `S.dungeons[<realm>]` goes (`settle`), so nothing
+  of the puzzle may be read from the save any more: `dstate` (`js/dungeon-puzzle.js`) answers with the state the Hollow rests in instead, kept in memory only: as
+  it stands with every bridge open for this visit, and `restOf(compiled)` on the next ones: lanterns lit, bridges up, blocks and switches where `solution` leaves
+  them. What Pip still moves there is not saved. No wave starts in it, and Ask the Tree has nothing to say of it.
+- **The light tells of the bridge** (R7; `js/dungeon-mod.js` `buildVeins`, `bridgeLight`). In a dungeon a vein shows for 0.6 s; in a Hollow it stays while its lantern is
+  lit or its plate is down, and one more lies over each bridge as far as that has risen: the buds at the near bank, a line down the deck, the far buds. Their fog
+  stops at `VEIN_FOG`, so a raised bridge and a lowered one differ from the way in and from wherever Pip did the last thing. Nothing of it is saved.
+- **No name card, no rooms in the save**: a toast has its name each time he comes in, and the map card draws its room at once, without a legend. No map, Chime Stone,
+  keys or chests.
+- `hints` is one pair, `ht.<realm>.n` / `.a`, with no `until`.
+- **Its door on home** is a row of `HOLLOW_DOORS` and a record of `W.hollowDoors` (§9.2). Module `hollow` draws it once Pip has the Lantern. With `game.lantern.on` its Spiral
+  glows within 6 m (`cairnHum` once an approach); within 3 m the panel sinks in 0.8 s and, down, sets `gate:<door id>` and saves; the portal needs that flag.
+  Shut, a `look` record answers Use. Both records carry `front`, the bearing the panel looks: `js/targeting.js` offers a record with one only from before it
+  (the hood is blank bark on its other sides). The third-person camera goes through the door (its collider's `camTop` is the ground), which dithers away while it
+  stands between the camera and Pip (`inWay`, `hide`: the near fade of its own materials), as it does each time he comes out. On the back of the open doorway the Spiral is gold once the Hollow is solved, and the map card draws one at the door
+  (`MapCard.spirals`). `kit_spiral` in the billboards takes the drawn Spiral's place by itself. An isle's Hollow door is S-082b's `kit_hollow_door`.
+
+**To add one**: the six steps of 9b.10, then its prize in the petals' table (S-072) or the gem ledger, its door, and `needsOnEntry` with every tool its puzzle takes.
 
 ## 9c. Abilities and gates (`js/abilities.js`, `js/abilities-mod.js`, `js/gates.js`, `js/gates-mod.js`, `js/progress-graph.js`) — bible: `docs/roadmap/bible/systems.md#abilities`, `#gates`
 
@@ -2016,7 +2076,7 @@ needs no code change.
 **14.2 Rendering core and performance** — detail: [WP7](wp/WP7.md).
 
 - Materials (`toon.js`): `toonMat(o)` (toon ramp; options `nearFade` (default on: fragments nearer than 0.32 m dither out,
-  gone at 0.10 m; `false` for the viewmodel), `instFade: [a, b]` (instances shrink by camera distance), `lod` + `lodBand`
+  gone at 0.10 m; `false` for the viewmodel; `[a, b]` a band of its own, which `userData.nearFade` moves), `instFade: [a, b]` (instances shrink by camera distance), `lod` + `lodBand`
   (Bayer crossfade between full model and proxy), `cut` (canopy cutaway), `glowLum: [lo, hi]` (only what is light in the map
   glows, a uniform)); `outlineMat(o)` (inverted-hull ink in pixels
   at 1080p, never thinner near the eye than the world-space width, capped at 8 px, faded per kind's far band; options
@@ -2040,7 +2100,8 @@ needs no code change.
 - Generic object culler: any `Object3D` with `userData.cull = { dist, fade }` is hidden beyond `dist` (`Infinity` =
   never), shrinking over the last `fade` metres; objects whose bounds reach > 6 m from their origin are measured by
   their nearest point and only hidden. Direct children of `scenery.root` without a tag are classified by size. The culler
-  never writes the owner's `visible` flag. World-space meshes built at the world origin (edge stones, waymarkers, signs,
+  never writes the owner's `visible` flag, and the warm-up's forced draw (`drawSet`, `userData.warm`) puts back the owner's own value, also of an object
+  the culler is hiding then. World-space meshes built at the world origin (edge stones, waymarkers, signs,
   window cards, bunting) are tagged `Infinity` and culled by `wp9-world`'s own `spanCull` instead.
 - Lights: point and spot lights are visible only at night (`sky.night ≥ 0.02`, with hysteresis) unless they carry
   `userData.alwaysOn`; both light sets are compiled at boot. The whole pool also stays on while `sky.lightHeld` (S-057):
@@ -2208,7 +2269,7 @@ each only on change; its CPU time is kept in `ui.frameMs` (budget p95 ≤ 0.3 ms
 | journal (`hud/journal.js`, S-037a; `hud/journal-items.js`, S-037b) | Hoot's Field Notes: `Journal` (the frame: tab strip, list and detail pages, Hoot's margin note `hoot.margin.<tab>.<act>`, key hints; the `ui_journal_cover` painting as the card's background once loaded, else the CSS spread), `registerTab({ id, order, label, icon, glyph, render, select, pick?, input? })` (a tab whose `render` gives null is hidden; `TAB_ORDER`; `icon` an `icons_journal` cell with `glyph` as its fallback; `pick` runs on a click or `{ok}` on a row), the Quests tab (`quests.js journalQuests`: Main, Side with errands, Activities, Done; Track sets the `track` flag; Show on map → `ui.setWaypoint`), the Items tab (`items.js journalItems`: Tools as 10 slots, Key items, Consumables, Upgrades, Keepsakes worn; picking an owned equippable tool → `items.equip` and the HUD slot). `ui.openJournal(tab, from)` with `from` `'play'\|'pause'\|'map'`; closing returns there. The Lore tab (`hud/journal-lore.js`, S-038a) and Ask the Tree (S-038b): §15f |
 | menus (`hud/menus.js`) | `Nav`, `MenuList`, `SettingsCard` (tabs View / Controls / Sound / Comfort from `SCHEMA` + `META`; the device's group first; keyboard + mouse rows hidden on a touch-only screen), `ControlsCard`, `kbmRowsHidden()` |
 | boss UI | `ui.showBossCard(name, title, on, delay)` (a lower-third; in TP it moves to the right when Pip stands in the left half; the boss intro shows it on its own clock, which holds under the pause), `ui.bossBar(boss)` (under the compass; enraged border; "Now!" while `boss.opening`) |
-| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLog`, `openBoard` (Hoot's Board, S-076), `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'board'\|'ending'` |
+| other | `ui.layout()` (`lay`: `'desk'\|'land'\|'port'`, scale unit `u`), `fitTop`, `toast`, `selfFloater`, `floater`, `collected`, `say`, `showBanner`, `openPause` (Resume, Settings, Controls, Map, Field Notes, Chat log, Save & Quit), `openLockPause`, `openSettings`, `openControls`, `openMap` (its header's Map · Field Notes strip; `{tabNext}` opens the journal), `setWaypoint(x, z)`, `openJournal`, `openLetter(kind, n, { onClose })` (§15h), `openLog`, `openBoard` (Hoot's Board, S-076), `setVeil`, `setCrosshair`, `setFade`, `setDizzy`, `beatPhase()`; `ui.menu` ∈ `'pause'\|'settings'\|'controls'\|'map'\|'log'\|'journal'\|'letter'\|'board'\|'ending'` |
 
 A missing sprite hides itself, except the hearts, which switch to drawn SVG hearts.
 
@@ -2422,14 +2483,15 @@ is open (`EV.MODAL { modal: 'journal' }`).
   the detail shows the `card_<id>` painting at 256 px in a cream-mat frame (a silhouette while unseen; without the art
   a cream disc with the sprite), the name, land chips, Hoot's note (`best.<id>.hoot`), Clover's crayon (`.crayon`,
   `best.<id>.clover`, only after the first poof or calm) and the counts.
-- **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S) })`; a section with no
+- **Lore sections**: `registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S), pick?(row, S, journal) })`; a section with no
   rows is hidden, and the tab is hidden when every section is. Shipped: The Myth (10: the instalments heard, `inst:1-3`;
-  `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???"), Hoot's
+  `.3b` when that wording was heard), Keepsakes (20: the four `SECRETS`; an unfound one is "Keepsake {n} · ???"), Bottles and Lamp Logs (30, 40:
+  §15h; Lamp Logs only once the game has one to find), Hoot's
   Sketchbook (50, S-076: the sketches, then the pages of ten, twenty and thirty, with his note on each in the margin) and
   Scenes (90: every seen, replayable scene; **Watch again** → `watchAgain(id, journal)`: the journal closes silently,
   `game.replayScene(id)` plays it, and on its `SCENE_END` the journal reopens on that row; disabled unless
   `game.replayCalm()`, and in any realm but the scene's own, where it says which that is. Played from another room or from afar a shot is taken
-  from in front of whom it shows, a door from the main speaker's side, and the darkness is that of the room on the picture, `cutscene.stage`). Later steps add Bottles, Lamp Logs, Memories, Mote's Letters and Dormy's Stories as sections.
+  from in front of whom it shows, a door from the main speaker's side, and the darkness is that of the room on the picture, `cutscene.stage`). Later steps add Memories, Mote's Letters and Dormy's Stories as sections.
 - **Completion** (S-074; systems `#completion`). `js/realms/stats.js` holds `STATS = { <land>: { chests, chestGems, keepsakes,
   acorns, hollows, vistas, regions, benches, toolFinds, bottles, logs, petals } }`: the save ids, exactly as the game stores them, of everything
   in every realm that is not `debug`, hidden ones included; a dungeon's, a Hollow's and a house's go to the land up their
@@ -2455,6 +2517,33 @@ is open (`EV.MODAL { modal: 'journal' }`).
   the reveal level per save object and `<questId>:<step>` in memory only (`askedLevel`, `forgetAsked`), with the nudge's text id
   when a hint source answered: a dungeon's next puzzle starts unasked. Asking writes nothing to the save.
 - **Hoot's margin note**: `t('hoot.margin.<tab>.<act>')` (`js/cond.js` `act`), none when the id is missing.
+
+## 15h. Letters: the Bottle Chain and the Lamp Logs (`js/content/letters.js`, module `letters` in `js/letters-mod.js`, `js/hud/letter.js`) — bible: `docs/roadmap/bible/lore.md#bottles`, `#lamp-logs`
+
+- **The tables** (S-075a, pure): `BOTTLES` (12) and `LOGS` (30), each row `{ kind: 'bottle' | 'log', n, key, land, ... }` with `key`
+  its key in `S.collect.bottle` / `S.collect.log`: `<land>:<n>`, n the number in the chain or the Book. A bottle has its
+  `writer` (`writerOf(S, row)`: "?" for Bottle 12 until `trueEnding`), `hand` and `paper`; a log its `title` and `keeper`.
+- **Texts** are `lore.bottle.<n>.head / .body / .sign` and `lore.log.<n>.title / .body / .sign` (`js/text/en/lore.js`; bodies up to 450 and 560
+  characters, lint rule 7b). **A letter ships with its text**: `hasLetter(row)` is "its text is here", `letterCount(S, kind)` → `{ n, total }`
+  counts those, and a kind with none has no Lore section. `*words*` print in italics.
+- **In the world**: a finds post-pass fills `W.bottles` and `W.logs` with `letterRecord(kind, n, x, y, z, rot)` records (y: the ground, or
+  the niche's foot on its wall; rot: the way a niche opens). Module `letters` draws them (`props.js` `chainBottleModel`, afloat where y < 0;
+  `logNicheModel`), hides what is found (a read niche stays, empty), and plays each cue once per approach: `bottleClink` within 15 m,
+  `logChime` within 8 m (`LETTERS`; again after 3 m more away). `cueVol(kind, d)`: loud enough to carry from the edge of that reach, as soft as
+  written when an approach begins right beside it (a Continue, a portal). Each cue is seen too: the bottle's glint, a light and sparks at the
+  niche's keystone while its spiral glows up. `js/targeting.js` offers **Open · A bottle** and **Read · Lamp Log** (a niche from its front).
+  A niche brings no collider: its post-pass places it in something solid.
+- **Finding one**: `game.openLetter(record)` marks it, opens the card, emits `EV.COLLECT` (in that order: an item a quest gives for it waits
+  while a menu is up), saves, and toasts "(n/total)" once the card is closed. The pickup feed's lines keep their time while a card is up
+  (`Feed.frame(held)`), so a quest it completed is still to be read then. The keepsake bottle on the Sunny Shores is no `W.bottles` record: `findSecret` keeps its shipped lines and marks `home:12`. An
+  item with `collect: [kind, key]` (`log:1`, `log:2`) marks its page as it is given (`items.give`).
+- **The card**: `ui.openLetter(kind, n, { onClose })` → `ui.menu` `'letter'`, the world paused; from the journal (Read again) it closes back onto
+  its row. One 3:4 sheet measured in its own width (`--lw`), scrolling when it does not fit; `{ok}` turns the page down before it closes, and
+  the key hints say which it will do. The paintings `ui_letter_paper` (cut out along its torn edge, under a wash of the row's `paper`) and
+  `ui_logpage` (text lines sit on its painted rules; a longer page, Lamp Log 1, wears it in three pieces, the lower corner always at its end,
+  up to 2.13 widths tall) are asked for by `ui.letter.warm()`: as a cue plays, as the Lore tab or the lighthouse shelf shows a found letter, at
+  the latest as a card opens. Until then, or without them, CSS sheets. A **hand** is a class `.hand_<id>` in `styles.css` over system fonts: the
+  step that ships a letter adds its writer's. `data-paper` names the colour the ink is read on for `hud.audit()`.
 
 ## 16. TUNE groups (`js/tune.js`)
 
@@ -2532,7 +2621,9 @@ Namespaces added by modules:
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
 | `G.debug.vistas` | `go(id, back = 1.1, side = 0.55)`: Pip at that vista post, the look on its view; `state()` → `{ card: { id, t, told } \| null, shown (the posts whose card has its sketch), posts }` (S-076, module `vistas`) |
-| `G.debug.collect` | `petal(key)`: give a heart petal as a pickup does, item-get and all → `{ key, n, heart }`, null when Pip has it (S-072, module `collect`) |
+| `G.debug.collect` | `petal(key)`: give a heart petal as a pickup does, item-get and all → `{ key, n, heart }`, null when Pip has it (S-072, module `collect`); `place('bottle' \| 'log', n, x, z, rot?)` puts a test letter in the world shown (with test text while its own is not in the game) → its record; `clear()` takes them away again (S-075a, module `letters`) |
+| `G.debug.lighthouse` | `state()` → `{ lamp: 0-1, turn, slots: [the bottles on the shelf], read: [those Use opens] }`, null outside it (S-075b, module `lighthouse`) |
+| `G.debug.hollow` | `state()` → `{ doors: [{ id, shown, open, k, glow, back ('gold' \| 'dull'), solved }], prize: { kind, key, x, y, z, waits } \| null }` of the world shown; `solve()` takes the prize from wherever Pip is in the Hollow → did it (S-073, module `hollow`) |
 | `G.debug.sled` | `start()` (on the tray at the top, from anywhere on home once the activity is open), `stop()`, `state()` → `{ phase, s, d, v, speed, t, boost, next, hits, missed, ms }` or null, `course()` (S-158a, module `sled`) |
 
 ## 18. In-page tests (`js/debug/tests.js`, `js/debug/tests/wp1.js … wp9.js`, `act1.js`, `story.js`, `journal.js`, `realm.js`, `tools.js`)
@@ -2567,6 +2658,12 @@ and the tab strip at both sizes, and that a chest, a pouch, a visit and a dungeo
 offered inside the window and not 25° aside, in both cameras; the three sketched, paid once each and shown on the card, the easel and the Board;
 every early end (a menu, a line, dizziness, a swap, a quit); the tenth sketch's page; the Board by keyboard, pad and touch; the audit; the draw calls.
 Its rules are `tests/vistas.test.js`, the places `tests/world.test.js`.
+The rest of the suite is in files of their own. `letters.js` (S-075a) plants bottles and Lamp Logs in the sandbox: their cues once per
+approach, the prompts, the card in its hand or in print, the save before the toast, a bottle afloat, a long page, a Continue with the
+card up, the Lore tab, and the shipped keepsake bottle on home. The card's fit, contrast and audit are in `journal-layout`.
+`lighthouse.js` (S-075b) has the lighthouse's door, the stair, the shelf, the lamp and the cameras.
+S-073's tests are in `hollows.js` (alone: `INPAGE_OPTS='{"only":"Hollows"}'`): the panel in the stump, shut, lit, open and left half open; both Hollows on foot
+with real Use and pushes, from the fairy ring to the petal and back; Save & Quit and dizzy half-way; the pit tried without its bridge; a gem bag.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
 or solid at the anchor before `wennaAwake`; in and back out in under 100 ms with it; the bed, the stair's lid, the Keepsake
@@ -2633,7 +2730,7 @@ flags in `js/content/flags.js`, and the lint checks every table against them:
   is every flag in `tests/fixtures/saves/*.json`, as saved and after loading.
 - **Text tables, rules 7a-7e** (S-032a, every `js/text/en/*.js`): 7a a `// text ids:` header, ids that match `TEXT_ID`
   with a known prefix listed in the header, no duplicate id in or across tables; 7b a non-empty string of at most 220
-  characters, each `{token}` counting 8; 7c only `KEY_TOKENS` and `TEXT_VARS` in braces, no stray brace; 7d nothing the
+  characters (a bottle's body 450, a Lamp Log's 560), each `{token}` counting 8; 7c only `KEY_TOKENS` and `TEXT_VARS` in braces, no stray brace; 7d nothing the
   Pages build reads as an import, `...` not `…`; 7e `~` only in Miso's lines, `!!` only in Kinako's, no line for Pip.
   The core tables load with `js/text/index.js`.
 - **Dialogue, rule 7f** (S-032b): every entry's line ids exist, its conditions and `set` effects pass, its priority is
@@ -2665,6 +2762,8 @@ await G.debug.test.run('all')            // every suite not marked heavy → { s
 await G.debug.test.run('wp3', { only: 'jump' })   // one suite, tests whose name contains 'jump'
 await G.debug.test.list()                // [{ name, desc, tests, heavy }]
 ```
+
+Of several suites run at once, each after the first begins on a new game, as it would alone.
 
 | Suites | |
 |---|---|

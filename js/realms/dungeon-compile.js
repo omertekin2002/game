@@ -64,6 +64,8 @@
 //    - machine(c) is the solver's rules one move at a time; replay(c, steps) runs a list of solution steps through them.
 //  S-062: `dress`, what only the eye meets: { walls: { <room>: texture set } (its walls' faces wear another set), curtains:
 //    { <room>: [[col, row], …] } (roots hanging from its ceiling over those tiles of the room), drips: true (a drip a room) }.
+//  S-073: with `live: true` a bridge follows its condition like a door, up while it holds and down again after (`plate`, `plates`,
+//    `switch` only; for the solver, as for a door, only a block holds its plate). compile() also passes on the data's `kind`.
 import { ENEMY } from '../data.js';
 import { abilityOf } from '../abilities.js';
 
@@ -83,6 +85,8 @@ const DIRS = ['N', 'E', 'S', 'W'], DXZ = { N: [0, -1], E: [1, 0], S: [0, 1], W: 
 /** extension letters with a rule of their own (S-057): a dungeon's `legend` declares the ones it uses */
 const EXT = { g: { kind: 'glowbud', door: true } };
 const COND = { plate: 'pP', plates: 'pP', switch: 's', lit: 'lt', clear: null, boss: null, flag: null, flip: null, always: null };
+/** the conditions that can stop holding: what a live bridge (S-073) may wait for */
+export const LIVE = ['plate', 'plates', 'switch'];
 /** the interior letters (S-054): what `w`, `u` and `O` are when data.kind is 'interior' */
 const HOME_KIND = { w: 'window', u: 'deck', O: 'solid' };
 const at2 = (a) => (Array.isArray(a) ? a : [a?.x || 0, a?.z || 0]);
@@ -152,7 +156,15 @@ export function pushTo(c, bl, i, dir, doorPass) {
 export const heldFrom = (c, from, r) => c.tiles.room[from] === r;
 
 /** does condition `when` open its door for good once it holds, a cleared wave being part of it? (js/dungeon-puzzle.js forGood) */
-const clearsForGood = (when) => { const k = atoms(when).map(([x]) => x); return k.includes('clear') && !k.some((x) => ['plate', 'plates', 'switch'].includes(x)); };
+const clearsForGood = (when) => { const k = atoms(when).map(([x]) => x); return k.includes('clear') && !k.some((x) => LIVE.includes(x)); };
+
+/** the tile where Pip stands to climb stair `^` e, and where he steps off it (S-075b): the one on its `facing` side when that is
+ *  floor beside it, else its own */
+export function stairFoot(c, e) {
+  if (e.facing == null) return e.t;
+  const T = c.tiles, t = e.t + Math.round(Math.sin(e.facing)) + Math.round(Math.cos(e.facing)) * T.w;
+  return T.cls[t] === FLOOR && T.lv[t] === T.lv[e.t] && T.dig[t] === T.dig[e.t] ? t : e.t;
+}
 
 /** an entity that leads out of the map: `X`, an interior's `u` with somewhere to go, its `^` to another realm */
 const isExit = (e) => e.glyph === 'X' || e.kind === 'deck' || e.kind === 'stair';
@@ -274,6 +286,7 @@ export function compile(data) {
     if (!L || !eid.split(':')[1]) { errs.push(`${id}: bridge ${eid} names no room (its id is <room>:<name>)`); continue; }
     if (v.when == null || v.when === 'always') errs.push(`${id}: ${eid} is a hidden bridge: it needs the condition that raises it (when)`);
     const ts = Array.isArray(v.tiles) ? v.tiles.map((p) => (Array.isArray(p) ? (p[1] + L.az + 4) * TW + p[0] + L.ax + 4 : -1)) : rooms[ri].cells.filter((t) => glyph(t) === '=');
+    if (v.live && atoms(v.when).some(([k]) => !LIVE.includes(k))) errs.push(`${id}: ${eid} is a live bridge: its when may only name plates and switches`);
     if (!ts.length) errs.push(`${id}: ${eid} has no = tiles in ${rooms[ri].id}`);
     ts.forEach((t, i) => { if (T.room[t] !== ri || glyph(t) !== '=' || sunk.has(t)) errs.push(`${id}: ${eid} tile (${Array.isArray(v.tiles) ? v.tiles[i] : at(t)}) is not a free = of ${rooms[ri].id}`); sunk.add(t); });
     if (ts.some((t) => T.room[t] !== ri)) continue;
@@ -299,7 +312,7 @@ export function compile(data) {
       const far = String(e.pair ?? '').split(':')[0];
       if (!ents[e.pair] && far && Object.keys(data.levelsToCome || {}).length && !rooms.some((R) => R.id === far)) e.sealed = true;   // (its room is still to come)
       else if (!ents[e.pair]) errs.push(`${id}: ${eid} warp pair ${e.pair} is not on the map`);
-      if (e.sealed || e.when != null || e.lanternOnly === true || e.up === true) { e.kind = 'hatch'; T.cls[e.t] = SOLID; }
+      if (!home && (e.sealed || e.when != null || e.lanternOnly === true || e.up === true)) { e.kind = 'hatch'; T.cls[e.t] = SOLID; }
     }
     if (e.lampsOnly && budWhen(e) == null) errs.push(`${id}: ${eid} opens by its lanterns only (lampsOnly), but its lit list names none`);
     for (const x of e.lights || []) if (ents[x]?.glyph !== 'l') errs.push(`${id}: ${eid} lights unknown lantern ${x}`);
@@ -390,18 +403,18 @@ export function compile(data) {
   };
   for (let t = 0; t < N; t++) if (T.lv[t] >= 0) paint(t, T.y[t]);
   for (const W of walls) for (let j = 0; j < W._h; j++) for (let i = 0; i < W._w; i++) paint(W._t + j * TW + i, W.h);
-  // where Pip stands as he comes out of a `^`: on it, or beside a hatch, the side it opens to first
+  // where Pip stands to take a `^` and as he comes out of it: on it (or on the floor it faces: stairFoot), or beside a hatch, the side it opens to first
   for (const e of Object.values(ents)) {
     if (e.glyph !== '^' || e.kind === 'stair') continue;
     const R = rooms.find((r) => r.id === e.room), f = e.facing ?? Math.round(Math.atan2(R.centre.x - e.x, R.centre.z - e.z) / (Math.PI / 2)) * (Math.PI / 2);
     const way = (u) => (((u % TW) - (e.t % TW)) * Math.sin(f)) + ((Math.floor(u / TW) - Math.floor(e.t / TW)) * Math.cos(f));
-    e.lands = e.kind === 'hatch' ? nb4(e.t).filter((u) => T.lv[u] === T.lv[e.t] && T.cls[u] === FLOOR && Math.abs(T.dig[u] - T.dig[e.t]) <= 1).sort((a, b) => way(b) - way(a)) : [e.t];
+    e.lands = e.kind === 'hatch' ? nb4(e.t).filter((u) => T.lv[u] === T.lv[e.t] && T.cls[u] === FLOOR && Math.abs(T.dig[u] - T.dig[e.t]) <= 1).sort((a, b) => way(b) - way(a)) : [stairFoot({ tiles: T }, e)];
   }
   const E = Object.values(ents), X0 = E.find((x) => x.glyph === 'X' && x.room === entry.room);
   // where Pip is put down: on `@`, or data.entryIn m further on, the way he looks (room for a camera behind him)
   const enter = entry.facing ?? (X0 ? Math.atan2(entry.x - X0.x, entry.z - X0.z) : 0), k = data.entryIn || 0;
   return {
-    id, size, cells, tiles: T, warnings, needsOnEntry: data.needsOnEntry || [], solution: data.solution || null,
+    id, kind: data.kind || 'dungeon', size, cells, tiles: T, warnings, needsOnEntry: data.needsOnEntry || [], solution: data.solution || null,
     rooms: rooms.map(({ _y, _hx, _hz, ...R }) => R),
     walls: walls.map(({ x, z, hx, hz, h }) => ({ x, z, hx, hz, h })),
     ceilings: rooms.map((R) => ({ room: R.id, x: R.centre.x, z: R.centre.z, hx: R._hx, hz: R._hz, y: R._y })),
@@ -471,13 +484,15 @@ export function machine(c, opts = {}) {
       if (deck[a + d] >= 0 && T.lv[a + d] === T.lv[a] && fwd[o] && T.lv[o] === T.lv[a] && T.dig[o] - T.dig[a] <= 1) { out.push(o); bwd[o].push(a); }
     }
   });
+  /** hidden bridge i is up: raised for good, or, a live one, while its condition holds */
+  const deckUp = (i, f, bl) => (bridges[i].live ? doorOpen(cur(bridges[i], f).when, q(f, bl, [bridges[i].room])) : f[oB + i] === 1);
   /** stair e can be taken now: nothing shuts it, its lid is open, or its condition holds */
   const wayOpen = (e, f, bl) => (cur(e, f).lanternOnly ? f[oH + lidI[e.id]] === 1 : doorOpen(cur(e, f).when, q(f, bl, [e.room])));
-  /** the tiles stair e is taken from: its own, or those beside a hatch. And where Pip then stands: the first of its pair's lands that
+  /** the tiles stair e is taken from: its lands. And where Pip then stands: the first of its pair's that
    *  no block is on (`taken` holds them), −1: none */
-  const useOf = new Map(ways.map((e) => [e, e.kind === 'hatch' ? e.lands : [e.t]])), landing = (e) => { for (const t of c.ents[e.pair].lands) if (!taken[t]) return t; return -1; };
+  const landing = (e) => { for (const t of c.ents[e.pair].lands) if (!taken[t]) return t; return -1; };
   const usedAt = new Map(), landsAt = new Map(), foot = new Uint8Array(N), put = (m, t, e) => { foot[t] = 1; if (m.has(t)) m.get(t).push(e); else m.set(t, [e]); };
-  for (const e of ways) { for (const t of useOf.get(e)) put(usedAt, t, e); for (const t of c.ents[e.pair].lands) put(landsAt, t, e); }   // (foot: any of these)
+  for (const e of ways) { for (const t of e.lands) put(usedAt, t, e); for (const t of c.ents[e.pair].lands) put(landsAt, t, e); }   // (foot: any of these)
   /** the tiles Pip reaches from pos (dir fwd), or that reach pos inside R (dir bwd): only pos itself when nobody can walk onto it, a
    *  doorway that shut while he stood in it (he may leave it either way, and not come back) */
   const stack = new Int32Array(N), taken = new Uint8Array(N);   // (scratch: the search's stack, the tiles blocks stand on)
@@ -485,14 +500,14 @@ export function machine(c, opts = {}) {
     const R = new Uint8Array(N), doors = new Map();
     const door = (t) => { let o = doors.get(t); if (o === undefined) doors.set(t, (o = doorPass(entAt.get(t), f, bl))); return o; };
     for (let i = 0; i < bl.length; i++) taken[bl[i]] = 1;
-    const open = (t) => (T.cls[t] === FLOOR ? deck[t] < 0 || f[oB + deck[t]] === 1 : door(t));
+    const open = (t) => (T.cls[t] === FLOOR ? deck[t] < 0 || deckUp(deck[t], f, bl) : door(t));
     R[pos] = 1; stack[0] = pos;
     for (let n = adj === bwd && (taken[pos] || !open(pos)) ? 0 : 1; n > 0;) {
       const at0 = stack[--n], out = adj[at0];
       if (foot[at0]) for (const e of (adj === fwd ? usedAt : landsAt).get(at0) || []) {   // a stair: on to where it comes out, or (backward) from where it is taken
         if (!wayOpen(e, f, bl)) continue;
         const b = landing(e);
-        for (const u of adj === fwd ? [b] : b === at0 ? useOf.get(e) : []) if (u >= 0 && !R[u] && !taken[u] && (!within || within[u])) { R[u] = 1; stack[n++] = u; }
+        for (const u of adj === fwd ? [b] : b === at0 ? e.lands : []) if (u >= 0 && !R[u] && !taken[u] && (!within || within[u])) { R[u] = 1; stack[n++] = u; }
       }
       for (let i = 0; i < out.length; i++) {
         const b = out[i];
@@ -561,7 +576,7 @@ export function machine(c, opts = {}) {
     ways.forEach((e) => {
       if (cur(e, f).lanternOnly ? !f[oH + lidI[e.id]] : !doorOpen(cur(e, f).when, q(f, bl, [e.room], R))) return;
       const to = c.ents[e.pair].lands.find((t) => bl.indexOf(t) < 0);
-      if (to !== undefined && useOf.get(e).some(inR)) mk('warp', e, to);
+      if (to !== undefined && e.lands.some(inR)) mk('warp', e, to);
     });
     return out;
   };
@@ -580,7 +595,7 @@ export function machine(c, opts = {}) {
   const steps = bridges.map((e) => [e.when, e.after?.when ?? []].flatMap((w) => [...condIds(w, 'plate'), ...condIds(w, 'plates')]).filter((x) => c.ents[x].glyph === 'p').map((x) => c.ents[x].t));
   const raise = (f, bl, R) => {
     const holds = (e, on) => doorOpen(cur(e, f).when, q(f, bl, [e.room], on));
-    const up = bridges.map((e, i) => i).filter((i) => !f[oB + i] && (holds(bridges[i]) || steps[i].some((t) => R[t] && holds(bridges[i], { [t]: 1 })))).map((i) => oB + i);
+    const up = bridges.map((e, i) => i).filter((i) => !f[oB + i] && !bridges[i].live && (holds(bridges[i]) || steps[i].some((t) => R[t] && holds(bridges[i], { [t]: 1 })))).map((i) => oB + i);
     stay.forEach((e, i) => { if (!f[oD + i] && clearsForGood(cur(e, f).when) && doorOpen(cur(e, f).when, q(f, bl, sides.get(e.t)))) up.push(oD + i); });
     if (!up.length) return null;
     f = f.slice();
@@ -619,7 +634,7 @@ export function machine(c, opts = {}) {
   const view = (f, bl) => {
     const is = (arr, fn) => Object.fromEntries(arr.map((e, i) => [e.id, !!fn(e, i)])), edge = MARGIN / TILE;
     return { doors: { ...is(E.filter((e) => T.cls[e.t] === DOOR && 'DLB'.includes(e.glyph)), (e) => doorPass(e, f, bl)), ...is(buds, (e) => budOpen(e, f, bl)) },
-      hatches: is(lids, (e) => wayOpen(e, f, bl)), lit: is(lans, (e, i) => f[ol + i]), bridges: is(bridges, (e, i) => f[oB + i]), chests: is(chests, (e, i) => f[oC + i]),
+      hatches: is(lids, (e) => wayOpen(e, f, bl)), lit: is(lans, (e, i) => f[ol + i]), bridges: is(bridges, (e, i) => deckUp(i, f, bl)), chests: is(chests, (e, i) => f[oC + i]),
       taken: is(keys, (e, i) => f[i]), cleared: waveRooms.filter((r, i) => f[oW + i]), keys: held(f), flip: f[oF] === 1,
       blocks: Object.fromEntries(blocks.map((e, i) => [e.id, [(bl[i] % W) - edge, Math.floor(bl[i] / W) - edge]])) };
   };

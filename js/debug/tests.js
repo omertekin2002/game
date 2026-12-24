@@ -180,7 +180,7 @@ async function prepare(t, o = {}) {
   game.view.shk.reset();
   // render-time clocks restart too (viewmodel breathing, shader time, cloud drift, the target's hysteresis stamps), the
   // villagers go back to their spots and live particles go, so a test sees the same frames whatever ran before it
-  game.time = 0; game._tgt = null; game.target = null; game.spawnT = 0; game.ambT = 0;
+  game.time = 0; game._thornSayT = null; game._tgt = null; game.target = null; game.spawnT = 0; game.ambT = 0;
   game.npcs.forEach((n, i) => {
     const sp = game.world.npcSpots[n.id];
     n.pos.set(n.home.x, game.world.ground(n.home.x, n.home.z), n.home.z); n.prev.copy(n.pos);
@@ -218,9 +218,10 @@ export async function run(name = 'all', o = {}) {
   const out = { suite: name, pass: 0, fail: 0, ms: 0, results: [] };
   const T0 = performance.now(), snap = snapshot();
   try {
-    for (const n of names) {
+    for (const [k, n] of names.entries()) {
       const s = SUITES.get(n);
       if (!s) { out.fail++; out.results.push({ suite: n, name: '(suite)', pass: false, msg: 'no such suite', checks: 0, data: {} }); continue; }
+      if (k) G.game.newGame();   // a suite starts as it does when it runs alone, not in the save the one before it left (a bloomed isle, no boss to wake)
       for (const [tn, fn] of s.tests) {
         if (o.only && !String(tn).includes(o.only)) continue;
         // tests/inpage.mjs (headless CI): o.tests: the exact names of a shard's tests, the rest not run; o.skip: exact

@@ -16,6 +16,7 @@ import { thornCut } from './gates.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
+import { mark } from './content/collect.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text } from './text/index.js';
 import { combat as TC, actors as TA } from './tune.js';
@@ -223,9 +224,13 @@ export const InteractMixin = {
       case 'kindle': if (this.kindle) this.kindle(o); break;   // S-057: a lantern or a glowbud door (js/tools/lantern.js)
       case 'pedestal': this.usePedestal(); break;
       case 'bed':                                   // Pip's, in his Nook (S-056a)
+      case 'look':                                  // a piece of furniture with a line (S-075b)
       case 'shutdoor': sfx('talk'); this.ui.say([text(o.say)], {}); break;   // a dungeon `D` with a line, while shut
       case 'plaque': { const p = plaqueOf(this.S, o.land); if (p) { sfx('talk'); this.ui.say([p.line], { frame: p.frame }); } break; }   // a keepsake shelf's (S-056b)
       case 'secret': this.findSecret(o); break;   // a landmark keepsake
+      case 'bottle':
+      case 'log': if (this.openLetter) this.openLetter(o); break;   // the Bottle Chain, a Lamp Log (S-075a, js/letters-mod.js)
+      case 'shelfbottle': this.ui.openLetter('bottle', o.n); break;   // on the shelf in Pinch's Lamp Room (S-075b): read again, no more
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
     }
@@ -414,6 +419,7 @@ export const InteractMixin = {
     sfx('talk');
     this.ui.say(s.lines, { name: s.name });
     if (!gems) return false;
+    if (s.id === 'bottle') mark(S, 'bottle', 'home:12');   // it is Bottle 12 of the chain (S-075a): in the Lore tab at once, its lines and toast as shipped
     this.scenery.setSecret(s.id, true, !!s.keep);
     sfx('sparkle', { x: it.x, y: it.y + 0.3, z: it.z });
     const k = this.calmFx() ? 3 : 8;

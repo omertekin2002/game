@@ -295,9 +295,9 @@ export const combat = {
   fxNear: 0.6,                // FP: sparks never spawn inside this distance of the eye
   // crosshair interaction (feel §9.1): aim point height (NPC: fraction of its height) and radius per kind
   // guardian: a napping rematch guardian, [fraction of its height, m] (the others: [m above the base, m])
-  aimPts: { plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], hootsboard: [1.15, 0.9] },
+  aimPts: { shelfbottle: [0.2, 0.17], plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], bottle: [0.12, 0.45], log: [0.28, 0.4], hootsboard: [1.15, 0.9] },
   shellRange: 1.6,            // a rainbow shell (Clover's errand) is offered within this + rangeAdd (XZ)
-  secretRange: 1.6,           // a landmark keepsake (data.js SECRETS) is offered within this + rangeAdd (XZ)
+  secretRange: 1.6,           // a landmark keepsake (data.js SECRETS), a chain bottle or a Lamp Log (S-075a) is offered within this + rangeAdd (XZ)
   pouchRange: 1.6,            // a thornvine ring's gem pouch (S-013) is offered within this + rangeAdd (XZ)
   boardRange: 1.8,            // Hoot's Board (S-076) is offered within this + rangeAdd (XZ)
   portalRange: 1.6,           // a use portal on no interactable (the lighthouse door, the root-gate; S-026) is offered within this + rangeAdd (XZ)
@@ -306,6 +306,7 @@ export const combat = {
   // accept: angle ≤ clamp(atan(R/d) + add, min, cap) (touch × touchTol), XZ distance to the aim point ≤ range + 0.6
   npcRange: 1.9, rangeAdd: 0.6, tolAdd: 6, tolMin: 8, tolCap: 25, touchTol: 1.6,
   keepDeg: 4, keepDist: 0.3, keepT: 0.125, beatDeg: 3, // hysteresis: hold +4° / +0.3 m, drop within 150 ms of failing, rivals beat it by 3°
+  markDeg: 0.5,               // of chalk marks and the use portal of the door they are on, the nearer to the crosshair answers; the one held keeps on for this much more
   keepGrace: 35,              // …that 150 ms grace only while the look is within this of it (a snap turn drops it at once)
   tpNear: 1.4, tpNearDeg: 70, // TP proximity fallback: aim surface within 1.4 m and ±70° of the body
   // lock-on (feel §8.8, arch WP4): acquire ≤ lockRange m inside ±lockCone° of the look (TP: else the nearest ≤ lockNear m

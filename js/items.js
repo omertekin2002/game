@@ -1,9 +1,10 @@
 // Items and tools (S-035a; docs/roadmap/bible/systems.md#items-tools). Pure: no Three.js, DOM or storage, so `bun test`
 // covers it. One store for every item: the v8 container S.items ({ id: count 1-999 }, js/save.js), read and written only
 // through give / take / has / count here (js/cond.js `give:` / `take:` call these too).
-//  ITEMS: the registry, id → { id, kind, name, desc, stat, icon, stack, beat, tool, view, key, show }. name / desc / stat
+//  ITEMS: the registry, id → { id, kind, name, desc, stat, icon, stack, beat, tool, view, key, show, collect }. name / desc / stat
 //    are text ids (js/text/en/items.js); `itemText` picks a sword level's `.2` ids. addItems(list) registers more (later
 //    steps), and fills js/content/registry.js ITEM_IDS ({ stack, kind }) for the content lint.
+//    `collect: [kind, key]`: giving it also marks that collectible as found (a Lamp Log handed over, S-075a).
 //  A `view` item mirrors a v6 field (S.potions, S.swordLevel, S.seeds[key]) and is never stored in S.items: give / take
 //    refuse it and count reads the field. `show` is a cond condition for owned() (the seeds show only while carried).
 //  The stack cap is applied when an item is read or given (count is min(S.items[id], stack)), never by rewriting the save:
@@ -14,6 +15,7 @@ import { CFG } from './data.js';
 import { test } from './cond.js';
 import { ITEM_IDS } from './content/registry.js';
 import { abilityOf } from './abilities.js';
+import { mark } from './content/collect.js';
 
 export const KINDS = ['tool', 'key', 'delivery', 'consumable', 'upgrade', 'furnishing', 'trim', 'view'];
 /** systems' tool table: a tool's number is its index + 1 */
@@ -40,7 +42,7 @@ export function addItems(list) {
     if (e.kind === 'view' && typeof e.view !== 'string') throw new Error(`items: view item ${e.id} names no field`);
     const stack = Number.isInteger(e.stack) && e.stack >= 1 ? Math.min(e.stack, ITEM_MAX) : e.kind === 'tool' || e.kind === 'key' ? 1 : ITEM_MAX;
     const item = Object.freeze({
-      name: txt(e.id, 'name'), desc: txt(e.id, 'desc'), stat: null, icon: null, beat: false, tool: null, view: null, key: null, show: null,
+      name: txt(e.id, 'name'), desc: txt(e.id, 'desc'), stat: null, icon: null, beat: false, tool: null, view: null, key: null, show: null, collect: null,
       ...e, stack,
     });
     ITEMS[e.id] = item;
@@ -65,6 +67,9 @@ addItems([
   { id: 'sword', kind: 'view', stat: txt('sword', 'stat'), icon: 'ui_icons:sword_shiny', view: 'swordLevel', stack: 2 },
   seed('seed_woods', 'seed_forest'), seed('seed_peaks', 'seed_frost'), seed('seed_shores', 'seed_sea'),
   { id: 'tea_tray', kind: 'key' },   // S-158a: Frostbun's, for the sled run; kept
+  // S-075a: the pages Granny Wick hands over (S-091): Lamp Logs 1 and 2, found as they are given
+  { id: 'log:1', kind: 'key', name: 'item.log_1.name', desc: 'item.log_1.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:1'] },
+  { id: 'log:2', kind: 'key', name: 'item.log_2.name', desc: 'item.log_2.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:2'] },
   { id: 'nook_gift_sled_plaque', kind: 'furnishing', stack: 1, beat: true, gift: true },   // S-158a: for the Nook's trophy stand (S-302a)
 ]);
 
@@ -108,6 +113,7 @@ export function give(S, id, n = 1) {
   const cap = it ? it.stack : ITEM_MAX;
   const now = Math.max(had, Math.min(cap, had + n));
   if (now >= 1) I[id] = now;
+  if (it && it.collect) mark(S, it.collect[0], it.collect[1]);
   const added = now - had;
   let ability = null;
   if (it && it.kind === 'tool' && now >= 1) {
