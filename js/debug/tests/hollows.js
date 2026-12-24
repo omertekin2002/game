@@ -10,6 +10,7 @@
 //   left half-way     Save & Quit with two lanterns lit; dizzy; a block on its plate: what is kept, and what is not
 //   no way round      the pit is not crossed without its bridge, nor by a roll and a hop; a bridge that sinks under Pip
 //   a gem bag         the prize `*`: 60 gems, once
+//   the solver        plays both Hollows in the game: the two agree, the live bridge up and down included
 //   the light         from the lit lantern (the plate) to the bridge and over it, for as long as the bridge stands: up and down differ from the way in
 //   dark, never black the entrances' luminance in both cameras, and no shader compiled inside
 import { SAVE_KEY } from '../../data.js';
@@ -573,6 +574,24 @@ export const hollowTests = [
         t.eq(fresh.join(), '', `${W.realm}: no shader compiled in it`);
       }
       t.note('luminance: Lantern down, up, wall-lanterns lit; before one, unlit and lit', notes);
+    } finally { await done(t); }
+  }],
+
+  ['Hollows: both solutions by G.debug.dungeon.solve: the game and the solver agree after every step, and on the way back too: the stone off its plate, by hand and by the lever, and the bridge is down in both', async (t) => {
+    const { game, D } = t;
+    await start(t);
+    try {
+      for (const id of [H1, H2]) {
+        const S = game.S; S.collect.petal = {}; S.collect.hollow = {};
+        const r = await D.dungeon.solve(id);
+        t.ok(r.ok && S.collect.hollow[id] === true, `${id}: its solution`, r.bad);
+        if (game.ui.dlg) t.dlgDone();
+        delete S.collect.hollow[id]; delete S.collect.petal[id + ':p1'];
+      }
+      const up = game.world.dungeon.solution.slice(0, 6), down = [];
+      const r = await D.dungeon.solve(H2, { steps: [...up, ['push', 'r1:b1', 'N'], ['push', 'r1:b1', 'S'], ['pull', 'r1:r1'], ['goto', 'r1:X1']], step: () => down.push(+(D.dungeon.state().bridges['r1:bridge'] === 1)) });
+      t.ok(r.ok, 'up and down again', r.bad);
+      t.eq(down.join(''), '0000010100', 'the bridge, step by step');
     } finally { await done(t); }
   }],
 

@@ -9,6 +9,7 @@ import { landOf } from '../js/completion.js';
 import { CFG } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
 import { finishSave } from './lib/finished-save.js';
+import { letterCount } from '../js/content/letters.js';
 
 /** what differs between the file and a fresh run → ['home.chests: missing coin_9', ...] */
 function stale(file, fresh) {
@@ -50,6 +51,9 @@ describe('js/realms/stats.js', () => {
     expect(H.chests.filter((id) => !id.includes(':'))).toHaveLength(14);
     expect(H.chests.filter((id) => id.startsWith('home:thorn-'))).toHaveLength(4);
     expect([H.keepsakes, H.regions, H.bottles[0]]).toEqual([['acorn', 'stone', 'bottle', 'pouch'], ['0', '1', '2', '3', '4'], 'home:12']);
+  });
+  test('the "(n/N)" of a bottle or a Lamp Log just found (js/content/letters.js, by their texts) counts what the worlds hold, hidden lands too', () => {
+    for (const [kind, list] of [['bottle', 'bottles'], ['log', 'logs']]) expect([kind, letterCount(freshState(CFG.seed), kind).total]).toEqual([kind, Object.values(STATS).reduce((n, L) => n + L[list].length, 0)]);
   });
   test('gems: every chest with gems says how many; the heart chests are the ones without', () => {
     for (const [land, L] of Object.entries(STATS)) {

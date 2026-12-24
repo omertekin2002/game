@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { INTERIOR_DATA, LIGHTHOUSE_FURNITURE, STAIRS } from '../js/realms/recipes/interior.js';
-import { compile, solve, stairFoot, FLOOR, WALL } from '../js/realms/dungeon-compile.js';
+import { compile, replay, solve, stairFoot, FLOOR, WALL } from '../js/realms/dungeon-compile.js';
 import { standable } from '../js/realms/place.js';
 import { HOME_PORTALS } from '../js/content/portals.js';
 import { BOTTLES } from '../js/content/letters.js';
@@ -108,6 +108,13 @@ describe('the stair', () => {
     expect([stairFoot(C, { ...e, facing: undefined }), stairFoot(C, { ...e, facing: Math.PI / 2 }), stairFoot(C, { ...w, facing: 0 })]).toEqual([e.t, e.t + 1, w.t]);   // (the last looks at a wall)
     expect(() => built(ents({ 'l2:^1': { ...DATA.entities['l2:^1'], facing: 0 } }))).toThrow('l2:^1 opens onto no floor');
     expect(() => built(ents({ 'l1:^1': { pair: 'l2:^1', facing: 0 } }))).toThrow('l1:^1 needs a facing and a piece');
+  });
+  test('to the dungeons\' rules it is a stair like any other: taken from its foot, out on the other\'s; with a `when` it is no hatch, only shut until that holds', () => {
+    const e = C.ents['l1:^1'], w = C.ents['l2:^1'], up = [['warp', 'l1:^1'], ['goto', 'l2:O1'], ['warp', 'l2:^1']];
+    expect([e.lands, w.lands]).toEqual([[stairFoot(C, e)], [stairFoot(C, w)]]);
+    expect(replay(C, up)).toMatchObject({ bad: -1, trace: [{ pos: stairFoot(C, w) }, {}, { pos: stairFoot(C, e) }] });
+    const shut = built(ents({ 'l1:^1': { ...DATA.entities['l1:^1'], when: 'flag:x' } })).dungeon;
+    expect([shut.ents['l1:^1'].kind, shut.tiles.cls[shut.ents['l1:^1'].t], replay(shut, up, { flags: [] }).bad, replay(shut, up, { flags: ['x'] }).bad]).toEqual(['warp', FLOOR, 0, -1]);
   });
   test('the Lamp Room is reached by it alone: with the spiral walled in, its shelf is out of reach', () => {
     const E = DATA.entities, shut = built({ ...DATA, furniture: DATA.furniture.filter((f) => f.piece === 'lh_shelf'),

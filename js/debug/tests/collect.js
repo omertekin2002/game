@@ -284,7 +284,7 @@ export default function register(suite) {
       for (const [w, notch] of [[568, 0], [640, 0], [667, 0], [740, 0], [844, 47], [932, 59]]) for (const touch of [0, 192 + notch]) for (const n of [3, 7, 8, 13, 14]) for (const ring of [false, true]) {
         const f = topFit('land', w, 1, n, true, 1, 130, ring, 16 + notch, touch), last = ringAt(n, f.cols)[0];
         const right = 16 + notch + Math.max(Math.min(n, f.cols) * 20 - 2, ring ? last * 20 + 16 : 0, n > f.cols ? 0 : 130), low = 16 + notch + Math.max(130, Math.min(n, f.cols) * 20 - 2);
-        if (!(right + 2 <= w / 2 - f.cw / 2 && low + 2 <= w / 2 - f.bw / 2 && f.cols === HEART_COLS)) bad.push(['land', w, n, ring, f.cols, right, Math.round(w / 2 - f.cw / 2), Math.round(w / 2 - f.bw / 2)]);
+        if (!(right + 2 <= w / 2 - f.cw / 2 && low + 2 <= w / 2 - f.bw / 2 && f.cols === HEART_COLS && (!touch || w / 2 + Math.max(f.cw + 4, f.bw) / 2 + 2 <= w - touch))) bad.push(['land', w, n, ring, touch, f.cols, right, Math.round(w / 2 - f.cw / 2), Math.round(w / 2 - f.bw / 2)]);
       }
       t.eq(bad.length, 0, 'fits: ' + JSON.stringify(bad));
     }],
@@ -601,12 +601,12 @@ export default function register(suite) {
         let r = readTab(ui);
         t.eq(r.total, `${tally(S).pct}% of everything`, 'the whole percentage');
         t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
-        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '8/19', Keepsakes: '2/4', Vistas: '0/3', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
-        t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', Activities: '0/1', Plushies: '0/3', Rematches: '0/3', Bestiary: '✓10/10', Bottles: '✓1/1' }), 'and the whole game');
+        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
+        t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '✓1/1' }), 'and the whole game');
         t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1').slice(0, S.flags.ch7 ? 0 : undefined), 'Hoot has a word in the margin');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
-        t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Vistas3|Errands1', 'whose page says what is left', left);
+        t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Hollows2|Vistas3|Errands1', 'whose page says what is left', left);
         D.press('interact', 0); t.frames(1);
         r = readTab(ui);
         t.ok(!r.groups[0].open && !Object.keys(r.groups[0].rows).length && J.sel === 0, '{ok} on the heading folds it', r.groups[0]);
@@ -984,10 +984,10 @@ export default function register(suite) {
       for (const [name, x, z, yaw, most] of views) {
         D.teleport(x, z, yaw, -0.05); t.frames(8); t.clearEnemies();
         let on = 0;
-        const more = [0, 1].map(() => (on = show(true)) - show(false)), least = Math.min(...more);   // (a butterfly comes and goes)
+        const more = [0, 1, 2, 3, 4].map(() => (on = show(true)) - show(false)), mid = [...more].sort((a, b) => a - b)[2];   // (a butterfly comes and goes, a villager 25 m off comes into view: the middle one of five)
         root.visible = true;
         rows.push([name, on, more.join('/')]);
-        t.ok(least <= most && (name === 'plaza' || least >= 1), `${name}: ${least} calls`, rows[rows.length - 1]);
+        t.ok(mid <= most && (name === 'plaza' || mid >= 1), `${name}: ${mid} calls`, rows[rows.length - 1]);
       }
       t.note('calls', rows);
       by(t, 'home:v1'); t.frames(2, { draw: true });
