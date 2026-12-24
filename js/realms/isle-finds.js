@@ -20,7 +20,7 @@
 //                own line, `look` when js/props-finds.js draws it, `fill` when it is there for the coverage rule alone (js/realms/coverage.js)
 import { RNG, len2, clamp } from '../util.js';
 import { shapeDist } from '../world-collide.js';
-import { BED_SOLID, BENCH_FRONT, CHEST_SOLID, GATE_SOLID, KIT_SOLID, LOOK_SOLID, PIECE_SOLID, ROCK_SOLID } from '../world-const.js';
+import { BED_SOLID, BENCH_FRONT, CHEST_SOLID, GATE_SOLID, KIT_SOLID, LOOK_SOLID, PIECE_SOLID, ROCK_SOLID, WALL_NICHE } from '../world-const.js';
 import { prizeIn } from '../content/prizes.js';
 import { VISTAS, VISTA_SOLID } from '../content/vistas.js';
 import { COVERAGE, coverage } from './coverage.js';
@@ -330,9 +330,9 @@ function placeIsleLogs(W, F, R) {
       const p = spot(W, R, row, (x, z) => { const a = toward(cx, cz, [x, z]), [u, v] = on(x, z); return len2(u - x, v - z) < 0.75 && [1.05, 1.5].some((d) => W.isReached(reach, ...ahead(u, v, a, d), false)) && [0.75, 1.1, 1.5].every((d) => W.walkable(...ahead(u, v, a, d), W.hAt(u, v))); }), a = toward(cx, cz, [p.x, p.z]), [x, z] = on(p.x, p.z);
       out(x, W.hAt(...ahead(x, z, a, 0.8)) + 0.78, z, a);
     } else {
-      const p = spot(W, R, row, (x, z) => { const a = pathYaw(W, x, z); return good(W, reach, x, z) && level(W, x, z, 1, 0.45) && [-0.8, 0.8].every((u) => roomy(W, ...ahead(x, z, a, 0, u), 0.7)) && [1, 1.6, 2.2].every((d) => stands(W, reach, ...ahead(x, z, a, d), 0.5)); }), a = pathYaw(W, p.x, p.z), y = W.hAt(p.x, p.z), [x, z] = ahead(p.x, p.z, a, 0.2);
+      const p = spot(W, R, row, (x, z) => { const a = pathYaw(W, x, z); return good(W, reach, x, z) && level(W, x, z, 1, 0.45) && [-0.8, 0.8].every((u) => roomy(W, ...ahead(x, z, a, 0, u), 0.7)) && [1, 1.6, 2.2].every((d) => stands(W, reach, ...ahead(x, z, a, d), 0.5)); }), a = pathYaw(W, p.x, p.z), y = W.hAt(p.x, p.z), [x, z] = ahead(p.x, p.z, a, WALL_NICHE.z);
       (W.rocks = W.rocks || []).push({ id: `${W.realm}:log-${l.n}:wall`, kind: 'wall', tone: l.stone, x: p.x, y: r3(y), z: p.z, rot: r4(a), solid: copy(ROCK_SOLID.wall) });
-      out(x, y + 0.62, z, a);
+      out(x, y + WALL_NICHE.y, z, a);
     }
   }
 }
@@ -386,14 +386,17 @@ function hang(W, id, T, q, o = {}) {
 }
 
 /** 21: the curios of the land's table (W.curios), and those it has beyond the atlas's so that no corner of it is bare (F.more). `along`: stands beside a path at even distances between
- *  its two points; `props`: at props the recipe laid, `pools`: at its tide pools; `palm`: hung in the nearest palm; else on open ground, turned to the nearest path. `line`: one for all, or
- *  a list, one each */
+ *  its two points; `props`: at props the recipe laid, `pools`: at its tide pools; `palm`: hung in the nearest palm; else on open ground, turned to the nearest path (`faces`: to that point). `line`: one for all, or
+ *  a list, one each, and `faces` and `looks` (what lies there to be seen, js/props-finds.js) with it */
 function placeIsleCurios(W, F, R) {
   const reach = reachNow(W);
   for (const row of [...F.curios, ...(F.more || [])]) {
     let T = row;
     const front = (x, z, yaw) => stands(W, reach, ...ahead(x, z, yaw, 1.1), 0.5);
-    const lay = (id, at, r) => { const p = spot(W, R, { id: `${W.realm}:${id}`, at, r }, (x, z) => good(W, reach, x, z) && level(W, x, z, 0.5, 0.3) && front(x, z, pathYaw(W, x, z))); curio(W, id, T, p.x, p.z, pathYaw(W, p.x, p.z)); };
+    const lay = (id, at, r, faces) => {
+      const yawOf = (x, z) => (faces ? toward(x, z, faces) : pathYaw(W, x, z)), p = spot(W, R, { id: `${W.realm}:${id}`, at, r }, (x, z) => good(W, reach, x, z) && level(W, x, z, 0.5, 0.3) && front(x, z, yawOf(x, z)));
+      curio(W, id, T, p.x, p.z, yawOf(p.x, p.z));
+    };
     let at = T.at || [];
     if (T.along) {
       const P = W.paths[T.along.path], near = ([x, z]) => P.reduce((b, p, i) => (len2(p.x - x, p.z - z) < len2(P[b].x - x, P[b].z - z) ? i : b), 0), a = near(T.along.from), b = near(T.along.to);
@@ -401,11 +404,11 @@ function placeIsleCurios(W, F, R) {
     }
     at.forEach((q, i) => {
       const id = `${T.id}-${i + 1}`;
-      if (Array.isArray(row.line)) T = { ...row, line: row.line[i] };
-      if (T.pools) { const p = (W.tidePools || []).find((o) => len2(o.x - q[0], o.z - q[1]) < 1); if (!p) throw new Error(`${W.realm}: no tide pool at ${q}`); curio(W, id, T, p.x, p.z, 0, { y: r3(p.y ?? W.hAt(p.x, p.z)), at: { x: p.x, z: p.z, r: p.r * 0.8 }, solid: null }); R.next(); }
+      if (Array.isArray(row.line)) T = { ...row, line: row.line[i], look: row.looks ? row.looks[i] : row.look };
+      if (T.pools) { const p = (W.tidePools || []).find((o) => len2(o.x - q[0], o.z - q[1]) < 1); if (!p) throw new Error(`${W.realm}: no tide pool at ${q}`); curio(W, id, T, p.x, p.z, pathYaw(W, p.x, p.z), { y: r3(p.y ?? W.hAt(p.x, p.z)), at: { x: p.x, z: p.z, r: p.r * 0.8 }, solid: null }); R.next(); }
       else if (T.props) { const p = W.props.find((o) => o.type === T.props && !o.removed && len2(o.x - q[0], o.z - q[1]) < 1); if (!p) throw new Error(`${W.realm}: no ${T.props} at ${q}`); const c = W.colliders.find((o) => o.prop === p); curio(W, id, T, p.x, p.z, p.rot, { y: r3(p.y), at: { x: p.x, z: p.z, r: c ? c.r : 0.6 }, solid: null }); R.next(); }
       else if (T.palm) { const p = palmBy(W, q[0], q[1], T.r, (o) => [0, 1, 2, 3].some((k) => stands(W, reach, ...ahead(o.x, o.z, (k / 2) * Math.PI, 1.2), 0.4))); if (!p) throw new Error(`${W.realm}: no palm within ${T.r} m of ${W.realm}:${id}'s anchor (${q})`); hang(W, id, T, p); R.next(); }
-      else lay(id, q, T.r);
+      else lay(id, q, T.r, T.faces && T.faces[i]);
     });
   }
 }

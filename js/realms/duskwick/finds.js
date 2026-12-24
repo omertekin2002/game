@@ -92,13 +92,14 @@ export function duskwickFinds(L) {
     // beyond the atlas's sixteen: small authored things where 40 m of land had nothing in them yet (tests/realm-coverage.test.js), most at what lies there already
     more: [
       { id: 'driftwood', props: 'duskwick_driftwood', at: [[-146.3, -80.8], [-120.7, 106.3], [-95.7, 131.5], [-80, 145.6]], aim: 0.3, verb: 'Look', label: 'cc.curio.driftwood.label', line: [1, 2, 3, 4].map((k) => 'cc.curio.driftwood.' + k) },
-      { id: 'tidepool', pools: true, at: [[164.4, -38], [180.4, 34], [75.9, 154.5], [126.8, 129.5]], aim: 0.1, verb: 'Look', label: 'cc.curio.tidepool.label', line: [1, 2, 3, 4].map((k) => 'cc.curio.tidepool.' + k) },
+      { id: 'tidepool', pools: true, looks: ['pool_crab', 'pool_shells', null, 'pool_star'], at: [[164.4, -38], [180.4, 34], [75.9, 154.5], [126.8, 129.5]], aim: 0.1, verb: 'Look', label: 'cc.curio.tidepool.label', line: [1, 2, 3, 4].map((k) => 'cc.curio.tidepool.' + k) },
       { id: 'palm', props: 'tree_palm', at: [[-42.8, -153.3], [-120.8, 83.9]], aim: 1.2, verb: 'Look', label: 'cc.curio.palm.label', line: ['cc.curio.palm.1', 'cc.curio.palm.2'] },
       { id: 'gullrock', props: 'rock', at: [[-2.9, -148.9]], aim: 0.6, verb: 'Look', label: 'cc.curio.gullrock.label', line: 'cc.curio.gullrock' },
       { id: 'chalktree', look: 'chalk_tree', at: [[40, -150]], r: 8, verb: 'Read', label: 'cc.curio.chalk.label', line: 'cc.curio.chalktree' },
       { id: 'shells', look: 'shell_row', at: [[70, -152]], r: 8, verb: 'Look', label: 'cc.curio.shells.label', line: 'cc.curio.shells' },
       { id: 'cairn', look: 'stone_stack', at: [[-44, -84]], r: 8, verb: 'Look', label: 'cc.curio.cairn.label', line: 'cc.curio.cairn' },
-      { id: 'signpost', prop: 'sign', at: [[-80, -148], [36, 32], [40, 152]], r: 8, verb: 'Read', label: 'cc.sign.label', line: ['cc.sign.wrongway', 'cc.sign.coralsteps', 'cc.sign.crabs'] },
+      { id: 'signpost', prop: 'sign', at: [[-80, -148], [36, 32], [40, 152]], r: 8, verb: 'Read', label: 'cc.sign.label', line: ['cc.sign.wrongway', 'cc.sign.coralsteps', 'cc.sign.crabs'],
+        faces: [null, [0, 24], null] },   // (the second to whoever comes from the lagoon: the Coral Steps lie behind it)
     ],
     fill: ['lampstand', 'kite'],
   };

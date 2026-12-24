@@ -8,6 +8,7 @@ import { store } from '../../core.js';
 import { BOTTLES, LOGS, letterIds, letterText } from '../../content/letters.js';
 import { addText, dropText, has as hasText } from '../../text/index.js';
 import { PAPERS } from '../../hud/letter.js';
+import { REALMS } from '../../realms/index.js';
 import { LETTERS, cueVol } from '../../letters-mod.js';
 import { LOG_NICHE } from '../../props-kit.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
@@ -139,7 +140,10 @@ export const letterTests = [
       openLore(t);
       t.ok(ui.letter.art.bottle, 'a found letter\'s paper is asked for as the tab lists it', ui.letter.art);
       let r = lore(ui, 'Bottles');
-      t.eq(r.secs.join('|'), 'Keepsakes|Bottles|Lamp Logs', 'a section of its own, before the Lamp Logs');
+      t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'a section of its own; no Lamp Logs while none is found and no land that holds one is out');
+      const R = REALMS.duskwick, was = R.hidden;
+      try { R.hidden = false; ui.journal.render(); t.eq(lore(ui, 'Lamp Logs').secs.join('|'), 'Keepsakes|Bottles|Lamp Logs', 'with Duskwick out they are listed, thirty empty slots'); t.eq(lore(ui, 'Lamp Logs').rows.filter((x) => x.dim).length, 30, 'all empty'); } finally { R.hidden = was; }
+      ui.journal.render(); r = lore(ui, 'Bottles');
       t.eq(r.rows.length, 12, 'twelve slots');
       t.ok(r.rows[0].title === 'Bottle 1 · Oona' && !r.rows[0].dim && r.rows.slice(1).every((x, i) => x.title === `Bottle ${i + 2} · ?` && x.dim), 'Oona\'s by name, the rest by number', r.rows);
       ui.journal.select(r.rows[1].i); t.frames(1);

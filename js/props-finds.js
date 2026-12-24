@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import { GB } from './toon.js';
 import { spiralPoints } from './spiral.js';
+import { LOG_NICHE } from './props-kit.js';
+import { WALL_NICHE } from './world-const.js';
 
 const TAU = Math.PI * 2;
 const _a = new THREE.Color(), _b = new THREE.Color();
@@ -136,12 +138,18 @@ function heap(T) {
   }
   return b.build();
 }
-/** a bit of the old terrace wall, three courses of dark stones 1.4 m tall, for a Lamp Log's niche to be set in (S-086b) */
+/** a bit of the old terrace wall, three courses of dark stones 1.4 m tall, with a gap in the middle of the upper two for a Lamp Log's niche (S-086b: its foot at WALL_NICHE.y, its middle
+ *  WALL_NICHE.z in front of the wall's, js/realms/isle-finds.js): the stones lie against its frame and none stands in it */
 function wall(T) {
   const b = new GB(), rnd = (i) => { const h = Math.sin(i * 12.9898) * 43758.5453; return h - Math.floor(h); };
-  b.box(1.6, 1.25, 0.42, mix(T.dark, 0x000000, 0.25), { y: 0.55, outline: false });
+  b.box(1.6, 1.25, 0.18, mix(T.dark, 0x000000, 0.25), { y: 0.55, z: -0.13, outline: false });
   let k = 0;
-  [[-0.02, 0.5, 4], [0.47, 0.42, 3], [0.88, 0.42, 4]].forEach(([y, h, n], j) => { const w = 1.9 / n; for (let i = 0; i < n; i++) { k++; const e = (rnd(k) - 0.5) * 0.12; b.add(new THREE.BoxGeometry(w - 0.03 + e, h - 0.02, 0.66 + 0.1 * rnd(k + 9), 2, 2, 2), 0, { x: -0.95 + (i + 0.5) * w, y: y + h / 2 + (j === 2 ? 0.05 * (rnd(k + 4) - 0.5) : 0), z: -0.02, ry: e * 0.6, jitter: 0.09, seed: k, colorFn: tone(T) }); } });
+  const g = LOG_NICHE.w / 2 - 0.04, y0 = WALL_NICHE.y, y1 = y0 + LOG_NICHE.h;   // (half the gap, its foot and its top)
+  const course = (y, h, xs) => { for (let i = 0; i + 1 < xs.length; i++) { const [a, c] = [xs[i], xs[i + 1]]; k++; if (a === -g && c === g) continue; const e = (rnd(k) - 0.5) * 0.12, by = Math.abs(a) === g || Math.abs(c) === g;
+    b.add(new THREE.BoxGeometry(c - a - 0.03 + (by ? 0 : e), h - 0.02, 0.66 + 0.1 * rnd(k + 9), 2, 2, 2), 0, { x: (a + c) / 2, y: y + h / 2 + (y > 0.8 && !by ? 0.05 * (rnd(k + 4) - 0.5) : 0), z: -0.02, ry: by ? 0 : e * 0.6, jitter: by ? 0.05 : 0.09, seed: k, colorFn: tone(T) }); } };
+  course(-0.02, 0.5, [-0.95, -0.475, 0, 0.475, 0.95]); course(0.47, y0 - 0.44, [-0.42, 0.42]);
+  course(0.47, 0.42, [-0.95, -0.42]); course(0.47, 0.42, [0.42, 0.95]); course(y0 + 0.03, 0.86 - y0, [-0.42, -g, g, 0.42]);
+  course(0.88, 0.42, [-0.95, -0.5, -g, g, 0.5, 0.95]); course(y1 - 0.03, 0.22, [-0.36, 0.36]);
   stone(b, T, -1.02, 0.12, 0.12, 0.3, 0.34, 0.3, 21, 0); stone(b, T, 1.04, 0.06, -0.05, 0.26, 0.26, 0.28, 23, 0);
   for (const [x, z, r] of [[-0.55, 0.02, 0.24], [0.62, -0.08, 0.2]]) b.sphere(r, T.growth, { x, y: 1.3, z, sy: 0.32, ws: 7, hs: 3, t1: Math.PI / 2, outline: false });
   return b.build();
@@ -340,7 +348,62 @@ function mothKite() {
   for (const s of [-1, 1]) { b.torus(0.05, 0.011, 0xb55d4c, { x: s * 0.055, y: 1.52, z: 0.25, sy: 0.7, rs: 4, ts: 8, outline: false }); b.box(0.02, 0.13, 0.01, 0xb55d4c, { x: s * 0.03, y: 1.44, z: 0.255, rz: s * 0.35, outline: false }); }
   return b.build();
 }
-const LOOKS = { chalk_moth: chalkMoth, chalk_tree: chalkTree, shell_row: shellRow, stone_stack: stoneStack, moth_kite: mothKite };
+/** one shell on its back in a pool: a ribbed fan r across, the hinge at -z turned by `ry` */
+function poolShell(b, c, x, z, r, ry) {
+  const s = new THREE.Shape(), n = 6; s.moveTo(0, -r * 0.9);
+  for (let k = 0; k <= n * 2; k++) { const a = Math.PI * (1.12 - (1.24 * k) / (n * 2)), q = r * (k % 2 ? 1.08 : 0.94); s.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+  b.add(new THREE.ExtrudeGeometry(s, { depth: r * 0.4, bevelEnabled: false }), 0, { x, y: 0.05 + r * 0.25, z, rx: -1.1, ry, order: 'YXZ', flat: true, glow: 0.12, colorFn: (u, v, w, nx, ny) => mix(c, 0xffffff, 0.02 + 0.22 * Math.max(0, ny) * (Math.sin((u - x) * (34 / r) * 0.5) > 0 ? 1 : 0.35)) });
+}
+/** what lies in the tide pools (the origin: a pool's middle, on its water): a very small crab, up to its middle in it, its eyes shut */
+function poolCrab() {
+  const b = new GB(), C = 0xe8674f, D = 0xb8453a, L = 0xffb59a;
+  stone(b, TONES.riser, 0, -0.03, -0.02, 0.24, 0.09, 0.19, 5, 0);   // (it sits on a stone)
+  b.sphere(0.12, 0, { y: 0.115, sy: 0.62, sz: 0.8, ws: 9, hs: 5, colorFn: (x, y, z, nx, ny) => mix(D, C, 0.5 + 0.6 * ny) });
+  b.sphere(0.075, L, { y: 0.09, z: 0.045, sy: 0.55, sz: 0.8, ws: 7, hs: 4, outline: false });
+  for (const s of [-1, 1]) {
+    b.cyl(0.011, 0.013, 0.06, C, { x: s * 0.042, y: 0.2, z: 0.05, seg: 5, rz: -s * 0.12 });
+    b.sphere(0.03, C, { x: s * 0.046, y: 0.235, z: 0.055, ws: 7, hs: 5 });
+    b.tube([[-0.018, 0.004, 0], [0, -0.01, 0.005], [0.018, 0.004, 0]].map(([x, y, z]) => [s * 0.046 + x, 0.235 + y, 0.086 + z]), 0.006, 0x3d2f22, { tseg: 3, rs: 3, outline: false });   // shut
+    b.tube([[s * 0.1, 0.1, 0.03], [s * 0.165, 0.12, 0.07], [s * 0.15, 0.11, 0.12]], 0.018, C, { tseg: 3, rs: 4 });
+    b.sphere(0.045, C, { x: s * 0.135, y: 0.115, z: 0.14, sy: 0.75, sz: 1.15, ws: 7, hs: 5 });
+    b.add(new THREE.ConeGeometry(0.014, 0.05, 4).rotateX(Math.PI / 2), L, { x: s * 0.12, y: 0.12, z: 0.2, outline: false });
+    for (let k = 0; k < 3; k++) b.tube([[s * 0.09, 0.1, 0.01 - k * 0.04], [s * (0.18 + 0.01 * k), 0.12, -0.01 - k * 0.05], [s * (0.225 - 0.012 * k), 0.02, -0.02 - k * 0.06]], 0.011, D, { tseg: 3, rs: 3 });
+  }
+  b.tube([[-0.028, 0.118, 0.088], [0, 0.106, 0.098], [0.028, 0.118, 0.088]], 0.0045, 0x3d2f22, { tseg: 5, rs: 3, outline: false });
+  return b.build();
+}
+/** three pink shells, a blue pebble, and a shrimp holding very still */
+function poolShells() {
+  const b = new GB();
+  b.add(new THREE.CylinderGeometry(0.4, 0.46, 0.1, 9, 1), 0, { y: 0.0, sz: 0.66, jitter: 0.05, seed: 7, colorFn: tone(TONES.riser) });   // (the flat stone they lie on, just out of the water)
+  poolShell(b, 0xec5f8a, -0.21, 0.06, 0.08, 0.5); poolShell(b, 0xf27fa2, -0.05, 0.12, 0.066, -0.3); poolShell(b, 0xec5f8a, -0.12, -0.1, 0.056, 0.1);
+  b.ico(0.055, 0x4f7fd0, { x: 0.1, y: 0.075, z: 0.12, detail: 1, sy: 0.7, sx: 1.15 });
+  const P = [[0.29, 0.105, 0.05], [0.24, 0.13, 0.0], [0.17, 0.13, -0.04], [0.11, 0.1, -0.05], [0.07, 0.072, -0.03]], S = 0xffa98c;   // (head at +x)
+  P.forEach(([x, y, z], i) => b.sphere([0.03, 0.033, 0.03, 0.025, 0.018][i], i % 2 ? 0xffc7b0 : S, { x, y, z, ws: 6, hs: 4 }));
+  for (const s of [-1, 1]) {
+    b.tube([[0.31, 0.115, 0.055], [0.36, 0.17, 0.08 + s * 0.03], [0.4, 0.15, 0.1 + s * 0.07]], 0.0045, 0xe8674f, { tseg: 6, rs: 3, outline: false });
+    b.sphere(0.009, 0x3d2f22, { x: 0.305, y: 0.122, z: 0.05 + s * 0.022, ws: 5, hs: 4, outline: false });
+    b.add(new THREE.ConeGeometry(0.018, 0.05, 3), 0xe8674f, { x: 0.045, y: 0.065, z: -0.015 + s * 0.016, rz: Math.PI / 2 + 0.2, ry: s * 0.4, outline: false });
+  }
+  for (let k = 0; k < 4; k++) b.cyl(0.0045, 0.0045, 0.06, 0xe8674f, { x: 0.13 + k * 0.045, y: 0.08, z: -0.02 + k * 0.012, seg: 3, outline: false });
+  return b.build();
+}
+/** a starfish the colour of a sunset, its five arms laid over a stone (each a ridge with a slope to either side) */
+function poolStar() {
+  const b = new GB(), top = 0.15, h = (r) => top * Math.sqrt(Math.max(0, 1 - (r / 0.31) ** 2)) + 0.012, P = [], rows = [[0.035, 0.05], [0.1, 0.05], [0.16, 0.036], [0.21, 0.022], [0.245, 0.004]];
+  b.ico(1, 0, { y: 0, sx: 0.3, sy: top, sz: 0.3, detail: 1, colorFn: tone(TONES.riser) });
+  for (let i = 0; i < 5; i++) {
+    const a = 0.3 + (i / 5) * TAU, at = (r, u, up) => { const q = a + r * 0.7, x = Math.sin(q) * r + Math.cos(q) * u, z = Math.cos(q) * r - Math.sin(q) * u; return [x, h(Math.hypot(x, z)) + up, z]; };
+    const S = rows.map(([r, w]) => [at(r, -w, 0.004), at(r, 0, 0.018 + w * 0.5), at(r, w, 0.004)]);
+    for (let k = 0; k + 1 < S.length; k++) for (const s of [0, 1]) P.push(...S[k][s], ...S[k + 1][s], ...S[k + 1][s + 1], ...S[k][s], ...S[k + 1][s + 1], ...S[k][s + 1]);
+    P.push(0, h(0) + 0.046, 0, ...S[0][0], ...S[0][1], 0, h(0) + 0.046, 0, ...S[0][1], ...S[0][2]);
+    for (const r of [0.06, 0.11, 0.16]) { const [x, y, z] = at(r, 0, 0.04); b.sphere(0.009, 0xfff1c8, { x, y, z, ws: 4, hs: 2, outline: false, glow: 0.2 }); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  b.add(g, 0, { flat: true, glow: 0.14, colorFn: (x, y, z) => mix(0xff5f5a, 0xffc04a, Math.hypot(x, z) / 0.24) });
+  return b.build();
+}
+const LOOKS = { pool_crab: poolCrab, pool_shells: poolShells, pool_star: poolStar, chalk_moth: chalkMoth, chalk_tree: chalkTree, shell_row: shellRow, stone_stack: stoneStack, moth_kite: mothKite };
 /** curio `look` → its model */
 export const lookModel = (look) => (Object.hasOwn(LOOKS, look) ? once('look_' + look, LOOKS[look]) : null);
 export const LOOK_KEYS = Object.keys(LOOKS);

@@ -30,12 +30,14 @@ export const ROCK_SOLID = {
   heap: { r: 2.3, h: 1.9 },
   wall: { hx: 0.95, hz: 0.36, h: 1.42 },
 };
+/** where the Lamp Log's niche stands in that bit of wall: its foot over the ground, its middle in front of the wall's (m) */
+export const WALL_NICHE = { y: 0.62, z: 0.2 };
 /** S-086b: what a Sleeping Acorn lies in, in the acorn's own frame (y: how high it lies over the ground), and the curios js/props-finds.js draws. A palm's kite has none */
 export const BED_SOLID = {
   stump: { solid: { parts: [{ r: 0.3, h: 0.25, body: false }, { z: -0.62, r: 0.32, h: 0.62 }] } },
   stones: { solid: { parts: [{ r: 0.3, h: 0.25, body: false }, { x: -0.2, z: -0.5, r: 0.34, h: 0.5 }, { x: 0.42, z: -0.28, r: 0.22, h: 0.36 }] } },
   flowers: { y: 0.27, solid: { hx: 0.62, hz: 0.19, h: 0.06 } },
 };
-export const LOOK_SOLID = { chalk_moth: { hx: 0.62, hz: 0.42, h: 0.62 }, chalk_tree: { hx: 0.62, hz: 0.42, h: 0.62 }, shell_row: { hx: 0.66, hz: 0.38, h: 0.4 }, stone_stack: { r: 0.3, h: 0.95 }, moth_kite: null };
+export const LOOK_SOLID = { chalk_moth: { hx: 0.62, hz: 0.42, h: 0.62 }, chalk_tree: { hx: 0.62, hz: 0.42, h: 0.62 }, shell_row: { hx: 0.66, hz: 0.38, h: 0.4 }, stone_stack: { r: 0.3, h: 0.95 }, moth_kite: null, pool_crab: null, pool_shells: null, pool_star: null };
 /** Pip arrives, and stands up, this far (m) in front of a bench */
 export const BENCH_FRONT = 1.2;

@@ -21,6 +21,8 @@ import { Assets } from './assets.js';
 import { fogCap, displayed, ATMO, sunLightDir } from './sky.js';
 
 const _c = new THREE.Color();
+/** the far plane (m) of a world with palette P: its own (an interior's 120), else TUNE.atmo.far */
+const baseFar = (P) => (P && Number.isFinite(P.far) && P.far) || TA.far;
 
 // ---------------------------------------------------------------- gulls (shores, daytime): body + two flapping wings
 function gullGeometry() {
@@ -223,7 +225,7 @@ const mod = {
     if (game.sky && game.sky.onWorld) game.sky.onWorld(W);   // S-027: the sky takes the world's palette
     // S-050: the far plane is the palette's (an interior's 120 m), else TUNE.atmo.far; read on every world, so leaving
     // a dungeon puts the overworld's back
-    const P = W && W.palette, far = (P && Number.isFinite(P.far) && P.far) || TA.far;
+    const P = W && W.palette, far = baseFar(P);
     if (game.camera.far !== far) { game.camera.far = far; game.camera.updateProjectionMatrix(); }
     this.fog.snap = true;                                   // the new realm's fog at once (not a 3 s blend from the old)
     this.water = game.waterMat || null;
@@ -405,6 +407,15 @@ const mod = {
     sky.fogNear = lerp(f.near, 42, high);
     sky.fogFar = lerp(f.far, TA.far - 30 - 18 * sky.night, high);
     sky.fogTint.copy(f.tint); sky.fogTintK = f.tintK * (1 - 0.65 * high);
+    // S-086b: up on a land's lookout (P.aloft: Duskwick's Tower) the air clears as one climbs, so that what lies below is there to be seen, and the far plane goes out with it
+    const up = P && P.aloft && !P.interior ? P.aloft : null, k2 = up ? smoothstep(up.y[0], up.y[1], cp.y) * (1 - high) : 0, reach = k2 > 0 ? up.far : baseFar(P);
+    if (k2 > 0) {
+      const n = lerp(1, up.night, sky.night);
+      sky.fogNear = lerp(sky.fogNear, up.fog[0] * n, k2); sky.fogFar = lerp(sky.fogFar, up.fog[1] * n, k2); sky.fogTintK *= 1 - 0.4 * k2;
+    }
+    sky.capOut = reach - baseFar(P);
+    this.aloft = k2;
+    if (g.camera.far !== reach) { g.camera.far = reach; g.camera.updateProjectionMatrix(); }
   },
   afterCamera(alpha, dt) {
     const g = this.game, sky = g.sky, t = g.time;
@@ -462,7 +473,7 @@ const mod = {
     const LA = T && T.tLayers && T.tLayers.value;
     if (LA) terr.tLayers = (LA.isCompressedArrayTexture ? 'compressed' : LA.isDataArrayTexture ? 'data' : '?') + ' ' + LA.image.width + '² × ' + LA.image.depth;
     return {
-      far: g.camera.far, fog: { near: +this.fog.near.toFixed(1), far: +this.fog.far.toFixed(1), tintK: +this.fog.tintK.toFixed(3) },
+      far: g.camera.far, aloft: +(this.aloft || 0).toFixed(3), drawn: { near: +sky.fogNear.toFixed(1), far: +sky.fogFar.toFixed(1) }, fog: { near: +this.fog.near.toFixed(1), far: +this.fog.far.toFixed(1), tintK: +this.fog.tintK.toFixed(3) },
       night: +sky.night.toFixed(3), sunVis: sky.sunVis.toArray().map((x) => +x.toFixed(3)), sunDir: sky.sunDir.toArray().map((x) => +x.toFixed(3)),
       shadow: { E: sky.shadowExtent, ahead: sky.shadowAhead, map: sh.mapSize.x, near: sh.camera.near, far: sh.camera.far, center: sky.shadowCenter.toArray().map((x) => +x.toFixed(2)) },
       uploaded: sky.uploaded, atlas: S.atlas.size, moonVis: sky.moonVis.toArray().map((x) => +x.toFixed(3)), feat: Object.assign({}, this.feat),

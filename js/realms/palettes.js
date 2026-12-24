@@ -119,7 +119,8 @@ export const PALETTES = {
   // missing: home's texture in that slot, coloured to it (js/layer-tint.js; the means of S-085's paintings); the map takes them too.
   // `cliffSnow: false`: no snow on the high cliffs. `seaDusk`: how much of its own teal the far sea keeps under a low sun (js/sky.js;
   // home's 0 let the orange light turn this one to brown, a desert to the eye). `capFade` (S-084b): the landmarks' fog caps hold to 289 m, not home's
-  // 262: from the jetty the Tower is 286 m off, and it is what the land's first view points at
+  // 262: from the jetty the Tower is 286 m off, and it is what the land's first view points at. `aloft` (S-086b, js/atmo.js): up on the Tower's stair the fog opens as the eye goes from y[0]
+  // to y[1] m (no ground of this land is over 20), to the row `fog` (× `night` by night) and a far plane of `far` m: from its ledge the town is 214 to 245 m off, the lagoon's near shore 190, and the sea ends 402 m off (js/terrain.js buildWater), which the fog has to hide
   duskwick: {
     id: 'duskwick',
     swatch: ['#2b2238', '#f2b45a', '#ff8f7a', '#3fa79a'],
@@ -132,6 +133,7 @@ export const PALETTES = {
     },
     water: { deep: '#1f8f95', shallow: '#3fa79a', foam: '#fff4e0' },
     seaDusk: 0.55, capFade: [289, 299],
+    aloft: { y: [24, 32], fog: [160, 430], far: 460, night: 0.95 },
     layers: ['duskwick_palmgrass', 'duskwick_jungle', 'duskwick_blossom', 'duskwick_goldsand', 'duskwick_coral', 'duskwick_redearth', 'duskwick_basalt'],
     cliff: 'duskwick_cliff',
     tint: { grass: '#7d9d4b', forest: '#596040', meadow: '#8e9f51', sand: '#926450', snow: '#f8c3a6', dirt: '#c76940', rock: '#503d41', cliff: '#706059' },   // the mean colours of those eight paintings (tests/assets.test.js)

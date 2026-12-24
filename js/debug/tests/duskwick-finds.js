@@ -73,6 +73,15 @@ function onScreen(t, id) {
   for (let i = 0; i < a.length; i += 4) { const d = (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3; if (d > 1.5) { n++; far += d; luma += L(a, i); behind += L(b, i); } }
   return { px: n / (w * h), luma: luma / Math.max(1, n), behind: behind / Math.max(1, n), far: far / Math.max(1, n) };
 }
+/** the share of the picture that changes when the objects `list` are hidden (each still shown as it was afterwards) */
+function shareOf(t, list) {
+  t.frames(2, { draw: true });
+  const { game } = t, gl = game.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, was = list.map((o) => o.visible);
+  const px = () => { game.renderer.render(game.scene, game.camera); const b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+  const on = px(); for (const o of list) o.visible = false; const off = px(); list.forEach((o, i) => { o.visible = was[i]; });
+  let n = 0; for (let i = 0; i < on.length; i += 4) if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) > 24) n++;
+  return n / (w * h);
+}
 /** every gem on the ground picked up */
 function gather(t) { t.frames(40); for (let i = 0; i < 40 && t.game.pickups.length; i++) { const p = t.game.pickups[0]; t.D.teleport(p.pos.x, p.pos.z, 0, 0); t.frames(6); } }
 
@@ -306,7 +315,7 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
       t.eq(ids.slice().sort().join(' '), ['tide-1', 'hook-1', 'dig-1', 'dig-2', 'gap-1:pole', ...W.rocks.map((r) => r.id), ...W.acorns.filter((a) => a.bed).map((a) => a.id + ':bed'), ...W.curios.filter((c) => c.look).map((c) => c.id)].sort().join(' '), 'a group for each stand-in, each rock, each acorn\'s bed and each small thing to look at');
       const spots = { 'tide-1': 4, 'dig-1': 3, 'dig-2': 3, 'gap-1:pole': 4, 'hook-1': 9 };
       for (const id of ids) {
-        const g = sc.finds.get(id).group, q = g.position, small = /:(a\d:bed|chalk|kite|shells|cairn|log-9|fill)/.test(id), d = spots[id] ?? (small ? 3.2 : 7), a = g.rotation.y, x = q.x + Math.sin(a + 0.3) * d, z = q.z + Math.cos(a + 0.3) * d, y = Math.max(W.hAt(x, z), q.y - 0.5) + 1.7;
+        const g = sc.finds.get(id).group, q = g.position, small = /:(a\d:bed|chalk|kite|shells|cairn|log-9|fill|tidepool)/.test(id), d = spots[id] ?? (small ? 3.2 : 7), a = g.rotation.y, x = q.x + Math.sin(a + 0.3) * d, z = q.z + Math.cos(a + 0.3) * d, y = Math.max(W.hAt(x, z), q.y - 0.5) + 1.7;
         const shot = t.view.setShot({ pos: q.clone().set(x, y, z), look: q.clone().setY(q.y + (id === 'hook-1' ? 3 : /kite|fill-1/.test(id) ? 2.4 : small ? 0.35 : 0.7)), fov: 60, cut: true, priority: 99 });
         t.frames(2, { draw: true });
         const on = px(); g.visible = false; const off = px(); g.visible = true;
@@ -343,12 +352,13 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
 
     ['its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut', run(async (t, W, S) => {
       const { game, D, ui } = t, feed = () => ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent), card = () => { const q = ui.letterEl.querySelector('.lsheet'); return { cls: q.className, head: q.querySelector('.ltitle').textContent, body: [...q.querySelectorAll('.ltext p')].map((p) => p.textContent).join(' '), sign: q.querySelector('.lsign').textContent }; };
-      const bottle = W.bottles[0], log = (n) => W.logs.find((l) => l.n === n);
+      const bottle = W.bottles[0], log = (n) => W.logs.find((l) => l.n === n), pageOf = (o) => game.modules.find((m) => m.name === 'letters').items.find((i) => i.o === o).page;
       for (const [o, cam, prompt, head, toast, up] of [[bottle, 'fp', 'Open · A bottle', 'Bottle 1 · about twelve hundred years old', '✿ A letter in a bottle! (1/2)', 0.15], [log(4), 'tp', 'Read · Lamp Log', 'The Firstlight', '✿ Lamp Log 4 (1/3)', 0.28], [log(9), 'fp', 'Read · Lamp Log', 'The Spiral', '✿ Lamp Log 9 (2/3)', 0.28]]) {
         const name = o.key + ' by ' + cam, [fx, fz] = o.kind === 'log' ? ahead(o, 1.35) : [o.x, o.z];
         D.setView(cam, { instant: true });
         t.eq(JSON.stringify(goTo(t, W, fx, fz, o.kind === 'log' ? 0.75 : 1.3)), 'null', name + ': on foot to it');
         t.eq(lookAt(t, o.x, o.y + up, o.z), prompt, name + ': its prompt');
+        if (o.kind === 'log') { const s = shareOf(t, [pageOf(o)]); t.ok(s > 0.0005, name + ': its rolled page is to be seen in the niche', s); }
         t.press('interact'); t.frames(2);
         const T = 'lore.' + o.kind + '.' + o.n, c = card();
         t.ok(ui.menu === 'letter' && c.head === head && c.body === text(T + '.body') && c.sign === text(T + '.sign'), name + ': its words, whole', c);
@@ -359,6 +369,13 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         t.ok(!/bottle|Lamp Log/.test(lookAt(t, o.x, o.y + up, o.z) || ''), name + ': not offered again');
         await t.wait(130);
       }
+      // Log 4's three notes count the height: up on the Tower's ledge, 17 m over the niche, there is nothing to hear, and they are still to come at the niche
+      const four = log(4), chimes = [], own = t.G.audio.sfx; delete S.collect.log[four.key]; t.G.audio.sfx = function (n, o) { if (n === 'logChime') chimes.push(o.x); return own.call(this, n, o); };
+      try {
+        D.setView('fp', { instant: true }); put(t, 40, -60); t.frames(4); putUp(t, 121.6, -119.6, 32, 0); t.frames(30);
+        t.ok(game.player.pos.y > 31.9 && Math.hypot(four.x - 121.6, four.z + 119.6) < 8, 'on the ledge, close to it in plan'); t.eq(chimes.length, 0, 'silent up there');
+        const [nx, nz] = ahead(four, 1.3); put(t, nx, nz, four.x, four.z); t.frames(4); t.eq(chimes.join(), String(four.x), 'three notes at the niche');
+      } finally { t.G.audio.sfx = own; S.collect.log[four.key] = true; }
       // the third log: from before the star door, both cameras; then as if S-208 had opened it
       const L = log(10), star = gateAt(W, 'star-1'), sfx = t.G.audio.sfx, heard = []; t.G.audio.sfx = function (n, o) { heard.push([n, o && o.x]); return sfx.call(this, n, o); };
       try {
@@ -368,10 +385,14 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         }
         t.frames(60);
         t.ok(!heard.some(([n]) => n === 'logChime') && !S.collect.log[L.key], 'and nothing to be heard behind it');
+        // the door itself keeps it, not the way to it: from right before the niche, inside the alcove, there is nothing to read while it is shut, and there is once it is open (below, the same spot)
+        const [ix, iz] = ahead(L, 1.1);
+        for (const cam of ['tp', 'fp']) { D.setView(cam, { instant: true }); put(t, ix, iz, L.x, L.z); t.eq(lookAt(t, L.x, L.y + 0.28, L.z), null, cam + ': not offered from inside the alcove either'); }
+        t.ok(!heard.some(([n]) => n === 'logChime'), 'nor heard there');
         t.ok(game.openGate(star), 'the door opened'); put(t, 100, 0); t.frames(4); heard.length = 0;
         const [x, z] = ahead(L, 1.1); put(t, x, z, L.x, L.z); t.frames(4);
         t.ok(heard.some(([n, at]) => n === 'logChime' && at === L.x), 'then it chimes');
-        t.eq(lookAt(t, L.x, L.y + 0.28, L.z), 'Read · Lamp Log', 'and can be read'); t.press('interact'); t.frames(2); t.eq(card().head, 'Wickhaven', 'the page about the town');
+        t.eq(lookAt(t, L.x, L.y + 0.28, L.z), 'Read · Lamp Log', 'and can be read'); const s10 = shareOf(t, [pageOf(L)]); t.ok(s10 > 0.0005, 'its page to be seen', s10); t.press('interact'); t.frames(2); t.eq(card().head, 'Wickhaven', 'the page about the town');
       } finally { t.G.audio.sfx = sfx; if (ui.menu) ui.closeMenu(true); t.frames(1); }
       t.eq(JSON.stringify([...(game.modErrs || [])]), '[]', 'no module error');
     })],
@@ -403,9 +424,19 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         D.look(Math.atan2(v1.x - p.x, v1.z - p.z), 0); D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(4); t.ok(Math.hypot(p.x - v1.x, p.z - v1.z) > 0.5, `v1 by ${cam}: solid`, Math.hypot(p.x - v1.x, p.z - v1.z));
       }
       t.ok(S.collect.vista[v1.id] === true && V.view.shown.includes(v1.id), 'v1: saved, on its card');
+      // what it looks at is there to be seen: the boardwalks of the town, 214 m off and more, by day, at dusk and at night. Down on the plateau the fog is as it was
+      const town = []; game.scene.traverse((o) => { if (/^decks-(square|west|east|north)$/.test(o.name)) town.push(o); });
+      t.eq(town.length, 4, 'the decks of the town');
+      for (const h of [11, 18.5, 22.5]) {
+        D.setTime(h); putUp(t, ...back(v1, 1, 0.45), 32, v1.look.yaw); D.look(v1.look.yaw, v1.look.pitch); t.frames(4); D.atmo.snapFog(); t.frames(3);
+        const a = D.atmo.info(), s = shareOf(t, town);
+        t.ok(a.aloft === 1 && a.far === 460 && a.drawn.far > 400, `v1 at ${h}:00: the fog is open`, [a.aloft, a.far, a.drawn]); t.ok(s > 0.0004, `v1 at ${h}:00: the town is to be seen`, s);
+      }
+      D.setTime(12);
       // from the plateau right under it: no prompt, no coach line, nothing in his way
       const under = back(v1, 1, 0.45), H = W.hAt(...under);
       D.teleport(...under, v1.look.yaw, v1.look.pitch); t.frames(10);
+      const low = D.atmo.info(); t.ok(low.aloft === 0 && low.far === 300 && low.drawn.far <= 262, 'on the ground the fog and the far plane are the land\'s own', [low.aloft, low.far, low.drawn]);
       t.near(p.y, H, 0.4, 'on the ground under the ledge'); t.ok(!/Sketch/.test(prompt() || ''), 'nothing to sketch from there', label(game));
       t.eq(JSON.stringify([...(game.modErrs || [])]), '[]', 'no module error');
     })],

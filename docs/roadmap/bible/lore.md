@@ -2276,7 +2276,7 @@ this list.
     last new story), and `seen:dormy.<n>`. No save version bump.
 34. **Bottles and Lamp Logs at play** (2026-12-23, S-075a). A letter is marked and saved as it is opened and its toast comes when the
     card is folded up, so quitting with the card up loses nothing. A letter counts as one to find (the N of "(n/N)") once its text is in
-    the game. The Lamp Logs section of the Lore tab waits for the first page there is to find; the Bottles section shows from the start,
+    the game. The Lamp Logs section of the Lore tab waits until a page is found or a land that holds one is out (S-086b); the Bottles section shows from the start,
     because Bottle 12 is there. An opened bottle is gone; a read niche stays, empty, its spiral dark. A cue is ready again once Pip is 3 m beyond
     its reach. The letter paper is cut out along its torn edge and washed toward the bottle's paper colour; a log's lines stand
     on the painted rules. A hand falls back on the game's own rounded font, not the browser's `cursive`, which on some phones is a

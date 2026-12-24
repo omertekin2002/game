@@ -115,7 +115,7 @@ Each land's POI table below adds up these kinds. A thing is counted once even if
 
 ### The 40 × 40 m coverage proof (shared rule and test)
 
-Pure module `js/realms/coverage.js` (no Three.js), used by `tests/realm-coverage.test.js` for every overworld realm:
+Pure module `js/realms/coverage.js` (no Three.js), used by `tests/realm-coverage.test.js` for every overworld realm but home and Cloudbell (decision 37):
 
 1. Lay a 40 m grid from `(−size/2, −size/2)`. A **land cell** is one in which at least 160 m² (10 %) of its 1 m
    cells are reachable land (`W.reach` = 1). Realms with a tide are tested in both states; a cell is a land cell if it
@@ -664,10 +664,10 @@ written for the emptiest ones, most of them at things that lie there already.
 
 | Type | Prop | Count · anchors | Prompt · lines |
 |---|---|---|---|
-| Driftwood | `duskwick_driftwood` (the land's own logs) | 4: the west beach (−146, −81), the south-west beaches (−121, 106), (−96, 132), (−80, 146) | `Look · A log of driftwood` · "The sea has sanded this log as smooth as a spoon. It is warm underneath, like everything on this side." / "Moss on one side, salt on the other, and a very small door drawn on the end in pencil. Nobody is answering." / "Somebody sat here and waited for a boat. There is a notch for each hour, five of them, and then a scratched picture of a boat." / "A whole tree, from somewhere a long way off. It has the look of a thing that meant to go further and then liked it here." |
+| Driftwood | `duskwick_driftwood` (the land's own logs) | 4: the west beach (−146, −81), the south-west beaches (−121, 106), (−96, 132), (−80, 146) | `Look · A log of driftwood` · "The sea has sanded this log as smooth as a spoon. It is warm underneath, like everything on this side." / "If you knock on this log, it sounds as if somebody were at home. Nobody is answering." / "Just the log to sit on while you wait for a boat. Somebody says so to every visitor, and none of them has ever seen the boat." / "A whole tree, from somewhere a long way off. It has the look of a thing that meant to go further and then liked it here." |
 | Tide pool | the land's own pools | 4: (164, −38), (180, 34), (76, 154), (127, 130) | `Look · A tide pool` · "A tide pool the size of a bathtub. A very small crab is sitting in it with its eyes shut, like somebody at the hot pools." / "Three pink shells, one blue pebble, and a shrimp that is holding very still and hoping you have not noticed." / "The water is so clear that the pool looks empty, until something in it winks." / "A starfish the colour of a sunset, holding on to a stone the way you hold on to a good idea." |
-| Palm | `tree_palm` (the land's own) | 2: the north coast (−43, −153), Ember Sands (−121, 84) | `Look · A palm` · "This palm leans as if it had dropped something in the sea and was still waiting to hear it land." / "There are pencil marks up the trunk, each with an age beside it. Seven. Seven and a half. Seven and three quarters." |
-| Gull rock | `rock` (the land's own) | 1: the north coast (−3, −149) | `Look · A gull rock` · "The gulls take turns on top, where it is warm. Somebody has scratched the turns into the side. Nearly all of them are Gerald's." |
+| Palm | `tree_palm` (the land's own) | 2: the north coast (−43, −153), Ember Sands (−121, 84) | `Look · A palm` · "This palm leans as if it had dropped something in the sea and was still waiting to hear it land." / "Somebody measures themselves against this palm on every birthday. So far the palm is winning." |
+| Gull rock | `rock` (the land's own) | 1: the north coast (−3, −149) | `Look · A gull rock` · "The gulls take turns on top, where it is warm. Somebody keeps a list of the turns. Nearly all of them are Gerald's." |
 | Chalk tree | chalk on a slab of rock | 1: the north coast (40, −150) r 8 | `Read · A chalk drawing` · "A chalk island, very small, with a chalk tree on it, very big. An arrow points out over the water, north-north-west." |
 | Row of shells | a flat rock with six shells and a pebble | 1: the north coast (70, −152) r 8 | `Look · A row of shells` · "Six shells in a row, from the smallest to the biggest. Then somebody ran out of shells and finished with a pebble." |
 | Stack of stones | six flat stones and a leaf | 1: Tower Head's west (−44, −84) r 8 | `Look · A stack of stones` · "Six flat stones, one on top of the other, and a leaf for a flag. It is the second tallest tower on Duskwick." |
@@ -2507,8 +2507,15 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - The lines of the sites hang at what one can walk up to: Gull Stack's at the brink of the plateau, the Tube's on the rock beside its mouth. The Vault door's is there, and nobody gets to it before S-297.
     - Seventeen curios beyond the sixteen (the table under #duskwick-poi), and four of the fill pool. "Reaches a point of interest" along a path means: comes within 6 m of it; the planks of the boardwalks carry a path on.
     - Points of interest: 74 as #duskwick-poi counts them (the Long House's door in place of the Vault's, which is a site already), 91 with the seventeen.
-    - A letter counts as one to find once its text is in the game, hidden land or not (R21, lore.md decision 34), so from this step on the Lore tab at home lists the Lamp Logs' thirty empty slots and the shipped bottle reads "(1/2)".
+    - A letter counts as one to find once its text is in the game, hidden land or not (R21, lore.md decision 34), so the shipped bottle reads "(1/2)" from this step on. The Lore tab lists the Lamp Logs only once
+      one is found or a land that holds one is out for the save: with S-091.
     - Twenty-two instanced types: the lamp-stand and the sign came to the twenty of 36. The niches, the slabs, the kites and the beds of the acorns are single groups.
+    - Home is not held to the coverage rule: it was laid out before it, is frozen and has no fill pass (9 of its 43 land cells would fail). Nor is Cloudbell, 96 m of garden with one thing to do. Every other overworld in
+      `REALMS` has to be in the test's `LANDS`.
+    - From the Tower's ledge the town is 214 to 245 m off, and the land's fog hid it. Up on the stair, from 24 to 32 m, the fog opens to 160 - 430 m and the far plane goes out to 460 (the palette's `aloft`); no
+      ground of the isle is over 20 m, so nowhere else changes.
+    - After the review: the sign to the Coral Steps faces the lagoon, so that one reads it on the way there. Three tide pools hold what their lines name (a crab, shells with a pebble and a shrimp, a starfish). Four lines
+      that named marks nobody could see on the land's own palm, logs and rock were reworded in the table above. Log 9's wall has a gap for its niche.
 38. **The jetty kit's first pieces** (2026-12-23, S-068b; the wenna track's 34). `js/props-kit.js`: a plank piece is 1.8 m, four planks of 0.45 m over a dark board (56 triangles; the board has a face only at an end in the open), and stretches up to a tenth either way
     to fill a run; a post is one piling from the sea bed to 1.0 m over the deck, 0.3 m thick, with a turn of rope (35); a bollard 0.5 m (70); a crate of nets (111). Rope rails are drawn from post to post. Home's planks
     take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles. The post is S-084a's, its rope closed at the top (34): one piling for every land.

@@ -583,6 +583,7 @@ export class Sky {
     // fog targets (wp8-atmo blends them per region / time; Sky.update applies them)
     this.fogNear = 30; this.fogFar = 230; this.fogTint = new THREE.Color(1, 1, 1); this.fogTintK = 0;
     this.aerial = 0;
+    this.capOut = 0;                     // S-086b: how much farther out (m) the caps let go while the far plane is out (js/atmo.js, a palette's `aloft`)
     this.out = { top: new THREE.Color(), hor: new THREE.Color(), haze: new THREE.Color(), sea: new THREE.Color(), tint: new THREE.Color(), glow: new THREE.Color(), cloud: new THREE.Color(), isle: new THREE.Color() };
     this.waterLight = new THREE.Color(1, 1, 1);
     // the world's palette (S-027): its sky rows, cloud tints, deep-water colour and fixed sky hour; home's until onWorld
@@ -846,8 +847,8 @@ export class Sky {
     a[0] = O.top.r; a[1] = O.top.g; a[2] = O.top.b; a[3] = this.atmoOn ? 1 : 0;
     a[4] = O.hor.r; a[5] = O.hor.g; a[6] = O.hor.b; a[7] = lerp(TA.hazeK, TA.hazeNightK, n);
     a[8] = O.haze.r; a[9] = O.haze.g; a[10] = O.haze.b; a[11] = this.fogTintK;
-    a[12] = O.sea.r; a[13] = O.sea.g; a[14] = O.sea.b; a[15] = lerp((this.capFade || TA.capFade)[0], this.fogNear, this.aerial);
-    b[0] = O.tint.r; b[1] = O.tint.g; b[2] = O.tint.b; b[3] = lerp((this.capFade || TA.capFade)[1], this.fogFar, this.aerial);
+    a[12] = O.sea.r; a[13] = O.sea.g; a[14] = O.sea.b; a[15] = lerp((this.capFade || TA.capFade)[0] + this.capOut, this.fogNear, this.aerial);
+    b[0] = O.tint.r; b[1] = O.tint.g; b[2] = O.tint.b; b[3] = lerp((this.capFade || TA.capFade)[1] + this.capOut, this.fogFar, this.aerial);
     b[4] = this.sunVis.x; b[5] = this.sunVis.y; b[6] = this.sunVis.z;   // b[7]: the lowest cap (wp8-atmo applyCaps)
     b[8] = O.glow.r; b[9] = O.glow.g; b[10] = O.glow.b; b[11] = 0;
     b[12] = this.moonVis.x; b[13] = this.moonVis.y; b[14] = this.moonVis.z; b[15] = 0.35 * this.moonK * n;

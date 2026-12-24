@@ -15,7 +15,7 @@
 //    Bottles (30) and Lamp Logs (40), S-075a: the twelve and the thirty numbered slots of js/content/letters.js. A found one
 //      names its writer ("?" for the unsigned bottle until the true ending) or its title, and the land it was found in; picking
 //      it, or Read again, opens its card (js/hud/letter.js) over the journal. An unfound one shows its number and nothing else.
-//      A section waits until the game has a letter of its kind to find (the Lamp Logs: Duskwick's, S-086b).
+//      A section waits until a letter of its kind is found, or lies in a land that is out for this save (letterOut; the Lamp Logs: once Duskwick is, S-091).
 //    Hoot's Sketchbook (50), S-076: the views Pip has sketched, in id order, each large with Hoot's caption; then the pages of his
 //      prose that ten, twenty and thirty sketches open. His note on each of those is in the margin beside its page, the newest
 //      beside the sketches.
@@ -36,6 +36,8 @@ import { allScenes, getScene, replayable, sceneSeen } from '../scenes.js';
 import { has, t, txt } from '../text/index.js';
 import { KEEPSAKES, keepsakeRealm } from '../content/keepsakes.js';
 import { REALMS } from '../realms/index.js';
+import { STATS } from '../realms/stats.js';
+import { openIds } from '../completion.js';
 import { esc } from './keys.js';
 import { iconHtml } from './icons.js';
 import { REALM_TEXT, registerTab } from './journal.js';
@@ -107,12 +109,14 @@ registerLoreSection({
 });
 
 // ------------------------------------------------------------------ Bottles, Lamp Logs (S-075a)
+/** is there a letter of `kind` for save S to know of: one found, or one that lies in a realm he can get to */
+const letterOut = (S, kind) => letterCount(S, kind).n > 0 || openIds(S, STATS, REALMS, kind + 's').length > 0;
 /** a letter section: `title(S, row)` names a found one, `name(row)` an empty slot */
 function letterSection(id, kind, order, title, name) {
   const read = (r, J) => r.found && hasLetter(r.row) && J.ui.openLetter(kind, r.row.n);
   registerLoreSection({
     id, order,
-    rows: (S) => (letterCount(S, kind).total ? letterRows(kind).map((row) => {
+    rows: (S) => (letterOut(S, kind) ? letterRows(kind).map((row) => {
       const found = foundLetter(S, row);
       return { row, found, dim: !found, title: found ? title(S, row) : name(row), chips: found ? [REALM_TEXT(row.land)] : [] };
     }) : []),

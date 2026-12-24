@@ -394,6 +394,14 @@ describe('the finds of S-086b', () => {
     expect([Math.min(...gaps) > 30, Math.max(...gaps) < 60, far(S[0], [-140, -30]) < 6, far(S[5], [40, -118]) < 6]).toEqual([true, true, true, true]);
     for (const c of S) expect([c.id, Math.min(...W.paths.P5.map((p) => far(c, [p.x, p.z]))) < 6]).toEqual([c.id, true]);
   });
+  test('the sign to the Coral Steps is read with them ahead; what a tide pool\'s line names lies in it; no line names a mark the thing does not bear', () => {
+    const s = W.curios.find((c) => c.lines[0] === 'cc.sign.coralsteps'), fan = W.landmarks.find((l) => l.id === 'duskwick:coralsteps');
+    // (whoever reads it looks against its front: that way lie the Coral Steps, within 25 degrees)
+    const a = Math.atan2(fan.x - s.x, fan.z - s.z) - (s.rot + Math.PI); expect(Math.cos(a)).toBeGreaterThan(Math.cos((25 * Math.PI) / 180));
+    const pool = (n) => W.curios.find((c) => c.id === 'duskwick:tidepool-' + n);
+    expect([1, 2, 3, 4].map((n) => [pool(n).look || null, /crab|shells|starfish/i.test(t(pool(n).lines[0]))])).toEqual([['pool_crab', true], ['pool_shells', true], [null, false], ['pool_star', true]]);
+    for (const c of W.curios) if (!c.look && /:(palm|driftwood|gullrock)-/.test(c.id)) expect([c.id, /pencil|scratched|notch|drawn|carved/i.test(t(c.lines[0]))]).toEqual([c.id, false]);
+  });
   test('each curio can be walked up to but the Vault\'s door; each kite is tied to a palm of its own', () => {
     for (const c of W.curios) if (c.site !== 'vaultDoor') { const q = c.at || c; let ok = false; for (let k = 0; k < 16 && !ok; k++) for (const d of [0.9, 1.2, 1.5]) { const a = (k / 16) * Math.PI * 2, x = q.x + Math.sin(a) * ((q.r || 0) + d), z = q.z + Math.cos(a) * ((q.r || 0) + d); if (P.isReached(P.reach, x, z, false)) ok = true; } expect([c.id, ok]).toEqual([c.id, true]); }
     const K = W.curios.filter((c) => c.look === 'moth_kite'), palm = (c) => W.props.filter((p) => p.type === 'tree_palm' && !p.removed).sort((a, b) => far(c, [a.x, a.z]) - far(c, [b.x, b.z]))[0];

@@ -1,11 +1,19 @@
-// The coverage proof of every overworld (S-086b, js/realms/coverage.js; docs/roadmap/bible/atlas-isles.md#coverage-rule): something for Pip in every 40 × 40 m, and a point of interest for
-// every 1,250 m² of land. A new land adds its id to LANDS. Run with `bun test`; it prints the numbers and the map of each land.
+// The coverage proof of every overworld but home (S-086b, js/realms/coverage.js; docs/roadmap/bible/atlas-isles.md#coverage-rule): something for Pip in every 40 × 40 m, and a point of interest
+// for every 1,250 m² of land. Home was laid out before the rule and is frozen, with no fill pass: it is not held to it (decision 37 there). A new land adds its id to LANDS, and a test here fails
+// until it does. Run with `bun test`; it prints the numbers and the map of each land.
 import { describe, expect, test } from 'bun:test';
-import { generateRealm } from '../js/realms/index.js';
+import { REALMS, generateRealm } from '../js/realms/index.js';
 import { COVERAGE, FILL_MAX, POI_EVERY, coverage, coverageLine, coverageMap, poiAnchors } from '../js/realms/coverage.js';
 
 /** the lands whose finds are placed, and how many land cells, points of interest and fills each had when its finds step closed (a land that is thinned out shows) */
 const LANDS = { duskwick: { cells: [62, 78], pois: 91, filled: 4 } };
+/** the overworlds that are not held to the rule: home (see above), and Cloudbell, the Starling's room of 96 m in the sky with no finds of its own */
+const EXEMPT = ['home', 'cloudbell'];
+test('every overworld a player can come to is proved here, or is one of the two that are exempt', () => {
+  const lands = Object.keys(REALMS).filter((id) => REALMS[id].kind === 'overworld' && !REALMS[id].debug);
+  expect(lands.filter((id) => !EXEMPT.includes(id)).sort()).toEqual(Object.keys(LANDS).sort());
+  expect(EXEMPT.filter((id) => !lands.includes(id))).toEqual([]);
+});
 
 for (const [id, want] of Object.entries(LANDS)) describe(id, () => {
   const W = generateRealm(id), r = coverage(W);
@@ -57,6 +65,17 @@ describe('the rule itself, on a flat square of land', () => {
     const seat = { waystones: [{ id: 'b1', x: -40, z: -40 }], pathDAt: () => 99 };
     expect(by(land(seat))).toBe('fv#vv####');
     expect(by(land({ ...seat, hAt: (x) => (x > -26 && x < -22 ? 8 : 1) }))).toBe('f##v#####');   // (a ridge along x = -24, in its own column)
+  });
+  test('view: what is seen must be ground one gets to; the eye is at the seat\'s own height, up on a ledge or a deck', () => {
+    // the next cell to the east begins at x = -20, and a wall at x = -14 to -12 hides all of it but the strip before the wall and the wall's own top
+    const seat = (y) => ({ vistas: [{ id: 'v1', x: -40, z: -40, ...(y ? { y } : null) }], pathDAt: () => 99 }), east = (W) => by(W)[1];
+    const strip = { hAt: (x) => (x > -14 && x < -12 ? 9 : 1) }, W = land({ ...seat(), ...strip });
+    expect(east(W)).toBe('v');
+    for (let j = 0; j < 40; j++) for (let i = 40; i < 48; i++) W.reach[j * 120 + i] = 0;
+    expect(east(W)).toBe('#');
+    // over a ridge of 8 m: not from the ground, but from a ledge 32 m up over the same spot
+    const ridge = { hAt: (x) => (x > -26 && x < -22 ? 8 : 1) };
+    expect([east(land({ ...seat(), ...ridge })), east(land({ ...seat(32), ...ridge }))]).toEqual(['#', 'v']);
   });
   test('path: along it to something within 80 m, not farther, and only from a cell the path runs through', () => {
     const wide = (x) => { const W = land({ size: 200, half: 100, reach: new Uint8Array(200 * 200).fill(1), chests: [{ id: 'c1', x, z: 32 }], pathDAt: (u, z) => Math.abs(z - 30.5) }); return by(W).match(/.{5}/g); };

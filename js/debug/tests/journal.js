@@ -320,7 +320,7 @@ export default function register(suite) {
       try {
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'Keepsakes|Bottles|Lamp Logs', 'act1-fresh: no myth heard, no scene seen, only the keepsakes, the bottles and the logs');
+        t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'act1-fresh: no myth heard, no scene seen, only the keepsakes and the bottles');
         t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'Keepsakes').map((x) => x.title)), JSON.stringify(['Glowing acorn', 'Keepsake 2 · ???', 'Message in a bottle', 'Keepsake 4 · ???']), 'found ones by their shipped name, the others by slot', r.rows);
         t.eq(r.margin, 'History is just yesterday with better handwriting.', 'Hoot\'s margin note');
         for (const [i, s] of [[0, SECRETS[0]], [2, SECRETS[2]]]) {
@@ -343,7 +343,7 @@ export default function register(suite) {
         S.flags['inst:1'] = true; S.flags['inst:3'] = true;
         openLore(t);
         let r = readLore(ui);
-        t.eq(r.secs.join('|'), 'The Myth|Keepsakes|Bottles|Lamp Logs', 'The Myth first, then the keepsakes, the bottles and the logs');
+        t.eq(r.secs.join('|'), 'The Myth|Keepsakes|Bottles', 'The Myth first, then the keepsakes and the bottles');
         t.eq(JSON.stringify(r.rows.filter((x) => x.sec === 'The Myth').map((x) => x.title)), JSON.stringify([`The sky she came from`, 'Someone very small']), 'exactly the instalments whose flags are set', r.rows);
         t.eq([r.title, r.told, r.myth].join('|'), [`The sky she came from`, 'Elder Shellby told you', text('home.npc.shellby.inst.1')].join('|'), 'the first: its title, "Elder Shellby told you" and its text');
         J(ui).select(1); t.frames(1);

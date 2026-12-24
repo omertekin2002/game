@@ -104,10 +104,9 @@ export default {
     const p = g.player.pos;
     for (const it of this.items) {
       if (it.pulse > 0) it.pulse = Math.max(0, it.pulse - dt / LETTERS.spiralT);
-      const o = it.o, C = LETTERS[o.kind], d = Math.hypot(o.x - p.x, o.z - p.z);
+      const o = it.o, C = LETTERS[o.kind], y = it.g.position.y, d = Math.hypot(o.x - p.x, o.z - p.z, y - p.y);   // (with the height: one lies under a tower's ledge)
       if (d > C.r + REARM) it.near = false;
       if (!g.playing || foundLetter(S, letterRow(o.kind, o.n)) || g.letterShut(o)) continue;
-      const y = it.g.position.y;
       if (!it.near && d <= C.r) {
         it.near = true; it.pulse = 1;
         if (o.kind === 'bottle') this.glint(it, 4); else this.shine(it);
