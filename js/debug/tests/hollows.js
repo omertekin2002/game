@@ -4,9 +4,9 @@
 //   its front         the prompts are offered from before the panel only, not through the hood's sides or back
 //   made anew         home left for a land that is not its child, and back: every part of both doors is drawn
 //   the hood          out of a Hollow in third person it is not in the picture between the camera and Pip
-//   the Glow-Ring     from its ring on foot: the toast, the four lanterns by Use, the two shy lights, the bridge, the petal, the way back;
+//   the Glow-Ring     from its ring on foot: the toast, the four lanterns by Use, the two shy lights, the bridge, the caged petal, the stone, the petal, the way back;
 //                     solved, it is gold outside and on the map, and rests inside
-//   the Moonring      the block leaned on, the live bridge up and down, the lever, the second petal, "Heart petal 2/6"
+//   the Moonring      the block leaned on, the live bridge up and down, the lever, the two lanterns by the cage, the second petal, "Heart petal 2/6"
 //   left half-way     Save & Quit with two lanterns lit; dizzy; a block on its plate: what is kept, and what is not
 //   no way round      the pit is not crossed without its bridge, nor by a roll and a hop; a bridge that sinks under Pip
 //   a gem bag         the prize `*`: 60 gems, once
@@ -89,6 +89,27 @@ export function push(t, dx, dz, n, i = 0) {
   until(t, () => Math.hypot(b.x - x0, b.z - z0) > TILE * n - 0.05 || Math.hypot(p.x - bx, p.z - bz) > TILE * n + 1.5, 90 * n + 60);
   D.move(0, 0); t.frames(4);
   return Math.abs(b.x - x0 - dx * TILE * n) < 0.01 && Math.abs(b.z - z0 - dz * TILE * n) < 0.01;
+}
+/** the shy lights about here swung at till `n` swings are done or nobody is left → how many are. (They wake for it: one that still rises cannot be hit) */
+export function swat(t, n = 30) {
+  const { game, D } = t, W = game.world, p = game.player.pos, [x0, z0] = [p.x, p.z], left = () => game.enemies.filter((e) => e.alive && !e.removed);
+  D.freezeAI(false); t.frames(90);
+  for (let i = 0; i < n && left().length; i++) {
+    const e = left()[0], at = Array.from({ length: 16 }, (_, k) => (k / 8) * Math.PI).map((a) => [e.pos.x + Math.sin(a) * 1.1, e.pos.z + Math.cos(a) * 1.1]).find(([x, z]) => W.walkable(x, z) && Math.abs(W.hAt(x, z) - (W.rimY && W.hazard(e.pos.x, e.pos.z) ? W.rimY(e.pos.x, e.pos.z) : W.hAt(e.pos.x, e.pos.z))) < 0.1);
+    if (!at) { D.teleport(x0, z0, 0, 0); t.frames(60); continue; }   // (out over a pit: it comes to him)
+    D.teleport(...at, Math.atan2(e.pos.x - at[0], e.pos.z - at[1]), 0);
+    t.frames(2); t.press('attack'); t.frames(40);
+  }
+  D.freezeAI(true); D.teleport(x0, z0, game.player.facing, 0); t.frames(3);
+  return left().length;
+}
+/** Pip walks up to the prize at (5,1) from the south and Use is on its shut cage → { prompt, said }: he leans on it for a second and gets nothing */
+export function caged(t, col = 5) {
+  const { game, D } = t;
+  go(t, col, 2.4, 0.3); D.look(NORTH, 0); D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(4);
+  const got = !!game.ui.dlg || !D.hollow.state().prize.waits, prompt = label(game);
+  t.press('interact'); t.frames(2);
+  return { got, prompt, said: (beat(t) || [])[0] };
 }
 /** through the item-get's box → its lines */
 export function beat(t) { const { game } = t; until(t, () => !!game.ui.dlg, 60); const l = game.ui.dlg ? game.ui.dlg.lines.map(String) : null; t.dlgDone(); t.frames(4); return l; }
@@ -291,7 +312,7 @@ export const hollowTests = [
     } finally { await done(t); }
   }],
 
-  ['Hollows: the Glow-Ring Hollow on foot: its name in a toast, two shy lights, four lanterns kindled by Use, the bridge grows in 1 s, the petal; collect.hollow and collect.petal set and the puzzle dropped; out to hollow_1; solved it is gold outside and on the map, and rests inside', async (t) => {
+  ['Hollows: the Glow-Ring Hollow on foot: its name in a toast, two shy lights, four lanterns kindled by Use, the bridge grows in 1 s; the petal in its cage until the stone is on its plate; collect.hollow and collect.petal set and the puzzle dropped; out to hollow_1; solved it is gold outside and on the map, and rests inside', async (t) => {
     const { game, D } = t, p = game.player.pos, cards = [], banner = game.ui.showBanner;
     await start(t);
     game.ui.showBanner = function (...a) { cards.push(a[0]); return banner.apply(this, a); };
@@ -335,6 +356,19 @@ export const hollowTests = [
       t.ok(cell(5, 3) && cell(5, 4), 'and carries him');
       // across, on his feet, to the pedestal
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'over the bridge'); t.ok(Math.abs(p.y) < 0.05, 'dry-shod', p.y);
+      // the second stage (S-093b): the petal is in its cage; the stone goes onto the square plate
+      const cage = () => ds().cages['r1:+1'], roots = () => mod(game, 'dungeon').view.kit.slots['r1:+1'].filter((q) => q.piece === 'reliquary');
+      for (const m of ['fp', 'tp']) { D.setView(m, { instant: true }); const c = caged(t); t.ok(!c.got && c.prompt === 'Look · Root cage' && c.said === text('dg.hollow.cage.home_1'), m + ': shut, it keeps the petal, and says what it wants', c); }
+      D.setView('fp', { instant: true });
+      t.eq([cage(), roots().length, D.hint(undefined, 1).text].join(), '0,4,There is a square plate past the bridge.', 'four roots, and Ask the Tree speaks of the plate');
+      t.ok(!push(t, 1, 0, 1), 'the stone keeps still while the shy lights are about', ds().blocks);
+      t.eq(swat(t), 0, 'both swung at in the Lantern\'s light');
+      const heard = [], A = t.G.audio, play = A.sfx; A.sfx = function (n, ...r) { heard.push(n); return play.call(this, n, ...r); };
+      try { t.ok(push(t, 1, 0, 4) && ds().blocks['r1:b1'].join() === '7,2', 'the stone, four steps east', ds().blocks); } finally { A.sfx = play; }
+      const m = until(t, () => cage() === 1, 90);
+      t.ok(m >= 0 && heard.filter((n) => n === 'chime_up').length === 1, `on the plate: the cage opens, heard once (${m} frames more)`, heard);
+      t.eq(JSON.stringify(store.get(SAVE_KEY).dungeons[H1].state), '{"stage":2}', 'and is saved so');
+      t.ok(go(t, 6, 2) && go(t, 5, 2.3), 'back to the pedestal');
       D.look(NORTH, 0); D.move(0, 1); until(t, () => !!game.ui.dlg, 90); D.move(0, 0);
       t.eq((beat(t) || [])[0], 'You found a heart petal! Six petals make a whole heart.', 'the petal, walked up to');
       t.ok(S().collect.hollow[H1] === true && S().collect.petal[H1 + ':p1'] === true, 'both marks', S().collect);
@@ -343,7 +377,7 @@ export const hollowTests = [
       t.ok(saved.collect.hollow[H1] && saved.collect.petal[H1 + ':p1'] && !saved.dungeons[H1], 'saved so');
       t.ok(feed(game).some((l) => l.includes('Heart petal 1/6')), 'its count', feed(game));
       t.frames(60);
-      t.ok(cell(5, 3) && ds().bridges['r1:bridge'] === 1 && Object.values(ds().lanterns).every(Boolean), 'the way back is still there, and the light');
+      t.ok(cell(5, 3) && ds().bridges['r1:bridge'] === 1 && Object.values(ds().lanterns).every(Boolean) && ds().cages['r1:+1'] === 1, 'the way back is still there, the light, the open cage');
       t.frames(1, { draw: true });
       t.ok(!D.hollow.state().prize.waits && game.pickups.length === 0 && !shine.visible, 'nothing on the pedestal, and no light over it');
       t.ok(go(t, 5, 5) && go(t, 5, 9), 'and he walks it');
@@ -371,14 +405,14 @@ export const hollowTests = [
       game.ui.closeMenu(true); t.frames(2);
       // back in: it rests
       await enter(t, 0); t.frames(90);
-      t.ok(game.enemies.length === 0 && Object.values(ds().lanterns).every(Boolean) && ds().bridges['r1:bridge'] === 1 && !D.hollow.state().prize.waits, 'solved: lit, the bridge up, nobody about, nothing to take', [ds(), game.enemies.length]);
+      t.ok(game.enemies.length === 0 && Object.values(ds().lanterns).every(Boolean) && ds().bridges['r1:bridge'] === 1 && ds().cages['r1:+1'] === 1 && ds().blocks['r1:b1'].join() === '7,2' && !D.hollow.state().prize.waits, 'solved: lit, the bridge up, the cage open, the stone on its plate, nobody about, nothing to take', [ds(), game.enemies.length]);
       t.ok(!S().dungeons[H1], 'and still nothing of it in the save');
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'Pip may walk over all the same');
       t.eq(Object.keys(S().collect.petal).length, 1, 'one petal, once');
     } finally { game.ui.showBanner = banner; await done(t); }
   }],
 
-  ['Hollows: the Moonring Hollow on foot: the block leaned east four times and south twice onto the square plate; the bridge stands only while it is there; the lever; the second petal reads 2/6; solved it rests with the stone on its plate', async (t) => {
+  ['Hollows: the Moonring Hollow on foot: the block leaned east four times and south twice onto the square plate; the bridge stands only while it is there; the lever; the cage opens for the two lanterns beside it; the second petal reads 2/6; solved it rests with the stone on its plate', async (t) => {
     const { game, D } = t, p = game.player.pos;
     await start(t, { more: { collect: { petal: { [H1 + ':p1']: true }, hollow: { [H1]: true } } } });
     try {
@@ -414,6 +448,15 @@ export const hollowTests = [
         until(t, () => k() === 1, 90);
       } finally { A.sfx = play; }
       t.ok(go(t, 5, 6) && go(t, 5, 5) && go(t, 5, 2), 'over the bridge');
+      // the second stage (S-093b): the two lanterns beside the caged petal
+      const c = caged(t);
+      t.ok(!c.got && c.prompt === 'Look · Root cage' && c.said === text('dg.hollow.cage.home_2'), 'the petal is in its cage', c);
+      t.eq(D.hint(undefined, 1).text, 'Two more lanterns, right beside the petal.', 'Ask the Tree');
+      t.ok(go(t, 1.5, 1.4, 0.4) && kindle(t, 'r1:l1'), 'the one on the left'); t.frames(70);
+      t.eq(ds().cages['r1:+1'], 0, 'is not enough');
+      t.ok(go(t, 5, 2) && go(t, 8.5, 1.4, 0.4) && kindle(t, 'r1:l2'), 'the one on the right');
+      t.ok(until(t, () => ds().cages['r1:+1'] === 1, 90) >= 0 && k() === 1, 'the cage opens; the bridge stands', [ds().cages, k()]);
+      t.ok(go(t, 5, 2.3), 'to the petal');
       D.look(NORTH, 0); D.move(0, 1); until(t, () => !!game.ui.dlg, 90); D.move(0, 0);
       beat(t);
       t.ok(feed(game).some((l) => l.includes('Heart petal 2/6')), 'the second petal: 2/6', feed(game));
@@ -619,7 +662,7 @@ export const hollowTests = [
       bag(); t.frames(3);
       t.eq(D.hollow.state().prize.kind, 'gembag', 'a bag');
       t.ok(game.pickups.length === 1 && game.pickups[0].kind === 'gembag', 'on the pedestal', game.pickups.map((q) => q.kind));
-      D.dungeon.open('r1:bridge'); until(t, () => D.dungeon.state().bridges['r1:bridge'] === 1, 90);
+      D.dungeon.open('r1:+1'); D.dungeon.open('r1:bridge'); until(t, () => D.dungeon.state().bridges['r1:bridge'] === 1, 90);
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'over the bridge');
       const off = game.events.on(EV.COLLECT, (q) => ev.push(q));
       D.look(NORTH, 0); D.move(0, 1); t.frames(60); D.move(0, 0); off();

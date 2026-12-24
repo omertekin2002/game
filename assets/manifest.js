@@ -238,6 +238,12 @@ window.ASSET_MANIFEST = {
     // int_wall_low: { src: 'assets/models/int_wall_low.glb', height: 1 },
     // int_lantern_post: { src: 'assets/models/int_lantern_post.glb', height: 1 },
     // int_floor_roots: { src: 'assets/models/int_floor_roots.glb', height: 1 },
+    // S-093b the reliquary over a Hollow's prize, ONE of its four roots (the game stands four round the pedestal and folds them back; ART BRIEF int_reliquary in
+    // docs/roadmap/steps/M09-M12.md S-093b; origin its foot, +z out of the cage, in metres), a standing stone for a pinned page (+z), a flat one for a jam jar
+    // (code-built in js/props-dungeon.js HOLLOW_PIECES)
+    // int_reliquary: { src: 'assets/models/int_reliquary.glb', height: 1 },
+    // int_page_stone: { src: 'assets/models/int_page_stone.glb', height: 1 },
+    // int_jar_stone: { src: 'assets/models/int_jar_stone.glb', height: 1 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },

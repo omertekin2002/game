@@ -271,17 +271,29 @@ export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cac
 /** a Lamp Log's niche for js/letters-mod.js: the kit's arched one (S-082b, js/props-kit.js kitLogNiche: the niche, and the rolled page
  *  that is gone once it is read) with a Spiral of its own on the keystone, a ribbon that glows while the page waits (S-075a).
  *  { niche, page, spiral }, ≤ 200 tris in all */
-function logNiche() {
+/** the Spiral of a Lamp Log: a flat ribbon of two turns on the keystone's face, dz m before it */
+function spiralRibbon(dz = 0) {
   const N = LOG_NICHE, s = new GB();
-  // the Spiral: a flat ribbon of two turns on the keystone's face
   const n = 20, pos = [], at = (k, r) => { const a = (k / n) * 2 * TAU, q = 0.012 + (k / n) * 0.05 + r; return [Math.sin(a) * q, Math.cos(a) * q, 0]; };
   for (let i = 0; i < n; i++) { const A = at(i, -0.006), B = at(i, 0.006), C = at(i + 1, -0.006), E = at(i + 1, 0.006); pos.push(...A, ...C, ...B, ...B, ...C, ...E); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
-  s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2], outline: false, flat: true, glow: 1 });
-  return { ...kitLogNiche(), spiral: s.build() };
+  s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2] + dz, outline: false, flat: true, glow: 1 });
+  return s.build();
 }
+function logNiche() { return { ...kitLogNiche(), spiral: spiralRibbon() }; }
+/** S-093b: a page of the Book pinned to a stone, in the niche's frame (the stone's face at z = 0, the Spiral where the niche has its own): { niche (two brass pins, the
+ *  dark round the Spiral: they stay), page (the sheet), spiral } */
+function pinnedPage() {
+  const b = new GB(), p = new GB(), N = LOG_NICHE, INK = 0x3d2f22;
+  b.box(0.19, 0.19, 0.03, 0x5a5048, { y: N.spiral[1], z: 0.012 });
+  for (const x of [-0.12, 0.12]) b.ico(0.02, 0xd9a54a, { x, y: 0.36, z: 0.035, detail: 0, glow: 0.1, outline: false });
+  p.box(0.34, 0.4, 0.012, 0xf3e7c9, { y: 0.2, z: 0.02, rz: 0.03 });
+  for (let i = 0; i < 5; i++) p.box(i === 4 ? 0.12 : 0.24, 0.012, 0.004, INK, { x: i === 4 ? -0.06 : 0, y: 0.3 - i * 0.05, z: 0.028, rz: 0.03, outline: false });
+  return { niche: b.build(), page: p.build(), spiral: spiralRibbon(0.036 - N.spiral[2]) };
+}
+export function pinnedPageModel() { return cache.pinnedPage || (cache.pinnedPage = pinnedPage()); }
 export function logNicheModel() { return cache.logNiche || (cache.logNiche = logNiche()); }
 // ---------------------------------------------------------------- Mote's traces (S-090b, js/mote-traces.js)
 /** prop_scrap_lamp: a jam jar 0.25 m tall over all with a wire handle, and a cold wick in it (its glow is there to turn up: glow 1, and the lamp's own toonMat has

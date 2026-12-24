@@ -865,7 +865,7 @@ the Book's own order, by subject, not by date; each page is signed by the keeper
 | 7 | No Catcher in the West | Sconce | home | the old beacon on the Meadow Windmill (Sunglass) | `home:7` | B |
 | 8 | A Kind Hand | Glim | Threemills | niche on Tumble Hill | `threemills:8` | A |
 | 9 | The Spiral | Glim | Duskwick | niche on a ruin ring at Ember Sands | `duskwick:9` | A |
-| 10 | Wickhaven | Chandry | Duskwick | niche under the stilts at Wickhaven | `duskwick:10` | A |
+| 10 | Wickhaven | Chandry | Duskwick | a page pinned to a stone in the Ember-Sand Hollow's Reading Nook (S-093b) | `duskwick:10` | A |
 | 11 | The Whistling Pine | Glim | Pinewhistle | niche in Misthollow Ravines | `pinewhistle:11` | A |
 | 12 | The Moon Pool | Chandry | Archwater | niche at the Tidepool Shelf | `archwater:12` | A |
 | 13 | The Granary Lamp | Chandry | Threemills | niche in Orchard Rows | `threemills:13` | A |
@@ -888,8 +888,8 @@ the Book's own order, by subject, not by date; each page is signed by the keeper
 | 30 | The Last Page | Wick | Saltglass Flats | the second of the twin porch niches, beside 29 | `saltglass:30` | B |
 
 Counts by land agree with CANON §10.3 (home 4, Duskwick 5, Pinewhistle 2, Archwater 2, Threemills 2, Rootdeep 3,
-Glassway 3, Kettle 3, Saltglass 6 = 30). Duskwick's five are two given pages (1, 2) and three placed niches (4, 9,
-10), so the Duskwick finds post-pass places **three** niches. The "How found" region is a target for the atlas
+Glassway 3, Kettle 3, Saltglass 6 = 30). Duskwick's five are two given pages (1, 2), two niches the finds post-pass places (4, 9)
+and the page in the Ember-Sand Hollow (10, S-093b). The "How found" region is a target for the atlas
 files; exact coordinates are theirs.
 
 <a id="log-1"></a>

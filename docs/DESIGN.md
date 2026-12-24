@@ -623,14 +623,14 @@ docs/roadmap/bible/systems.md#collectibles). The kinds were built before the lan
 | **The Bottle Chain** (§9.1) | twelve letters, one a century | a glassy clink within 15 m; a glint every 2.5 s, on the water or the sand | `Open · A bottle` | "✿ A letter in a bottle! (n/N)" | the shelf in the lighthouse's Lamp Room, and the Lore tab | 1 / 12 |
 | **Lamp Logs** (§9.1) | thirty pages of the Lamplighters' Book | three soft notes within 8 m; the niche's spiral brightens and sparks | `Read · Lamp Log` | "✿ Lamp Log 4 (n/N)" | the Lore tab, later Granny Wick's Library | 0 / 30 |
 | **Heart petals** (below) | six make a heart | a bright chime within 8 m; a pink glint, again every few seconds | walking, rolling or swinging into it | "Heart petal 3/6"; at the sixth "✿ Your max hearts grew by one!" | the ring beside the hearts, then a heart | 2 / 24 |
-| **Hollows** (§11a) | one puzzle in one dark room, a petal or 60 gems | a low hum as the lit Lantern comes within 6 m; the spiral on the door glows | solving it and taking the prize | the Hollow's name as he comes in; the prize's own box | a gold spiral on its door and on the map | 2 / 24 |
+| **Hollows** (§11a) | a puzzle in two stages, or three rooms of them, a petal or 60 gems | a low hum as the lit Lantern comes within 6 m; the spiral on the door glows | solving it and taking the prize | the Hollow's name as he comes in; the prize's own box | a gold spiral on its door and on the map | 2 / 24 |
 | **Hoot's vistas** (§9) | a view worth stopping for, 5 gems | none: the easel with the owl stands in plain sight | `Sketch · <the view's name>` | "✿ Sketched: … (n/N) · +5 gems" | the easel, Hoot's Board in the plaza, the Lore tab | 3 / 30 |
 | **Plushies** (§9) | a use for gems, a souvenir of a fight | Miso says when one is in | bought from her | the shop's line | her counter; later a shelf in the Nook | 4 / 16 |
 | **The Bestiary** (§9.1) | what Pip has met | comes by itself at first sight | seeing it, poofing or calming it | "✿ New page in Hoot's Field Notes!" | the Bestiary tab | 11 / 53 |
 | *Sleeping Acorns* | to come, with the Sunglass | a tiny snore within 10 m; a golden "z" | `Wake · Sleeping Acorn` | "✿ An acorn woke up! (n/N)" | a sapling where it slept | 0 / 100 |
 | *Fish* | to come, with Nell's rod | a plip within 12 m; ripples | `Fish` | "✿ New fish: …! (n/N)" | Nell's tank | 0 / 24 |
 
-Duskwick's are built and wait for the isle to open (chapter 8; S-091 moves them into *now*): four keepsakes, one bottle, three Lamp Logs, two vistas, two Hollows with a heart petal and 60 gems, six sleeping acorns and three pages of the Bestiary.
+Duskwick's are built and wait for the isle to open (chapter 8; S-091 moves them into *now*): four keepsakes, one bottle, three Lamp Logs (one of them in the Ember-Sand Hollow), two vistas, two Hollows with a heart petal and 60 gems, six sleeping acorns and three pages of the Bestiary.
 
 A thing is found once, for good, and in the save the moment it is, before its toast: a player who quits with the letter still open has it. Six petals are any six, wherever they come from.
 
@@ -845,17 +845,21 @@ pebble, a beetle wing, and a very small spoon."
 **The fairy rings and their Hollows** (S-073; built, for whoever has the Lantern). Two of the three fairy rings in the Whispering Woods have a round-topped
 panel of bark in the side of their stump, with a spiral carved in it. `Look · Spiral panel` says "A spiral, carved deep in the bark. The little mushrooms all lean
 in, as if they were waiting for some lantern light." Bring the lit Lantern within 6 m and the spiral glows; within 3 m the panel sinks into the stump and
-stays open: `Enter · Fairy ring`. Behind each is a **Hollow**, one dark room with a puzzle and a heart petal in sight on the far side of a pit too wide to hop.
+stays open: `Enter · Fairy ring`. Behind each is a **Hollow**, one dark room with a puzzle in two stages and a heart petal in sight on the far side of a pit too wide to hop.
 In **the Glow-Ring Hollow** two shy little lights drift about; kindle the four wall-lanterns and a bridge of roots grows across. In **the Moonring Hollow** a
-carved stone goes four times east and twice south onto a square plate, and the bridge stands only while it lies there; the lever puts the stone back. In both a gold light
+carved stone goes four times east and twice south onto a square plate, and the bridge stands only while it lies there; the lever puts the stone back.
+The petal itself is in a cage of four curved roots with gold buds (S-093b): `Look · Root cage` tells what it waits for. In the Glow-Ring that is a second stone, pushed four times east along the far bank onto its square plate (a lever by the way in puts it back); in the
+Moonring two more lanterns, one on either side of the cage. Then the roots fold back like a flower, with five notes going up. In both a gold light
 runs along the floor from each lit lantern (from the plate) to the pit, and on over the bridge once it is up, and stays, so that he sees it whichever way he was looking. Taking the petal
 solves a Hollow: its spiral shines gold in the open stump from then on, a gold spiral marks it on the map, and inside the bridge stays up and the lights stay lit.
 The third ring is just a ring.
 
 **Duskwick's Hollows** (S-093; built, open with the isle). Its two round Spiral doors answer whoever carries the Lantern: `Enter · Spiral door`. In **the Ember-Sand Hollow**, behind the bank in the dunes, black sand glitters between walls of root and it
-is dark. Three unlit lanterns stand on crooked posts of driftwood beyond two low walls that he walks round and looks over, and two shy lights drift between them; kindle all three and the bridge grows to a heart petal. **The Coral Shelf Hollow**, behind
+is dark. Three unlit lanterns stand on crooked posts of driftwood beyond two low walls that he walks round and looks over, and two shy lights drift between them; kindle all three and the bridge grows to a door. It is the first **Deep Hollow** (S-093b), three rooms in a row. In **the Wax Cellar**, dark too, a stone goes four times east onto a square plate, and two wall-lanterns are lit: the bridge there stands
+while the stone holds it, and for good once Pip has been over. Behind the next door is **the Reading Nook**, lit by torches, with a rug: the heart petal, a page of the Lamplighters' Book pinned to a stone (Lamp Log 10), a jam jar with a folded note (`Read · Note`: "Practised here first. Small lights.
+Jam jars are very forgiving. — M"; kept in the Lore tab), and a way out of its own to the same Spiral door. **The Coral Shelf Hollow**, behind
 the cliff of the third terrace, is light, black rock over pale coral sand: two carved stones and two square plates. Each stone goes one step toward the middle and twice south, and the bridge stands only while both lie on their plates; across it
-waits a bag of 60 gems. The lever puts both stones back. Roots cross the floor round that lever and inside the door, and no stone slides over them, so nobody can shut himself out. A solved Hollow lights the little lamp over its door and has its gold spiral on the map.
+waits a bag of 60 gems in a root cage. As the bridge rises two shy lights rise beside the cage, solid only in the Lantern's light though the cave is bright, and on a root in the corner, a hop up, stands a crystal: with both lights gone and the crystal struck the cage opens. The lever puts both stones back. Roots cross the floor round that lever and inside the door, and no stone slides over them, so nobody can shut himself out. A solved Hollow lights the little lamp over its door and has its gold spiral on the map.
 
 **Duskwick** (S-083: the ground of the first land beyond home; built, not yet open to players). A palm isle round a lagoon that opens to
 the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a

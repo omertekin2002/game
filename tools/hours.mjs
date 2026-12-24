@@ -62,7 +62,8 @@ const DEEP = new WeakMap(), deep = (data) => { if (!DEEP.has(data)) DEEP.set(dat
  *  thing and the room's wave, that go to the same condition */
 export function dungeonRooms(data) {
   const c = compile(data), E = Object.values(c.ents), lit = new Set(E.flatMap((e) => e.lights || []));
-  const asks = (e) => ({ ids: [...(Array.isArray(e.lit) ? e.lit : []), ...['lit', 'plate', 'plates', 'switch'].flatMap((k) => condIds(e.when ?? [], k))], clear: [e.when ?? []].flat(9).some((w) => String(w) === 'clear') });
+  const whenOf = (e) => [e.when ?? [], e.reliquary?.when ?? []];   // (S-093b: a Hollow's prize waits, too)
+  const asks = (e) => ({ ids: [...(Array.isArray(e.lit) ? e.lit : []), ...['lit', 'plate', 'plates', 'switch'].flatMap((k) => condIds(whenOf(e), k))], clear: whenOf(e).flat(9).some((w) => String(w) === 'clear') });
   const kind = (e) => (e.lanternOnly ? 'lantern' : BEAT[e.glyph] || SET[e.glyph]), told = deep(data);
   const steam = E.some((e) => e.glyph === 'v');   // (z is a steam valve's platform there, a high bell elsewhere)
   return c.rooms.map((r) => {
@@ -145,7 +146,6 @@ export const PLANNED_HOURS = {
   M12: [
     ['S-091', 'II', steps('mq-ch8', 'arrive~40 meet*~80 door~260 stair~60 report*~270'), scene('ch8-granny', 60)],
     ['S-091b', 'II', before('mq-ch8:lampround', 20)],
-    ['S-093b', 'optional', rooms('hollow_duskwick_1', 'r2:2c r3'), stage2('hollow_duskwick_2', 'hollow_home_1', 'hollow_home_2')],
   ],
   M13: [
     ['S-096', 'exploration', finds('pinewhistle', { regions: 4 })],
@@ -307,7 +307,7 @@ export const PLANNED_HOURS = {
  *  that leaves PLANNED_HOURS comes here; tests/hours.test.js wants every step of INDEX.md in one of the two, so a new or split step is modelled */
 export const NO_ROW = `
   S-064 S-065 S-066 S-067 S-068a S-068b S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-077 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-083 S-084a S-084b S-085 S-086a S-086b S-087 S-088 S-089
-  S-090 S-090b S-092 S-093 S-094 S-095a S-095b S-097a S-097b S-098 S-099a S-100 S-102a S-108 S-109 S-116 S-118a S-118b S-119 S-120a S-121 S-122a S-127d S-130 S-133b
+  S-090 S-090b S-092 S-093 S-093b S-094 S-095a S-095b S-097a S-097b S-098 S-099a S-100 S-102a S-108 S-109 S-116 S-118a S-118b S-119 S-120a S-121 S-122a S-127d S-130 S-133b
   S-137 S-139a S-139b S-140 S-142 S-143a S-150 S-151 S-157a S-157b S-159 S-160 S-161b S-161c S-162a S-166 S-170 S-173 S-174 S-176 S-177 S-178 S-179
   S-181a S-182 S-187 S-188 S-189 S-196 S-197 S-198 S-199 S-201a S-201b S-202 S-204 S-205b S-213 S-218b S-221 S-223a S-223b S-224 S-225 S-226 S-227a
   S-235 S-241 S-242 S-244 S-245 S-246 S-247 S-248a S-252 S-256 S-257 S-260 S-261 S-263 S-265 S-266 S-273 S-275a S-275b S-276 S-277a S-277b S-279 S-287

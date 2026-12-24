@@ -18,6 +18,7 @@
 //      A section waits until a letter of its kind is found, or lies in a land that is out for this save (letterOut; the Lamp Logs: once Duskwick is, S-091).
 //    Notes signed M (45), S-090b: the notes of js/content/mote-notes.js that Pip has read, in their own order, each in the letter frame with Hoot's word on it in the
 //      margin. The section is called "Mote" once he has said his name (flag:moteNamed), never before.
+//      The note of each Deep Hollow (S-093b) is among them, after the others, with its land's name.
 //    Hoot's Sketchbook (50), S-076: the views Pip has sketched, in id order, each large with Hoot's caption; then the pages of his
 //      prose that ten, twenty and thirty sketches open. His note on each of those is in the margin beside its page, the newest
 //      beside the sketches.
@@ -137,9 +138,9 @@ letterSection('logs', 'log', 40, (S, r) => t('ui.lore.log.found', { n: r.n, titl
 // ------------------------------------------------------------------ Notes signed M (S-090b)
 registerLoreSection({
   id: 'notes', order: 45, title: (S) => (test(S, 'flag:moteNamed') ? 'ui.lore.notes.mote' : 'ui.lore.notes'),
-  rows: (S) => notesRead(S).map((note) => ({ note, title: t(note.name), chips: [t('ui.lore.note.n', { n: note.n })] })),
+  rows: (S) => notesRead(S).map((note) => ({ note, title: t(note.name), chips: [note.land ? REALM_TEXT(note.land) : t('ui.lore.note.n', { n: note.n })] })),
   detail(r, el) { el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3><div class="frame-letter jletter jnote"><p>${esc(t(r.note.text))}</p></div>`; },
-  margin: (r) => t(r.note.margin),
+  margin: (r) => (r.note.margin ? t(r.note.margin) : ''),
 });
 
 // ------------------------------------------------------------------ Hoot's Sketchbook (S-076)

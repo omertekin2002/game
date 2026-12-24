@@ -591,8 +591,8 @@ water). Letter: Bottle Chain letter 3 (`./lore.md#bottles`; see [Decisions](#dec
 
 **Lamp Logs** (5): `log-1` given by Granny Wick in ch8 (Long House door); `log-2` given at the first-beacon beat when
 she reads it over the chart (`./story.md#beacon-1`); placed niches (`kit_log_niche`): `log-3` the Tower base,
-north-west wall, (122, −127) r 2; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` Coral Steps, behind a
-star door on the Reef Shelf (170, 80) r 8 (Starsong, night only, S-208). Default numbers 1-5 (text in
+north-west wall, (122, −127) r 2; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` in the Reading
+Nook of the Ember-Sand Hollow since S-093b (it lay behind the star door on the Reef Shelf (170, 80): [decision 41](#decisions)). Default numbers 1-5 (text in
 `./lore.md#lamp-logs`).
 
 **Hollow doors** (`kit_hollow_door`; rooms in `./dungeons.md#hollows`): `hollow-1` Ember Sands, in a dune bank
@@ -619,7 +619,7 @@ home). Sealed stub until ch13 (`./systems.md#travel`).
 | glide gap | Tower window ledge → Lantern Stack | Leaf Glider (the ledge is open from ch8) | chest-7 |
 | soft earth × 2 | 6 m terrace; hot pools | Digging Paws | chest-8, chest-9 |
 | thornglass | top terrace north end | Starsteel Sword | chest-10 |
-| star door | Reef Shelf | Starsong (night) | log-5 |
+| star door | Reef Shelf | Starsong (night) | nothing yet: S-208 puts a find behind it (log-5 until S-093b) |
 | Tower door | (121, −119) | `towerOpen` (3 beacons) | dungeon 5 |
 | Vault gate | top of the Vault Stair | `mainEnding` | the Hundred Lamps (`./dungeons.md#o4`) |
 | sealed root-gate | (52, −112) | ch13 or Digging Paws | root-gate travel |
@@ -2348,7 +2348,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     den, Hoist Key, sluice wheels and hay avalanche. `./story.md#ch9-11` owns the dialogue and wins on any conflict.
 11. **Three of Pinewhistle's ten acorns sit in the Acornets' hoard** until ss-19, then are replanted at three flagged
     spots.
-12. **One star door (Starsong night find) per isle**: Duskwick log-5, Pinewhistle acorn-10, Archwater acorn-9,
+12. **One star door (Starsong night find) per isle**: Duskwick log-5 (until S-093b, decision 41), Pinewhistle acorn-10, Archwater acorn-9,
     Threemills chest-3. **One thornglass per isle**: Duskwick chest-10, Pinewhistle chest-14, Archwater acorn-8,
     Threemills chest-14. Duskwick's chest-10 ships in S-086 behind a temporary rock collider that S-233 swaps for the
     thicket.
@@ -2504,7 +2504,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - A Sleeping Acorn has no prompt and no way to be woken before the Sunglass (S-161). The snore is the step's (a breath of low noise every 4 s), not `./art-audio.md`'s hum; with each one a golden z drifts up.
     - `vista-1`'s easel stands at the ledge's south corner: the other end is the way off it to the Lantern Stack (chest-7's leap). From it one looks at the isle and the lagoon; home is 126° further
       round, behind the stair, so no single view holds both. The painting does. Hoot's two captions are 111 and 106 characters: the limit for captions is 130, since four isles' have more than 100.
-    - Log 10 is neither offered nor heard while its star door is shut (a log record's `gate`).
+    - Log 10 is neither offered nor heard while its star door is shut (a log record's `gate`). (Since S-093b the alcove is empty: decision 41.)
     - The lines of the sites hang at what one can walk up to: Gull Stack's at the brink of the plateau, the Tube's on the rock beside its mouth. The Vault door's is there, and nobody gets to it before S-297.
     - Seventeen curios beyond the sixteen (the table under #duskwick-poi), and four of the fill pool. "Reaches a point of interest" along a path means: comes within 6 m of it; the planks of the boardwalks carry a path on.
     - Points of interest: 74 as #duskwick-poi counts them (the Long House's door in place of the Vault's, which is a site already), 91 with the seventeen.
@@ -2521,3 +2521,5 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     to fill a run; a post is one piling from the sea bed to 1.0 m over the deck, 0.3 m thick, with a turn of rope (35); a bollard 0.5 m (70); a crate of nets (111). Rope rails are drawn from post to post. Home's planks
     take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles. The post is S-084a's, its rope closed at the top (34): one piling for every land.
     The planks have no ink of their own: a line round each ran together into one black slab from 8 m on, looking along the deck. The dark board draws the seams, and one line goes round the deck's outer edge (`deckInk`).
+41. **The star door's alcove on the Reef Shelf is empty** (2026-12-25, S-093b). The Deep Hollow takes Duskwick's Log 10 (`log-5` above; dungeons.md [§7](./dungeons.md#hollows)), so the star door `star-1` keeps nothing. It stands as it did, shut and asleep, and nobody can
+    open it before S-208, which has to put a find behind it (pacing rule 5: one for the Starsong an isle). The land's totals are fixed, so that has to be one of the isle's own moved there; an acorn suits best, as on Pinewhistle and Archwater. 90 points of interest are left on the isle, 68 are wanted.

@@ -19,10 +19,16 @@
 //   wall_low      a wall tile a metre high that stands in the middle of a room (`low` in the data)
 //   lantern_post  a crooked driftwood post under a wall-lantern whose tile has no wall beside it, in that lantern's own frame (its bracket's foot at z = 0)
 //   floor_roots   roots across a floor tile (`rough`): no block slides over them; part of the dressing
+//  S-093b, the Hollows' second stage (HOLLOW_PIECES):
+//   reliquary     one of the four curved roots of the cage over a prize, a gold bud at its tip: its origin its foot on the pedestal, +z out of the cage; js/dungeon-mod.js
+//                 folds all four back (CAGE)
+//   page_stone    the standing stone a page of the Lamplighters' Book is pinned to (the page itself is js/letters-mod.js's), its face +z
+//   jar_stone     a flat stone, JAR_Y high, for the jam jar with a note in it (js/mote-traces.js)
 //   wick_wheel, wick_rim   Under the Roots' flip prop: a post with two oil pipes, and the brass hand wheel on it (its origin its hub)
 import * as THREE from 'three';
 import { KIT_TEX, KIT_TINT, addPieces, parts, mix, KIT } from './props-interior.js';
 import { LOW_H } from './realms/dungeon-compile.js';
+import { JAR_Y } from './realms/recipes/dungeon.js';   // (where the recipe puts the jar: the stone is as high)
 
 const R = { bark: 0x5a3d2b, light: 0x8a5a3c, vein: 0xf29a2e, day: 0xffcf7a, moss: 0x6f8f3a, pit: 0x1e1610 };   // (vein: glowing it shows as #ffcf7a)
 const plain = { outline: false };
@@ -206,6 +212,33 @@ function floorRoots() {
   limb(b, [[-0.5, 0.05, -0.36], [-0.32, 0.09, 0], [-0.28, 0.09, 0.4], [-0.36, 0.05, 0.62]], 0.06, 0.06, R.light, { tseg: 4, rs: 4 });
   return o;
 }
+/** S-093b: how far a root of the reliquary folds back (rad), and what is left of its size then (where they stand: js/realms/recipes/dungeon.js CAGE_AT) */
+export const CAGE = { tip: 2.25, open: 0.6 };
+function reliquaryRoot() {
+  const o = parts(), b = o.prop, C = 0x6f5a44, E = 0x8a5a3c;
+  limb(b, [[0, 0, -0.02], [0, 0.34, 0.2], [0, 0.72, 0.1], [0, 0.97, -0.19]], 0.085, 0.05, 0, { tseg: 3, rs: 3, colorFn: (x, y) => mix(E, C, Math.min(1, y)), glowFn: () => 0.14 });
+  b.octa(0.085, 0xffe9a8, { y: 0.95, z: -0.2, sy: 1.3, glow: 0.5, ...plain });
+  return o;
+}
+function pageStone(P) {
+  const o = parts(), b = o.prop, C = mix(P.rock, R.bark, 0.4), dark = mix(P.rock, R.bark, 0.65);
+  b.box(1.04, 1.36, 0.32, C, { y: 0.68 }).box(0.8, 0.18, 0.3, C, { x: 0.04, y: 1.42, rz: -0.05 });
+  b.ico(0.3, dark, { x: -0.58, y: 0.1, z: 0.1, sy: 0.6 }).ico(0.24, dark, { x: 0.6, y: 0.08, z: -0.05, sy: 0.7 });
+  b.ico(0.22, R.moss, { x: 0.24, y: 1.5, sy: 0.32, ...plain }).ico(0.13, R.moss, { x: -0.45, y: 1.36, z: 0.04, sy: 0.4, ...plain });
+  return o;
+}
+function jarStone(P) {
+  const o = parts(), b = o.prop, C = mix(P.rock, R.bark, 0.4), dark = mix(P.rock, R.bark, 0.65);
+  b.cyl(0.46, 0.6, JAR_Y, C, { seg: 7, y: JAR_Y / 2, flat: true });
+  b.ico(0.2, dark, { x: 0.58, y: 0.07, z: 0.24, sy: 0.7 }).ico(0.15, dark, { x: -0.55, y: 0.05, z: 0.3, sy: 0.7 });
+  b.ico(0.16, R.moss, { x: -0.26, y: JAR_Y - 0.01, z: -0.16, sy: 0.3, ...plain });
+  return o;
+}
+export const HOLLOW_PIECES = {
+  reliquary: { size: [0.2, 1.08, 0.6], tris: 30, occ: false, build: reliquaryRoot },   // (four of them: the bible's 120)
+  page_stone: { size: [1.7, 1.6, 0.7], tris: 120, occ: true, build: pageStone },
+  jar_stone: { size: [1.5, 0.5, 1.2], tris: 90, occ: false, build: jarStone },
+};
 export const LOOSE_PIECES = {
   wall_low: { size: [2, LOW_H, 2], tris: 20, occ: false, build: wallLow },
   lantern_post: { size: [0.72, 2.45, 0.72], tris: 180, occ: false, build: lanternPost },
@@ -216,3 +249,4 @@ KIT_TINT.duskwick_basalt = [1.5, 1.4, 1.45];   // (black rock by the light of a 
 addPieces(DUNGEON_PIECES);
 addPieces(ROOT_PIECES);
 addPieces(LOOSE_PIECES);
+addPieces(HOLLOW_PIECES);

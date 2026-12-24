@@ -28,8 +28,11 @@
 //    Lantern light or its condition has opened it (open[ent]: hatchWants). The boss door may have a condition beside its key (barred).
 //  - Hollows (S-073): a solved one (S.collect.hollow[id]) keeps nothing in S.dungeons. dstate answers with the state it rests in
 //    instead (setRest, restOf), so everything below reads and marks that, and none of it is ever saved.
+//  - A Hollow's second stage (S-093b; dungeons.md R15): its prize is in a reliquary, a cage that opens for good once its condition has held: state.stage = 2 until
+//    the prize is taken (cageOpen, openCage). A wave with a `when` begins, and holds the blocks still, only once that holds (waveBegins). A live bridge that
+//    `stays: 'across'` is marked open as Pip is over it. stoneRaises: what the save alone says of a live bridge, for the hints.
 //  - The map card in a dungeon (S-052b; dungeons.md R8): mapModel(c, half, D, chests) → what to draw, from the save.
-import { doorOpen, budWhen, now, pushTo, pushFrom, heldFrom, LIVE, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
+import { doorOpen, budWhen, now, pushTo, pushFrom, heldFrom, waveWhen, LIVE, TILE, MARGIN, WALL, DOOR, FLOOR } from './realms/dungeon-compile.js';
 import { has as collected } from './content/collect.js';
 
 export const PLATE_HALF = 0.8, PIP_R = 0.32, KEY_REACH = 0.9, PLATE_DY = 0.5, DOOR_NEAR = 4;
@@ -120,6 +123,25 @@ export function doorWants(e0, D, q, near = false) {
  *  `live`, which js/dungeon-mod.js never marks open) */
 export const bridgeUp = (e, D, q) => isOpen(D, e.id) || doorOpen(now(e, flipped(D)).when, q);
 
+/** S-093b: is the reliquary over the prize of the Hollow whose save entry is D open? */
+export const cageOpen = (D) => !!(D && isObj(D.state) && D.state.stage === 2);
+/** … opened, for good → was it shut? */
+export function openCage(S, id) {
+  const D = dstate(S, id, true);
+  if (cageOpen(D)) return false;
+  (isObj(D.state) ? D.state : (D.state = {})).stage = 2;
+  return true;
+}
+/** S-093b: may the waves of `room` begin now that Pip is in it? q: query() for that room */
+export const waveBegins = (c, room, q) => { const w = waveWhen(c, room); return w == null || doorOpen(w, q); };
+/** S-093b: does live bridge e stand by what save entry D has: a stone on each of its plates, its lanterns lit, its crystals on? (Pip's own weight the save does
+ *  not know) */
+export function stoneRaises(c, e, D) {
+  if (isOpen(D, e.id)) return true;
+  const bl = blockTiles(c, D);
+  return doorOpen(e.when, query(D, null, { plate: (id) => bl.includes(c.ents[id].t) }));
+}
+
 /** is small key entity e out (its condition holds and it is not taken)? */
 export function keyShown(e, D, q) {
   return !isOpen(D, e.id) && doorOpen(now(e, flipped(D)).when ?? 'always', q);
@@ -193,14 +215,14 @@ export function dropBlocks(S, id, keys) {
  *  dungeon is done. In a doorway it counts as in its own room. o: { cleared, live: the room ids (a Set, a Map), done } */
 export function blockHeld(c, e, t, from, { cleared, live = null, done = false }) {
   const i = c.tiles.room[t], r = i >= 0 ? i : c.rooms.findIndex((R) => R.id === e.room), room = c.rooms[r].id, inside = heldFrom(c, from, r);
-  if (c.waves && c.waves[room] && c.waves[room].length && !cleared.has(room) && (inside || !!(live && live.has(room)))) return true;
+  if (c.waves && c.waves[room] && c.waves[room].length && !cleared.has(room) && ((inside && waveWhen(c, room) == null) || !!(live && live.has(room)))) return true;   // (S-093b: one that waits holds nothing till it has begun)
   return !done && inside && Object.values(c.ents).some((x) => x.glyph === 'M' && x.room === room);
 }
-/** how compiled Hollow c rests once it is solved (S-073): its bridges up and its lanterns lit, its blocks and switches where its
+/** how compiled Hollow c rests once it is solved (S-073): its bridges up, its lanterns lit and its reliquary open, its blocks and switches where its
  *  solution leaves them */
 export function restOf(c) {
   const D = { open: {}, lit: {}, blocks: {}, state: {} }, at = new Map(), E = Object.values(c.ents);
-  for (const e of E) { if (e.kind === 'bridge') D.open[e.id] = true; if (e.glyph === 'l') D.lit[e.id] = true; }
+  for (const e of E) { if (e.kind === 'bridge') D.open[e.id] = true; if (e.glyph === 'l') D.lit[e.id] = true; if (e.reliquary) D.state.stage = 2; }
   for (const [act, id, dir] of c.solution || []) {
     if (act === 'hit') D.state[id] = !D.state[id];
     else if (act === 'pull') { for (const b of blockEnts(c)) if (b.room === c.ents[id].room) at.delete(b.id); }
@@ -245,7 +267,7 @@ export const WAVE_ALIVE = 4;
 export const WAVE_SPREAD = 0.8;
 
 /** a room's compiled waves (c.waves[room]: [{ wave, species, n, at, points }]) → its waves in order, each the list of
- *  its spawns [{ species, x, z, alt?, roost? }]: n per entry, over its points in turn (a point used again: a step around it) */
+ *  its spawns [{ species, x, z, alt?, roost?, lamp? }]: n per entry, over its points in turn (a point used again: a step around it) */
 export function wavePlan(list) {
   const by = new Map();
   for (const w of list || []) {
@@ -255,7 +277,7 @@ export function wavePlan(list) {
     const out = by.get(k), n = Math.max(0, Math.floor(w.n ?? 1));
     for (let i = 0; i < n; i++) {
       const p = pts[i % pts.length], ring = Math.floor(i / pts.length), a = ring * 2.4;
-      out.push({ species: w.species, ...(w.alt != null ? { alt: w.alt } : {}), ...(w.roost ? { roost: true } : {}), x: p.x + (ring ? Math.sin(a) * WAVE_SPREAD : 0), z: p.z + (ring ? Math.cos(a) * WAVE_SPREAD : 0) });
+      out.push({ species: w.species, ...(w.alt != null ? { alt: w.alt } : {}), ...(w.roost ? { roost: true } : {}), ...(w.lamp ? { lamp: true } : {}), x: p.x + (ring ? Math.sin(a) * WAVE_SPREAD : 0), z: p.z + (ring ? Math.cos(a) * WAVE_SPREAD : 0) });
     }
   }
   return [...by.keys()].sort((a, b) => a - b).map((k) => by.get(k)).filter((g) => g.length);

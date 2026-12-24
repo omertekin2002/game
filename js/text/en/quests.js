@@ -96,15 +96,23 @@ export default {
   'ht.act-sledding.proud.n': 'He only ever pushes off once between two gates.',
   'ht.act-sledding.proud.a': 'Go through all eight gates and press {dash} again as soon as each push fades.',
 
-  // the Hollows' own hints (dungeons.md #hollows, S-073: js/dungeon-hints.js): one pair each, until its prize is taken
+  // the Hollows' own hints (dungeons.md #hollows, S-073: js/dungeon-hints.js): a pair for each stage (S-093b), until its prize is taken
   'ht.hollow_home_1.n': 'Light the four lanterns.',
   'ht.hollow_home_1.a': 'Kindle all four lanterns with the Glowbud Lantern; the root bridge grows to the petal.',
+  'ht.hollow_home_1.2.n': 'There is a square plate past the bridge.',
+  'ht.hollow_home_1.2.a': 'Over the bridge, push the block four times east onto the square plate; the roots let go of the petal.',
   'ht.hollow_home_2.n': 'The square plate wants the stone.',
   'ht.hollow_home_2.a': 'Push the block four times east and twice south onto the square plate; walk the bridge to the petal.',
+  'ht.hollow_home_2.2.n': 'Two more lanterns, right beside the petal.',
+  'ht.hollow_home_2.2.a': 'Leave the block on its plate, cross the bridge and kindle both lanterns there; the roots let go of the petal.',
   'ht.hollow_duskwick_1.n': 'Three little lights.',
-  'ht.hollow_duskwick_1.a': 'Kindle the three lanterns; the bridge rises to the petal.',
+  'ht.hollow_duskwick_1.a': 'Kindle the three lanterns; the bridge rises to the door.',
+  'ht.hollow_duskwick_1.2.n': 'Two lights and a weight.',
+  'ht.hollow_duskwick_1.2.a': 'In the Wax Cellar, push the block onto the square plate and kindle both lanterns; the bridge rises.',
   'ht.hollow_duskwick_2.n': 'Two blocks, two square plates.',
   'ht.hollow_duskwick_2.a': 'Push each block one step towards the middle, then twice south onto its square plate.',
+  'ht.hollow_duskwick_2.2.n': 'Two shy lights, and a crystal in the corner.',
+  'ht.hollow_duskwick_2.2.a': 'Cross the bridge, hold up the Lantern and swing at both shy lights, then hop up the root and strike the crystal; the roots let go of the gems.',
   // Under the Roots' own hints (dungeons.md #d1, S-059: js/dungeon-hints.js)
   'ht.under_roots.1.n': 'That little crystal up on the root looks like it wants a bonk.',
   'ht.under_roots.1.a': 'Hop onto the raised root in the Drip Hall and swing at the crystal. Both lanterns light and the bud door opens.',

@@ -44,7 +44,7 @@ export function duskwickFinds(L) {
       { id: 'hook-1', type: 'hookbloom', chest: 6, on: L.stacks.find((s) => s.id === 'gullStack'), toward: [148, -100] },
       { id: 'dig-1', type: 'soft_earth', chest: 8 }, { id: 'dig-2', type: 'soft_earth', chest: 9 },
       { id: 'thorn-1', type: 'thornglass', stand: 'coral_heap', chest: 10, label: 'cc.coralheap.label', line: 'cc.coralheap' },   // S-233 puts the thicket here
-      { id: 'star-1', type: 'star_door', at: [170, 80], r: 8, alcove: true },   // S-086b's Lamp Log goes behind it
+      { id: 'star-1', type: 'star_door', at: [170, 80], r: 8, alcove: true },   // (empty since S-093b took its Lamp Log into the Deep Hollow: S-208 puts something there)
       { id: 'gap-1', type: 'gap', chest: 7, from: [121.6, -119.6] },
       { id: 'dark-1', type: 'dark_mouth', site: 'tube' }, { id: 'dark-2', type: 'dark_mouth', site: 'coralCupboard' },
     ],
@@ -64,10 +64,9 @@ export function duskwickFinds(L) {
     ],
     bottle: { n: 1, at: [-170, 30], r: 10 },
     // wall: the Tower's, its radius where the niche hangs (js/realms/props/duskwick-tower.js towerR)
-    logs: [
+    logs: [   // (Log 10 is in the Ember-Sand Hollow, S-093b: js/realms/hollows/hollow_duskwick_1.js)
       { n: 4, at: [122, -127], r: 2, wall: [L.landmarks.towerhead[0], L.landmarks.towerhead[1], 4.46] },   // (its north-west side, behind the stair: (118, -126) is 3.5 m from any wall, under the flights)
       { n: 9, at: [-112, -58], r: 6, stone: 'dune' },
-      { n: 10, gate: 'star-1' },
     ],
     // the fifteen named places. look: the line of one that has one
     sites: [

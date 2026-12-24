@@ -314,18 +314,13 @@ function placeIsleBottle(W, F, R) {
   W.bottles = [{ kind: 'bottle', n: b.n, key, x: p.x, y: r3(W.hAt(p.x, p.z)), z: p.z, rot: r4(toward(p.x, p.z, wet(p.x, p.z)) - Math.PI / 2) }];   // (js/props.js: its neck is at +x)
 }
 
-/** 13: the Lamp Logs' niches (W.logs), each in something solid: `wall` a round tower's, [x, z, radius]; `stone` a bit of old terrace wall of its own (W.rocks); `gate` the back
- *  of the alcove that star door shuts */
+/** 13: the Lamp Logs' niches (W.logs), each in something solid: `wall` a round tower's, [x, z, radius]; `stone` a bit of old terrace wall of its own (W.rocks) */
 function placeIsleLogs(W, F, R) {
   const reach = reachNow(W);
   W.logs = [];
   for (const l of F.logs) {
-    const key = `${W.realm}:${l.n}`, row = { ...l, id: 'log ' + key }, out = (x, y, z, rot, o = null) => W.logs.push({ kind: 'log', n: l.n, key, x: r3(x), y: r3(y), z: r3(z), rot: r4(rot), ...o });
-    if (l.gate) {
-      const g = (W.gates || []).find((q) => q.id === l.gate);
-      R.next();
-      if (g) { const [x, z] = ahead(g.x, g.z, g.rot, -1.83); out(x, g.y + 0.75, z, g.rot, { gate: g.id }); }
-    } else if (l.wall) {
+    const key = `${W.realm}:${l.n}`, row = { ...l, id: 'log ' + key }, out = (x, y, z, rot) => W.logs.push({ kind: 'log', n: l.n, key, x: r3(x), y: r3(y), z: r3(z), rot: r4(rot) });
+    if (l.wall) {
       const [cx, cz, r] = l.wall, on = (x, z) => ahead(cx, cz, toward(cx, cz, [x, z]), r + 0.06);
       const p = spot(W, R, row, (x, z) => { const a = toward(cx, cz, [x, z]), [u, v] = on(x, z); return len2(u - x, v - z) < 0.75 && [1.05, 1.5].some((d) => W.isReached(reach, ...ahead(u, v, a, d), false)) && [0.75, 1.1, 1.5].every((d) => W.walkable(...ahead(u, v, a, d), W.hAt(u, v))); }), a = toward(cx, cz, [p.x, p.z]), [x, z] = on(p.x, p.z);
       out(x, W.hAt(...ahead(x, z, a, 0.8)) + 0.78, z, a);

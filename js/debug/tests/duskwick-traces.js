@@ -47,13 +47,14 @@ export function traceTests({ enter, settle }) {
       t.eq(JSON.stringify([one(t).note, one(t).read]), '["mote-note-1",false]', 'G.debug.mote.traces: note 1 waits');
       for (const mode of ['fp', 'tp']) for (const side of [0, 120, 240]) { D.setView(mode, { instant: true }); t.eq(lamp(t, r, side * D2R), NOTE, `${mode}, from ${side}°: its prompt`); }
       D.setView('fp', { instant: true }); lamp(t, r);
-      const n0 = feed(game).length;
+      const news = () => feed(game).filter((l) => l === '✿ New in the Field Notes: A note signed M').length;   // (by its words: lines of the test before may still go meanwhile)
+      t.eq(news(), 0, 'nothing of it in the feed yet');
       t.eq(await use(t), said(1), 'the first note, on paper');
       t.ok(game.S.flags['seen:mote-note-1'] === true && (store.get(SAVE_KEY).flags || {})['seen:mote-note-1'] === true, 'read and saved with its box still up');
       t.dlgDone(); t.frames(4);
-      t.eq(feed(game).slice(n0).join('|'), '✿ New in the Field Notes: A note signed M', 'the feed');
+      t.eq(news(), 1, 'the feed');
       t.eq(lamp(t, r), NOTE, 'it can be read again'); t.eq(await use(t), said(1), 'the same one: no beacon burns');
-      t.dlgDone(); t.frames(4); t.eq(feed(game).filter((l) => /Field Notes/.test(l)).length, 1, 'and no second word in the feed');
+      t.dlgDone(); t.frames(4); t.eq(news(), 1, 'and no second word in the feed');
       D.flags.set('beacon:pinewhistle', 1); D.setView('tp', { instant: true });
       t.eq(lamp(t, r), NOTE, 'with one beacon lit'); t.eq(await use(t), said(2), 'the second note'); t.dlgDone(); t.frames(4);
       t.eq(lamp(t, r), NOTE, 'its paper stays until the next beacon');

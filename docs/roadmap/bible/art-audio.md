@@ -2180,6 +2180,7 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | `bridge_rise` (S-060; the name dungeons.md R7 uses, for every hidden bridge) | a hidden bridge grows out of its pit in 1.0 s: a lowpass noise swell 240 → 520 Hz, `T({f: 82, f1: 147, d: 0.9, v: 0.09, type: 'sawtooth', lp: 420, vib: [9, 5]})`, four soft knocks 0.2 s apart going up (196, 247, 294, 330 Hz), `bell(t+0.96, 659, 1.1, 0.4)` | the root planks come up tile after tile |
 | `oil_run` (S-060b) | the flip is hit, and again (0.4 s, R7) in each room it changed as Pip first walks in: five glugs that sink a little, 0.08 s apart (330, 280, 300, 240, 210 Hz, each bent up from 0.62 to 1.35 of it) over a low hush | oil on its way through old pipes |
 | `latch_clunk` (S-060b) | the boss door's second bar moves, played at the door: a 0.3 s scrape (bandpass 260 → 420 Hz), then a double knock (120 → 74 and 92 → 56 Hz) | stone lifted off a hook, somewhere |
+| `chime_up` (S-093b; the name dungeons.md R7 uses) | a Hollow's reliquary opens in 1.0 s: a soft creak `T({f: 150, f1: 215, d: 0.7, v: 0.05, type: 'sawtooth', lp: 480, vib: [8, 6]})` under five bells 0.13 s apart going up (523, 659, 784, 1047, 1319 Hz) | the four roots fold back, with sparks |
 | `rootGrow` | `T({f: 120, f1: 240, d: 0.6, v: 0.1, type: 'triangle', vib: [6, 8]})` + `leaves` | root bridge grows |
 | `cloudSolid` | `T({f: 880, d: 0.5, v: 0.05})` + `ambCloud` | cloud colour brightens |
 

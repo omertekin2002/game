@@ -9,7 +9,7 @@
 //   the prizes       the Lantern String, the trim and the sticker, each with its box; the sticker on the map card's corner, in the Field Notes' Keepsakes; G.debug.prizes
 //   seen             each group drawn (pixels: there and not there), the round doors' prompts, the star door's line by day; the chest on the lagoon's bed from two decks, by day and night
 //   left lying       a chest's gems he has not picked up are his when he goes to another land
-//   letters          S-086b: on foot to the bottle and Logs 4 and 9, each read and saved, Oona's hand, "(1/2)"; Log 10 silent and out of reach while the star door is shut
+//   letters          S-086b: on foot to the bottle and Logs 4 and 9, each read and saved, Oona's hand, "(1/2)"; a log behind the star door (a test's: S-208 puts something there) silent and out of reach while that is shut
 //   easels           v2 on foot, v1 up on the ledge and not from the ground under it; both cameras, sketched, paid once, on their cards
 //   acorns           on foot to all six: a snore every 4 s within 10 m with a z over it, no prompt, breathing; gone once the save has it awake
 //   curios           each one's prompt and line, word for word; the site at the Vault out of reach
@@ -350,7 +350,7 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
       t.eq([game.S.coins - coins, game.pickups.length].join(), '30,0', 'back again: no more of them');
     })],
 
-    ['its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut', run(async (t, W, S) => {
+    ['its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; one behind the star door neither heard nor offered while that is shut', run(async (t, W, S) => {
       const { game, D, ui } = t, feed = () => ui.feed.lines.filter((l) => !l.out).map((l) => l.e.textContent), card = () => { const q = ui.letterEl.querySelector('.lsheet'); return { cls: q.className, head: q.querySelector('.ltitle').textContent, body: [...q.querySelectorAll('.ltext p')].map((p) => p.textContent).join(' '), sign: q.querySelector('.lsign').textContent }; };
       const bottle = W.bottles[0], log = (n) => W.logs.find((l) => l.n === n), pageOf = (o) => game.modules.find((m) => m.name === 'letters').items.find((i) => i.o === o).page;
       for (const [o, cam, prompt, head, toast, up] of [[bottle, 'fp', 'Open · A bottle', 'Bottle 1 · about twelve hundred years old', '✿ A letter in a bottle! (1/2)', 0.15], [log(4), 'tp', 'Read · Lamp Log', 'The Firstlight', '✿ Lamp Log 4 (1/3)', 0.28], [log(9), 'fp', 'Read · Lamp Log', 'The Spiral', '✿ Lamp Log 9 (2/3)', 0.28]]) {
@@ -376,8 +376,9 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         t.ok(game.player.pos.y > 31.9 && Math.hypot(four.x - 121.6, four.z + 119.6) < 8, 'on the ledge, close to it in plan'); t.eq(chimes.length, 0, 'silent up there');
         const [nx, nz] = ahead(four, 1.3); put(t, nx, nz, four.x, four.z); t.frames(4); t.eq(chimes.join(), String(four.x), 'three notes at the niche');
       } finally { t.G.audio.sfx = own; S.collect.log[four.key] = true; }
-      // the third log: from before the star door, both cameras; then as if S-208 had opened it
-      const L = log(10), star = gateAt(W, 'star-1'), sfx = t.G.audio.sfx, heard = []; t.G.audio.sfx = function (n, o) { heard.push([n, o && o.x]); return sfx.call(this, n, o); };
+      // a log put in the empty alcove, as Log 10 lay there before S-093b: from before the star door, both cameras; then as if S-208 had opened it
+      const star = gateAt(W, 'star-1'), [lx, lz] = ahead(star, -1.83), L = D.collect.place('log', 10, lx, lz, star.rot); Object.assign(L, { y: star.y + 0.75, gate: 'star-1' }); game.modules.find((m) => m.name === 'letters').onWorld(W); delete S.collect.log[L.key];
+      const sfx = t.G.audio.sfx, heard = []; t.G.audio.sfx = function (n, o) { heard.push([n, o && o.x]); return sfx.call(this, n, o); };
       try {
         for (const cam of ['fp', 'tp']) {
           D.setView(cam, { instant: true });
@@ -393,7 +394,7 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         const [x, z] = ahead(L, 1.1); put(t, x, z, L.x, L.z); t.frames(4);
         t.ok(heard.some(([n, at]) => n === 'logChime' && at === L.x), 'then it chimes');
         t.eq(lookAt(t, L.x, L.y + 0.28, L.z), 'Read · Lamp Log', 'and can be read'); const s10 = shareOf(t, [pageOf(L)]); t.ok(s10 > 0.0005, 'its page to be seen', s10); t.press('interact'); t.frames(2); t.eq(card().head, 'Wickhaven', 'the page about the town');
-      } finally { t.G.audio.sfx = sfx; if (ui.menu) ui.closeMenu(true); t.frames(1); }
+      } finally { t.G.audio.sfx = sfx; if (ui.menu) ui.closeMenu(true); D.collect.clear(); t.frames(1); }
       t.eq(JSON.stringify([...(game.modErrs || [])]), '[]', 'no module error');
     })],
 

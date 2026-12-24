@@ -54,7 +54,7 @@ describe('dungeon and Hollow data files', () => {
         expect(L ? block.level : `${block.level} missing`).toBe(block.level);
         if (L.mapFromBible !== false) expect(L.map).toEqual(block.lines);
       }
-    });
+    }, 30000);   // (two stones in one room are thousands of states)
     test(`${file}: nothing stands where a hop comes down`, async () => {
       expect(compile((await import(join(ROOT, file))).default).warnings.filter((w) => /comes down/.test(w))).toEqual([]);
     });

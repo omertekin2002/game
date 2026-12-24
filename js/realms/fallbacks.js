@@ -251,6 +251,9 @@ export const FALLBACKS = {
   'models.int_wall_low': MESH,                    // S-093 (js/props-dungeon.js LOOSE_PIECES)
   'models.int_lantern_post': MESH,
   'models.int_floor_roots': MESH,
+  'models.int_reliquary': MESH,                   // S-093b (js/props-dungeon.js HOLLOW_PIECES)
+  'models.int_page_stone': MESH,
+  'models.int_jar_stone': MESH,
   'models.int_root_curtain': MESH,                // S-062 (js/props-interior.js root_curtainParts)
   'models.kit_spiral_door_stump': MESH,           // S-073 (js/props.js hollowDoorBuilt)
   'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)

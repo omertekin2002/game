@@ -16,6 +16,7 @@
 //   Over it lies a soft light of its own (SHINE), which the dark of the room dims only in part: from the way in it is what there is to
 //   go for. Either way Pip walks up to it. Taking it solves the Hollow: S.collect.hollow[<realm>], and what S.dungeons has of it goes
 //   (js/dungeon-mod.js settle), before the save.
+//  S-093b: while the reliquary over it is shut (game.prizeShut, js/dungeon-mod.js) nobody takes it.
 //  Coming in, a toast has the Hollow's name; there is no name card.
 //  G.debug.hollow: state() → the doors of the world shown and the prize; solve() → the prize taken, wherever Pip is in the Hollow.
 import * as THREE from 'three';
@@ -95,7 +96,7 @@ class GemBag {
       if (!this.cued) { this.cued = true; this.glintT = 0; sfx('sparkle', { x: o.x, y: o.y, z: o.z }); }
       if ((this.glintT -= dt) <= 0) { this.glintT = GLINT; g.fx.sparkle(o.x, o.y + 0.4, o.z, 0xbff6ff, g.calmFx() ? 1 : 3, 0.3); }
     }
-    if (d < o.r && Math.abs(pl.pos.y - o.y) < 1.5 && pl.grounded && pl.state === 'normal' && g.playing && !g.leaving) { this.remove(); o.take(); }
+    if (d < o.r && Math.abs(pl.pos.y - o.y) < 1.5 && pl.grounded && pl.state === 'normal' && g.playing && !g.leaving && !g.prizeShut()) { this.remove(); o.take(); }
   }
   render() {}   // (it stands on the pedestal)
   blob() { return null; }
@@ -257,7 +258,7 @@ export default {
     o.take = () => (o.kind === 'petal' ? this.game.givePetal(o.key) : this.giveGems(o));
     if (o.kind === 'petal') {
       const L = W.pickups || (W.pickups = []);
-      if (!L.some((q) => q.key === key)) L.push({ kind: 'petal', key, x: o.x, y: o.y - 0.1, z: o.z, r: REACH });
+      if (!L.some((q) => q.key === key)) L.push({ kind: 'petal', key, x: o.x, y: o.y - 0.1, z: o.z, r: REACH, shut: () => this.game.prizeShut() });
     }
     return o;
   },

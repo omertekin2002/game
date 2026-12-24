@@ -111,7 +111,7 @@ reef, and Mayor Ribbit has a speech to make about her jetty. An island that has 
 Village in the evening. With the Lantern in hand, look again at the door of Pinch's Lighthouse, at the fairy rings in the Woods and down the
 village well. Where the *Dandelion* sails is still behind the fog. To be continued ✿
 
-There is more to find on the way. Behind each fairy ring's door is a **Hollow**, one small dark puzzle with a **heart petal** at its
+There is more to find on the way. Behind each fairy ring's door is a **Hollow**, a small dark puzzle in two parts with a **heart petal** at its
 end (six petals make a heart). Under the well lives Puddle, the smallest frog on the isle, who has lost something. Up in the lighthouse a shelf waits
 for twelve bottles. The Field Notes' **Completion** tab lists what is left, land by land, and never says where.
 

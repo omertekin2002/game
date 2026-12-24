@@ -249,6 +249,8 @@ All sizes in metres; tris are the code model's budget. Colours default to the du
 | `sign_int` | small hanging wooden sign 0.8 × 0.5 on two ropes | wood | 30 | `?` |
 | `pedestal_root` | root-wrapped stone stump 0.8 m, holds `+` `*` `k` | root texture, glow | 80 | - |
 | `stair_warp` | ring of six small glowing pebbles round the stairs mouth | glow | 30 | `^` hint |
+| `reliquary` | one of the four curved roots of the cage over a Hollow's prize, 1.0 m, a gold bud at its tip; four stand round a `pedestal_root` (S-093b; slot `int_reliquary`) | bark `#6f5a44` `#8a5a3c`, bud `#ffe9a8` (glow) | 30, the cage 104 | `+` `*` with a `reliquary` |
+| `page_stone`, `jar_stone` | a standing stone a page is pinned to, 1.5 m; a flat one 0.42 m high for a jam jar (S-093b) | stone, moss | 120, 90 | `?` in a Reading Nook |
 
 **ART BRIEF (shared kit, owner batch 02):** silhouette: chunky, rounded, slightly squashed shapes, no sharp corners;
 size as in the table; palette: per-dungeon `stone`, `trim`, `accent` slots; materials: matte painted albedo, soft
@@ -285,6 +287,8 @@ entity (listed with the step). All emit `EV.PUZZLE { id, on }` when they change.
 | Wall-lantern | `l` | `[E] Kindle · Lantern` (needs the Glowbud Lantern) or its listed trigger lights it; lit for good, saved | S-057 / S-059 |
 | Glowbud door | `g` | A bud in an arch. Opens for good when **(a)** every lantern in its `lit:` list is lit, or **(b)** Pip uses `[E] Kindle · Glowbud door` within 1.5 tiles (3 m) of it with the Glowbud Lantern. Doors marked `lanternOnly` ignore (a) | S-057 / S-059 |
 | Hidden bridge | `=` + an entity `kind: 'bridge'` | Its `=` tiles are a pit until its condition has held once; then root planks rise in 1.0 s (`bridge_rise`), one tile after the other, and stay for good. Until the last one lies nobody can stand on it. A root end waits on each bank; each lantern of the condition sends a gold vein to it when lit | S-060 |
+| Reliquary | `+` `*` with `reliquary: { when, say }` | Four curved roots shut over the prize on its pedestal ([§7](#hollows)). Opens for good once `when` has held (any conditions of a door), folding back like a flower in 1.0 s with `chime_up`; what it waits for sends it a gold vein. Shut: `Look · Root cage` and its line, and nobody takes the prize | S-093b |
+| Waiting wave | `spawns` with a `when` | The room's wave rises once that holds with Pip in the room, not as he walks in, and holds the blocks still only from then on. `lamp: true`: its Dimlings are solid in lamplight only, though the room is not dark | S-093b |
 | Stair, hatch | `^` | `[E] Enter · <the far room's name>`: 0.35 s fade, Pip stands beside the paired `^`, looking into the room. With a condition (`when`) or `lanternOnly` it is a **hatch**: a root lid over a stair well, solid, used from beside it. A `lanternOnly` lid opens for good when the raised Lantern is within 3 m, or by `[E] Kindle · Root hatch`; one with a condition as a door does. Shut: `Look · Root hatch` and its own line. `up: true`: steps up instead of a well. `pipe`: corners of an oil pipe along the floor to what opens it (R7). A `^` to a room not built yet is **sealed** (§5A.1) | S-060b |
 | The flip | `s` + `flip: '<flag>'` | §5A.1. One hit, for good (`state.flip`); its own prop stands in the crystal's place | S-060b |
 | Dry lantern | `l` + `dry: true` | Cannot be kindled; `[E] Look · Lantern`: "The wick is dry." The flip may bring it oil | S-060b |
@@ -343,7 +347,7 @@ action with no state of its own.
 
 Hollows store only `collect.hollow['hollow_<land>_<n>'] = true` (v9; the key is the Hollow's realm id, the only
 form S-071's `normalize` keeps; petals are `collect.petal['hollow_<land>_<n>:p<k>']`) plus their block positions in
-`S.dungeons['hollow_<id>']` while unsolved.
+`S.dungeons['hollow_<id>']` while unsolved, and `state.stage = 2` from the moment the reliquary opens until the prize is taken (S-093b).
 
 ---
 
@@ -3860,10 +3864,10 @@ code model (`js/props.js` `hollowDoorBuilt`), its Spiral a canvas until `kit_spi
 ```map hollow_home_1 L1
 ###########
 #....+....#
-#.........#
+#..b...P..#
 #____=____#
 #____=____#
-#.........#
+#........r#
 #l.......l#
 #.........#
 #l.......l#
@@ -3871,17 +3875,18 @@ code model (`js/props.js` `hollowDoorBuilt`), its Spiral a canvas until `kit_spi
 #####X#####
 ```
 
-Exit `X` (5, 10). Dark; four wall-lanterns on the near side (1,6), (9,6), (1,8), (9,8). Kindle all four: the hidden bridge (5,3)-(5,4) rises across the 2-row pit to the petal (5,1). Wave: Dimling ×2.
+Exit `X` (5, 10). Dark; four wall-lanterns on the near side (1,6), (9,6), (1,8), (9,8). Kindle all four: the hidden bridge (5,3)-(5,4) rises across the 2-row pit to the petal (5,1). Wave: Dimling ×2. Reset lever (9,5) ([decision 69](#decisions)).
 
 **Stage 2:** reliquary over the petal; push-block `b` (3,2) east ×4 onto hold plate `P` (7,2) (Pip pushes from (2,2)); condition `plate`.
 Hint: "Light the four lanterns." / "Kindle all four lanterns with the Glowbud Lantern; the root bridge grows to the petal."
+Hint (stage 2): "There is a square plate past the bridge." / "Over the bridge, push the block four times east onto the square plate; the roots let go of the petal."
 
 <a id="h02"></a>
 ### H02 The Moonring Hollow
 
 ```map hollow_home_2 L1
 ###########
-#....+....#
+#l...+...l#
 #.........#
 #____=____#
 #____=____#
@@ -3895,15 +3900,16 @@ Hint: "Light the four lanterns." / "Kindle all four lanterns with the Glowbud La
 
 Exit `X` (5, 10). Dark; lanterns (1,9), (9,9) light the room (optional). Push block (3,6) east ×4, then south ×2 onto hold plate (7,8): the bridge rises (live, while held). Reset lever (9,5).
 
-**Stage 2:** reliquary over the petal; new wall-lanterns `l` (1,1) and (9,1) on the petal side; kindle both (the bridge is live, so the block stays on the plate while Pip is across); condition `lit:[l3,l4]`.
+**Stage 2:** reliquary over the petal; new wall-lanterns `l` (1,1) and (9,1) on the petal side; kindle both (the bridge is live, so the block stays on the plate while Pip is across); condition: both of them, `lit:[l1,l2]` (rule 5 counts in reading order: the two by the way in are l3 and l4 now).
 Hint: "The square plate wants the stone." / "Push the block four times east and twice south onto the square plate; walk the bridge to the petal."
+Hint (stage 2): "Two more lanterns, right beside the petal." / "Leave the block on its plate, cross the bridge and kindle both lanterns there; the roots let go of the petal."
 
 <a id="h03"></a>
 ### H03 The Ember-Sand Hollow (Deep Hollow)
 
 ```map hollow_duskwick_1 L1
 ###############################
-#.........D.........#t...+...t#
+#.........D........r#t...+...t#
 #.........#..b...P..#.........#
 #____=____#l.......l#..?...?..#
 #____=____#____=____#.........#
@@ -3917,12 +3923,12 @@ Hint: "The square plate wants the stone." / "Push the block four times east and 
 
 **Room 1** (cols 0-10; the old map, stage 1; entrance `X` (5, 10)). Dark; low walls (3-4,7) and (6-7,7). Kindle lanterns (2,5), (8,5), (2,8): bridge (5,3)-(5,4) rises. Wave: Dimling ×1 at (8,8), Dimling ×1 near (2,5). The petal no longer stands
 here: the door (10,1) where it stood leads on.
-**Room 2 The Wax Cellar** (cols 10-20; stage 2): (dark) push-block (13,2) east ×4 onto hold plate (17,2); kindle wall-lanterns (11,3) and (19,3); the bridge (15,4)-(15,5) rises while the plate is held and both are lit, and stays once Pip is across; Dimling ×1 (13,7); exit door (20,9).
-**Room 3 The Reading Nook** (cols 20-30): the petal on its pedestal (25,1); **Lamp Log 5** on a page pinned to
-stone (23,3) (moved here from its atlas slot in Duskwick); the scrap jam-jar lamp with the note (27,3): "Practised here first. Small lights. Jam jars are very forgiving. — M"
+**Room 2 The Wax Cellar** (cols 10-20; stage 2): (dark) push-block (13,2) east ×4 onto hold plate (17,2); kindle wall-lanterns (11,3) and (19,3); the bridge (15,4)-(15,5) rises while the plate is held and both are lit, and stays once Pip is across; Dimling ×1 (13,7); reset lever (19,1) ([decision 69](#decisions)); exit door (20,9).
+**Room 3 The Reading Nook** (cols 20-30; lit): the petal on its pedestal (25,1); **Lamp Log 10** "Wickhaven" on a page pinned to
+stone (23,3) (the atlas's slot `log-5`, moved here from behind the star door on the Reef Shelf); the scrap jam-jar lamp with the note (27,3): "Practised here first. Small lights. Jam jars are very forgiving. — M"
 (`lore.hollow.duskwick`; Lore "A note in a Hollow"; `trace:hollow:duskwick`); exit `X` (25,10). Built by
 S-093b.
-Hint: "Three little lights." / "Kindle the three lanterns; the bridge rises to the petal."
+Hint: "Three little lights." / "Kindle the three lanterns; the bridge rises to the door."
 Hint (room 2): "Two lights and a weight." / "In the Wax Cellar, push the block onto the square plate and kindle both lanterns; the bridge rises."
 
 <a id="h04"></a>
@@ -3930,8 +3936,8 @@ Hint (room 2): "Two lights and a weight." / "In the Wax Cellar, push the block o
 
 ```map hollow_duskwick_2 L1
 ###########
-#....*....#
-#.........#
+#....*..2s#
+#.......22#
 #____=____#
 #____=____#
 #.........#
@@ -3945,8 +3951,9 @@ Hint (room 2): "Two lights and a weight." / "In the Wax Cellar, push the block o
 Exit `X` (5, 10). Blocks (2,6) and (8,6); hold plates (3,8) and (7,8): block 1 east ×1, south ×2; block 2 west ×1, south ×2. Bridge rises while both are held. Lever (1,9).
 Roots lie across the floor at (1,8), (2,9), (5,8) and (5,9): no stone slides over them ([decision 68](#decisions)).
 
-**Stage 2:** reliquary over the gem bag; Dimling ×2 rise on rows 1-2 once the bridge is up (hittable only in Lantern light) and a crystal switch `s` (9,1) sits on a raised root (digit 2, a hop); condition `clear && sw`.
+**Stage 2:** reliquary over the gem bag; Dimling ×2 rise on rows 1-2 once the bridge is up (hittable only in Lantern light) and a crystal switch `s` (9,1) sits on a raised root (digit 2, a hop: the tiles (8,1), (8,2) and (9,2) round it); condition `clear && sw`.
 Hint: "Two blocks, two square plates." / "Push each block one step towards the middle, then twice south onto its square plate."
+Hint (stage 2): "Two shy lights, and a crystal in the corner." / "Cross the bridge, hold up the Lantern and swing at both shy lights, then hop up the root and strike the crystal; the roots let go of the gems."
 
 <a id="h05"></a>
 ### H05 The Gap Hollow
@@ -4692,5 +4699,15 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
       A Hollow or room with two blocks and one lever wants the same look.
     - *Looks.* H03: Under the Roots' root walls over the dunes' black-gold sand; H04: the terrace's basalt over the reef's pale coral sand (the step names root wall and basalt; the two floors are their land's own ground, in the same bundle, and set the
       Hollows apart from home's and from each other). H04 is lit like any room and holds no Dimling before its second stage.
-    - H03 is room 1 of the composite alone until S-093b: the petal stands at (5,1), and (10,1) is wall. The Dimling "near (2,5)" starts at (3,5).
+    - H03 was room 1 of the composite alone until S-093b (decision 69). The Dimling "near (2,5)" starts at (3,5).
     - Both Hollows are `hidden` for as long as Duskwick is.
+69. **The Hollows' second stage as built** (2026-12-25, S-093b).
+    - *Two levers more.* H01's stone moves along one row only, between the pedestal and the pit: pushed to either end it is stuck, and left on (5,2) at a Continue it shuts the bridge's far end. H03's stone in the Wax Cellar can be pushed into a corner.
+      The solver refuses both rooms without a lever. H01's stands at (9,5) on the near side, where H02 has its own; the Wax Cellar's at (19,1), by the plate. That stone `stays` in its room. The map blocks above have both, and all the pieces of the second stages.
+    - *The bridge of the Wax Cellar* follows its plate and its lanterns until Pip has been over it, and stands for good from then on (`stays: 'across'`), as the line says. Pip cannot reach the stone or the lever from the far side, so it never falls with him over there.
+    - *H04's second stage.* The two Dimlings rise as the bridge begins to rise, at (3,1) and (7,2), once a visit. While they are about the stones keep still (R5), and the lever works. The room is lit, where a Dimling is solid without a lamp: these two want the Lantern all the same.
+    - *The reliquary* opens for good, though its condition may stop holding (the stone of H01 pushed on). A crystal only a reliquary listens to is one move for the solver: being on never costs anything.
+    - *H03's Lamp Log is number 10*, not 5: lore.md's numbers go with the lands (R7 of steps/M09-M12.md), Log 5 "Three Seeds" is Pinewhistle's. The log hangs on a standing stone, a sheet with two brass pins and the Spiral over it, with the three notes of any Lamp Log.
+    - *The Reading Nook* is lit by its two torches, with one of the village's rugs on the sand. The note's jar stands on a flat stone, since a `?` fills its tile. Its page is among the notes signed M in the Lore tab, with the land's name; Hoot writes nothing beside it.
+    - *A shut reliquary says what it waits for* (`Look · Root cage`), as doors do (decision 58).
+    - *A save made half-way in H02 before this step* with the two lanterns by the entrance lit finds the two by the petal lit instead: the numbers moved with the map. It opens the cage for him; nothing is lost.

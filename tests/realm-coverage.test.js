@@ -6,7 +6,7 @@ import { REALMS, generateRealm } from '../js/realms/index.js';
 import { COVERAGE, FILL_MAX, POI_EVERY, coverage, coverageLine, coverageMap, poiAnchors } from '../js/realms/coverage.js';
 
 /** the lands whose finds are placed, and how many land cells, points of interest and fills each had when its finds step closed (a land that is thinned out shows) */
-const LANDS = { duskwick: { cells: [62, 78], pois: 91, filled: 4 } };
+const LANDS = { duskwick: { cells: [62, 78], pois: 90, filled: 4 } };
 /** the overworlds that are not held to the rule: home (see above), and Cloudbell, the Starling's room of 96 m in the sky with no finds of its own */
 const EXEMPT = ['home', 'cloudbell'];
 test('every overworld a player can come to is proved here, or is one of the two that are exempt', () => {

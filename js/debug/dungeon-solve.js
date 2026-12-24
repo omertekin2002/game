@@ -1,6 +1,6 @@
 // G.debug.dungeon.solve(id, o) (S-060b; docs/roadmap/bible/dungeons.md#depth-common): plays a dungeon's solution, or any list of its
 // steps, by the game's own rules (js/dungeon-mod.js), and after every step compares the game with the solver (js/realms/dungeon-compile.js
-// replay): the doors, hatches, lanterns, bridges, blocks, chests, keys and the flip must be the same in both. Loaded by that call only.
+// replay): the doors, hatches, lanterns, bridges, reliquaries, crystals, blocks, chests, keys and the flip must be the same in both. Loaded by that call only.
 //  o.from   the step to begin at: its index, 'annex' (the first stair), or its entity id. The save is set to what the solver has there
 //           (seat), and Pip stands where the step is done
 //  o.to     the step to stop before (an index or an entity id; default the end)
@@ -32,8 +32,8 @@ export function seat(S, id, c, v) {
   const on = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x).map(([k]) => [k, true])), E = c.ents, got = Object.keys(on(v.chests));
   // (a door that follows a live trigger holds no mark; every other open one does)
   const doors = Object.keys(on(v.doors)).filter((k) => E[k].glyph !== 'D' || !/plate|switch|always/.test(JSON.stringify(E[k].when ?? 'always')));
-  S.dungeons[id] = { keys: v.keys, open: on({ ...Object.fromEntries(doors.map((k) => [k, true])), ...Object.fromEntries(Object.entries(v.hatches).filter(([k]) => !E[k].up)), ...Object.fromEntries(Object.entries(v.bridges).filter(([k]) => !E[k].live)), ...v.taken }), lit: on(v.lit),
-    blocks: { ...v.blocks }, state: v.flip ? { flip: true } : {}, rooms: {} };
+  S.dungeons[id] = { keys: v.keys, open: on({ ...Object.fromEntries(doors.map((k) => [k, true])), ...Object.fromEntries(Object.entries(v.hatches).filter(([k]) => !E[k].up)), ...Object.fromEntries(Object.entries(v.bridges).filter(([k]) => !E[k].live || v.across.includes(k))), ...v.taken }), lit: on(v.lit),
+    blocks: { ...v.blocks }, state: { ...(v.flip ? { flip: true } : {}), ...on(v.on), ...(Object.values(v.open).some(Boolean) ? { stage: 2 } : {}) }, rooms: {} };
   for (const k of Object.keys(S.chests)) if (k.startsWith(id + ':')) delete S.chests[k];
   for (const e of Object.values(E)) if (e.glyph === '$' && e.item && !v.chests[e.id]) {   // a tool he has not found yet
     if (S.items) delete S.items[e.item];
@@ -55,7 +55,8 @@ export function seat(S, id, c, v) {
 /** the game's own view, in the solver's terms (its keys only) */
 export function look(game, mod, v) {
   const s = mod.state(), D = dstate(game.S, mod.W.realm) || {}, pick = (keys, fn) => Object.fromEntries(Object.keys(keys).map((k) => [k, !!fn(k)]));
-  return { doors: pick(v.doors, (k) => s.doors[k]), hatches: pick(v.hatches, (k) => mod.pz.ways.find((w) => w.e.id === k).open), lit: pick(v.lit, (k) => D.lit && D.lit[k]), bridges: pick(v.bridges, (k) => s.bridges[k] === 1),
+  return { doors: pick(v.doors, (k) => s.doors[k] || mod.W.dungeon.ents[k].when === 'always'),   // (that one opens as he comes near)
+    hatches: pick(v.hatches, (k) => mod.pz.ways.find((w) => w.e.id === k).open), lit: pick(v.lit, (k) => D.lit && D.lit[k]), bridges: pick(v.bridges, (k) => s.bridges[k] === 1), open: pick(v.open, (k) => s.cages[k] === 1), on: pick(v.on, (k) => s.save.state?.[k]),
     chests: pick(v.chests, (k) => s.chests[k] || (isPrize(mod.W.dungeon.ents[k]) && solvedHollow(game.S, mod.W.realm))), taken: pick(v.taken, (k) => D.open && D.open[k]), keys: D.keys || 0, flip: s.flip, blocks: s.blocks };
 }
 /** where the two differ → 'doors r3:g1: game true, solver false' …, or '' */
@@ -76,10 +77,10 @@ export async function playSolution(game, mod, id, o = {}) {
   const bad = (n, why) => ({ ok: false, n: n - from, bad: { n, step: steps[n], why }, view: null });
   if (from < 0 || to < 0 || !REALMS[id]) return bad(0, 'no such step');
   if (R.bad >= 0) return bad(R.bad, 'not legal for the solver');
-  const view = (n) => { const t = n < 0 ? R.M.start() : R.trace[n]; return R.M.view(R.M.raise(t.f, t.bl, R.M.region(t.pos, t.f, t.bl)) || t.f, t.bl); };   // (with the bridges it raises)
+  const view = (n) => { const t = n < 0 ? R.M.start() : R.trace[n]; return R.M.view(R.M.risen(t.f, t.bl, t.pos), t.bl); };   // (with the bridges it raises)
   const frames = (n) => { for (let i = 0; i < n; i++) game.runFrame(STEP, true, false); };
   const until = (fn, max = 400) => { for (let i = 0; i < max; i++) { if (fn()) return true; frames(1); if (game.ui.dlg) { D.press('interact', 0); frames(3); } } return !!fn(); };
-  const calm = () => until(() => !game.ui.dlg && !game.trans && !mod.fading && !(game._later && game._later.length) && !game.player.frozen && mod.pz.blocks.every((b) => !b.mode) && mod.pz.bridges.every((b) => b.k === 0 || b.k === 1) && !mod.pz.flipT && !mod.pz.flipSay);
+  const calm = () => until(() => !game.ui.dlg && !game.trans && !mod.fading && !(game._later && game._later.length) && !game.player.frozen && mod.pz.blocks.every((b) => !b.mode) && mod.pz.bridges.every((b) => b.k === 0 || b.k === 1) && mod.pz.cages.every((q) => q.k === 0 || q.k === 1) && !mod.pz.flipT && !mod.pz.flipSay);
   // the save as the solver has it before the first step, read by a new view of the realm
   if (game.realms.id === id) await D.realm(REALMS[id].parent || 'home');
   if (from > 0 || o.seat !== false) seat(S, id, c, view(from - 1));

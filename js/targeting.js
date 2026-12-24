@@ -400,7 +400,7 @@ export const TargetingMixin = {
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && txt(s.label)) || 'Something'; }   // 'Look · Something glowing'
     else if (t.kind === 'curio') { t.verb = o.verb || 'Look'; t.name = txt(o.label); }   // 'Look · An empty lamp-stand' (S-082b)
     else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
-    else if (t.kind === 'scraplamp') { t.verb = o.it.note ? 'Read' : 'Look'; t.name = text(o.it.note ? 'mote.lamp' : 'mote.lamp.empty.name'); }   // 'Read · A note', 'Look · A jam jar' (S-090b)
+    else if (t.kind === 'scraplamp') { t.verb = o.it.note ? 'Read' : 'Look'; t.name = text(o.it.note ? o.it.note.label || 'mote.lamp' : 'mote.lamp.empty.name'); }   // 'Read · A note', 'Look · A jam jar' (S-090b); in a Deep Hollow 'Read · Note' (S-093b)
     else if (t.kind === 'scorch') { t.verb = VERB[t.kind]; t.name = text('mote.scorch.name'); }   // 'Look · A toasted spiral'
     else if (t.kind === 'item') { t.verb = 'Pick up'; t.name = text(o.name); }   // 'Pick up · Lily pad' (S-077)
     else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)

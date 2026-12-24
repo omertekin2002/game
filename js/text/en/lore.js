@@ -14,6 +14,10 @@ export default {
   'lore.log.9.title': 'The Spiral',
   'lore.log.9.body': 'We carve the spiral on every beacon, bench and doorstep we make. We took it from her brow. It means the way home: start anywhere on it, follow it round, and you come to the middle. Our benches always face her, even on isles where you cannot see her over the sea. If you are ever lost, find a spiral and sit down. Then look straight ahead.',
   'lore.log.9.sign': '— Keeper Glim',
+  // the note in a Deep Hollow's reading nook (S-093b, js/content/mote-notes.js HOLLOW_NOTES)
+  'lore.hollow.name': 'A note in a Hollow',
+  'lore.hollow.label': 'Note',
+  'lore.hollow.duskwick': 'Practised here first. Small lights. Jam jars are very forgiving. — M',
   'lore.log.10.title': 'Wickhaven',
   'lore.log.10.body': 'We build Wickhaven on stilts because the tide comes up to say hello twice a day, and moths do not care for wet feet. Every house has one window that faces the Tower. If you can see the Tower\'s light from your bed, you are home. Leave a lamp in your own window too. Somebody out on the water may be looking for theirs.',
   'lore.log.10.sign': '— Keeper Chandry',

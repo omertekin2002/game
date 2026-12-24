@@ -317,10 +317,10 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 | [M07](#m07) | engine | Abilities and the dungeon engine | S-048 - S-158a | 57-66 | 10 | [M05-M08](steps/M05-M08.md), [M18-M20](steps/M18-M20.md) | +0.5 h | 3.7 | 0 h |
 | [M08](#m08) | Interlude | The Interlude I: Pip's Nook and Under the Roots | S-056a - S-063 | 67-77 | 11 | [M05-M08](steps/M05-M08.md) | +1.3 h | 5.1 | 0 h visible (+3 h built, shipped in M09) |
 | [M09](#m09) | Interlude | The Interlude II: Wenna wakes (Act I's turn ships) | S-064 - S-070 | 78-85 | 8 | [M09-M12](steps/M09-M12.md) | +0.4 h | 5.5 | +3 h (Interlude 2.0 h + home finds) |
-| [M10](#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 86-96 | 11 | [M09-M12](steps/M09-M12.md) | +0.7 h | 6.2 | +1 h |
-| [M11](#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | +1.6 h | 7.8 | 0 h visible |
-| [M12](#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +1.4 h | 9.2 | +2 h |
-| [M13](#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 118-141 | 24 | [M13-M14](steps/M13-M14.md) | +5.6 h | 14.8 | +5 h |
+| [M10](#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 86-96 | 11 | [M09-M12](steps/M09-M12.md) | +0.8 h | 6.3 | +1 h |
+| [M11](#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | +1.6 h | 7.9 | 0 h visible |
+| [M12](#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +1.4 h | 9.3 | +2 h |
+| [M13](#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 118-141 | 24 | [M13-M14](steps/M13-M14.md) | +5.6 h | 14.9 | +5 h |
 | [M14](#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 142-149 | 8 | [M13-M14](steps/M13-M14.md) | +3.2 h | 18.0 | +3 h |
 | [M15](#m15) | II | Archwater and the midpoint | S-117 - S-130 | 150-171 | 22 | [M15-M17](steps/M15-M17.md) | +5.6 h | 23.6 | +4.5 h |
 | [M16](#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 172-180 | 9 | [M15-M17](steps/M15-M17.md) | +4.0 h | 27.6 | +3.5 h |
@@ -331,18 +331,18 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 | [M21](#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 233-249 | 17 | [M21-M23](steps/M21-M23.md) | +4.9 h | 46.0 | 0 h visible (+3.5 h shipped with chapter 13) |
 | [M22](#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 250-262 | 13 | [M21-M23](steps/M21-M23.md) | +3.0 h | 49.0 | +6 h |
 | [M23](#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 263-273 | 11 | [M21-M23](steps/M21-M23.md) | +2.8 h | 51.8 | +2 h |
-| [M24](#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 274-286 | 13 | [M24-M26](steps/M24-M26.md) | +4.9 h | 56.6 | +5 h |
+| [M24](#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 274-286 | 13 | [M24-M26](steps/M24-M26.md) | +4.9 h | 56.7 | +5 h |
 | [M25](#m25) | III | Glassway stories, the Merry Mabel and Moonmere | S-214a - S-221 | 287-298 | 12 | [M24-M26](steps/M24-M26.md) | +3.8 h | 60.5 | +4 h |
 | [M26](#m26) | III | Kettle Isle: the forge, the Belly and Starsteel | S-222 - S-235 | 299-319 | 21 | [M24-M26](steps/M24-M26.md) | +6.2 h | 66.7 | +5 h |
 | [M27](#m27) | III | Kettle stories, the Snowglobe and the parcel chain | S-236a - S-242 | 320-329 | 10 | [M27-M29](steps/M27-M29.md) | +3.6 h | 70.3 | +4.5 h |
 | [M28](#m28) | III | Saltglass Flats and the third stone | S-243 - S-257 | 330-351 | 22 | [M27-M29](steps/M27-M29.md) | +6.6 h | 76.9 | +5 h |
 | [M29](#m29) | III | Saltglass stories and the road to the sky | S-258a - S-261 | 352-356 | 5 | [M27-M29](steps/M27-M29.md) | +0.9 h | 77.8 | +2 h |
-| [M30](#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 357-370 | 14 | [M30-M33](steps/M30-M33.md) | +4.0 h | 81.8 | +4.5 h |
-| [M31](#m31) | IV | The Starmeadow | S-274 - S-279 | 371-379 | 9 | [M30-M33](steps/M30-M33.md) | +1.8 h | 83.6 | +2 h |
+| [M30](#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 357-370 | 14 | [M30-M33](steps/M30-M33.md) | +4.0 h | 81.9 | +4.5 h |
+| [M31](#m31) | IV | The Starmeadow | S-274 - S-279 | 371-379 | 9 | [M30-M33](steps/M30-M33.md) | +1.8 h | 83.7 | +2 h |
 | [M32](#m32) | IV | The Ladder of Lights, the Crown and the Second Sneeze | S-280 - S-287 | 380-388 | 9 | [M30-M33](steps/M30-M33.md) | +2.8 h | 86.5 | +5.5 h |
-| [M33](#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 389-399 | 11 | [M30-M33](steps/M30-M33.md) | +2.1 h | 88.5 | +4.5 h |
-| [M34](#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 400-412 | 13 | [M34-M35](steps/M34-M35.md) | +3.0 h | 91.5 | +4 h |
-| [M35](#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 413-417 | 5 | [M34-M35](steps/M34-M35.md) | 0 h | 91.5 | 0 h (quality) |
+| [M33](#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 389-399 | 11 | [M30-M33](steps/M30-M33.md) | +2.1 h | 88.6 | +4.5 h |
+| [M34](#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 400-412 | 13 | [M34-M35](steps/M34-M35.md) | +3.0 h | 91.6 | +4 h |
+| [M35](#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 413-417 | 5 | [M34-M35](steps/M34-M35.md) | 0 h | 91.6 | 0 h (quality) |
 
 **417 steps, 35 milestones.** Cumulative play starts from the 2.8 h modelled for the game before M01.
 
@@ -578,7 +578,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** On home the player can open two fairy-ring Hollows with the Lantern for heart petals, sketch 4 vistas for Hoot's Board, visit Puddle's Grotto, and read a per-land Completion page.
 
-**Play added.** +0.7 h modelled; budget +1 h · **Steps** S-071 - S-079 (11)
+**Play added.** +0.8 h modelled; budget +1 h · **Steps** S-071 - S-079 (11)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|

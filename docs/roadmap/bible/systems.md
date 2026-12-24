@@ -575,6 +575,7 @@ entry, and on any `set:` of a `story` flag from two different places.
 | `seen:<lineId>` | a `once` dialogue entry is shown | `seen:hoot.star` |
 | `inst:<n>` | Shellby's myth instalment n is told (story owns beat flags, [story.md#shellby-instalments](./story.md#shellby-instalments)) | `inst:2` |
 | `scene:<sceneId>` | a scene finishes the first time (replay is listed in the journal from then on) | `scene:I.6` |
+| `trace:hollow:<land>` | the note in that land's Deep Hollow was read (S-093b) | `trace:hollow:duskwick` |
 | `gate:<realm>:<id>` | a gate object is opened for good (thornvine cut, soft earth dug, ice melted, star door opened, ivy found, receiver lit) | `gate:home:thorn-peaks` |
 | `bells:<realm>` | all bell targets of a land rung | `bells:home` |
 | `mem:<n>` | memory n (1-12) watched (story.md's spelling, settled in S-031) | `mem:7` |
