@@ -13,6 +13,7 @@
 //   quit at its box    Continue: his, once, and no box
 //   beats in turn      petals from an activity's effects wait for the open line and show one after another
 //   while dizzy        a petal from an effect waits until Pip has woken at the Tree
+//   on a bench         …and until he is up from it (S-080)
 // S-074, the Field Notes' Completion tab (the counting is tests/completion-v2.test.js):
 //   keyboard and pad   {tabNext} to it, its groups and rows, {ok} folds a land; nothing is saved
 //   touch              taps on the tab, a heading and a row, with nothing in the way; every row has its picture
@@ -576,6 +577,24 @@ export default function register(suite) {
       }
     }],
 
+    ['a petal that comes while Pip sits on a bench waits until he is up from it', async (t) => {
+      const { game } = t, { ui, player: pl } = game, S = await fresh(t), b = game.world.waystones[0], s = game.world.spawns.bench_1;
+      const front = () => Math.hypot(pl.pos.x - s.x, pl.pos.z - s.z);
+      pl.warp(s.x, s.z); t.frames(4);
+      t.ok(game.travel.sit(b), 'he sits down', game.target && game.target.label);
+      let i = 0;
+      for (; i < 120 && pl.state !== 'sit'; i++) t.frames(1);
+      game.itemBeats(apply(S, ['collect:petal:act-dash']));
+      for (; i < 300 && ui.menu !== 'bench'; i++) t.frames(1);
+      t.ok(ui.menu === 'bench' && pl.state === 'sit' && !ui.dlg && count(S, 'petal') === 1, 'seated, the card up, the petal his and no box', { menu: ui.menu, state: pl.state, dlg: !!ui.dlg });
+      ui.closeMenu(true);
+      for (i = 0; i < 300 && pl.state === 'sit'; i++) { t.frames(1); if (ui.dlg && pl.state === 'sit') break; }
+      for (let k = 0; k < 60 && !ui.dlg; k++) t.frames(1);
+      t.ok(ui.dlg && ui.dlg.lines[0] === text('ui.petal.get') && pl.state === 'item' && front() < 0.1, 'held up once he stands before it', { dlg: ui.dlg && ui.dlg.lines, state: pl.state, off: front() });
+      t.dlgDone(); t.frames(10);
+      t.ok(pl.state === 'normal' && !pl.glide && !ui.dlg && !ui.menu, 'and done', { state: pl.state, menu: ui.menu });
+    }],
+
     ['a petal\'s first sight compiles no shader once a gem has been seen', async (t) => {
       const { game } = t, L = (await fresh(t), lane(t)), info = game.renderer.info;
       if (!t.ok(!!L, 'an open lane')) return;
@@ -601,12 +620,12 @@ export default function register(suite) {
         let r = readTab(ui);
         t.eq(r.total, `${tally(S).pct}% of everything`, 'the whole percentage');
         t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
-        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
+        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Benches: '0/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
         t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '✓1/1' }), 'and the whole game');
         t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1').slice(0, S.flags.ch7 ? 0 : undefined), 'Hoot has a word in the margin');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
-        t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Hollows2|Vistas3|Errands1', 'whose page says what is left', left);
+        t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Hollows2|Vistas3|Benches5|Errands1', 'whose page says what is left', left);
         D.press('interact', 0); t.frames(1);
         r = readTab(ui);
         t.ok(!r.groups[0].open && !Object.keys(r.groups[0].rows).length && J.sel === 0, '{ok} on the heading folds it', r.groups[0]);

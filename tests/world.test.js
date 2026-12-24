@@ -866,7 +866,7 @@ const spotAt = (b, d, u = 0) => [b.x + Math.sin(b.facing) * d + Math.cos(b.facin
 function benchFaults(w, reach) {
   const bad = [], A = benchAnchors(w), L = w.waystones;
   if (L.map((b) => b.id).join() !== 'b1,b2,b3,b4,b5') return [['ids', L.map((b) => b.id)]];
-  const others = [...w.shells, ...w.lanterns, ...w.secrets, ...w.reasons, ...w.thorns, ...w.courses, ...w.portalAnchors, w.rootDoor].filter((q) => q.x != null);
+  const others = [...w.shells, ...w.lanterns, ...w.secrets, ...w.reasons, ...w.thorns, ...w.courses, ...w.vistas, w.hootsBoard, ...w.portalAnchors, w.rootDoor, ...w.hollowDoors].filter((q) => q.x != null);
   for (const [i, b] of L.entries()) {
     const say = (m) => bad.push([b.id, m]), R = HOME_BENCHES[i], [ax, az, r0, r1] = A[b.id], d = Math.hypot(b.x - ax, b.z - az), v = benchView(w, b), box = boxOf(b);
     if (b.name !== R.name || b.region !== R.region || w.regionAt(b.x, b.z) !== REGION[R.region.toUpperCase()]) say('record');
@@ -888,14 +888,17 @@ function benchFaults(w, reach) {
     if (['b3', 'b4', 'b5'].includes(b.id)) for (let f = 0.5; f <= Math.min(15, Math.hypot(v.x - b.x, v.z - b.z) - (b.id === 'b5' ? v.prop.r + 0.5 : 0)); f += 0.25) {
       const [x, z] = spotAt(b, f), c = w.collidersNear(x, z, 1.5, (q) => q.y1 > b.y + 1.01 && shapeDist(q, x, z) < (q.kind.startsWith('tree_') ? 1.4 : 0.45))[0];
       if (c) { say(`a ${c.kind} in its view, ${f} m ahead`); break; }
+      if (w.vistas.some((o) => Math.hypot(o.x - x, o.z - z) < 0.75)) { say(`an easel in its view, ${f} m ahead`); break; }
     }
+    // nor does it stand in a vista's view (S-076), or in the way of the sketcher and the camera behind him
+    for (const o of w.vistas) for (let f = -3.6; f <= 16; f += 0.2) if (shapeDist(box, o.x + Math.sin(o.look.yaw) * f, o.z + Math.cos(o.look.yaw) * f) < (f < 0 ? 1.7 : 0.7)) { say(`in the view of ${o.id}, ${f.toFixed(1)} m ahead`); break; }
     if (b.id === 'b1') for (let x = -13.8; x <= 13.8; x += 0.1) if (shapeDist(box, x, 9) < 1.19 || b.z > 9) { say('by the z = 9 test line, or not on Shellby\'s side of it'); break; }
     for (const c of w.courses) if ((c.line || []).some(([x, z]) => shapeDist(box, x, z) < 2.9)) say('on the sled run');
   }
   return bad;
 }
 /** the reach grid with every solid of the passes stamped in, the benches' own too */
-const benchReach = (w, own = false) => w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses', ...(own ? ['waystones'] : [])]));
+const benchReach = (w, own = false) => w.postWalkWith(w.postSolids(['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', ...(own ? ['waystones'] : [])]));
 
 test('five benches on 7151, each by its point, in its region, facing its view, the first ring kept', () => {
   const w = world(CFG.seed), A = benchAnchors(w);

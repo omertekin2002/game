@@ -10,8 +10,8 @@
 //    nobody has named yet: a bank with no name lies right over each, and it cannot be picked (Hidden until whole).
 //  chartKnown(S): is there a chart to look at yet? From Nell's Jetty on (or with the item): before it nobody in the story has
 //    spoken of the lands across the sea, and the map card has no World tab.
-//  landProgress(S, id) → 0..1 or null: how much of a visited land is found (the ring round its node). S-074's completionV2
-//    gives every land its share: setLandProgress(fn). Until then only home has one, while its World is loaded.
+//  landProgress(S, id) → 0..1 or null: how much of a visited land is found (the ring round its node). js/ui.js hands in what
+//    counts it, setLandProgress(fn): the land's group in completionV2 (S-074), as the Field Notes' Completion tab shows it.
 //  landFinds(S, id) → { bench, gate }: has Pip found a bench there, has he opened its root-gate (S-182 writes gate:<realm>)?
 import { test as condTest } from './cond.js';
 

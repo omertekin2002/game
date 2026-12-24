@@ -128,8 +128,8 @@ export const ToolMixin = {
     if (!this.ui.dlg && !this.ui.shop && !this.ui.menu && this.beatFree()) this.nextBeat();
     return list.length;
   },
-  /** may Pip hold something up now: not while he does already, nor dizzy (it would end the state that wakes him at the Tree) */
-  beatFree() { const s = this.player.state; return s !== 'item' && s !== 'dizzy'; },
+  /** may Pip hold something up now: not while he does already, nor dizzy (it would end the state that wakes him at the Tree), nor on a bench until he is up (S-080) */
+  beatFree() { const s = this.player.state; return s !== 'item' && s !== 'dizzy' && s !== 'sit'; },
   /** show the next queued item-get beat, if any */
   nextBeat() {
     const e = this.beatQ && this.beatQ.shift(), next = () => this.nextBeat();

@@ -85,7 +85,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/manager.js`, `js/realms/place.js`, `js/realms/dress.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `savedRealm`, `bootRealm`, `realmSave`; `dress.js` (pure; the world worker loads it, so it reads no conditions): `standable`, `walkableNear`, `dressKit` (9a.10) | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
 | `js/travel.js`, `js/travel-mod.js`, `js/hud/bench-card.js` | the Lamplighter benches and fast travel (S-080, `docs/roadmap/bible/systems.md#benches`, `#travel`): `benchKey`, `foundBenches`, `travelMenu`, `travelBlock` / `canTravel`, `wakeBench` (pure; `tests/travel.test.js`); module `travel` (`game.travel`: sit, get up, travel); the seated card | §9a.9 |
-| `js/props-kit.js`, `js/kit-mod.js`, `js/content/benches.js` | the Lamplighter kit (S-082a, `docs/roadmap/bible/atlas-isles.md#shared`): the bench, beacon and jetty lamp models as prop types, the drawn Spiral (`tests/props-kit.test.js`); module `kit` (`game.kit`: the benches' Spirals, the beacons' glass, glow and light, `bindSpiral`); home's five benches as data (`HOME_BENCHES`) | §9a.10 |
+| `js/props-kit.js`, `js/kit-mod.js`, `js/content/benches.js` | the Lamplighter kit (S-082a, `docs/roadmap/bible/atlas-isles.md#shared`): the bench, beacon and jetty lamp models as prop types, the drawn Spiral's canvas (its line is `js/spiral.js`'s; `tests/props-kit.test.js`); module `kit` (`game.kit`: the benches' Spirals, the beacons' glass, glow and light, `bindSpiral`); home's five benches as data (`HOME_BENCHES`) | §9a.10 |
 | `js/content/keepsakes.js` | the keepsakes of the lands other than home (S-082b): `KEEPSAKES`, `landKeepsake`, `keepsakeRealm`; pure, and what fills `SECRET_IDS` (`tests/secrets.test.js`) | §12 |
 | `js/chart.js`, `js/hud/chart-card.js` | the sea chart (S-080; the files S-068b names): `CHART_NODES`, `chartView`, `chartKnown`, `chartHere`, `landProgress` (pure; `tests/chart.test.js`); `ChartCard`, the canvas view the map card's World tab shows | §9a.9, §15 |
 | `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/hollows/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, its rules one move at a time (`machine`, `replay`, S-060b), with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`; the Hollows `hollow_home_1`, `hollow_home_2`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
@@ -554,9 +554,10 @@ writes only its own list. The rules:
 | 2 | `placeThorns` (guard `thorns`) | 71, 17 (`7151 × 71 + 17` on the home seed) | S-013 | `thorns` |
 | 3 | `placePortals` (guard `portals`) | 61, 11 (`7151 × 61 + 11` on the home seed) | S-026 | `portalAnchors`, `spawns` (back spawns) |
 | 4 | `placeRootDoor` (guard `placeRootDoor`) | 73, 19 (`7151 × 73 + 19` on the home seed) | S-056a | `rootDoor`, `spawns.nook_door` |
-| 9 | `placeBenches` (guard `waystones`; runs after row 11, which shipped first) | 101, 41 (`7151 × 101 + 41` on the home seed) | S-082a | `waystones` |
+| 7 | `placeHollowDoors` (guard `hollowDoors`) | 89, 31 (`7151 × 89 + 31` on the home seed) | S-073 | `hollowDoors`, `spawns.hollow_1`, `hollow_2` |
+| 8 | `placeVistas` (guard `vistas`; runs after row 11, which shipped first) | 97, 37 (`7151 × 97 + 37` on the home seed) | S-076 | `vistas`, `hootsBoard` |
+| 9 | `placeBenches` (guard `waystones`; runs last, after rows 11 and 8) | 101, 41 (`7151 × 101 + 41` on the home seed) | S-082a | `waystones` |
 | 11 | `placeCourses` (guard `courses`) | 107, 47 (`7151 × 107 + 47` on the home seed) | S-158a | `courses` |
-| 8 | `placeVistas` (guard `vistas`) | 97, 37 (`7151 × 97 + 37` on the home seed) | S-076 | `vistas`, `hootsBoard` |
 
 g1–g5 are the generator's own streams; g6–g8 and the numbered rows are post-passes (`placePortals` is not in `POST_PASSES` /
 `postpass-prints.json`: its own tests in `tests/world.test.js` cover it; `placeRootDoor` writes one record, not a list, so
@@ -921,7 +922,7 @@ is 9a.10's. Home has five (§9.2), the sandbox two.
   not `listed` yet is `veiled`: a bank over its whole box `isle` ([x, y, w, h] on the painting), no name, nothing to pick. `plain: true`
   (Driftholm): painted in the clear, and a node only once it is open. `landFinds(S, id)` → `{ bench, gate }`: the little marks beside a land. `chartKnown(S)` (`flag:jettyOpen` or the
   item): before it there is no World tab. `setLandProgress(fn)`: `(S, id) → 0..1 | null`, the ring round a visited land;
-  `js/ui.js` counts home from `completion`, S-074's `completionV2` takes over with one call. `ChartCard` (`js/hud/chart-card.js`)
+  `js/ui.js` gives it a land's group in `completionV2` (§15f), what the Field Notes' Completion tab shows of it. `ChartCard` (`js/hud/chart-card.js`)
   is the view on any canvas: `open({ S, realms, here })`, `move`, `pick`, `click`, `onPick(node)`.
 - **To give a land benches**: its finds pass fills `W.waystones` (ids `b1`…, each with 1.2 m of walkable ground ahead); its
   `REALMS` entry gets `benches` (their names). Nothing else: the model, the collider, the spawns `bench_<n>`, sitting, the card,
@@ -2838,7 +2839,7 @@ is open (`EV.MODAL { modal: 'journal' }`).
   counts those, and a kind with none has no Lore section. `*words*` print in italics.
 - **In the world**: a finds post-pass fills `W.bottles` and `W.logs` with `letterRecord(kind, n, x, y, z, rot)` records (y: the ground, or
   the niche's foot on its wall; rot: the way a niche opens). Module `letters` draws them (`props.js` `chainBottleModel`, afloat where y < 0;
-  `logNicheModel`), hides what is found (a read niche stays, empty), and plays each cue once per approach: `bottleClink` within 15 m,
+  `logNicheModel`: the kit's `kitLogNiche`, 9a.10, with a glowing Spiral of its own), hides what is found (a read niche stays, empty), and plays each cue once per approach: `bottleClink` within 15 m,
   `logChime` within 8 m (`LETTERS`; again after 3 m more away). `cueVol(kind, d)`: loud enough to carry from the edge of that reach, as soft as
   written when an approach begins right beside it (a Continue, a portal). Each cue is seen too: the bottle's glint, a light and sparks at the
   niche's keystone while its spiral glows up. `js/targeting.js` offers **Open · A bottle** and **Read · Lamp Log** (a niche from its front).

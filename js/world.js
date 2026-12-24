@@ -2373,12 +2373,13 @@ export class World {
    *  the default rule holds (postOk); both its ends too are ≥ 1 m from solids and colliders; the ground under it is level to
    *  BENCH_LEVEL; ahead of it, where Pip stands up (BENCH_FRONT) and out to 2.6 m, is open, walkable and reached; ≥ 2 m
    *  from every earlier pass item, portal and arrival spawn and 1 m off the sled run's snow; a row with an `open` view has
-   *  no tree and nothing tall in the middle of it (BENCH_VIEW). b1 stands on
+   *  no tree, no easel and nothing tall in the middle of it (BENCH_VIEW), and no bench stands in a vista's view or where the camera
+   *  of who sketches there goes (S-076). b1 stands on
    *  Shellby's side of the z = 9 test line ("beside Shellby's spot by the altar"), its whole box 1.2 m off it. (It runs after placeVistas, row 8; a pass that comes later, Nell's Jetty
    *  of row 5 among them, goes before this one and joins `earlier`.) */
   placeBenches() {
     const R = new RNG(this.seed * 101 + 41), reach = this.postWalkWith(this.postSolids(['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard']));
-    const out = [], S = KIT_SOLID.bench, r3 = (v) => +v.toFixed(3), lm = (id) => this.landmarks.find((l) => l.id === id);
+    const out = [], easels = this.vistas || [], S = KIT_SOLID.bench, r3 = (v) => +v.toFixed(3), lm = (id) => this.landmarks.find((l) => l.id === id);
     const earlier = [].concat(this.shells || [], this.lanterns || [], this.secrets || [], this.reasons || [], this.thorns || [], this.courses || [], this.vistas || [], this.hootsBoard || [], this.hollowDoors || [],
       (this.courses || []).flatMap((c) => (c.finish ? [c.finish] : [])), this.portalAnchors || [], this.rootDoor ? [this.rootDoor] : [], (this.portalAnchors || []).concat(this.rootDoor ? [this.rootDoor.portal] : [], (this.hollowDoors || []).map((d) => d.portal)).map((p) => (this.spawns || {})[p.back] || {})).filter((q) => q.x != null);
     const snow = (this.courses || []).flatMap((c) => c.line || []);
@@ -2402,10 +2403,15 @@ export class World {
       const V = BENCH_VIEW, y = this.hAt(x, z), d = len2(v.x - x, v.z - z), end = Math.min(V.far, d - (v.prop ? v.prop.r + V.side : 0));
       for (let t = 0.5; t <= end; t += 0.5) {
         const a = x + ((v.x - x) / d) * t, b = z + ((v.z - z) / d) * t;
-        if (this.collidersSome(a, b, V.crown, (c) => c.y1 - y > V.tall && shapeDist(c, a, b) < (/^tree_/.test(c.kind) ? V.crown : V.side))) return false;
+        if (this.collidersSome(a, b, V.crown, (c) => c.y1 - y > V.tall && shapeDist(c, a, b) < (/^tree_/.test(c.kind) ? V.crown : V.side)) || easels.some((o) => len2(o.x - a, o.z - b) < V.side + o.solid.r)) return false;
       }
       return true;
     };
+    /** is the box off every easel's line: its view ahead, and behind it the sketcher with the camera at his back? */
+    const aside = () => easels.every((o) => {
+      for (let t = -1.1 - CAM_ROOM; t <= VIEW_CLEAR; t += 0.4) if (shapeDist(box, o.x + Math.sin(o.look.yaw) * t, o.z + Math.cos(o.look.yaw) * t) < (t < 0 ? 1.8 : 0.8)) return false;
+      return true;
+    });
     for (const B of HOME_BENCHES) {
       const near = Array.isArray(B.near) ? B.near : points[B.near];
       if (!near) continue;
@@ -2413,7 +2419,7 @@ export class World {
       const ok = (x, z) => {
         if (this.regionAt(x, z) !== REGION[B.region.toUpperCase()] || !this.postOk(x, z, reach)) return false;
         box.x = x; box.z = z; box.rot = turn(x, z);
-        if (earlier.some((q) => len2(q.x - x, q.z - z) < 2 || shapeDist(box, q.x, q.z) < 1.2 + (q.solid?.r || 0)) || snow.some(([a, b]) => shapeDist(box, a, b) < SLED.half + 1)) return false;
+        if (earlier.some((q) => len2(q.x - x, q.z - z) < 2 || shapeDist(box, q.x, q.z) < 1.2 + (q.solid?.r || 0)) || snow.some(([a, b]) => shapeDist(box, a, b) < SLED.half + 1) || !aside()) return false;
         const foot = corners.map(([d, u]) => at(d, u)), h = foot.map(([a, b]) => this.hAt(a, b));
         if (Math.max(...h) - Math.min(...h) > BENCH_LEVEL || (B.id === 'b1' && foot.some(([, b]) => b > 9 - 1.2))) return false;
         if (![S.hx, -S.hx].every((u) => roomy(...at(0, u), 1))) return false;

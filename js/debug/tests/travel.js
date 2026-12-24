@@ -499,12 +499,12 @@ export default function register(suite) {
         openMap(t); const bare = spot(); ui.closeMenu(true); t.frames(1);
         S.travel['bench:sandbox:b1'] = true; openMap(t); t.ok(diff(bare, spot()) > 20, 'the West Bench on the map once it is found', diff(bare, spot()));
         ui.closeMenu(true); t.frames(1);
-        // at home: the ring's share is the percentage on the map card, and grows with what is found
+        // at home: the ring's share is what the Field Notes' Completion tab says of the island (S-074), and grows with what is found
         await D.realm('home'); t.frames(2);
-        const shown = () => { openMap(t); const m = [...ui.mapEl.querySelectorAll('.mtrack *')].map((e) => /^(\d+)%$/.exec(e.textContent.trim())).find(Boolean); ui.closeMenu(true); t.frames(1); return m && +m[1]; }, p0 = landProgress(S, 'home');
-        t.eq(Math.round(p0 * 100), shown(), 'the share is the map card\'s own percentage');
+        const shown = () => { ui.openJournal('completion'); t.frames(2); const m = /(\d+)%/.exec(ui.journalEl.querySelector('.jcgroup[data-g="home"] .jcn').textContent); ui.closeMenu(true); t.frames(1); return m && +m[1]; }, whole = () => Math.floor(landProgress(S, 'home') * 100), p0 = landProgress(S, 'home');
+        t.eq(whole(), shown(), 'the share is the Completion tab\'s own percentage');
         for (const c of game.world.chests) S.chests[c.id] = true;
-        t.ok(landProgress(S, 'home') > p0 && Math.round(landProgress(S, 'home') * 100) === shown(), 'and grows with it', [p0, landProgress(S, 'home')]);
+        t.ok(landProgress(S, 'home') > p0 && whole() === shown(), 'and grows with it', [p0, landProgress(S, 'home')]);
       } finally {
         S.chests = had; put({}); delete F.jettyOpen; delete S.items.chart; S.travel = {}; if (ui.menu) ui.closeMenu(true); t.frames(1);
       }

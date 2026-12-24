@@ -1633,6 +1633,8 @@ CANON left these open; this file decides them. Writers of the other bible files 
     Shellby's spot by the altar" says. The Peaks, Shores and Meadow Benches have a wide view, so nothing
     taller than 1 m stands within 0.5 m of the first 15 m of its line of sight, and no trunk within 1.5 m (a pine stood in the middle of the river). On 7151: b1 (-7.1, 6.7), b2 (3.7, -65.0), b3 (63.0, 8.0), b4 (-10.4, 121.5), b5 (-103.8, -0.5). The pass is row 9 but runs after row 11, which shipped first and must not move. Until Nell's Jetty is placed, b4
     uses the jetty's anchor (-14, 126); its deck runs due south, so the view stays right.
+    With the vistas in (2026-12-24, join of M10 and M11) it runs after `placeVistas`: no bench within 2 m of an easel, the Board or a Hollow door, no easel in the open view of a bench, and no bench
+    in the first 16 m of a vista's view or where the sketcher and the camera behind him stand. The five on 7151 stand where they stood; on 51 of seeds 1-150 one or more moved.
 51. **Pinch's Lighthouse as built** (2026-12-23, S-075b). The two rooms are square maps with every corner cut across, so they read as the
     inside of a round tower. The stair is a spiral up through the Keeper's Room ceiling and a roped well in the Lamp Room's floor; both are
     solid, and Pip climbs from beside them by Use (`Climb · Stairs`), as at the Nook's stair, so a fade never takes him by surprise.
