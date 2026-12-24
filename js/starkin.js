@@ -57,7 +57,8 @@ const glowTex = () => Assets.tex('fx_mote_glow', { make() {
   drawn = new THREE.CanvasTexture(cv); drawn.colorSpace = THREE.SRGBColorSpace;
   return drawn;
 } });
-const glowMat = () => new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+/** light laid on as light: the same for a moth's lamp (js/npcs.js, S-088) */
+export const glowMat = () => new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const lightMat = () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 
 /** the look of a Starkin by its cast id (or its manifest key: npc_mote), else null */

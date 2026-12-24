@@ -1,7 +1,7 @@
 // Data-driven dialogue (S-032b; docs/roadmap/bible/systems.md#dialogue). Pure: no Three.js, DOM or storage, so
 // `bun test` covers it. Entries are registered with addDialogue; an NPC whose def has `talk` (a realm short) speaks
 // from them (interact.js talkTo), every other NPC keeps its shipped lines(S) until S-033 ports it. The shipped tables
-// (js/content/dialogue/<realm>.js) are registered at import: home's since S-033a (Shellby, Ribbit, Miso).
+// (js/content/dialogue/<realm>.js) are registered at import: home's since S-033a (Shellby, Ribbit, Miso), Duskwick's since S-088.
 //  Entry: { id, npc, when, lines, vars, frame, set, once, prepend, append, priority, port, idle }
 //    when: a js/cond.js condition (null holds) · lines: text ids, one box each; a line may be { t, when } with its own
 //    condition · idle: true makes lines a list of sets ([[...], [...]]): the set shown is the game day mod their count
@@ -19,6 +19,7 @@ import { CFG, ERRANDS, SEED_ORDER, errands } from './data.js';
 import { apply, flagValue, seedsPlaced, test } from './cond.js';
 import { t } from './text/index.js';
 import home from './content/dialogue/home.js';
+import duskwick from './content/dialogue/duskwick.js';
 
 /** the priority bands (systems.md#dialogue): an entry's priority sits inside one, 10-100 */
 export const PRI = { SCENE: 100, MAIN: 80, COUNT: 60, SIDE: 40, MEMORY: 30, PLACE: 20, IDLE: 10 };
@@ -56,6 +57,7 @@ export function addDialogue(entries) {
   return entries.length;
 }
 addDialogue(home);
+addDialogue(duskwick);
 
 /** remove the entries with these ids (in-page tests) → how many were removed */
 export function removeDialogue(...ids) {

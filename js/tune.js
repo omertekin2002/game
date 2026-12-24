@@ -103,8 +103,9 @@ export const view = {
   // S-077: to somebody of less than half a metre (Puddle) the camera dips: FP the eye goes tinyDip m down and up to tinyNear m from him, TP the
   // two-shot comes to tinyD of its distance, tinyH m up;
   // on an upright phone tinySolo m from his face, tinySide rad off the line to Pip, tinyFov° high
+  // S-088: to somebody no taller than Pip's chin (under lowH[1] m, all of it from lowH[0]) the FP eye bends lowDip m down and leans in to lowNear m;
   talk: { dur: 0.35, introDur: 1.4, yaw: 25, pitch: 15, spring: 8, faceK: 0.82, faceAt: 0.42, faceFree: 0.65, nameTab: 40, near: 1.8, back: 0.6, backIn: 0.3, backOut: 0.4, shotDist: 3.4, shotAngle: 32, shotH: 1.15, shotLook: 0.6, shotIn: 0.45, shotFovH: 70, fitX: 0.64, fitY: 0.85, shotMax: 9, bandMin: 0.9, otsDist: 4.5, otsBack: 1.7, otsSide: 0.75, otsH: 1.35, otsNear: 0.15, leftBonus: 0.6, minLook: 1.4, minDepth: 0.6, fovMaxV: 60, pipR: 0.4, pipTop: 1.45,
-    tinyDip: 0.55, tinyNear: 0.85, tinyD: 0.62, tinyH: 0.45, tinySolo: 1.15, tinySide: 0.45, tinyFov: 42 },
+    tinyDip: 0.55, tinyNear: 0.85, tinyD: 0.62, tinyH: 0.45, tinySolo: 1.15, tinySide: 0.45, tinyFov: 42, lowH: [0.55, 0.85], lowDip: 0.3, lowNear: 1.0 },
   item: { fwd: 2.6, side: 0.6, h: 1.3, look: 0.95, inT: 0.4, fovH: 82 },
   intro: { lateral: 1.0, h: 1.15, back: 2.4, push: 0.5, look: 0.6, fovH: 82, fitX: 0.8, inT: 0.6, outT: 0.5, fovPunch: 4, len: 2.4 }, // len: fight.js's intro (s)
   dizzy: { wobble: 8, wobbleHz: 3, roll: 72, eye: 0.28, eyeComfort: 0.5, pitch: 18, drift: 6, tpDrop: 0.6, tpOrbit: 20 },

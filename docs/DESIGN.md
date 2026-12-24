@@ -873,7 +873,13 @@ ticking."). In the west the **Three Chimneys**, bundles of black basalt columns 
 high and dry on the top terrace. On the town's decks stand eight round-shouldered houses, thatched, with two curled feelers on each roof and a round teal door, and Granny Wick's Long House, two storeys with red
 shutters painted with books, a loft with a crooked chimney and a great round window that faces the Tower. Lanterns hang along every walk. At night the windows glow, but only one lantern in three burns until the
 Tower's lamp does; then all of them light down from the top of the mast. A ring of old kerb stones lies on Candle Knoll, half an arch stands by the path to the Tower, and a round stone door carved with a
-hundred dark lamps shows at the foot of the north cliff. Rock closes over the Tube and the sea cave in the reef's cliff, so both are dark inside. The people come with later steps.
+hundred dark lamps shows at the foot of the north cliff. Rock closes over the Tube and the sea cave in the reef's cliff, so both are dark inside.
+
+**The people of Wickhaven** (S-088; bible: docs/roadmap/bible/cast.md#granny-wick, #flick, #the-wicklings) are moon moths: round and fluffy, with a thick ruff, two feathers for feelers and wings for arms. Since the Tower went dark they are drowsy in broad daylight. **Granny Wick**, 112 years old and the
+last Lamplighter, stands at the door of the Long House, her mint wings folded round her like a cloak, in a plum shawl and round spectacles, with a brass pole taller than she is and a small lamp on its hook, at night the warmest light in the town. Every half minute she pinches out her candle and lights it again: a match, a soft
+*fwup*, and her lamp brightens. "Hm. Hm. ...There. Lit again." From six to nine in the evening she stands at the foot of the Tower and looks up at its dark window. **Flick**, her great-grandchild, is wide awake: half as tall as Pip, under a lamplighter's cap far too big for her, with a paper lantern on a toy pole and wings
+that never keep still. "Can I light it?" Six Wicklings stand about with their eyes half shut and their wings hanging, sway a little, and yawn: Taper with her oil can on the square, Dimmity with a rumour behind her paw, Mallow leaning on his punt pole on the north boardwalk, one on each of the other two walks,
+and one soaking in the largest hot pool. When one stirs, dust glints off her wings. At each of the eight houses Pip can knock (`Knock · Door`): a sleepy voice, a note, a sign, and other words once Act Two is over.
 
 Finds on Duskwick (S-086a). Five Lamplighter benches, each looking at its region's landmark: Jetty Bench on the town's square, Knoll, Tower, Pool and Fan Bench.
 Ten chests with brass corners and a spiral lock plate, 30 gems in each but three. Two can be opened at once: one in the Black Cove behind the Chimneys, one in the middle of the ring on Candle Knoll. Two stand in the

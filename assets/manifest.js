@@ -152,6 +152,10 @@ window.ASSET_MANIFEST = {
     // npc_nell: { src: 'assets/models/npc_nell.glb', height: 1.35 },   // S-068a: built in code until then (js/models.js birdDef)
     // npc_puddle: { src: 'assets/models/npc_puddle.glb', height: 0.12 },   // S-077: built in code until then (js/models.js frogDef)
     // npc_duck: { src: 'assets/models/npc_duck.glb', height: 0.5 },   // S-068b: the five of the Mayor's speech, built in code until then (js/models.js birdDef)
+    // S-088, Wickhaven's moths: built in code until then (js/moth.js). One slot for every Wickling (js/content/folk.js `model`)
+    // npc_wick: { src: 'assets/models/npc_wick.glb', height: 1.1 },
+    // npc_flick: { src: 'assets/models/npc_flick.glb', height: 0.55 },
+    // npc_wickling: { src: 'assets/models/npc_wickling.glb', height: 0.75 },
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
@@ -344,6 +348,8 @@ window.ASSET_MANIFEST = {
     ui_wenna_glow: { src: 'assets/ui/ui_wenna_glow.webp' },               // S-065: round the screen while Wenna speaks (js/ui.js loadWennaArt)
     portrait_nell: { src: 'assets/ui/portraits/portrait_nell.webp' },    // S-068a (js/hud/portraits.js)
     portrait_puddle: { src: 'assets/ui/portraits/portrait_puddle.webp' },   // S-077
+    portrait_wick: { src: 'assets/ui/portraits/portrait_wick.webp' },   // S-088: core, for she comes to home's festival (steps/M09-M12.md R36)
+    portrait_flick: { src: 'assets/realms/duskwick/ui/portrait_flick.webp', realm: 'duskwick' },
     ui_frame_wenna_corner: { src: 'assets/ui/ui_frame_wenna_corner.webp' },   // S-065: the curl of leaves on her frame's corner
     ui_cursor: { src: 'assets/ui/ui_cursor.png' },
     ui_paper: { src: 'assets/textures/ui_paper.jpg' },               // seamless parchment

@@ -1039,7 +1039,7 @@ describe('the landmarks (S-084b)', () => {
 
   test('the locked door, its line, and the two ways in that wait for the realms behind them', () => {
     const door = W.interact.filter((i) => i.kind === 'door');
-    expect(door).toHaveLength(1);
+    expect(door.filter((i) => !i.house)).toHaveLength(1);   // (the eight stilt houses' are S-088's: tests/wickhaven.test.js)
     expect(door[0]).toMatchObject({ x: 121, z: -119, y: 14, name: 'Tower Door', say: 'cc.tower.door' });
     expect(text('cc.tower.door')).toBe('Locked. From the inside. Something in there is ticking.');
     expect(W.portals.filter((p) => !p.piece && p.to).map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([

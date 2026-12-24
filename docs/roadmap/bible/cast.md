@@ -112,7 +112,7 @@ Every character entry uses these fields, in this order. A step copies the fields
 | `cat` | shipped | `npcDef('miso')` | lathe body + apron, striped tail tube, cone ears | Miso (fallback), Kinako, Granny Mochi |
 | `owl` | shipped | `npcDef('hoot')` | round body, gown cone, wing arms | Professor Hoot |
 | `mole` | shipped | `npcDef('digby')` | lathe overalls, round head, pink nose | Digby, Gran Burrows, the burrowers |
-| `moth` | S-088 | new | round fuzzy body, collar ruff torus, two wing pairs as thin `rbox` plates on `armL/armR` (flap = arm rotation), feathery antennae (two `tube`s with 5 cone barbs), wing tails optional | Granny Wick, Flick, the Wicklings, the Lamplighters, young Granny Wick |
+| `moth` | S-088 | new (`js/moth.js`) | a bell of fluff in two flounces, a scalloped ruff, two pairs of soft cushioned wings on `armL/armR` (flap = arm rotation), hung round her like a cloak or spread to the sides, two feathers for feelers, wing tails optional; `drowsy`: lids (`lids`), droop, sway (decision 37) | Granny Wick, Flick, the Wicklings, the Lamplighters, young Granny Wick |
 | `bird` | S-068 | new | pear body, head sphere, beak (cone or lathe pouch), wing arms, webbed or twig feet; params `beak: 'pouch'|'cone'|'chisel'|'flat'|'parrot'` | Nell (pouch), Pinfeather (chisel), Rook (cone), Postmistress Pell (parrot), the Quackenbushes and Goody Gander (flat) |
 | `rodent` | S-099 | new | lathe body, round head, round or long ears, tail `tube` with a fluff option; params `ears`, `tail: 'bush'|'thin'|'tuft'|'none'`, `spines` (cone shell for a hedgehog) | Elder Nutmeg and the Acornets, Grandpa Dormy, Hazel Thimble, the Hayburys, Sable, Soakley (no tail, wide body) |
 | `otter` | S-120 | new | long lathe body, small round ears, thick tapered tail tube, whisker boxes | Skipper Rafferty, the rafters, Bosun Snore's seals (no ears, flipper arms) |
@@ -958,7 +958,7 @@ Wicklings are moon-moth folk; all use the `moth` rig (S-088) and realm tag `dusk
   epilogue (the first apprentice in a century).
 - **Owns:** [ss-16 Granny Wick's Library](./side-content.md#ss-16) (the Lamp Logs: shelf of 30). Appears in: ss-17,
   ss-43 (her nameplate, Roll Call), ch8, ch12, ch21, ch22.
-- **Portrait:** `portrait_wick` (realm `duskwick`). *"A tiny, very old moon moth grandmother with large pale mint
+- **Portrait:** `portrait_wick` (core: steps/M09-M12.md R36). *"A tiny, very old moon moth grandmother with large pale mint
   wings with lilac eyespots ringed in gold folded around her like a cloak, a fluffy white collar, feathery antennae,
   round gold spectacles, a plum shawl, holding a tall brass lamplighter's pole with a tiny glowing lamp, a dry fond
   smile."*
@@ -2004,3 +2004,12 @@ CANON leaves these open; this file decides them. A later owner decision override
 35. **Puddle as built** (2026-12-24, S-077): the rig family `frog` (`js/models.js` `frogDef`), 12 cm to the stem of his acorn cap, 1,432 triangles and his pad 568. Somebody of less than half a metre (`tiny`, `js/npcs.js`) has a
     thinner ink line, a smaller hop, and is found by a level look over him; in a Talk the camera **dips**: in first person Pip's eye goes 0.55 m down and up to 0.85 m from him, in third person the two-shot comes closer and lower, and on an upright
     phone he has the picture to himself (`TUNE.view.talk` `tiny*`): Pip, who may stand right before the camera, is not drawn there. A small glowcap by his stool is his lamp. The frog in the well has his acorn cap too, on the lily pad it always had; in the grotto he sits on the bare stool until Pip brings his own pad.
+37. **The moth rig as built** (2026-12-24, S-088). `js/moth.js` builds all eight moths of Wickhaven from their records, 1,110-1,596 triangles each. The wings are soft cushions with a painted rim and eyespots, not `rbox` plates, and a feeler is one
+    feather, not a tube with cones: as with the bird's wings (36), plates and spikes looked like cardboard beside the painted villagers. Granny Wick's hang from her shoulders round her body down to the floor, as in her portrait, everybody else's stand out to the sides. Her shawl has the portrait's knot, gold leaves
+    and fringe; in her left paw she holds the candle of her palette. Heights are to the crown of the head or the cap, the feelers go higher (Granny Wick's to 1.1 m). A height the table gives as a range: Wicklings 1, 2, 3 are 0.72, 0.85 and 0.62 m.
+    They are shorter than Pip, so near him they put their heads back: else Flick's cap would hide her face from his eye. To anyone under 0.85 m his eye also bends down a little and leans in while they talk (`TUNE.view.talk` `low*`).
+    Fine gold rims wash out in the light of day: the spectacles are drawn a darker gold than the card's `#f2c94c`. No light of the scene's pool hangs on the two lamps: each has a soft round of light laid on, faint by day.
+    Beyond 23 m a moth is one still shape (two draw calls): eight rigs in the picture from the jetty cost 50.
+38. **Wickhaven's people in play** (2026-12-24, S-088). Flick's hello waits only until Pip has met Granny Wick, but is said once, so her two everyday lines need no condition; Granny Wick's first line holds whenever no other does. The three unnamed Wicklings are one line apart, so all three
+    are to be heard on any day. The drowsy ones do not wave, and turn to Pip slowly. Each Wickling has the town's moth sound at her own wings too, once in 9 s within 8 m, with dust off them: the bed's `ambMoth` alone comes from nowhere in particular, so its twin could not be found by ear.
+    Flick strays up to 2.5 m from her place by the mast (the bible's `wander:8` would take her on to the boardwalks).

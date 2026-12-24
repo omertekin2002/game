@@ -17,6 +17,7 @@ import { lampAt, lampsOn, poleTip, poleTop, polesAlong } from '../lamp-strings.j
 import { TOWER_DOOR } from '../duskwick/tower.js';
 import { darkAt } from '../../dark.js';
 import { duskwickFinds } from '../duskwick/finds.js';
+import { duskwickPeople } from '../duskwick/people.js';
 import { isleFinds } from '../isle-finds.js';
 import { addBerth } from '../berth.js';
 
@@ -796,10 +797,10 @@ export class LagoonWorld extends RealmWorld {
     for (const [x, z, r] of TOWN.moths) out.push({ kind: 'moth', x, y: DECK_H + 1.9, z, r, w: 0.42 });
     for (const [x, z] of L.glows) out.push({ kind: 'glow', x, y: 0.08, z, r: 2.4 });
   }
-  /** what there is to find (S-086a, S-086b): its table js/realms/duskwick/finds.js, on streams of their own. Nothing above moves for it */
+  /** what there is to find (S-086a, S-086b): its table js/realms/duskwick/finds.js, on streams of their own; and who lives there (S-088: js/realms/duskwick/people.js). Nothing above moves for it */
   postPasses(o) {
     addBerth(this, { boat: TOWN.boat, bollard: [TOWN.bollard.x, TOWN.bollard.z], y: DECK_H, nell: TOWN.nell });
-    isleFinds(this, duskwickFinds(LAGOON), o);
+    isleFinds(this, { ...duskwickFinds(LAGOON), people: duskwickPeople(TOWN, LAGOON) }, o);
     if (this.waystones && this.waystones.length) this.scatterTypes = [...this.scatterTypes, 'kit_bench'];
     if (this.portals.some((p) => p.piece)) this.scatterTypes = [...this.scatterTypes, 'kit_hollow_door'];
     this.scatterTypes = [...new Set([...this.scatterTypes, ...(this.curios || []).map((c) => c.prop).filter(Boolean)])].sort();   // (S-086b: the lamp-stands and signs)

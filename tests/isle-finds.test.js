@@ -70,7 +70,7 @@ describe('where they lie', () => {
   });
   test('a pass on a stream of its own: left out, the others lie where they lay (but what hangs on it)', () => {
     expect(PASSES.map(([name, c]) => [name, c])).toEqual([['placeIsleBenches', 1], ['placeIsleChests', 3], ['placeIsleKeepsakes', 5], ['placeIsleHollowDoors', 15], ['placeIsleRootGate', 17], ['placeIsleGates', 23],
-      ['placeIsleAcorns', 7], ['placeIsleVistas', 9], ['placeIsleBottle', 11], ['placeIsleLogs', 13], ['placeIsleSites', 19], ['placeIsleCurios', 21], ['placeIsleFill', 29]]);   // (S-086b's after S-086a's: an acorn lies under the root-gate, a log behind the star door)
+      ['placeIsleAcorns', 7], ['placeIsleVistas', 9], ['placeIsleBottle', 11], ['placeIsleLogs', 13], ['placeIsleSites', 19], ['placeIsleCurios', 21], ['placeIslePeople', 25], ['placeIsleFill', 29]]);   // (S-086b's after S-086a's: an acorn lies under the root-gate, a log behind the star door)
     const w = generateRealm('duskwick', { placeIsleKeepsakes: false });
     expect([w.secrets || [], w.waystones, w.chests.map((c) => [c.x, c.z]), w.rootGates]).toEqual([[], W.waystones, W.chests.map((c) => [c.x, c.z]), W.rootGates]);
     const v = generateRealm('duskwick', { placeIsleAcorns: false, placeIsleVistas: false });

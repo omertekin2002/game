@@ -1,10 +1,12 @@
 // Procedural character models (rigged as nested pivot groups) matching the 2D sprite designs.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
 import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
 import { TAU, clamp } from './util.js';
 import { ENEMY } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
+import { mothParts } from './moth.js';
 
 const INK = 0x2a1a12;
 
@@ -66,6 +68,19 @@ export function instRig(def, o = {}) {
     nodes[p.name] = g;
   }
   return { root, nodes, mat, matT, mats: [mat, ...(matT ? [matT] : []), ...own] };
+}
+
+/** a rig def in one piece, for whoever is far off (S-088): two draw calls instead of two a part. droop (rad): how far the wings armL and armR hang from their rest, 0 with open eyes (without the part
+ *  `lids`) → { geo, ol }, made once */
+export function stillBuilt(def, droop = 0) {
+  const made = def.still || (def.still = {});
+  if (made[droop]) return made[droop];
+  const turned = (k) => def.parts.filter((p) => p.built[k] && (droop || p.name !== 'lids')).map((p) => {
+    const g = p.built[k].clone(), a = p.name === 'armL' ? -droop : p.name === 'armR' ? droop : 0;
+    if (a) { const [x, y, z] = p.pivot; g.translate(-x, -y, -z).rotateZ(a).translate(x, y, z); }
+    return g;
+  });
+  return (made[droop] = { geo: mergeGeometries(turned('geo'), false), ol: mergeGeometries(turned('ol'), false) });
 }
 
 const defCache = {};
@@ -617,7 +632,7 @@ export function frogDef(look) {
   return { ...buildRig(all.map(([name, parent, pivot, b]) => ({ name, parent, pivot, b }))), scale: look.h / top };
 }
 /** rig family → (look) → a rig def; npcDef builds every id in NPC_LOOKS with one of these */
-const LOOK_RIGS = { bird: birdDef, frog: frogDef };
+const LOOK_RIGS = { bird: birdDef, frog: frogDef, moth: (look) => buildRig(mothParts(look)) };
 
 export function npcDef(id) {
   return cached('npc_' + id, () => {

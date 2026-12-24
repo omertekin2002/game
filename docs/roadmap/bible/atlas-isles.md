@@ -73,6 +73,7 @@ differ.
 | `placeIsleSites` | `seed * 71 + 19` | `W.sites` (named natural features, quest props) | finds step |
 | `placeIsleCurios` | `seed * 71 + 21` | `W.curios` (Look / Read texts) | finds step |
 | `placeIsleGates` | `seed * 71 + 23` | gate objects for later tools (`W.gates`) | finds step; extra entries in later tool steps |
+| `placeIslePeople` | `seed * 71 + 25` (draws nothing: every spot is exact) | `W.npcSpots`, `W.spots`, the houses' doors in `W.interact` | S-088, S-092 |
 | `placeIsleFill` | `seed * 71 + 29` | `W.curios` (coverage fill only; runs last) | finds step |
 | `placeIsleFishing` | `seed * 73 + 1` | `W.fishSpots` | S-206 |
 | `placeIsleDash` | `seed * 73 + 3` | `W.courses` | S-112, S-133, S-154 |
@@ -678,7 +679,7 @@ Fill pool for `placeIsleFill` (if needed): empty lamp-stand, moth kite.
 **People** (S-088, S-092; looks in `./cast.md`): Granny Wick (`./cast.md#granny-wick`) day at the Long House door
 (−34, 101), dusk at the Tower foot (124, −104); Flick (`./cast.md#flick`) on Wick Square by the mast (−4, 84); six
 Wicklings at (−16, 82), (0, 94), (−50, 92), (40, 90), (−8, 50) and soaking in the hot pools (−116, −48); Kinako
-(`./cast.md#kinako`) on the bazaar pier (20, 108) when the Bazaar is docked.
+(`./cast.md#kinako`) on the bazaar pier (20, 108) when the Bazaar is docked. As built: decision 39.
 
 **Activities and story marks:** Clover's Dash course start post at the north shore head (−2, 34) (route below);
 Lagoon Lights float point on Wick Square's north rail (−8, 79) (`./side-content.md#act-lagoon-lights`); fishing spots
@@ -2520,3 +2521,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     to fill a run; a post is one piling from the sea bed to 1.0 m over the deck, 0.3 m thick, with a turn of rope (35); a bollard 0.5 m (70); a crate of nets (111). Rope rails are drawn from post to post. Home's planks
     take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles. The post is S-084a's, its rope closed at the top (34): one piling for every land.
     The planks have no ink of their own: a line round each ran together into one black slab from 8 m on, looking along the deck. The dark board draws the seams, and one line goes round the deck's outer edge (`deckInk`).
+39. **Wickhaven's people, as built** (2026-12-24, S-088; `js/realms/duskwick/people.js`). Everybody stands on the table's own spot, but for these. On a 3 m boardwalk somebody in the middle is a cork: Mallow is at (−8.7, 50), Wickling 1 at (−49.6, 91.7) and Wickling 2 at (40, 89.7),
+    by the ropes, with 1.3 m and more to walk past. The bather's point (−116, −48) is on the path P2 and in no pool: she sits in the nearest one, the largest, at (−127.4, −51.95), across from its way in, up to her apron. Granny Wick stands at (−34, 99.5), 1.5 m before the
+    Long House's door, where the land's spawn `library` is too, and at dusk on the spawn `tower`: whoever opens those ways in moves one of the two. The door itself is reached past her. Her hour at the Tower's foot is no second point of interest. With the eight, 99 points of
+    interest; the fill pass still helps the same four cells. The eight house doors are `Knock · Door`, 3.1 m from the middle of their decks.

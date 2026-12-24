@@ -429,11 +429,28 @@ function placeIsleFill(W, F, R) {
   }
 }
 
+/** 25, which draws nothing: who lives there (S-088), each on the very spot of the land's table F.people (js/realms/duskwick/people.js): W.npcSpots[id] = { x, z, rot, lift? }, their other places in
+ *  W.spots, and the houses' doors in W.interact (`say` before act2done, `later` what it says from then on) */
+function placeIslePeople(W, F) {
+  const P = F.people, reach = reachNow(W), at = (id, row) => {
+    const [x, z] = row.at;
+    if (!stands(W, reach, x, z)) throw new Error(`${W.realm}: ${id} cannot stand at (${x}, ${z}) any more`);
+    return { x: r3(x), z: r3(z), rot: r4(toward(x, z, row.faces)), ...(row.lift ? { lift: row.lift } : null) };
+  };
+  if (!P) return;
+  for (const id in P.spots) W.npcSpots[id] = at(id, P.spots[id]);
+  for (const id in P.also) (W.spots = W.spots || []).push({ id: `${W.realm}:spot-${id}`, ...at(id, P.also[id]) });
+  for (const d of P.doors) {
+    const yaw = toward(d.x, d.z, d.toward), [x, z] = ahead(d.x, d.z, yaw, d.out), say = `cc.door.${d.id.toLowerCase()}.`;
+    W.addInteract('door', r3(x), r3(z), { house: d.id, say: say + '1', later: { when: 'flag:act2done', say: say + '2' }, r: 1.5, h: 2.2 });
+  }
+}
+
 /** the passes in the order they run: [name (spelt out: the Pages build shortens a function's own), its number c in the stream (atlas-isles.md#passes), itself]. S-086b's come after S-086a's, whatever
  *  their number: an acorn lies under the root-gate, a log behind the star door, and nothing that stood already has to move for them */
 export const PASSES = [['placeIsleBenches', 1, placeIsleBenches], ['placeIsleChests', 3, placeIsleChests], ['placeIsleKeepsakes', 5, placeIsleKeepsakes],
   ['placeIsleHollowDoors', 15, placeIsleHollowDoors], ['placeIsleRootGate', 17, placeIsleRootGate], ['placeIsleGates', 23, placeIsleGates],
-  ['placeIsleAcorns', 7, placeIsleAcorns], ['placeIsleVistas', 9, placeIsleVistas], ['placeIsleBottle', 11, placeIsleBottle], ['placeIsleLogs', 13, placeIsleLogs], ['placeIsleSites', 19, placeIsleSites], ['placeIsleCurios', 21, placeIsleCurios], ['placeIsleFill', 29, placeIsleFill]];
+  ['placeIsleAcorns', 7, placeIsleAcorns], ['placeIsleVistas', 9, placeIsleVistas], ['placeIsleBottle', 11, placeIsleBottle], ['placeIsleLogs', 13, placeIsleLogs], ['placeIsleSites', 19, placeIsleSites], ['placeIsleCurios', 21, placeIsleCurios], ['placeIslePeople', 25, placeIslePeople], ['placeIsleFill', 29, placeIsleFill]];
 
 /** lay finds table F on land W. o.<pass name> === false leaves that pass out */
 export function isleFinds(W, F, o = {}) {

@@ -711,6 +711,8 @@ function lintText(tables) {
       if (text.includes('!!') && !id.includes('.kinako.')) bad(id, '7e "!!" is Kinako\'s');
       // S-068a: a promise that ends "...eventually.", and mackerels for hours, are Nell's (her notes at the jetty too)
       if (/\.{3} ?eventually\b|\bmackerels?\b/i.test(text) && !/\.nell\.|^home\.jetty\.post\./.test(id)) bad(id, '7e "...eventually." and mackerels are Nell\'s');
+      // S-088: the candle's "Hm. Hm.", "Can I light it?" and the yawn belong to Granny Wick, Flick and the Wicklings
+      for (const [re, who, whose] of [[/\bHm\. Hm\./, /\.wick\./, 'Granny Wick\'s'], [/\bcan I light it\b/i, /\.flick\./, 'Flick\'s'], [/\bm+mh\b/i, /\.(taper|mallow|dimmity|wickling)\./, 'the Wicklings\'']]) if (re.test(text) && !who.test(id)) bad(id, `7e ${re.source.replace(/\\b|\\/g, '')} is ${whose}`);
       // S-077: "(tiny voice)" opens every line of Puddle's and nobody else's; a ribbit is Mayor Ribbit's, and Puddle's once
       if (text.includes('(tiny voice)') !== /\.puddle\./.test(id) || (/\.puddle\./.test(id) && !text.startsWith('(tiny voice) '))) bad(id, '7e "(tiny voice)" is how Puddle\'s lines begin');
       if (/\bRIBBIT\b|\bRibbit!|\bribbit\b|\bCroak\./.test(text) && !/\.(ribbit|puddle)\.|^home\.scene\./.test(id)) bad(id, '7e a croak is Mayor Ribbit\'s, and once his nephew\'s');
@@ -765,6 +767,9 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
       `${file}: home.7e.reef: 7e "...eventually." and mackerels are Nell's`,
       `${file}: home.7e.tiny: 7e "(tiny voice)" is how Puddle's lines begin`,
       `${file}: home.7e.croak: 7e a croak is Mayor Ribbit's, and once his nephew's`,
+      `${file}: home.7e.candle: 7e Hm. Hm. is Granny Wick's`,
+      `${file}: home.7e.light: 7e can I light it is Flick's`,
+      `${file}: home.7e.yawn: 7e m+mh is the Wicklings'`,
       `${file}: home.npc.puddle.loud: 7e "(tiny voice)" is how Puddle's lines begin`,
       `${file}: home.npc.pip.hello: 7e Pip never speaks`,
     ]);

@@ -231,7 +231,7 @@ export const InteractMixin = {
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
       case 'door':
         // a door with a name of its own (S-090, js/realms/duskwick/tower.js): its line by text id, its effects once the line is read
-        sfx('door'); this.ui.say(o.say ? [text(o.say)] : this.doorLines(o), o.set ? { onDone: () => { apply(this.S, o.set); this.events.emit(EV.TALK_END, { npc: null }); this.save(true); } } : {});
+        sfx('door'); this.ui.say(this.doorLines(o), o.set ? { onDone: () => { apply(this.S, o.set); this.events.emit(EV.TALK_END, { npc: null }); this.save(true); } } : {});
         // S-054: a house door whose portal is offered: its line was heard, so from the next Use on it is the portal
         if (doorPortal(o, this.S, this.talkCtx())) { this.S.flags[doorSeen(o.n)] = true; this.save(true); }
         break;
@@ -273,8 +273,11 @@ export const InteractMixin = {
       this.save(true);
     } });
   },
-  /** a door's line: its own (js/data.js DOOR_LINES at home), but the second cottage's note is Nell's new one once she is home (I.6, S-066) */
-  doorLines(o) { return o.n === 1 && this.S.flags.nellHome && (this.world.realm || HOME_REALM) === HOME_REALM ? [text('home.door.nell.back')] : o.lines; },
+  /** a door's line: its own by text id, `later.say` once `later.when` holds (S-088, Wickhaven's); at home js/data.js DOOR_LINES, but the second cottage's note is Nell's new one once she is home (I.6, S-066) */
+  doorLines(o) {
+    if (o.say) return [text(o.later && condTest(this.S, o.later.when) ? o.later.say : o.say)];
+    return o.n === 1 && this.S.flags.nellHome && (this.world.realm || HOME_REALM) === HOME_REALM ? [text('home.door.nell.back')] : o.lines;
+  },
   /** Use on a portal (S-026, js/portals.js): an open one goes straight into the realm swap (no look assist: the swap sets
    *  the look); a jetty's opens the sea chart (S-068b); a locked one says its locked.say line; one hidden since it was targeted does nothing */
   usePortal(p) {

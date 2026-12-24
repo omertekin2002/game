@@ -35,9 +35,11 @@ describe('the newcomers', () => {
   test('every row: an id no villager has, a known condition, table and flag, a spot of the island, a face and a look', () => {
     const ids = [...NPCS, ...FOLK].map((n) => n.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const home = worldAll(CFG.seed), of = (n) => (n.realm === 'home' ? home : generateRealm(n.realm)).spots.map((s) => s.id);
+    // (S-088: without a `spot` her place is W.npcSpots[id]; `talk` is a table of dialogue; `model` a slot several share; no painted face: the box shows her name alone)
+    const home = worldAll(CFG.seed), lands = {}, world = (n) => (n.realm === 'home' ? home : (lands[n.realm] ||= generateRealm(n.realm))), portraits = read('js/hud/portraits.js');
+    const there = (n) => (n.spot ? world(n).spots.some((s) => s.id === n.spot) : !!world(n).npcSpots[n.id]);
     for (const n of FOLK) {
-      expect({ id: n.id, spot: of(n).includes(n.spot), key: n.key, face: read('js/hud/portraits.js').includes(`  ${n.portrait}: [`), look: Object.hasOwn(NPC_LOOKS, n.id), talk: n.talk }).toEqual({ id: n.id, spot: true, key: 'npc_' + n.id, face: true, look: true, talk: 'home' });
+      expect({ id: n.id, spot: there(n), key: n.key, face: n.portrait ? portraits.includes(`  ${n.portrait}: [`) : n.id.startsWith('wickling_'), look: Object.hasOwn(NPC_LOOKS, n.id), talk: n.talk }).toEqual({ id: n.id, spot: true, key: 'npc_' + n.id, face: true, look: true, talk: n.realm === 'duskwick' ? 'duskwick' : 'home' });
       if (n.when !== null) { const c = parse(n.when); expect(c.kind === 'flag' && !!matchFlag(c.key)).toBe(true); }   // (Puddle has always been there)
       expect(allDialogue().some((e) => e.npc === n.id && !e.prepend && e.when === null)).toBe(true);   // she always has something to say
     }

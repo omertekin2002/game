@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, BufferAttribute, Vector3 } from 'three';
 import { CFG, NPCS } from '../js/data.js';
 import { test as cond } from '../js/cond.js';
+import { generateRealm } from '../js/realms/index.js';
 import { FOLK, PLACES, personSpot } from '../js/content/folk.js';
 import { atStep } from '../js/content/quests/home.js';
 import { matchFlag } from '../js/content/flags.js';
@@ -75,7 +76,7 @@ describe('who stands where (PLACES)', () => {
   });
   test('every place is one of the island\'s, and its conditions read known flags', () => {
     for (const [id, list] of Object.entries(PLACES)) for (const p of list) {
-      expect({ id, known: [...NPCS, ...FOLK].some((n) => n.id === id), there: p.stage ? !!W.jetty.stage[p.stage] : W.spots.some((s) => s.id === p.spot) }).toEqual({ id, known: true, there: true });
+      expect({ id, known: [...NPCS, ...FOLK].some((n) => n.id === id), there: p.stage ? !!W.jetty.stage[p.stage] : (p.spot.startsWith('home:') ? W : generateRealm(p.spot.split(':')[0])).spots.some((s) => s.id === p.spot) }).toEqual({ id, known: true, there: true });
       for (const a of [].concat(p.when)) { const m = /^!?flag:(.+)$/.exec(a); if (m) expect(matchFlag(m[1])).not.toBeNull(); }
     }
   });

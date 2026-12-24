@@ -407,6 +407,9 @@ speaker. Full voices are in `cast.md`; this table only reserves the markers.
 | "HONK", "Your Honkship" (said to her) | Lady Honksworth | CANON |
 | "(tiny voice)" before the line | Puddle | S-077 (every line of his begins with it; he croaks in one line of the whole game; content lint 7e) |
 | "...eventually." at the end of a promise; fish as units of time ("Back in two mackerels.") | Nell Pelliwick | S-068a (her door's old note is LOCKED; content lint 7e) |
+| "Hm. Hm." (she pinches out her candle and lights it again) | Granny Wick | S-088 (content lint 7e) |
+| "Can I light it?" | Flick | S-088 (content lint 7e) |
+| "...mmh..." (a yawn; drowsy until the Tower burns) | The Wicklings | S-088 (content lint 7e) |
 
 New characters get one marker each (see [verbal tics](#tics)) and add it here in the same PR.
 
@@ -435,6 +438,7 @@ Some names are earned. Before the beat that reveals one, every speaker and every
 | **Starkin** | "the stars", "star folk" | After the beat that first explains them (`lore.md`, `story.md`) |
 | **Lamplighters** | "the old lamp-keepers", "we" (the humming stone) | From chapter 8 (Granny Wick). What they wrote themselves may be signed from the start ([spoiler class A](./lore.md#spoiler-ladder)): the sign by the Root Stair |
 | Shellby as the bottle-writer | "a young turtle", "someone very small" | Never stated in UI or by another character before chapter 22; only Shellby says it, in chapter 22 |
+| "dear", said to Pip | - | Elder Shellby and Granny Wick, who are both very old (the word with "little sprout" is Shellby's alone). Granny Wick is also one of the few who say "Wenna" (the first row) and calls Pip "young lamplighter" from the first beacon on |
 | Pip's origin | nothing | Never told: no foundling story, parents or prophecy (CANON §15.9). Wenna's one line about Pip is in chapter 22 (`lore.md#pip`) |
 
 <a id="narration"></a>

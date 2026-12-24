@@ -27,6 +27,7 @@
 //   out of reach     S-084b with S-089: up on the Tower's stair and its ledge no creature on the ground notices him, and planks stop a coconut
 //   the Lamp Thief   S-090: the tests of js/debug/tests/duskwick-thief.js at the real Tower: the knock, and the glimpse from the top of the fourth flight
 //   its finds        S-086a, S-086b: the tests of js/debug/tests/duskwick-finds.js: on foot to every one, the dark ones, those for later tools, the prizes; its letters, easels, acorns and curios
+//   its people       S-088: the tests of js/debug/tests/duskwick-people.js: the moths of Wickhaven at their places and talked to, Granny Wick's hour at the Tower, their sounds, who is drowsy, the doors
 //   solid as drawn   S-084b: from every side of the Chimneys and of the lid over the Cupboard he stops before the rock that is drawn
 // The realm's budgets, leaks from home and fog are the `realm` suite's, as every realm's.
 import { Assets } from '../../assets.js';
@@ -47,6 +48,7 @@ import { SAVE_KEY, progress } from '../../data.js';
 import { duskwickSpecies, spawnRules } from './duskwick-species.js';
 import { thiefTests } from './duskwick-thief.js';
 import { findsTests } from './duskwick-finds.js';
+import { peopleTests } from './duskwick-people.js';
 import { stubHurt } from './wp5.js';
 import { t as text } from '../../text/index.js';
 
@@ -206,7 +208,7 @@ export default function register(suite) {
         t.eq(JSON.stringify(walk(t, [at(3.3, 0), ...(id[0] === 'E' ? [at(3.3, 3.3), at(-3.3, 3.3), at(-3.3, -3.3)] : [at(3.2, 0.9), at(3.3, 0)]), at(3.3, 0), [px, pz]], { each, near: 0.45 })), 'null', `${id}: along its plank, about the house and back`);
       }
       put(t, -16, 90, -20, 96);
-      t.eq(JSON.stringify(walk(t, [[-20.5, 96.6], [-28.5, 99.2], [-34, 99.6], [-39.9, 100.6], [-39.9, 115.9], [-28.1, 115.9], [-28.1, 100.6]], { each })), 'null', 'to the Long House\'s door and round it on its deck');
+      t.eq(JSON.stringify(walk(t, [[-20.5, 96.6], [-28.5, 99.2], [-33.2, 100.3], [-32.5, 98.5], [-34, 98.2], [-37, 98.3], [-39.9, 100.6], [-39.9, 115.9], [-28.1, 115.9], [-28.1, 100.6]], { each })), 'null', 'to the Long House\'s door beside Granny Wick (S-088), past her and round it on its deck');
       put(t, 0, 94, 6, 96);
       t.eq(JSON.stringify(walk(t, [[7, 96], [12.4, 96.4], [19.4, 110.6]], { each })), 'null', 'the bazaar pier');
       put(t, -8, 100, -8, 120);
@@ -1016,5 +1018,6 @@ export default function register(suite) {
       };
     }),
     ...findsTests({ enter, put, putUp, walk, settle }),
+    ...peopleTests({ enter, put }),
   ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b); its finds (S-086a)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

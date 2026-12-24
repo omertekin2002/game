@@ -287,7 +287,7 @@ shipped key is never allowed (the shipped keys in `assets/manifest.js` are LOCKE
 | Shared card | `card_fx_<name>` or `sky_<name>` | `billboards` | `sky_ladder` |
 | Horizon isle | `horizon_isle_<a-f>` (+ `_night`) | `billboards` | `horizon_isle_e` |
 | Decal | `decal_<name>` | `billboards` | `decal_spiral` |
-| Portrait | `portrait_<castId>` | `ui` | `portrait_granny_wick` |
+| Portrait | `portrait_<castId>` | `ui` | `portrait_wick` |
 | Bestiary card | `card_<enemyOrBossId>` | `ui` | `card_sizzle_beetle` |
 | Loading card | `load_<realm>` (+ `lo`) | `ui` | `load_kettle` |
 | Map art | `map_<realm>` | `ui` | `map_saltglass` |
@@ -610,7 +610,7 @@ and `./systems.md#gates` (gate objects); heights there.
 
 | Key | Thing | Height | Look defined in | Code step | Batch |
 |---|---|---|---|---|---|
-| `npc_granny_wick`, `npc_flick`, `npc_wickling` (rig) | Wickhaven moths | 1.0 / 0.6 / 0.7 | `./cast.md#granny-wick`, `#flick` | S-088 | 04 |
+| `npc_wick`, `npc_flick`, `npc_wickling` (rig) | Wickhaven moths | 1.1 / 0.55 / 0.75 | `./cast.md#granny-wick`, `#flick` | S-088 | 04 |
 | `enemy_sizzle_beetle`, `enemy_coco_clonk` | Duskwick enemies | 0.55 / 0.7 | `./creatures.md` | S-089 | 04 |
 | `prop_duskwick_*` | Duskwick prop kit (stilt house, palm, coral shrub, hot pool rim, moth lamp, tower) | per atlas | `./atlas-isles.md#duskwick` | S-084, S-086 | 04 |
 | `npc_nutmeg`, `npc_acornet` (rig), `npc_pinfeather` | Pinewhistle folk | 0.7 / 0.5 / 0.8 | `./cast.md#elder-nutmeg`, `#professor-pinfeather` | S-099 | 05 |
@@ -2446,3 +2446,6 @@ file without touching anything else.
     bible (`lighthouse_inside`, `grotto_kit`) is one brief a slot. `home_jetty` and `npc_duck` got the slots they lacked, and the slots of the easel and the Board, which nothing read, are read. Somebody under half a metre keeps his fine ink line in a GLB. Out of doors
     each separate shape of a GLB is inked, so a deck's seams and a face are painted, and a sail has a thickness.
     A villager's GLB is moved as a whole; the code step that moves its nodes has no number yet.
+50. **The moths' portraits and sounds** (2026-12-24, S-088). Granny Wick's painting is a whole figure on a square cream ground, not a bust on a round: it is cut to her head, lamp and shawl (1,010 of 1,254 px) and its foot along a round, so that her face is as large in the box as the others'. Flick's
+    fills its round and is only scaled. Flick's painting shows a cap of dark plum, a shade warmer than `#2b2238`; the model keeps the card's. `candleFwup` is the step's own row; `wingBuzz` (Flick) had none: nine quick breaths of band-passed noise, 520 to 760 Hz, in half a second, once in 4 s. The turnaround
+    sheets `docs/art/ref/wick.webp` and `flick.webp` were not painted.

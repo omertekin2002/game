@@ -178,6 +178,9 @@ export const FALLBACKS = {
   'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
   'models.npc_puddle': MESH,                      // S-077 (js/models.js frogDef)
   'models.npc_duck': MESH,                        // S-068b (js/models.js birdDef)
+  'models.npc_wick': MESH,                        // S-088 (js/moth.js)
+  'models.npc_flick': MESH,
+  'models.npc_wickling': MESH,
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -347,6 +350,8 @@ export const FALLBACKS = {
   'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
   'ui.portrait_puddle': 'F-canvas:a #8a5a30 disc with a P in Fredoka (js/hud/portraits.js)',   // S-077
   'ui.portrait_nell': 'F-canvas:a #c2563f disc with an N in Fredoka (js/hud/portraits.js)',   // S-068a
+  'ui.portrait_wick': 'F-canvas:a #5a3d6b disc with a W in Fredoka (js/hud/portraits.js)',   // S-088
+  'ui.portrait_flick': 'F-canvas:a #2b2238 disc with an F in Fredoka (js/hud/portraits.js)',
   'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a

@@ -153,6 +153,19 @@ test('S-068a: Nell\'s portrait: core, 512², ≤ 60 KB, a drawn disc in its plac
   expect(M.models.npc_nell).toBeUndefined();
 });
 
+test('S-088: Granny Wick\'s portrait is core and Flick\'s in Duskwick\'s bundle, 512², ≤ 60 KB each, a drawn disc in their place, their prompts logged; three model slots wait, commented', () => {
+  const M = manifest(), src = readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8'), prompts = readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8');
+  for (const [k, realm] of [['portrait_wick', undefined], ['portrait_flick', 'duskwick']]) {
+    const e = M.ui[k];
+    expect([k, e.realm, imageSize(join(ROOT, e.src)), FALLBACKS['ui.' + k].slice(0, 8), prompts.includes(`<a id="${k}"></a>`)]).toEqual([k, realm, [512, 512], 'F-canvas', true]);
+    expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(60 * 1024);
+  }
+  for (const [k, h] of [['npc_wick', '1.1'], ['npc_flick', '0.55'], ['npc_wickling', '0.75']]) {
+    expect(src).toContain(`    // ${k}: { src: 'assets/models/${k}.glb', height: ${h} },`);
+    expect([M.models[k], FALLBACKS['models.' + k]]).toEqual([undefined, FALLBACKS['models.npc_cat']]);
+  }
+});
+
 test('S-075a: the letter card\'s two papers are core, 768 × 1024 each', () => {
   const M = manifest();
   for (const k of ['ui_letter_paper', 'ui_logpage']) expect([k, M.ui[k].realm, imageSize(join(ROOT, M.ui[k].src))]).toEqual([k, undefined, [768, 1024]]);
