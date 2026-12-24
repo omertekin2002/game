@@ -1677,7 +1677,8 @@ scenes, shops and portals exists; no duplicate ids across realms; every text id 
 or has a fallback; every asset key used by a realm carries `realm: <id>` in the manifest.
 
 **Other unit tests:** `save.test.js` (every migration from every older version), `economy.test.js` (the ledger rules),
-`docs.test.js` (S-001: every `bible/<file>#<anchor>` link in INDEX.md resolves to an `<a id>`), `stats.test.js`
+`hours.test.js` (S-078b: the playtime model against CANON §11, the bible's maps and its tables), `docs.test.js`
+(S-078b: the play columns of INDEX.md and the roadmap README are `hours.json`'s), `stats.test.js`
 (stats.js equals regeneration), `keys.test.js` / `padbinds.test.js` (the `tool` and `journal` actions), boss balance
 tests (a careful bot wins ≥ 90 % in the boss's window from creatures.md#balance-targets losing ≤ 3 hearts; a never-dodging bot ≤ 50 %), A* fixtures (S-174).
 
@@ -1963,4 +1964,13 @@ CANON left these open; this file decides them. A later writer who needs a differ
     (640, S-302a) and a village project (250) are on sale from chapter 7. It is a warning, as rule 2 has it; the acts after it are over 100 %.
     Prize chest ids are `<realm>:c<n>` without a leading zero ([Ids](#ids)), whatever the atlas label (`chest-4`, `c04`). The line under a found furnishing is
     Kinako's sale line said calmly, since "!!" is his alone.
+52. **The playtime model as first run** (2026-12-24, S-078b; `tools/hours.mjs`, `docs/ARCHITECTURE.md` §12c). The whole game comes to **91.9 h**, its main story to 35.8 h: Act I 3.3
+    (CANON §11: 4.0), Interlude 1.6 (1.25, or 1.5 with d1's annex, R42), Act II 11.0 (13.5), Act III 16.6 (17.25), Act IV 3.3 (4.0); side stories 17.7 (16.5), optional dungeons and Hollows 6.0
+    (5.5), exploration 13.8 (12.0), hunting 7.1 (7.0), activities 7.0 (7.0), post-game 4.6 (6.5). Every act but the Interlude is **under** CANON, Acts I, II and IV by 17-18 %, close to the 20 % the test
+    allows, and the total is under the 95 h at which CANON §11 names its two levers (a small dungeon per Act II land, two-room Dreams). Nothing was added: that is the owner's to weigh.
+    What the step left open: (a) in a compound room the two beats that hang together are the 6-minute beat, any other is 3; (b) a flip's two rooms count once more; (c) a tool used on a gate is a beat (dungeons.md
+    §5A.2), on the main path's steps (the knot-holes, the Old Sluice) and at the finds an atlas table gates, so a gated find is 5.5 min; (d) a region is one find, its card and its landmark; benches, curios, shops and villagers' talk count
+    nothing; (e) Act I is the home island as it shipped, its chests, keepsakes, errands and rematches included, since CANON's 4.0 h is that game and its exploration row lists only what later tools open; (f) vistas are 1.5 min and only under Activities, as in CANON;
+    (g) a rematch is a fight, in the post-game (CANON's mop-up; its other hours there are not modelled); (h) a side story counts whole at the step that begins it; (i) lines that wait for a press are read at 12 characters a second, which puts the built scenes at the lengths story.md gives;
+    (j) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (5.4 h today, 81 gems, 145.2 %) and no longer INDEX's budget.
 

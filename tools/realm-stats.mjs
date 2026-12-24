@@ -7,16 +7,9 @@
 // house's and a variant's finds go to the land they hang from (js/completion.js landOf).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import './vendored-three.mjs';
 
 const ROOT = new URL('../', import.meta.url), OUT = new URL('js/realms/stats.js', ROOT);
-if (!process.versions.bun) {   // what jsconfig.json does for bun and the import map for the browser: `three` is the vendored one
-  const { registerHooks } = await import('node:module');
-  const at = (path) => ({ url: new URL('vendor/three/' + path, ROOT).href, format: 'module', shortCircuit: true });
-  registerHooks({
-    resolve: (name, ctx, next) => (name === 'three' ? at('build/three.module.js') : name.startsWith('three/addons/') ? at('examples/jsm/' + name.slice(13)) : next(name, ctx)),
-    load: (url, ctx, next) => next(url, url.startsWith(ROOT.href) && url.endsWith('.js') ? { ...ctx, format: 'module' } : ctx),
-  });
-}
 const { REALMS, generateRealm } = await import('../js/realms/index.js');
 const { landOf } = await import('../js/completion.js');
 const { PETALS } = await import('../js/content/collect.js');

@@ -59,6 +59,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/content/collect.js` | the collectibles in the save (S-071): `has(S, kind, key)`, `count(S, kind)`, `mark(S, kind, key, v = true)` over `S.collect`; the hearts (S-072): `PETALS_PER_HEART` 6, `HEART_GOAL` 14, `PETALS` (the 24 petal keys), `HEARTS` (every source of a heart, what is still to be built marked with its step), `givePetal(S, key)` → `{ key, n, heart }` or null, `petalsHeld(S)`, `addHeart(S)` (pure; unit-tested in `tests/save.test.js` and `tests/collect.test.js`) | §12, §10.9 |
 | `js/collect-mod.js` | module `collect` (S-072): the finds of `W.pickups`, today the heart petals | §10.9 |
 | `js/content/economy.js`, `js/content/prizes.js` | the gem ledger (S-078, `docs/roadmap/bible/systems.md#economy`): `shippedSources(stats)` and `shippedSinks(S)`, derived from the content tables, `SELLERS` (every shop's rows with their stock rule), `PLANNED`, `RULES`, `byKind`, `byAct`; the 24 prize chests `CHEST_PRIZES` and `prizeIn(chestId)`. Pure, and no game module imports the ledger: `tests/economy.test.js` does | §12b |
+| `tools/hours.mjs` (no game module) | the playtime model (S-078b, CANON §11): `model({ planned })` → minutes per bucket, act and milestone, from the content tables and `PLANNED_HOURS`; `RATES`; `docs/roadmap/hours.json` is its output, INDEX.md's play columns come from there | §12c |
 | `js/content/vistas.js`, `js/vistas.js`, `js/vistas-mod.js`, `js/vista-models.js`, `js/hud/sketches.js` | Hoot's vistas (S-076): the table `VISTAS` with what a sketch pays and opens; the rules `sketch`, `inView`, `tally`, `pages`, `marginNote` (pure; unit-tested in `tests/vistas.test.js`); module `vistas` (`game.vistas`): the easels, the Board, sketching; their models and the sheet they share; the sketch card, the Board's card, `sketchHtml` | §10.10 |
 | `js/content/letters.js`, `js/letters-mod.js`, `js/hud/letter.js` | the Bottle Chain and the Lamp Logs (S-075a, `docs/roadmap/bible/lore.md#bottles`, `#lamp-logs`): the tables `BOTTLES` and `LOGS`, their texts, writers and counts (pure; `tests/letters.test.js`); module `letters` draws a world's `W.bottles` and `W.logs`, their cues, and opens one; the letter card | §15h |
 | `js/cond.js` | the condition and effect language every content table uses (S-025, `docs/roadmap/bible/systems.md#conditions`): `test(S, cond, ctx)`, `apply(S, effects, ctx)` → events (`give:` also `{ ev: 'ITEM_BEAT', id }` for a new item whose `beat` is on), `parse` / `parseEffect` for the lint, the derived counts (`lanterns`, `act`, `storyAct`, `todBand`); no effect clears a flag (pure; unit-tested in `tests/cond.test.js`) | §12 |
@@ -2014,8 +2015,29 @@ What the game pays once and what there is to buy once, added up from the tables 
   `act` when it comes later than the land. `when` is the stock rule (`null`: always); an item counts as a sink once that rule can hold in the
   game as built (`canHold`, on the save `tests/lib/built-save.js` makes). Miso's rules are checked against `shop.items`.
 - **Anything the plan does not have** goes into `PLANNED` and the bible's table: the test compares the two, and fails when more of a kind is
-  built than planned. `HOURS_SHIPPED` (the drops) moves on with each milestone.
+  built than planned. The drops count the hours `tools/hours.mjs` models
+  for the game as built (§12c), so nothing has to be moved on.
 - **A prize chest** (`CHEST_PRIZES`) pays no gems: its land's `chestGems` has it at 0 or not at all.
+
+## 12c. The playtime model (`tools/hours.mjs`) — bible: `docs/roadmap/CANON.md` §11
+
+How long the game takes, counted from what is in it (S-078b). `node tools/hours.mjs` prints the game as built (hidden realms included), `--planned` the
+whole game, `--act II` or `--bucket side` the rows behind a number. The built half reads the game's own tables: quest steps and their `before` entries,
+scenes (their waits, and their lines at 12 characters a second), every dungeon's compiled map, `STATS`, the shipped errands. The other half is
+`PLANNED_HOURS`, a line per step still to come, taken from the bible.
+
+- **What a room counts.** Its walk; a beat for each crystal, plate, block, locked door, tide stone, crank and the like, and one for all the lanterns
+  that go to the same thing, all the mounds, all the clouds of a room; its waves; its boss. What a trigger works is none. Two kinds of thing (or a thing and
+  the room's wave) that feed one condition make the room compound: those two are one 6-minute beat, any other is 3. `compound: true` on a row of `rooms` says
+  it where the ids do not. The rooms a flip changes count once more, at a walk and a beat.
+- **A step that builds something** takes its line out of `PLANNED_HOURS`, puts the ids into `BUILT_IN` with their milestone and their act or
+  bucket (`null` for what a side story's minutes hold already, as Puddle's cave) and its own id into `NO_ROW`. What the data cannot say moves over by hand: how far a quest step is and what is to be
+  worked out there (`WAYS`), a land's gated finds and the memories' minutes (`BY_HAND`). Until that is done the model stops with the id that is
+  missing, or the test names the one that is in both. A new act-closing boss is a dungeon in `CLOSERS`; a side quest needs its `minutes`.
+- **Then** `node tools/hours.mjs --json > docs/roadmap/hours.json`, `sh docs/roadmap/tools/build-step-index.sh`, and INDEX.md's overview over the
+  README's (`docs/roadmap/README.md` §9). `tests/hours.test.js` and `tests/docs.test.js` fail while one of them is behind.
+- **The limits**: each act's main path within 20 % of CANON §11, the whole game at least 90 h; the plan's rooms, side stories and finds are compared with the bible's maps
+  and tables. `tools/vendored-three.mjs` lets a Node tool import the game's modules.
 
 ## 13. Viewmodel (`js/view/viewmodel.js`, module `wp2-viewmodel`) — detail: [WP2](wp/WP2.md)
 

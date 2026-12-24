@@ -223,11 +223,12 @@ lines, the implementer splits it (section 1.6).
 
 ## 6. Pacing check
 
-**Hours are modelled by `tools/hours.mjs` (S-078b).** Until it lands, the "Play added" and "Cumulative play" columns
-below are budgets copied from CANON section 11 and overstate what a milestone really adds (for example M13 budgets
-+5 h for Pinewhistle, whose main path models at about 2 h plus about 1.5 h of finds and Hollows). S-078b regenerates
-both columns from the model through `step-index-src.py`; from then on the close-out of each milestone records the
-modelled hours, and the vision issue quotes the modelled figure, never the budget.
+**Hours are modelled by `tools/hours.mjs` (S-078b).** The "Play added" and "Cumulative play" columns below come from the
+model through `hours.json` and `build-index.py`; the budgets copied from CANON section 11 before it are in the last
+column and overstate what most milestones add (M13 budgets +5 h for Pinewhistle). The close-out of each milestone records
+the modelled hours, and the vision issue quotes the modelled figure, never the budget. A step that builds something
+moves its rows out of the model's plan and runs `node tools/hours.mjs --json > docs/roadmap/hours.json` before this
+index is built again.
 
 The milestone budgets in the overview were written before the 2026-11-22 playtime model and sum to about 94.5 h
 plus about 10.5 h of cross-land exploration (the old 105 h). CANON section 11 now **models** the game at about 95 h
@@ -303,47 +304,47 @@ two places:
 
 ## Milestone overview
 
-Milestones are listed by id; the # range shows where each sits in the filing order (M05 is filed before M03 and M04, §1.8). "Play added" is the milestone budget written before the 2026-11-22 playtime model; CANON §11 models the finished game at about 95 h for 100 % (band 84-112) and 40 h for the main story, and S-078b regenerates these columns from `tools/hours.mjs`.
+Milestones are listed by id; the # range shows where each sits in the filing order (M05 is filed before M03 and M04, §1.8). "Play added" and "Cumulative play" are modelled: `tools/hours.mjs` adds up what the content tables hold and what the bible specifies for the steps still to come (`hours.json`; what is built but hidden counts in the milestone that built it). The last column is the milestone budget written before the model, which priced some content at about twice its length; it is kept for comparison only.
 
-| Milestone | Act | Title | Steps | # | Count | Step file | Play added | Cumulative play (h) |
-|---|---|---|---|---|---|---|---|---|
-| [M01](#m01) | I | Canon in the repo; the Catchers hand over | S-001 - S-007 | 1-9 | 9 | [M01-M04](steps/M01-M04.md) | +0.3 h (Act I 3.0 -> 3.3 h) | 3.3 |
-| [M02](#m02) | I | Act I deepened | S-008 - S-015 | 10-18 | 9 | [M01-M04](steps/M01-M04.md) | +0.7 h (Act I -> 4.0 h) | 4.0 |
-| [M03](#m03) | engine | Realm engine I: many lands, one at a time | S-016 - S-023 | 34-41 | 8 | [M01-M04](steps/M01-M04.md) | 0 h | 4.0 |
-| [M04](#m04) | engine | Realm engine II: saves, conditions, portals, palettes, bundles, chapters | S-024 - S-031 | 19-48 | 9 | [M01-M04](steps/M01-M04.md) | 0 h | 4.0 |
-| [M05](#m05) | engine | Story systems: dialogue, scenes, items, quests and Hoot's Field Notes | S-032a - S-039 | 21-33 | 13 | [M05-M08](steps/M05-M08.md) | 0 h (quality of life) | 4.0 |
-| [M06](#m06) | engine | Combat frameworks: archetypes, bosses, bestiary | S-040 - S-047 | 49-56 | 8 | [M05-M08](steps/M05-M08.md) | 0 h | 4.0 |
-| [M07](#m07) | engine | Abilities and the dungeon engine | S-048 - S-158a | 57-66 | 10 | [M05-M08](steps/M05-M08.md), [M18-M20](steps/M18-M20.md) | 0 h | 4.0 |
-| [M08](#m08) | Interlude | The Interlude I: Pip's Nook and Under the Roots | S-056a - S-063 | 67-77 | 11 | [M05-M08](steps/M05-M08.md) | 0 h visible (+3 h built, shipped in M09) | 4.0 |
-| [M09](#m09) | Interlude | The Interlude II: Wenna wakes (Act I's turn ships) | S-064 - S-070 | 78-85 | 8 | [M09-M12](steps/M09-M12.md) | +3 h (Interlude 2.0 h + home finds) | 7.0 |
-| [M10](#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 86-96 | 11 | [M09-M12](steps/M09-M12.md) | +1 h | 8.0 |
-| [M11](#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | 0 h visible | 8.0 |
-| [M12](#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +2 h | 10.0 |
-| [M13](#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 118-141 | 24 | [M13-M14](steps/M13-M14.md) | +5 h | 15.0 |
-| [M14](#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 142-149 | 8 | [M13-M14](steps/M13-M14.md) | +3 h | 18.0 |
-| [M15](#m15) | II | Archwater and the midpoint | S-117 - S-130 | 150-171 | 22 | [M15-M17](steps/M15-M17.md) | +4.5 h | 22.5 |
-| [M16](#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 172-180 | 9 | [M15-M17](steps/M15-M17.md) | +3.5 h | 26.0 |
-| [M17](#m17) | II | Threemills; the Tower unlocks | S-138 - S-151 | 181-200 | 20 | [M15-M17](steps/M15-M17.md) | +4.5 h | 30.5 |
-| [M18](#m18) | II | Threemills side stories and Village Works | S-152a - S-159 | 201-211 | 11 | [M18-M20](steps/M18-M20.md) | +3.5 h | 34.0 |
-| [M19](#m19) | II | The Lamplighters' Tower and the end of Act II | S-160 - S-166 | 212-223 | 12 | [M18-M20](steps/M18-M20.md) | +4 h | 38.0 |
-| [M20](#m20) | II | Act II aftercare: Duskwick stories, old beacons, Wenna and the Catchers | S-167a - S-173 | 224-232 | 9 | [M18-M20](steps/M18-M20.md) | +2.5 h | 40.5 |
-| [M21](#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 233-249 | 17 | [M21-M23](steps/M21-M23.md) | 0 h visible (+3.5 h shipped with chapter 13) | 40.5 |
-| [M22](#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 250-262 | 13 | [M21-M23](steps/M21-M23.md) | +6 h | 46.5 |
-| [M23](#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 263-273 | 11 | [M21-M23](steps/M21-M23.md) | +2 h | 48.5 |
-| [M24](#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 274-286 | 13 | [M24-M26](steps/M24-M26.md) | +5 h | 53.5 |
-| [M25](#m25) | III | Glassway stories, the Merry Mabel and Moonmere | S-214a - S-221 | 287-298 | 12 | [M24-M26](steps/M24-M26.md) | +4 h | 57.5 |
-| [M26](#m26) | III | Kettle Isle: the forge, the Belly and Starsteel | S-222 - S-235 | 299-319 | 21 | [M24-M26](steps/M24-M26.md) | +5 h | 62.5 |
-| [M27](#m27) | III | Kettle stories, the Snowglobe and the parcel chain | S-236a - S-242 | 320-329 | 10 | [M27-M29](steps/M27-M29.md) | +4.5 h | 67.0 |
-| [M28](#m28) | III | Saltglass Flats and the third stone | S-243 - S-257 | 330-351 | 22 | [M27-M29](steps/M27-M29.md) | +5 h | 72.0 |
-| [M29](#m29) | III | Saltglass stories and the road to the sky | S-258a - S-261 | 352-356 | 5 | [M27-M29](steps/M27-M29.md) | +2 h | 74.0 |
-| [M30](#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 357-370 | 14 | [M30-M33](steps/M30-M33.md) | +4.5 h | 78.5 |
-| [M31](#m31) | IV | The Starmeadow | S-274 - S-279 | 371-379 | 9 | [M30-M33](steps/M30-M33.md) | +2 h | 80.5 |
-| [M32](#m32) | IV | The Ladder of Lights, the Crown and the Second Sneeze | S-280 - S-287 | 380-388 | 9 | [M30-M33](steps/M30-M33.md) | +5.5 h | 86.0 |
-| [M33](#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 389-399 | 11 | [M30-M33](steps/M30-M33.md) | +4.5 h | 90.5 |
-| [M34](#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 400-412 | 13 | [M34-M35](steps/M34-M35.md) | +4 h | 94.5 |
-| [M35](#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 413-417 | 5 | [M34-M35](steps/M34-M35.md) | 0 h (quality) | 94.5 |
+| Milestone | Act | Title | Steps | # | Count | Step file | Play added | Cumulative play (h) | Budget (CANON §11) |
+|---|---|---|---|---|---|---|---|---|---|
+| [M01](#m01) | I | Canon in the repo; the Catchers hand over | S-001 - S-007 | 1-9 | 9 | [M01-M04](steps/M01-M04.md) | +0.1 h | 2.9 | +0.3 h (Act I 3.0 -> 3.3 h) |
+| [M02](#m02) | I | Act I deepened | S-008 - S-015 | 10-18 | 9 | [M01-M04](steps/M01-M04.md) | +0.3 h | 3.2 | +0.7 h (Act I -> 4.0 h) |
+| [M03](#m03) | engine | Realm engine I: many lands, one at a time | S-016 - S-023 | 34-41 | 8 | [M01-M04](steps/M01-M04.md) | 0 h | 3.2 | 0 h |
+| [M04](#m04) | engine | Realm engine II: saves, conditions, portals, palettes, bundles, chapters | S-024 - S-031 | 19-48 | 9 | [M01-M04](steps/M01-M04.md) | 0 h | 3.2 | 0 h |
+| [M05](#m05) | engine | Story systems: dialogue, scenes, items, quests and Hoot's Field Notes | S-032a - S-039 | 21-33 | 13 | [M05-M08](steps/M05-M08.md) | 0 h | 3.2 | 0 h (quality of life) |
+| [M06](#m06) | engine | Combat frameworks: archetypes, bosses, bestiary | S-040 - S-047 | 49-56 | 8 | [M05-M08](steps/M05-M08.md) | 0 h | 3.2 | 0 h |
+| [M07](#m07) | engine | Abilities and the dungeon engine | S-048 - S-158a | 57-66 | 10 | [M05-M08](steps/M05-M08.md), [M18-M20](steps/M18-M20.md) | +0.5 h | 3.7 | 0 h |
+| [M08](#m08) | Interlude | The Interlude I: Pip's Nook and Under the Roots | S-056a - S-063 | 67-77 | 11 | [M05-M08](steps/M05-M08.md) | +1.3 h | 5.1 | 0 h visible (+3 h built, shipped in M09) |
+| [M09](#m09) | Interlude | The Interlude II: Wenna wakes (Act I's turn ships) | S-064 - S-070 | 78-85 | 8 | [M09-M12](steps/M09-M12.md) | +0.4 h | 5.5 | +3 h (Interlude 2.0 h + home finds) |
+| [M10](#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 86-96 | 11 | [M09-M12](steps/M09-M12.md) | +0.7 h | 6.2 | +1 h |
+| [M11](#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | +1.7 h | 7.9 | 0 h visible |
+| [M12](#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +1.3 h | 9.2 | +2 h |
+| [M13](#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 118-141 | 24 | [M13-M14](steps/M13-M14.md) | +5.6 h | 14.8 | +5 h |
+| [M14](#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 142-149 | 8 | [M13-M14](steps/M13-M14.md) | +3.2 h | 18.0 | +3 h |
+| [M15](#m15) | II | Archwater and the midpoint | S-117 - S-130 | 150-171 | 22 | [M15-M17](steps/M15-M17.md) | +5.6 h | 23.6 | +4.5 h |
+| [M16](#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 172-180 | 9 | [M15-M17](steps/M15-M17.md) | +4.0 h | 27.6 | +3.5 h |
+| [M17](#m17) | II | Threemills; the Tower unlocks | S-138 - S-151 | 181-200 | 20 | [M15-M17](steps/M15-M17.md) | +5.8 h | 33.3 | +4.5 h |
+| [M18](#m18) | II | Threemills side stories and Village Works | S-152a - S-159 | 201-211 | 11 | [M18-M20](steps/M18-M20.md) | +2.9 h | 36.3 | +3.5 h |
+| [M19](#m19) | II | The Lamplighters' Tower and the end of Act II | S-160 - S-166 | 212-223 | 12 | [M18-M20](steps/M18-M20.md) | +2.4 h | 38.7 | +4 h |
+| [M20](#m20) | II | Act II aftercare: Duskwick stories, old beacons, Wenna and the Catchers | S-167a - S-173 | 224-232 | 9 | [M18-M20](steps/M18-M20.md) | +2.3 h | 41.0 | +2.5 h |
+| [M21](#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 233-249 | 17 | [M21-M23](steps/M21-M23.md) | +5.0 h | 46.1 | 0 h visible (+3.5 h shipped with chapter 13) |
+| [M22](#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 250-262 | 13 | [M21-M23](steps/M21-M23.md) | +3.1 h | 49.1 | +6 h |
+| [M23](#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 263-273 | 11 | [M21-M23](steps/M21-M23.md) | +2.8 h | 52.0 | +2 h |
+| [M24](#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 274-286 | 13 | [M24-M26](steps/M24-M26.md) | +5.0 h | 57.0 | +5 h |
+| [M25](#m25) | III | Glassway stories, the Merry Mabel and Moonmere | S-214a - S-221 | 287-298 | 12 | [M24-M26](steps/M24-M26.md) | +3.7 h | 60.7 | +4 h |
+| [M26](#m26) | III | Kettle Isle: the forge, the Belly and Starsteel | S-222 - S-235 | 299-319 | 21 | [M24-M26](steps/M24-M26.md) | +6.4 h | 67.0 | +5 h |
+| [M27](#m27) | III | Kettle stories, the Snowglobe and the parcel chain | S-236a - S-242 | 320-329 | 10 | [M27-M29](steps/M27-M29.md) | +3.7 h | 70.8 | +4.5 h |
+| [M28](#m28) | III | Saltglass Flats and the third stone | S-243 - S-257 | 330-351 | 22 | [M27-M29](steps/M27-M29.md) | +6.6 h | 77.4 | +5 h |
+| [M29](#m29) | III | Saltglass stories and the road to the sky | S-258a - S-261 | 352-356 | 5 | [M27-M29](steps/M27-M29.md) | +0.9 h | 78.3 | +2 h |
+| [M30](#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 357-370 | 14 | [M30-M33](steps/M30-M33.md) | +4.1 h | 82.4 | +4.5 h |
+| [M31](#m31) | IV | The Starmeadow | S-274 - S-279 | 371-379 | 9 | [M30-M33](steps/M30-M33.md) | +1.8 h | 84.2 | +2 h |
+| [M32](#m32) | IV | The Ladder of Lights, the Crown and the Second Sneeze | S-280 - S-287 | 380-388 | 9 | [M30-M33](steps/M30-M33.md) | +2.8 h | 87.0 | +5.5 h |
+| [M33](#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 389-399 | 11 | [M30-M33](steps/M30-M33.md) | +2.1 h | 89.0 | +4.5 h |
+| [M34](#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 400-412 | 13 | [M34-M35](steps/M34-M35.md) | +2.9 h | 91.9 | +4 h |
+| [M35](#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 413-417 | 5 | [M34-M35](steps/M34-M35.md) | 0 h | 91.9 | 0 h (quality) |
 
-**417 steps, 35 milestones.** Cumulative play starts from the 3 h the game has today.
+**417 steps, 35 milestones.** Cumulative play starts from the 2.8 h modelled for the game before M01.
 
 ---
 
@@ -357,7 +358,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** The player sees each Catcher's reason beside its arena before the fight, and after the last hit the guardian sits down, explains, and hands the seed over; it stays talkable until the bloom. docs/roadmap/ holds the bible.
 
-**Play added.** +0.3 h (Act I 3.0 -> 3.3 h) · **Steps** S-001 - S-007 (9)
+**Play added.** +0.1 h modelled; budget +0.3 h (Act I 3.0 -> 3.3 h) · **Steps** S-001 - S-007 (9)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -381,7 +382,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Act I reads as a story: Shellby tells the myth in three instalments keyed to seeds home, a bough blossoms and a music layer joins per seed, each region heals visibly, villagers mention things this player did, and the Shiny Sword cuts four thornvine caches.
 
-**Play added.** +0.7 h (Act I -> 4.0 h) · **Steps** S-008 - S-015 (9)
+**Play added.** +0.3 h modelled; budget +0.7 h (Act I -> 4.0 h) · **Steps** S-008 - S-015 (9)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -405,7 +406,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** A debug-only sandbox realm loads through `?realm=sandbox` and `G.debug.realm()`; home <-> sandbox swaps 3x with no leaks; home prints unchanged.
 
-**Play added.** 0 h · **Steps** S-016 - S-023 (8)
+**Play added.** 0 h modelled; budget 0 h · **Steps** S-016 - S-023 (8)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -428,7 +429,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** A hidden portal post-pass exists on home; the sandbox has its own fog and music; Continue resumes in the saved realm; a sandbox "chapter" runs in CI. Players see no change.
 
-**Play added.** 0 h · **Steps** S-024 - S-031 (9)
+**Play added.** 0 h modelled; budget 0 h · **Steps** S-024 - S-031 (9)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -452,7 +453,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Players get Hoot's Field Notes (L / pad map tab) with Quests, Items and Lore tabs; Act I and the two errands appear as quests; one-time scenes replay from Lore; "Ask the Tree" gives a nudge then a plain answer.
 
-**Play added.** 0 h (quality of life) · **Steps** S-032a - S-039 (13)
+**Play added.** 0 h modelled; budget 0 h (quality of life) · **Steps** S-032a - S-039 (13)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -480,7 +481,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Players see a Bestiary tab with painted cards for the six home enemies and the three guardians; combat is unchanged.
 
-**Play added.** 0 h · **Steps** S-040 - S-047 (8)
+**Play added.** 0 h modelled; budget 0 h · **Steps** S-040 - S-047 (8)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -503,7 +504,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** A sandbox test dungeon and a test cottage interior run end to end headlessly; players see no change.
 
-**Play added.** 0 h · **Steps** S-048 - S-158a (10)
+**Play added.** +0.5 h modelled; budget 0 h · **Steps** S-048 - S-158a (10)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -528,7 +529,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Under the Roots is complete and solver-proven but reachable only via `?realm=` until M09 opens the root door.
 
-**Play added.** 0 h visible (+3 h built, shipped in M09) · **Steps** S-056a - S-063 (11)
+**Play added.** +1.3 h modelled; budget 0 h visible (+3 h built, shipped in M09) · **Steps** S-056a - S-063 (11)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -554,7 +555,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** After the bloom, at dusk, Wenna speaks; the horizon lights go out; Nell comes home; Pip goes down through his Nook into Under the Roots, earns the Lantern, calms Sir Rollo and opens Nell's Jetty. The chart shows fog banks ("Nell won't risk the fog yet").
 
-**Play added.** +3 h (Interlude 2.0 h + home finds) · **Steps** S-064 - S-070 (8)
+**Play added.** +0.4 h modelled; budget +3 h (Interlude 2.0 h + home finds) · **Steps** S-064 - S-070 (8)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -577,7 +578,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** On home the player can open two fairy-ring Hollows with the Lantern for heart petals, sketch 4 vistas for Hoot's Board, visit Puddle's Grotto, and read a per-land Completion page.
 
-**Play added.** +1 h · **Steps** S-071 - S-079 (11)
+**Play added.** +0.7 h modelled; budget +1 h · **Steps** S-071 - S-079 (11)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -603,7 +604,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Duskwick generates, passes prints, solver and the 40 x 40 m coverage test, and is fully dressed, but stays hidden until M12.
 
-**Play added.** 0 h visible · **Steps** S-080 - S-087 (11)
+**Play added.** +1.7 h modelled; budget 0 h visible · **Steps** S-080 - S-087 (11)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -629,7 +630,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip sails to Duskwick, meets Granny Wick and the drowsy Wicklings, gets the Chart and Lamp Log 1, glimpses the Lamp Thief on the tower stair, and meets Kinako's Floating Bazaar. Pinewhistle, Archwater and Threemills show as fog banks until their lands ship.
 
-**Play added.** +2 h · **Steps** S-088 - S-094 (10)
+**Play added.** +1.3 h modelled; budget +2 h · **Steps** S-088 - S-094 (10)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -654,7 +655,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip sails to Pinewhistle, helps the Acornets, glides through Whistlehollow, calms Mossmantle and kindles the beacon: the pine sings, crown lantern 1 of 8 lights, Granny Wick reads Lamp Log 2, Hoot starts his star count, and the Glider reaches three new home finds.
 
-**Play added.** +5 h · **Steps** S-095a - S-109 (24)
+**Play added.** +5.6 h modelled; budget +5 h · **Steps** S-095a - S-109 (24)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -693,7 +694,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Four Pinewhistle side stories, two Dash courses, Rook's first race, Digby's "For Spring" (part 1) and Grandpa Dormy's nightly stories are playable.
 
-**Play added.** +3 h · **Steps** S-110a - S-116 (8)
+**Play added.** +3.2 h modelled; budget +3 h · **Steps** S-110a - S-116 (8)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -716,7 +717,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Archwater is playable start to finish; the tide turns; the Storm Cave and two tide caches open on home; on the second beacon Mote lands, names himself, and every villager reacts.
 
-**Play added.** +4.5 h · **Steps** S-117 - S-130 (22)
+**Play added.** +5.6 h modelled; budget +4.5 h · **Steps** S-117 - S-130 (22)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -753,7 +754,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Clover gets safely lost in Archwater, the Raft choir sings, Old Gloop finds his sock (on Frostbun), the Moon Pool reflects; Gloop's Juggling and Lagoon Lights run; Granny Mochi, Hazel and the Quackenbushes have stories.
 
-**Play added.** +3.5 h · **Steps** S-131a - S-137 (9)
+**Play added.** +4.0 h modelled; budget +3.5 h · **Steps** S-131a - S-137 (9)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -777,7 +778,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** All three Act II isles are playable in any order; the Hook reaches three home finds; after the third beacon Granny Wick says the old lamp can wake and the Tower door opens.
 
-**Play added.** +4.5 h · **Steps** S-138 - S-151 (20)
+**Play added.** +5.8 h modelled; budget +4.5 h · **Steps** S-138 - S-151 (20)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -812,7 +813,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pennywhistle wants a crow friend (Rook obliges), Ribbit sails to Middle Mill, a Thistledown kit stows away, Village Works projects can be funded, Spore Rally and Sledding run.
 
-**Play added.** +3.5 h · **Steps** S-152a - S-159 (11)
+**Play added.** +2.9 h modelled; budget +3.5 h · **Steps** S-152a - S-159 (11)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -838,7 +839,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip climbs the Tower, earns the Sunglass and a heart container, calms the Wickwork Moth and kindles the Firstlight; Mote takes it; a ladder of lights hangs in the north-east sky; "End of Act Two". Sleeping Acorns can be woken on every shipped land.
 
-**Play added.** +4 h · **Steps** S-160 - S-166 (12)
+**Play added.** +2.4 h modelled; budget +4 h · **Steps** S-160 - S-166 (12)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -865,7 +866,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Granny Wick's Library fills with Lamp Logs, Flick builds a clockwork, Kinako sells an ordinary spoon, the four old home beacons glow, and the Catchers visit the plaza.
 
-**Play added.** +2.5 h · **Steps** S-167a - S-173 (9)
+**Play added.** +2.3 h modelled; budget +2.5 h · **Steps** S-167a - S-173 (9)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -889,7 +890,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** The Paws dig soft earth on every shipped land and root-gates link the lands once found; the Rootdeep, its dungeon and Lumbra are complete behind `?realm=rootdeep`.
 
-**Play added.** 0 h visible (+3.5 h shipped with chapter 13) · **Steps** S-174 - S-187 (17)
+**Play added.** +5.0 h modelled; budget 0 h visible (+3.5 h shipped with chapter 13) · **Steps** S-174 - S-187 (17)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -921,7 +922,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Wenna asks to remember; Digby leads Pip through the Rootdeep; Pip calms Lumbra, wins the Paws and touches the first three memory knots to visit the Remembered Isle (home 100 years ago); the roots show where the Stair Stones fell. Pip can also relight the shroomlets' town under Grumble's Crown.
 
-**Play added.** +6 h · **Steps** S-188 - S-197 (13)
+**Play added.** +3.1 h modelled; budget +6 h · **Steps** S-188 - S-197 (13)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -949,7 +950,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Nell sails past the reef; Pip steers the Dandelion freely around 9 islets, sandbars and 3 wrecks; Puffin Post and its people; bottles wash up.
 
-**Play added.** +2 h · **Steps** S-198 - S-205b (11)
+**Play added.** +2.8 h modelled; budget +2 h · **Steps** S-198 - S-205b (11)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -975,7 +976,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip fishes with Nell (24 species), plays the Starsong (Dawn, Dusk, Calling), solves the Sunken Bell, wins Pelagia's bell duel and sets the first Stair Stone: a flight of steps rises from the Cairn and memories 4-6 open.
 
-**Play added.** +5 h · **Steps** S-206 - S-213 (13)
+**Play added.** +5.0 h modelled; budget +5 h · **Steps** S-206 - S-213 (13)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1003,7 +1004,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip delivers bottles' letters, helps Mr Whelk, rolls the Snoozing Whale over, calms Bosun Snore on the Merry Mabel, watches Shellby and Pelagia meet again, and walks the moonpath into Moonmere.
 
-**Play added.** +4 h · **Steps** S-214a - S-221 (12)
+**Play added.** +3.7 h modelled; budget +4 h · **Steps** S-214a - S-221 (12)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1030,7 +1031,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip calms Lady Fumarole and sets a Stair Stone; the Sling opens the home bell targets and the Snowglobe wall; Scoria forges Starsteel, which cuts thornglass in every land.
 
-**Play added.** +5 h · **Steps** S-222 - S-235 (21)
+**Play added.** +6.4 h modelled; budget +5 h · **Steps** S-222 - S-235 (21)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1066,7 +1067,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pitch wants a star, Soakley's baths settle, Miso meets her supplier, Sling Gallery and Steam Hop run, Frostbun's great-aunt naps in the Snowglobe, the Parcel With No Name pays the Chime Bell, and Miso and Kinako hang a joint sign.
 
-**Play added.** +4.5 h · **Steps** S-236a - S-242 (10)
+**Play added.** +3.7 h modelled; budget +4.5 h · **Steps** S-236a - S-242 (10)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1091,7 +1092,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip climbs ivy (including up the Great Tree to a crown balcony), passes the Academy's final exam, sets the last Stair Stone (memories 10-12) and finishes Rook's Races.
 
-**Play added.** +5 h · **Steps** S-243 - S-257 (22)
+**Play added.** +6.6 h modelled; budget +5 h · **Steps** S-243 - S-257 (22)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1128,7 +1129,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Sable's dig, the Roll Call nameplates, the Exam Retake quiz; villagers and Wenna react to the three stones.
 
-**Play added.** +2 h · **Steps** S-258a - S-261 (5)
+**Play added.** +0.9 h modelled; budget +2 h · **Steps** S-258a - S-261 (5)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1148,7 +1149,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip climbs the Cairn needle and three floating flights to Driftholm, sees Mote's shelter, scrap lamps and the Tally Wall, herds Nimbles, climbs the Spiral Stair on song platforms and chases Mote to the Spiral Arch; Cloudstep; "End of Act Three".
 
-**Play added.** +4.5 h · **Steps** S-262 - S-273 (14)
+**Play added.** +4.1 h modelled; budget +4.5 h · **Steps** S-262 - S-273 (14)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1177,7 +1178,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip walks the Starmeadow on constellation bridges, meets Old Mother Brightwell, learns given light and twist T6, and the Twinklings join him.
 
-**Play added.** +2 h · **Steps** S-274 - S-279 (9)
+**Play added.** +1.8 h modelled; budget +2 h · **Steps** S-274 - S-279 (9)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1201,7 +1202,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip climbs down Mote's Ladder freeing each borrowed light, reaches Wenna's crown, guides Stray Lights home, catches the last spark on a glide, and everyone he helped brings a lantern; Mote climbs home. "End of Act Four"; epilogue free roam.
 
-**Play added.** +5.5 h · **Steps** S-280 - S-287 (9)
+**Play added.** +2.8 h modelled; budget +5.5 h · **Steps** S-280 - S-287 (9)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1225,7 +1226,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** With 8 bottles and 50 acorns after the main ending, Shellby asks Pip to sit at dusk, the Starkin come down, Shellby reveals the bottle, and Pip throws the 13th letter from the lighthouse; The Little Star and The Planting follow; `[E] Dream · <Name>` opens ten pastel dream rematches.
 
-**Play added.** +4.5 h · **Steps** S-288a - S-296 (11)
+**Play added.** +2.1 h modelled; budget +4.5 h · **Steps** S-288a - S-296 (11)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1251,7 +1252,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** Pip descends ten remixed floors to the Three Corners Jamboree, helps Hoot finally be right inside his notebook, furnishes his Nook, picks a hood trim and fills the plushie shelf (16).
 
-**Play added.** +4 h · **Steps** S-297 - S-306 (13)
+**Play added.** +2.9 h modelled; budget +4 h · **Steps** S-297 - S-306 (13)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|
@@ -1279,7 +1280,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Exit criteria (what the player can do).** New key art with the steel sword, loading cards for every land, a final performance and precache audit, and a 100 % chapter chain that runs New Game to the true ending.
 
-**Play added.** 0 h (quality) · **Steps** S-307 - S-311 (5)
+**Play added.** 0 h modelled; budget 0 h (quality) · **Steps** S-307 - S-311 (5)
 
 | # | id | title | step file | depends on | size | save |
 |---|---|---|---|---|---|---|

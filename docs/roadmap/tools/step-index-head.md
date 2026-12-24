@@ -223,11 +223,12 @@ lines, the implementer splits it (section 1.6).
 
 ## 6. Pacing check
 
-**Hours are modelled by `tools/hours.mjs` (S-078b).** Until it lands, the "Play added" and "Cumulative play" columns
-below are budgets copied from CANON section 11 and overstate what a milestone really adds (for example M13 budgets
-+5 h for Pinewhistle, whose main path models at about 2 h plus about 1.5 h of finds and Hollows). S-078b regenerates
-both columns from the model through `step-index-src.py`; from then on the close-out of each milestone records the
-modelled hours, and the vision issue quotes the modelled figure, never the budget.
+**Hours are modelled by `tools/hours.mjs` (S-078b).** The "Play added" and "Cumulative play" columns below come from the
+model through `hours.json` and `build-index.py`; the budgets copied from CANON section 11 before it are in the last
+column and overstate what most milestones add (M13 budgets +5 h for Pinewhistle). The close-out of each milestone records
+the modelled hours, and the vision issue quotes the modelled figure, never the budget. A step that builds something
+moves its rows out of the model's plan and runs `node tools/hours.mjs --json > docs/roadmap/hours.json` before this
+index is built again.
 
 The milestone budgets in the overview were written before the 2026-11-22 playtime model and sum to about 94.5 h
 plus about 10.5 h of cross-land exploration (the old 105 h). CANON section 11 now **models** the game at about 95 h

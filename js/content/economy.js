@@ -28,9 +28,8 @@ import { SKETCH_PAY } from './vistas.js';
 /** the ledger's rules: planned sources / sinks at least `planned`; shipped ones (with the drops) fail under `fail` and warn under
  *  `warn` (R41); by the end of an act `act` of what is for sale by then, a warning; no price over `price`; a shop's words, characters */
 export const RULES = { planned: 1.05, fail: 0.9, warn: 1.05, act: 0.9, price: 1000, desc: 120 };
-/** gems an hour from enemies and cut bushes, and the hours of play so far: docs/roadmap/INDEX.md, "Cumulative play" of the last
- *  milestone that is in (M10). The milestone's close-out moves it on */
-export const DROPS_PER_HOUR = 15, HOURS_SHIPPED = 8.0;
+/** gems an hour from enemies and cut bushes. The hours are tools/hours.mjs's: what it models for the game as built */
+export const DROPS_PER_HOUR = 15;
 
 /** the act in which a land opens */
 export const LAND_ACT = {

@@ -1327,7 +1327,7 @@ Do these in order. The close-out PR is small (docs and records); it never carrie
    (the chapter tests' scripted time is a floor, not the estimate) and say it is an estimate.
 8. **Check the release state**: every realm not yet whole is still `hidden: true`; no act card is ahead of its
    content; New Game → furthest shipped chapter → Continue works (chapter chain).
-9. **Docs test**: `bun test tests/docs.test.js` passes (every bible anchor cited by INDEX resolves).
+9. **Docs test**: `bun test tests/docs.test.js` passes (the play columns of INDEX and the roadmap README are `hours.json`'s).
 10. **PR body**: the milestone id and title, the steps closed, the suite results, the progress entry pasted, and any
     deviation (fallbacks used, steps split, owner decisions applied).
 

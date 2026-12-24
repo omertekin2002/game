@@ -93,7 +93,7 @@ def main():
     hours = None
     hp = os.path.join(ROOT, 'hours.json')
     if os.path.exists(hp):
-        hours = json.load(open(hp)).get('milestones')
+        hj = json.load(open(hp)); hours = hj['milestones']
 
     if '--check' in sys.argv:
         heads = heading_ids()
@@ -120,17 +120,20 @@ def main():
                 .replace('{{MERGES}}', str(-(-n_issues // 8))).replace('{{DUNGEON_ISSUES}}', dung))
     o = [head.rstrip('\n'), '', '---', '', '<a id="overview"></a>', '', '## Milestone overview', '']
     o.append('Milestones are listed by id; the # range shows where each sits in the filing order (M05 is filed before '
-             'M03 and M04, §1.8). "Play added" is the milestone budget written before the 2026-11-22 playtime model; '
-             'CANON §11 models the finished game at about 95 h for 100 % (band 84-112) and 40 h for the main story, '
-             'and S-078b regenerates these columns from `tools/hours.mjs`.')
+             'M03 and M04, §1.8). ' + ('"Play added" and "Cumulative play" are modelled: `tools/hours.mjs` adds up what the '
+             'content tables hold and what the bible specifies for the steps still to come (`hours.json`; what is built but hidden '
+             'counts in the milestone that built it). The last column is the milestone budget written before the model, which '
+             'priced some content at about twice its length; it is kept for comparison only.' if hours is not None else
+             '"Play added" is the milestone budget written before the 2026-11-22 playtime model.'))
     o.append('')
     budget_col = hours is not None
     hdr = '| Milestone | Act | Title | Steps | # | Count | Step file | Play added | Cumulative play (h) |'
     if budget_col:
-        hdr = hdr[:-1] + ' Budget (CANON §11) |'
+        hdr += ' Budget (CANON §11) |'
     o.append(hdr)
     o.append('|' + '---|' * (hdr.count('|') - 1))
-    cum = 3.0
+    play_added = lambda m: m['hours'] if hours is None else f"{'+%.1f h' % hours[m['id']] if hours.get(m['id']) else '0 h'} modelled; budget {m['hours']}"
+    cum = hj['base'] if hours is not None else 3.0
     for m in M:
         iss = m['issues']
         files = []
@@ -139,7 +142,7 @@ def main():
         nums = [num[r['id']] for r in iss]
         if budget_col:
             add = float(hours.get(m['id'], 0)); cum += add
-            play = f"+{add:.1f} h"
+            play = f"+{add:.1f} h" if add else '0 h'
         else:
             mm = re.match(r'\+([0-9.]+) h', m['hours'])
             cum += float(mm.group(1)) if mm else 0
@@ -148,16 +151,17 @@ def main():
         row = (f"| [{m['id']}](#{m['id'].lower()}) | {act_of(m['id'])} | {m['title']} | {iss[0]['id']} - {iss[-1]['id']} | "
                f"{min(nums)}-{max(nums)} | {len(iss)} | {fl} | {play} | {cum:.1f} |")
         if budget_col:
-            row = row[:-1] + f" {m['hours']} |"
+            row += f" {m['hours']} |"
         o.append(row)
-    o += ['', f"**{n_issues} steps, {len(M)} milestones.** Cumulative play starts from the 3 h the game has today.",
+    o += ['', f"**{n_issues} steps, {len(M)} milestones.** Cumulative play starts from the "
+          + (f"{hj['base']:.1f} h modelled for the game before M01." if hours is not None else "3 h the game has today."),
           '', '---', '']
     for m in M:
         iss = m['issues']
         o += [f'<a id="{m["id"].lower()}"></a>', '', f"## {m['id']} · {m['title']}", '',
               f"**Goal.** {m['goal']}", '', f"**Entry.** {m['entry']}", '',
               f"**Exit criteria (what the player can do).** {m['exit']}", '',
-              f"**Play added.** {m['hours']} · **Steps** {iss[0]['id']} - {iss[-1]['id']} ({len(iss)})", '',
+              f"**Play added.** {play_added(m)} · **Steps** {iss[0]['id']} - {iss[-1]['id']} ({len(iss)})", '',
               '| # | id | title | step file | depends on | size | save |', '|---|---|---|---|---|---|---|']
         for r in sorted(iss, key=lambda r: num[r['id']]):
             cell = lambda x: x.replace('|', '\\|')

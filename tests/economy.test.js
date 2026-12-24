@@ -5,7 +5,7 @@
 // tests/bestiary.test.js does.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { DROPS_PER_HOUR, HOURS_SHIPPED, LAND_ACT, PLANNED, RULES, SELLERS, byAct, byKind, canHold, shippedSinks, shippedSources, total } from '../js/content/economy.js';
+import { DROPS_PER_HOUR, LAND_ACT, PLANNED, RULES, SELLERS, byAct, byKind, canHold, shippedSinks, shippedSources, total } from '../js/content/economy.js';
 import { CHEST_PRIZES, prizeIn } from '../js/content/prizes.js';
 import { tierEffects } from '../js/content/activities.js';
 import { HOLLOW_GEMS } from '../js/content/collect.js';
@@ -19,7 +19,10 @@ import { DUNGEON_DATA } from '../js/realms/recipes/dungeon.js';
 import { freshState } from '../js/save.js';
 import { sketch } from '../js/vistas.js';
 import { builtSave, storyEffects } from './lib/built-save.js';
+import { model } from '../tools/hours.mjs';
 
+/** the hours of play built so far, and what they drop */
+const HOURS_SHIPPED = Math.round(model().total / 6) / 10;
 const NAMES = ['location', 'window'];
 let before;
 beforeAll(async () => {

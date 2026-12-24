@@ -218,7 +218,7 @@ Roadmap and game bible: docs/roadmap/README.md.
 
 ```sh
 bun install
-bun test             # unit tests: world generation, content tables, shop stock, the gem ledger (prints what the game pays against what it sells), save schema, completion tally and the generated totals (`js/realms/stats.js`), settings, key bindings, dynamic resolution, music track validation
+bun test             # unit tests: world generation, content tables, shop stock, the gem ledger (prints what the game pays against what it sells), the playtime model (`node tools/hours.mjs` prints the hours, `--planned` for the whole roadmap), save schema, completion tally and the generated totals (`js/realms/stats.js`), settings, key bindings, dynamic resolution, music track validation
 bun run test:smoke   # headless Chromium: New Game, completion tracker, Continue a v2 save (migration + untouched backup) and a v8 save in Pip's Nook, stored settings, no service worker; fails on any error
 bun run test:skyride # keyboard and touch flight, pause, landing, Save & Quit, perfect lap and persistent crown
 bun run test:pwa     # headless Chromium on the Pages build under /game/: install, offline play, an update, ?nosw=1
