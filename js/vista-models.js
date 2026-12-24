@@ -3,7 +3,8 @@
 // One canvas, the sheet, holds every picture a world's posts and Board show and a white strip that the wood reads, so each of them
 // is one draw however it is dressed: the Board's cork with the sketches pinned to it, and a card for each post, blank until its
 // view is sketched.
-//  sheetLayout(n, board) → where things are on it; kitVista(L, i) / hootsBoard(L) → { geo, ol }, dressed from sheet L
+//  sheetLayout(n, board) → where things are on it; kitVista(L, i) / hootsBoard(L) → { geo, ol }, dressed from sheet L; cardFace(L, i) /
+//  corkFace(L): the picture alone, for a GLB in the piece's slot (S-079)
 //  drawCork / drawCard(x, L, …) → paint them on its 2D context x; drawSketch(x, x0, y0, w, h, name): a sketch without its painting
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -58,8 +59,10 @@ export function kitVista(L, i) {
   b.cyl(0.115, 0.115, 0.035, OWL, { y, z: 0.012, rx: Math.PI / 2 - a, seg: 10 });
   for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.036, 0.075, 3, 1, true), OWL, { x: s * 0.075, y: y + 0.1, z: -0.004, rz: -s * 0.5 });
   owlFace(b, 0.115, y, 0.031, a);
-  return dressed(b, L, picture(w, h, E.y, E.z, a, 0.05, L, L.cards[i]));
+  return dressed(b, L, cardFace(L, i));
 }
+/** post i's card alone */
+export const cardFace = (L, i) => picture(EASEL.card[0], EASEL.card[1], EASEL.y, EASEL.z, EASEL.lean, 0.05, L, L.cards[i]);
 
 /** Hoot's Board: a cork board in a frame on two posts, under a little shingled roof with a brass owl's head on its ridge
  *  (≤ 300 triangles) */
@@ -84,8 +87,10 @@ export function hootsBoard(L) {
   b.sphere(0.1, BRASS, { y, sy: 1.02, ws: 8, hs: 5, glow: 0.12 });
   for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.032, 0.075, 3, 1, true), BRASS, { x: s * 0.06, y: y + 0.095, rz: -s * 0.45, glow: 0.12 });
   owlFace(b, 0.1, y, 0.094, 0, { eye: 0xf6e3a8, glow: 0.12 });
-  return dressed(b, L, picture(B.cork[0], B.cork[1], B.y, B.z, 0, 0.1, L, L.cork));
+  return dressed(b, L, corkFace(L));
 }
+/** the Board's cork alone */
+export const corkFace = (L) => picture(HOOTS_BOARD.cork[0], HOOTS_BOARD.cork[1], HOOTS_BOARD.y, HOOTS_BOARD.z, 0, 0.1, L, L.cork);
 
 
 // ---------------------------------------------------------------- the sheet

@@ -265,9 +265,9 @@ conditions. "Verb · Name" is the prompt pill.
 |---|---|---|---|---|
 | `home:rootdoor` | home → `nook` | Enter · Pip's Nook | `flag:wennaAwake` | S-056 |
 | `nook:stair` | `nook` → `under_roots` | Enter · Under the Roots | `flag:wennaAwake` | S-056 |
-| `home:well` | home → `puddles_grotto` | Enter · The well | `item:lantern` (locked before: "It's very dark down there.") | S-077 |
+| `home:well` | home → `puddles_grotto` | Enter · The well | `flag:ss07.peeked` (the first Peek with the Lantern; until then the well only Peeks) | S-077 |
 | `home:cottage1..5` | home → `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi`, `cottage_thistledown` | Enter · {resident}'s cottage (Knock before met) | `met:<resident>` | S-054 and the household steps |
-| `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` | S-075 |
+| `home:lighthouse` | home → `lighthouse` | Enter · Pinch's Lighthouse | `flag:lanternGot` (R30, reconciled S-079) | S-075 |
 | `home:miso_back` | home → `miso_back` | Enter · Miso's back room | `quest:ss-03>=1` | S-134 |
 | `home:hoot_study` | home → `hoot_study` | Enter · Hoot's study | `flag:ch8` | S-110 |
 | `home:fairyring1`, `home:fairyring2` | home → `hollow_home_1`, `_2` | Enter · Fairy ring | `item:lantern` | S-073 |
@@ -737,7 +737,8 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
   (`hud/nav.js` fallback, e.g. "The isle is blooming ✿"). The compass points at `target`: `npc` (its current scheduled
   spot), `spawn`, `[x,z]`, or `realm` (the nearest exit leading there: jetty, root-gate or portal). The short label is
   the step's text id with `.short`.
-- **Side quests** start on Talk with their owner (priority-40 entry with `quest:ss-NN.start`), never by walking past.
+- **Side quests** start on Talk with their owner (priority-40 entry with `quest:ss-NN.start`; ss-07 by the first Peek into the well), never by walking past.
+  One that starts is tracked when no active quest is (S-077, `game.quests.begin`).
   None has a fail state; none gates a main quest (tone rule 9).
 - **Lint** (S-036/S-038): every step has `text`, `done` and a two-part `hint`; every main quest has a chapter test; a
   quest's `start` cannot need a later act than its realm opens.
@@ -1321,6 +1322,8 @@ from 12:00 to 19:48, and nap in their arenas otherwise (so `Wake` rematches stil
 Ten kinds, each with one job, one cue, a count per land and a home where it can be seen again (CANON §10.3). The
 first-person rule: every cue is a **sound and a glint**, because the player may not see the ground near Pip.
 
+The denominators in the toasts below (/100, /12, /30, /24) are the finished game's. The game prints the **shipped** total, read from `js/realms/stats.js`: "(1/3)", and only for what the player can reach (steps/M09-M12.md R21, reconciled S-079).
+
 | Kind | Store | Count (needed for ch22) | Cue (radius) | Pickup | Toast | Home |
 |---|---|---|---|---|---|---|
 | Story tokens | v6 `seeds`, `beacon:*`, `stone:*`, `mainEnding` | 3 Starseeds + 4 beacons + 3 Stair Stones + 1 Ladder = 11 | the compass | scenes | per beat | the pedestal; crown lanterns |
@@ -1379,7 +1382,7 @@ Bottle keys are `<realm>:<number>` (the shipped one is `home:12`); Lamp Log keys
 The other 8 Hollows (Duskwick 1, Pinewhistle 1, Archwater 1, Threemills 1, the Rootdeep 1, the Glassway 1, Kettle
 Isle 1, Saltglass Flats 1) each hold a 60-gem bag.
 
-**Puddle's Grotto holds no heart petal.** S-077's scope line ("1 heart petal") is superseded so the 24-petal count
+**Puddle's Grotto holds no heart petal** (R6, reconciled S-079). S-077's scope line ("1 heart petal") is superseded so the 24-petal count
 holds; ss-07's reward is set in [side-content.md#ss-07](./side-content.md#ss-07) and is never a petal.
 
 **Acorn milestones.** At 25 / 50 / 75 / 100 acorns woken: a ring is carved on the Great Tree's trunk (a decal, home
@@ -1516,7 +1519,7 @@ test asserts:
 |---|---|---|
 | Home today (chests 150, keepsakes 100, errands 100, rematches 120) | - | 470 |
 | Home thornvine caches | 4 × 15 | 60 |
-| Home tool finds ([atlas-home.md#finds](./atlas-home.md#finds): glide 60, tide 80, hook 45, dig 70, star doors 90, Bell Hollow 60, thornglass 60, ivy 50, sky nook 40) | - | 555 |
+| Home tool finds (R24, reconciled S-079; [atlas-home.md#finds](./atlas-home.md#finds): glide 60, tide 80, hook 45, dig 70, star doors 90, Bell Hollow 60, thornglass 60, ivy 50, sky nook 40) | - | 555 |
 | New overworld gem chests (incl. buried; 24 of the 120 are prize chests, below) | 96 × 30 | 2,880 |
 | Dungeon chests | 48 × 40 | 1,920 |
 | New keepsakes | 40 × 25 | 1,000 |
@@ -1980,10 +1983,12 @@ CANON left these open; this file decides them. A later writer who needs a differ
     so nothing on a Completion page is cut from 1024 × 768 up or on a phone from 360 px; on a smaller phone a page scrolls under the finger.
 48. **The ledger as built** (2026-12-24, S-078). The table above has home's tool finds now (steps/M09-M12.md R24: 11,480 / 9,590 = 119.7 %), and rule 1 is R41's.
     What is built but hidden until its story counts, on both sides: Under the Roots' chests, Sir Rollo's rematch and his plushie. "A stock rule
-    that can hold" is read off a save in which everything built has been done, so a sink waits for the step that brings its tool, boss or flag. At M10: 805 gems and
-    120 of drops against 610 (151.6 %); the step's 740 had Puddle's 30 (S-077) and not Sledding's 80, built early. **Act by act** each thing counts in the act its land
-    opens or its story ends; chests behind a later tool count with their land. By the end of Act I the plan is short: 1,015 gems for 1,500, because eight furnishings
-    (640, S-302a) and a village project (250) are on sale from chapter 7. It is a warning, as rule 2 has it; the acts after it are over 100 %.
+    that can hold" is read off a save in which everything built has been done, so a sink waits for the step that brings its tool, boss or flag. At M10: 835 gems and
+    93 of drops against 610 (152.1 %), Puddle's 30 (S-077) among them; the step's 740 did not have Sledding's 80, built early. **Act by act** each thing counts in the act its land
+    opens or its story ends: Driftholm's in Act III, which ends there (chapter 18). The twelve chests of the four isles that wait for the Digging Paws, the Starsong or the
+    Starsteel Sword count in Act III (`LATE_CHESTS`; 360 gems). By the end of Act I the plan is short: 1,015 gems for 1,500, because eight furnishings
+    (640, S-302a) and a village project (250) are on sale from chapter 7. It is a warning, as rule 2 has it. Act II is close, 4,420 for 4,380 (100.9 %); Act III has 125.5 %, with what the Cloudstep opens (it is found halfway up the Spiral Stair), Act IV 130.3 %.
+    A stock rule may ask for something a shop sells (S-304's second belt after the first): it holds once that can be bought.
     Prize chest ids are `<realm>:c<n>` without a leading zero ([Ids](#ids)), whatever the atlas label (`chest-4`, `c04`). The line under a found furnishing is
     Kinako's sale line said calmly, since "!!" is his alone.
 49. **Scenes that start with a place or a chest, and a realm open from a flag on** (2026-12-24, S-067). `enter:<realm>` and `enter:room:<id>` join `enter:w:<anchor>`; `chest` names the chest whose gift a scene gives. `REALMS.under_roots` keeps `hidden: true` with
@@ -2014,15 +2019,17 @@ CANON left these open; this file decides them. A later writer who needs a differ
     every tall thing on this isle was keeping" asks for home's four (`secretsHome>=4`), as four finds of any land would now have
     triggered it. *Field Notes* lists a land's keepsakes once Pip has been there. *A star door's line* is said by day only,
     while none of its stars shines (they come up with the dusk, from a fifth of the night on).
-52. **The playtime model as first run** (2026-12-24, S-078b; `tools/hours.mjs`, `docs/ARCHITECTURE.md` §12c). The whole game comes to **91.9 h**, its main story to 35.8 h: Act I 3.3
-    (CANON §11: 4.0), Interlude 1.6 (1.25, or 1.5 with d1's annex, R42), Act II 11.0 (13.5), Act III 16.6 (17.25), Act IV 3.3 (4.0); side stories 17.7 (16.5), optional dungeons and Hollows 6.0
-    (5.5), exploration 13.8 (12.0), hunting 7.1 (7.0), activities 7.0 (7.0), post-game 4.6 (6.5). Every act but the Interlude is **under** CANON, Acts I, II and IV by 17-18 %, close to the 20 % the test
+52. **The playtime model as first run** (2026-12-24, S-078b; `tools/hours.mjs`, `docs/ARCHITECTURE.md` §12c). The whole game comes to **91.5 h**, its main story to 35.4 h: Act I 3.3
+    (CANON §11: 4.0), Interlude 1.6 (1.25; the test holds it to 1.5, with d1's annex, R42, which the owner has still to confirm), Act II 11.0 (13.5), Act III 16.1 (17.25), Act IV 3.4 (4.0); side stories 17.7 (16.5),
+    optional dungeons and Hollows 6.0 (5.5), exploration 13.6 (12.0), hunting 7.1 (7.0), activities 7.0 (7.0), post-game 4.7 (6.5). Every act but the Interlude is **under** CANON, Acts I, II and IV by 16-18 %, close to the 20 % the test
     allows, and the total is under the 95 h at which CANON §11 names its two levers (a small dungeon per Act II land, two-room Dreams). Nothing was added: that is the owner's to weigh.
     What the step left open: (a) in a compound room the two beats that hang together are the 6-minute beat, any other is 3; (b) a flip's two rooms count once more; (c) a tool used on a gate is a beat (dungeons.md
     §5A.2), on the main path's steps (the knot-holes, the Old Sluice) and at the finds an atlas table gates, so a gated find is 5.5 min; (d) a region is one find, its card and its landmark; benches, curios, shops and villagers' talk count
     nothing; (e) Act I is the home island as it shipped, its chests, keepsakes, errands and rematches included, since CANON's 4.0 h is that game and its exploration row lists only what later tools open; (f) vistas are 1.5 min and only under Activities, as in CANON;
     (g) a rematch is a fight, in the post-game (CANON's mop-up; its other hours there are not modelled); (h) a side story counts whole at the step that begins it; (i) lines that wait for a press are read at 12 characters a second, which puts the built scenes at the lengths story.md gives;
-    (j) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (7.5 h with chapter 7 and the finds of Duskwick in, 112 gems, 202.9 %) and no longer INDEX's budget.
+    (j) (review) each room's beats are its map's glyphs, a door in a wall counted once, for the room above it or left of it, a mirror as a beat of its own (dungeons.md §5A.2) and a receiver only where a skylight does not do for it; the test counts the maps the same way.
+    What §5A adds to standing rooms outside its maps (the synthesis before each boss) is not in it; (k) a home find whose prize is an acorn or a vista is the beat alone, since the prize has its row; (l) Moonmere counts its five regions, as a land does: finding and kindling its twelve
+    moon-lanterns is ss-47's 20 minutes; (m) the compound rooms of a built dungeon are the depth test's; (n) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (7.8 h with chapter 7, Puddle's story and the finds of Duskwick in, 117 gems, 208.5 %) and no longer INDEX's budget.
 53. **Chapters 1-6 and the order runs as built** (2026-12-24, S-069). `killBoss` already plays the win and skips the handover, so no `scene.skip` follows it; `use pedestal` stands Pip there itself. ch1 is a real New Game (`new: true`), whose
     state must be `freshState`, every field of it. Each play must come to its committed end save (all of it but Pip's place and look, `playTime` and `tod`), not only to `expect`, and `--record` writes the chain anew: without that the chain test compares two files that may both be old. `ch7-start` is ch6's end save now (story.md's `act1-end`): a
     Pip who bought nothing, with Act I's `scene:handover-*`, `inst:*` and `seen:*` flags and Sledding begun. The seven chapters are not a CI job each: a chapter is half a minute, nearly all of it the page's start, so group `act1` is two jobs (`--shard`), and a chapter still joins by `GROUPS.json` alone.

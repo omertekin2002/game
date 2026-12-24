@@ -1,8 +1,8 @@
 // How long the game takes, modelled from what the content tables hold (S-078b; docs/roadmap/CANON.md §11, docs/ARCHITECTURE.md §12c).
 //   node tools/hours.mjs                       the game as built: hours per bucket and act, and at 100 %
 //   node tools/hours.mjs --planned             the whole game: what is built and what the steps still to come add
-//   ... --act II                               the rows of an act's main path (I, Interlude, II, III, IV), longest first
-//   ... --bucket side                          a bucket's rows (main, side, optional, exploration, hunting, activities, post)
+//   node tools/hours.mjs --act II              the rows of an act's main path in the whole game (I, Interlude, II, III, IV), longest first
+//   node tools/hours.mjs --bucket side         a bucket's (main, side, optional, exploration, hunting, activities, post); a row says `built` or its step
 //   node tools/hours.mjs --json > docs/roadmap/hours.json     hours per milestone, which INDEX.md's overview is built from
 // A step that builds something takes its row out of PLANNED_HOURS in its own PR: the game's own tables have it now, BUILT_IN says which milestone and
 // bucket it is (WAYS and BY_HAND take what no table says), and its id goes to NO_ROW. Then it writes hours.json and INDEX.md again
@@ -15,6 +15,7 @@ const { STATS } = await import('../js/realms/stats.js');
 const { DUNGEON_DATA } = await import('../js/realms/recipes/dungeon.js');
 const { compile, condIds } = await import('../js/realms/dungeon-compile.js');
 const { stepKind } = await import('../js/scenes.js');
+const { LANDED, depth } = await import('../tests/lib/dungeon-depth.js');
 const { BOSSES, ERRANDS, INSTALMENTS, MEMORY_LINES, REASONS } = await import('../js/data.js');
 
 /** the default export of every file in js/<dir>/: the content tables themselves, not the registries the game fills from them (a test may have planted
@@ -47,34 +48,38 @@ export function sceneSeconds(def) {
 }
 
 // the glyphs of a dungeon map that are something to work out (dungeons.md §1.1, §3). BEAT: each one is a beat; SET: those of a room are one beat
-// together. Every other glyph is a way, a prize or what a trigger works (a door, a gear-bridge, a mirror's skylight), and none
-const BEAT = { s: 'switch', p: 'plate', P: 'block', L: 'key', o: 'conch', Q: 'tide', y: 'crank', v: 'valve', N: 'nameplate' };
-const SET = {
+// together. Every other glyph is a way, a prize or what a trigger works (a door, a gear-bridge, a skylight), and none
+export const BEAT = { s: 'switch', p: 'plate', P: 'block', L: 'key', o: 'conch', Q: 'tide', y: 'crank', v: 'valve', N: 'nameplate', '/': 'mirror', '\\': 'mirror', m: 'mirror' };
+export const SET = {
   b: 'block', l: 'lantern', a: 'brazier', j: 'root', d: 'dig', h: 'hook', q: 'bell', R: 'receiver', f: 'wax', i: 'ivy', x: 'pitch', Y: 'pitch', z: 'pitch',
   E: 'cloud', F: 'cloud', J: 'cloud', n: 'cloud', Z: 'ice', A: 'melt', V: 'thorn', '<': 'flow', '>': 'flow', '{': 'flow', '}': 'flow', u: 'draught',
 };
+/** the compound rooms of a dungeon whose depth step has landed: what the depth test finds in its solution (tests/lib/dungeon-depth.js) */
+const DEEP = new WeakMap(), deep = (data) => { if (!DEEP.has(data)) DEEP.set(data, LANDED[data.id] ? new Set(depth(data, LANDED[data.id]).compound) : null); return DEEP.get(data); };
 /** a dungeon's rooms as its data has them → [{ id, beats, compound, waves, boss, again }]. What a trigger works (a door, a bridge, the lanterns a
- *  crystal lights) is no beat of its own. A room is compound when its data says so, or when two kinds of thing, or a thing and the room's
- *  wave, go to the same condition */
+ *  crystal lights, a draught or sand it turns) is no beat of its own, nor is a receiver that a skylight reaches once the mirrors stand right. Which
+ *  rooms are compound the depth test says; before a dungeon has its row there, its data (`compound: true` on a room), or two kinds of thing, or a
+ *  thing and the room's wave, that go to the same condition */
 export function dungeonRooms(data) {
   const c = compile(data), E = Object.values(c.ents), lit = new Set(E.flatMap((e) => e.lights || []));
   const asks = (e) => ({ ids: [...(Array.isArray(e.lit) ? e.lit : []), ...['lit', 'plate', 'plates', 'switch'].flatMap((k) => condIds(e.when ?? [], k))], clear: [e.when ?? []].flat(9).some((w) => String(w) === 'clear') });
-  const kind = (e) => (e.lanternOnly ? 'lantern' : BEAT[e.glyph] || SET[e.glyph]);
+  const kind = (e) => (e.lanternOnly ? 'lantern' : BEAT[e.glyph] || SET[e.glyph]), told = deep(data);
   const steam = E.some((e) => e.glyph === 'v');   // (z is a steam valve's platform there, a high bell elsewhere)
   return c.rooms.map((r) => {
     const mine = E.filter((e) => e.room === r.id);
-    const acts = mine.filter((e) => kind(e) && e.kind !== 'pitplate' && !lit.has(e.id) && !e.dry && !(e.glyph === 'u' && e.when != null) && !(e.glyph === 'z' && steam));
+    const acts = mine.filter((e) => kind(e) && e.kind !== 'pitplate' && !lit.has(e.id) && !e.dry && !('u<>{}'.includes(e.glyph) && e.when != null) && !(e.glyph === 'z' && steam));
     const joined = E.some((e) => {
       const { ids, clear } = asks(e), of = acts.filter((x) => ids.includes(x.id) || (x.lights || []).some((l) => ids.includes(l)));
       return new Set([...of.map(kind), ...(clear && e.room === r.id ? ['wave'] : [])]).size > 1;
     });
     const each = acts.filter((e) => BEAT[e.glyph] || e.lanternOnly), sets = new Set(acts.filter((e) => !each.includes(e)).flatMap((e) => {
       if (e.glyph === 'b' && mine.some((x) => x.glyph === 'P')) return [];   // (counted with its plate)
+      if (e.glyph === 'R' && mine.filter((x) => x.glyph === 'R').length <= mine.filter((x) => x.glyph === 'S').length) return [];   // (its mirrors are the beats)
       if (e.glyph !== 'l') return [kind(e)];
       return E.filter((x) => asks(x).ids.includes(e.id)).map((x) => 'lantern ' + x.id);   // lanterns: a set for each thing that waits for them
     }));
     const again = !!c.flip && [...c.flip.shut, ...Object.keys(c.flip.then)].some((id) => c.ents[id].room === r.id);   // (the flip has changed it)
-    return { id: r.id, again, beats: each.length + sets.size, compound: r.compound === true || joined, waves: (data.spawns?.[r.id] || []).length, boss: mine.some((e) => e.glyph === 'M') };
+    return { id: r.id, again, beats: each.length + sets.size, compound: told ? told.has(r.id) : data.rooms.some((x) => x.id === r.id && x.compound === true) || joined, waves: (data.spawns?.[r.id] || []).length, boss: mine.some((e) => e.glyph === 'M') };
   });
 }
 
@@ -95,8 +100,12 @@ const before = (id, minutes) => [row(id, 'set piece', minutes)];
 const story = (id, minutes) => [row(id, 'side story', minutes)];
 const activity = (id) => [row(id, 'activity', RATES.activity)];
 const waves = (id, n) => [row(id, 'waves', n * RATES.wave)];
-/** the finds of a land by kind: { chests: 10 } → `duskwick/chests`. What a tool opens on home is a beat as well */
-const finds = (land, by) => Object.entries(by).map(([k, n]) => row(`${land}/${k}`, 'finds', n * (k === 'vistas' ? RATES.vista : RATES.find + (k.startsWith('toolFinds') ? RATES.simple : 0)), `${n}`));
+/** the finds of a land by kind: { chests: 10 } → `duskwick/chests` */
+const finds = (land, by) => Object.entries(by).map(([k, n]) => row(`${land}/${k}`, 'finds', n * (k === 'vistas' ? RATES.vista : RATES.find), `${n}`));
+/** what a tool opens on home (atlas-home.md §7), a row for each by the last word of its flag (`gate:home:tern-stack`): a beat and a find. PRIZE_HAS_ROW:
+ *  those whose prize is an acorn or a vista, which is a find with a row of its own, so that here only the beat is left */
+const PRIZE_HAS_ROW = ['tern-stack', 'old-stump', 'storm-cave', 'cap-ledge', 'dig-windmill', 'stardoor-peaks', 'ivy-tree', 'sky-nook'];
+const toolFinds = (land, ids) => ids.map((id) => id.split(':').pop()).map((k) => row(`${land}/toolFinds:${k}`, 'tool find', RATES.simple + (PRIZE_HAS_ROW.includes(k) ? 0 : RATES.find)));
 /** `n` simple beats of a place that is no dungeon, a Hollow's second stage, or a land's finds that a tool, a tide or a riddle opens (its atlas table's
  *  Gate: to use a tool on one is a beat, dungeons.md §5A.2) */
 const beats = (id, n = 1) => [row(id, 'beats', n * RATES.simple)];
@@ -120,6 +129,7 @@ export const BUILT_IN = {
   'act-sledding': ['M07', 'activities'], under_roots: ['M08', 'Interlude'],
   'mq-act1:dusk': ['M09', 'I'], 'i6-wenna-wakes': ['M09', 'I'], 'mq-ch7': ['M09', 'Interlude'],
   'ch7-nook': ['M09', 'Interlude'], 'ch7-lantern': ['M09', 'Interlude'], 'ch7-wenna-bottom': ['M09', 'Interlude'], 'ch7-keepsakes': ['M09', 'Interlude'], 'ch7-jetty': ['M09', 'Interlude'],
+  'ss-07': ['M10', 'side'], puddles_grotto: null,   // (his cave is in the story's 20 minutes)
   hollow_home_1: ['M10', 'optional'], hollow_home_2: ['M10', 'optional'], 'home/hollows': ['M10', 'exploration'], 'home/vistas': ['M10', 'activities'],
   'duskwick/regions': ['M11', 'exploration'], 'duskwick/chests': ['M11', 'exploration'], 'duskwick/keepsakes': ['M11', 'hunting'], 'duskwick/acorns': ['M11', 'hunting'], 'duskwick/bottles': ['M11', 'hunting'], 'duskwick/logs': ['M11', 'hunting'],
   'duskwick/vistas': ['M11', 'activities'], 'ch8-thief': ['M12', 'II'],
@@ -128,28 +138,27 @@ export const BUILT_IN = {
 /** what the steps still to come add: { milestone: [[step, where, ...rows]] }, from the bible's tables. rooms: dungeons.md's maps by the rules of
  *  dungeonRooms, the compound rooms §5A.2's, two waves a room from Act III (R14); steps, set pieces, scenes: the step files and story.md; stories:
  *  side-content.md#index, whole at the step that begins them; memories: lore.md#memory-hours; finds: the atlas files' counts, without what the main
- *  path picks up and the Lamp Log that each Deep Hollow takes in; a region is its card and its landmark. An id with a `+` adds to a list that is
- *  there already. The steps that add no play are in NO_ROW */
+ *  path picks up and the Lamp Log that each Deep Hollow takes in; a region is its card and its landmark (Moonmere has home's five; its twelve
+ *  moon-lanterns are ss-47's). An id with a `+` adds to a list that is there already. The steps that add no play are in NO_ROW */
 export const PLANNED_HOURS = {
-  M10: [['S-077', 'side', story('ss-07', 20)]],
   M12: [
     ['S-091', 'II', steps('mq-ch8', 'arrive~40 meet*~80 door~260 stair~60 report*~270'), scene('ch8-granny', 60)],
     ['S-091b', 'II', before('mq-ch8:lampround', 20)],
     ['S-093', 'exploration', finds('duskwick', { hollows: 2 })],
-    ['S-093', 'optional', rooms('hollow_duskwick_1', 'r1:1w'), rooms('hollow_duskwick_2', 'r1:1')],
-    ['S-093b', 'optional', rooms('hollow_duskwick_1', 'r2:c r3'), stage2('hollow_duskwick_2', 'hollow_home_1', 'hollow_home_2')],
+    ['S-093', 'optional', rooms('hollow_duskwick_1', 'r1:1w'), rooms('hollow_duskwick_2', 'r1:2')],
+    ['S-093b', 'optional', rooms('hollow_duskwick_1', 'r2:2c r3'), stage2('hollow_duskwick_2', 'hollow_home_1', 'hollow_home_2')],
   ],
   M13: [
     ['S-096', 'exploration', finds('pinewhistle', { regions: 4 })],
     ['S-099b', 'II', steps('mq-pinewhistle', 'arrive~270 people*~60 wheel~160+1')],
     ['S-101a', 'exploration', finds('pinewhistle', { chests: 14 })], ['S-101a', 'activities', finds('pinewhistle', { vistas: 3 })],
     ['S-101a', 'hunting', finds('pinewhistle', { keepsakes: 4, acorns: 10, bottles: 1, logs: 1 })], ['S-101b', 'exploration', finds('pinewhistle', { hollows: 3 }), beats('pinewhistle/gates', 9)],
-    ['S-102b', 'exploration', finds('home', { 'toolFinds+glide': 3 })],
-    ['S-103', 'II', rooms('whistlehollow', 'r1 r2:2 r3:w r4:1w r5:2c r6:1')], ['S-104', 'II', rooms('whistlehollow', 'r7:1 r8:w r9:1c r10:3c r11:1cw r12')],
+    ['S-102b', 'exploration', toolFinds('home', 'blossom-run tern-stack old-stump'.split(' '))],
+    ['S-103', 'II', rooms('whistlehollow', 'r1 r2:2 r3:w r4:1w r5:2c r6')], ['S-104', 'II', rooms('whistlehollow', 'r7:1 r8:w r9:1c r10:3c r11:1cw r12')],
     ['S-104b', 'II', rooms('whistlehollow', 'r13:1c r14:2cw r15:2c'), again('whistlehollow', 'r10 r9')], ['S-105', 'II', boss('whistlehollow')], ['S-105', 'post', rematch('whistlehollow')],
     ['S-106a', 'II', steps('mq-pinewhistle', 'score~60+1 door~210+c'), look('pinewhistle:mote-trace')], ['S-106c', 'II', before('mq-pinewhistle:crossing', 20)],
     ['S-106b', 'II', scene('kindle-pinewhistle', 30), steps('beacon-1', 'wick*~80'), scene('beacon1-log', 40)],
-    ['S-107', 'optional', rooms('hollow_pinewhistle_1', 'r1:1'), rooms('hollow_pinewhistle_2', 'r1:1'), rooms('hollow_pinewhistle_3', 'r1:1')],
+    ['S-107', 'optional', rooms('hollow_pinewhistle_1', 'r1:1'), rooms('hollow_pinewhistle_2', 'r1:1'), rooms('hollow_pinewhistle_3', 'r1:3')],
     ['S-107b', 'optional', rooms('hollow_pinewhistle_2', 'r2:c r3'), stage2('hollow_pinewhistle_1', 'hollow_pinewhistle_3')],
   ],
   M14: [
@@ -159,15 +168,15 @@ export const PLANNED_HOURS = {
   M15: [
     ['S-117', 'exploration', finds('archwater', { regions: 4 })],
     ['S-120b', 'II', steps('mq-archwater', 'arrive~270 rafferty*~60 pearls~200^3+1 door~95')],
-    ['S-122b', 'exploration', finds('home', { 'toolFinds+tide': 3 })],
+    ['S-122b', 'exploration', toolFinds('home', 'storm-cave tide-cache-1 tide-cache-2'.split(' '))],
     ['S-123', 'exploration', finds('archwater', { chests: 12, hollows: 3 }), beats('archwater/gates', 11)], ['S-123', 'activities', finds('archwater', { vistas: 3 })],
     ['S-123', 'hunting', finds('archwater', { keepsakes: 4, acorns: 9, bottles: 1, logs: 1 })],
-    ['S-124', 'II', rooms('undertow', 'r1 r2:1 r3:2cw r4:w r5:2 r6:w r7:1')], ['S-125', 'II', rooms('undertow', 'r8 r9:2w r10:2c r11:1c r12:1w r13:1cw r14')],
+    ['S-124', 'II', rooms('undertow', 'r1 r2:1 r3:2cw r4:w r5:1 r6:w r7:1')], ['S-125', 'II', rooms('undertow', 'r8 r9:2w r10:1c r11:1c r12:1w r13:1cw r14')],
     ['S-125b', 'II', rooms('undertow', 'r15:3c r16:2cw'), again('undertow', 'r10 r7')], ['S-126', 'II', boss('undertow')], ['S-126', 'post', rematch('undertow')],
     ['S-127a', 'II', waves('archwater:kelp-maze', 1), look('archwater:mote-trace')], ['S-127c', 'II', before('mq-archwater:raft', 20)],
     ['S-127b', 'II', scene('kindle-archwater', 30)], ['S-128', 'II', scene('iim-mote-named', 80)],
-    ['S-129', 'optional', rooms('hollow_archwater_1', 'r1:1'), rooms('hollow_archwater_2', 'r1:1'), rooms('hollow_archwater_3', 'r1:1')],
-    ['S-129b', 'optional', rooms('hollow_archwater_2', 'r2:c r3'), stage2('hollow_archwater_1', 'hollow_archwater_3')],
+    ['S-129', 'optional', rooms('hollow_archwater_1', 'r1:1'), rooms('hollow_archwater_2', 'r1:c'), rooms('hollow_archwater_3', 'r1:2')],
+    ['S-129b', 'optional', rooms('hollow_archwater_2', 'r2:2c r3'), stage2('hollow_archwater_1', 'hollow_archwater_3')],
   ],
   M16: [
     ['S-131a', 'side', story('ss-23', 20)], ['S-131b', 'side', story('ss-24', 20)], ['S-132', 'side', story('ss-25', 15), story('ss-26', 20)],
@@ -177,10 +186,10 @@ export const PLANNED_HOURS = {
   M17: [
     ['S-138', 'exploration', finds('threemills', { regions: 4 })],
     ['S-141', 'II', steps('mq-threemills', 'arrive~270 people*~120 key_sluice~210^2+c hoist~90+1')],
-    ['S-143b', 'exploration', finds('home', { 'toolFinds+hook': 3 })],
+    ['S-143b', 'exploration', toolFinds('home', 'stairfoot-route cap-ledge gulls-nest'.split(' '))],
     ['S-144', 'exploration', finds('threemills', { chests: 14, hollows: 3 }), beats('threemills/gates', 11)], ['S-144', 'activities', finds('threemills', { vistas: 3 })],
     ['S-144', 'hunting', finds('threemills', { keepsakes: 4, acorns: 10, bottles: 1, logs: 1 })],
-    ['S-145', 'II', rooms('granary', 'r1 r2:1 r3:1 r4:w r5:2c r6:2cw')], ['S-146', 'II', rooms('granary', 'r7:1 r8:2c r9:1cw r10 r11:2w r12')],
+    ['S-145', 'II', rooms('granary', 'r1 r2:1 r3:1 r4:w r5:1c r6:2cw')], ['S-146', 'II', rooms('granary', 'r7:1 r8:2c r9:1cw r10 r11:1w r12')],
     ['S-146b', 'II', rooms('granary', 'r13:2c r14:3cw r15:2cw'), again('granary', 'r8 r6')], ['S-147', 'II', boss('granary')], ['S-147', 'post', rematch('granary')],
     ['S-148a', 'II', waves('threemills:vole-den', 3), look('threemills:mote-trace')], ['S-148c', 'II', before('mq-threemills:honks', 20)],
     ['S-148b', 'II', scene('kindle-threemills', 30), steps('beacon-3', 'wick*~80'), scene('beacon3-wick', 20)],
@@ -193,8 +202,8 @@ export const PLANNED_HOURS = {
   ],
   M19: [
     ['S-161a', 'hunting', finds('home', { acorns: 12 })],
-    ['S-162b', 'II', rooms('tower', 'r1:1 r2:w r3:1c r4:1w r5:2 r6:1w')], ['S-163', 'II', rooms('tower', 'r7:1c r8:1cw r9:1c r10'), look('tower:mote-trace')],
-    ['S-163b', 'II', rooms('tower', 'r11:1cw r12:3cw r13:2c'), again('tower', 'r8 r7')], ['S-164', 'II', boss('tower')], ['S-164', 'post', rematch('tower')],
+    ['S-162b', 'II', rooms('tower', 'r1:1 r2:w r3:2c r4:1w r5:2 r6:w')], ['S-163', 'II', rooms('tower', 'r7:3c r8:2cw r9:3c r10'), look('tower:mote-trace')],
+    ['S-163b', 'II', rooms('tower', 'r11:2cw r12:3cw r13:4c'), again('tower', 'r8 r7')], ['S-164', 'II', boss('tower')], ['S-164', 'post', rematch('tower')],
     ['S-165a', 'II', steps('mq-ch12', 'enter~270'), scene('ch12-firstlight', 90), scene('ch12-ladder', 8)], ['S-165b', 'II', scene('ch12-sneeze', 35)],
   ],
   M20: [
@@ -204,17 +213,17 @@ export const PLANNED_HOURS = {
   M21: [
     ['S-175', 'exploration', finds('rootdeep', { regions: 4 })],
     ['S-180', 'exploration', finds('rootdeep', { chests: 12, hollows: 3 }), beats('rootdeep/gates', 6)], ['S-180', 'activities', finds('rootdeep', { vistas: 2 })],
-    ['S-180', 'hunting', finds('rootdeep', { keepsakes: 4, acorns: 9, logs: 2 })], ['S-181b', 'exploration', finds('home', { 'toolFinds+dig': 5 })],
-    ['S-183', 'III', rooms('rootdeep_heart', 'r1 r2:2ww r3:2c r4:ww r5:2ww r6:ww r7:2ww')], ['S-184', 'III', rooms('rootdeep_heart', 'r8:1 r9:2ww r10:3cww r11:2c r12:1ww r13:1cww r14')],
+    ['S-180', 'hunting', finds('rootdeep', { keepsakes: 4, acorns: 9, logs: 2 })], ['S-181b', 'exploration', toolFinds('home', 'dig-windmill dig-glade dig-peaks dig-dune dig-bench'.split(' '))],
+    ['S-183', 'III', rooms('rootdeep_heart', 'r1 r2:2ww r3:2c r4:ww r5:1ww r6:ww r7:2ww')], ['S-184', 'III', rooms('rootdeep_heart', 'r8:1 r9:2ww r10:2cww r11:2c r12:1ww r13:1cww r14')],
     ['S-184b', 'III', rooms('rootdeep_heart', 'r15:3c r16:3c'), again('rootdeep_heart', 'r11 r10')], ['S-185', 'III', boss('rootdeep_heart')], ['S-185', 'post', rematch('rootdeep_heart')],
     ['S-186', 'optional', rooms('hollow_rootdeep_1', 'r1:1w'), rooms('hollow_rootdeep_2', 'r1:1w'), rooms('hollow_rootdeep_3', 'r1:1')],
-    ['S-186b', 'optional', rooms('hollow_rootdeep_2', 'r2:c r3'), stage2('hollow_rootdeep_1', 'hollow_rootdeep_3')],
+    ['S-186b', 'optional', rooms('hollow_rootdeep_2', 'r2:2c r3'), stage2('hollow_rootdeep_1', 'hollow_rootdeep_3')],
   ],
   M22: [
     ['S-190a', 'III', timed('memory:1', 5.7)], ['S-190b', 'III', timed('memory:2-3', 11.3)], ['S-190b', 'hunting', finds('remembered', { acorns: 4 })], ['S-190c', 'III', timed('memory:vignette-1', 4)],
     ['S-191a', 'III', steps('mq-ch13', 'digby*~105 windmill~10+1 follow~60 gran*~10 heart~190')], ['S-191b', 'III', steps('mq-ch13', 'knots~20 roots~10'), scene('ch13-roots', 50)],
     ['S-192', 'side', story('ss-31', 20), story('ss-32', 15)], ['S-193', 'side', story('ss-33', 15)],
-    ['S-194', 'optional', rooms('undercap', 'r1 r2:1 r3:2w r4:2 r5:2 r6:2 r7:1w r8')], ['S-195', 'side', story('ss-11', 20)],
+    ['S-194', 'optional', rooms('undercap', 'r1 r2:1 r3:2w r4:1 r5:1 r6:2 r7:1w r8')], ['S-195', 'side', story('ss-11', 20)],
   ],
   M23: [
     ['S-200', 'exploration', finds('glassway', { regions: 4 })],
@@ -223,52 +232,52 @@ export const PLANNED_HOURS = {
     ['S-205', 'hunting', finds('glassway', { keepsakes: 4, acorns: 8, bottles: 3, logs: 2 })],
   ],
   M24: [
-    ['S-206', 'activities', activity('act-fishing')], ['S-207', 'activities', timed('act-fishing:species', RATES.fishing)], ['S-208', 'exploration', finds('home', { 'toolFinds+star': 4 })],
-    ['S-209', 'III', rooms('sunken_bell', 'r1:1 r2:3 r3:1ww r4:1 r5:2ww r6:3cww')], ['S-210', 'III', rooms('sunken_bell', 'r7:1c r8:2c r9:1ww r10:1cww r11')],
+    ['S-206', 'activities', activity('act-fishing')], ['S-207', 'activities', timed('act-fishing:species', RATES.fishing)], ['S-208', 'exploration', toolFinds('home', 'stardoor-woods stardoor-peaks stardoor-shores stardoor-meadow'.split(' '))],
+    ['S-209', 'III', rooms('sunken_bell', 'r1:1 r2:3 r3:1ww r4:1 r5:ww r6:3cww')], ['S-210', 'III', rooms('sunken_bell', 'r7:1c r8:2c r9:ww r10:1cww r11')],
     ['S-210b', 'III', rooms('sunken_bell', 'r12:2c r13:2cww r14:3cww'), again('sunken_bell', 'r7 r8')], ['S-211', 'III', boss('sunken_bell')], ['S-211', 'post', rematch('sunken_bell')],
     ['S-212a', 'III', scene('stone-set', 75), steps('mq-remember', 'm456~250 m789~250 m101112~250')], ['S-212b', 'III', timed('memory:4-6', 17)], ['S-212e', 'III', timed('memory:vignette-2', 4)],
     ['S-212c', 'III', steps('mq-bell', 'people*~30+1 key~250+1 low_tide~400+1 place~205'), scene('stone-give-bell', 25)], ['S-212d', 'III', look('home:mote-note'), scene('stone2-mote', 40)],
   ],
   M25: [
-    ['S-214a', 'optional', rooms('merry_mabel', 'r1 r2:1 r3:1 r4:1 r5:w r6:1 r7:2w r8 r9:w')], ['S-214b', 'optional', boss('merry_mabel')], ['S-214b', 'post', rematch('merry_mabel')],
+    ['S-214a', 'optional', rooms('merry_mabel', 'r1 r2:1 r3:1 r4:1 r5:w r6 r7:2w r8 r9:w')], ['S-214b', 'optional', boss('merry_mabel')], ['S-214b', 'post', rematch('merry_mabel')],
     ['S-215', 'side', story('ss-34', 25), story('ss-35', 20)], ['S-216a', 'side', story('ss-36', 15)], ['S-216a', 'activities', activity('act-bell-duel')], ['S-216b', 'side', story('ss-37', 20)],
-    ['S-217', 'side', story('ss-09', 25)], ['S-218a', 'hunting', finds('moonmere', { bottles: 1 })], ['S-219', 'side', story('ss-47', 20)],
-    ['S-220', 'optional', rooms('hollow_glassway_1', 'r1:2'), rooms('hollow_glassway_2', 'r1:1')], ['S-220b', 'optional', rooms('hollow_glassway_2', 'r2:c r3'), stage2('hollow_glassway_1')],
+    ['S-217', 'side', story('ss-09', 25)], ['S-218a', 'exploration', finds('moonmere', { regions: 5 })], ['S-218a', 'hunting', finds('moonmere', { bottles: 1 })], ['S-219', 'side', story('ss-47', 20)],
+    ['S-220', 'optional', rooms('hollow_glassway_1', 'r1:2'), rooms('hollow_glassway_2', 'r1:1')], ['S-220b', 'optional', rooms('hollow_glassway_2', 'r2:2c r3'), stage2('hollow_glassway_1')],
   ],
   M26: [
-    ['S-222', 'exploration', finds('kettle', { regions: 4 })], ['S-227b', 'exploration', finds('home', { 'toolFinds+bell': 1 })],
+    ['S-222', 'exploration', finds('kettle', { regions: 4 })], ['S-227b', 'exploration', toolFinds('home', ['bell-hollow'])],
     ['S-228', 'exploration', finds('kettle', { chests: 12, hollows: 2 }), beats('kettle/gates', 6)], ['S-228', 'activities', finds('kettle', { vistas: 3 })], ['S-228', 'hunting', finds('kettle', { keepsakes: 4, acorns: 9, bottles: 1, logs: 2 })],
-    ['S-229', 'III', rooms('kettle_belly', 'r1 r2:1ww r3:1 r4:1ww r5:2 r6:2ww r7:2cww')], ['S-230', 'III', rooms('kettle_belly', 'r8:2cww r9:1ww r10:1cww r11:2cww r12:1ww r13')],
+    ['S-229', 'III', rooms('kettle_belly', 'r1 r2:1ww r3:1 r4:1ww r5 r6:2ww r7:2cww')], ['S-230', 'III', rooms('kettle_belly', 'r8:2cww r9:ww r10:1cww r11:1cww r12:1ww r13')],
     ['S-230b', 'III', rooms('kettle_belly', 'r14:2c r15:2cww r16:3cww'), again('kettle_belly', 'r8 r7')], ['S-231', 'III', boss('kettle_belly')], ['S-231', 'post', rematch('kettle_belly')],
     ['S-232a', 'III', steps('mq-kettle', 'forgefall*~150 terraces*~200 ashbeach~135+1 place~205'), scene('stone-give-kettle', 25)], ['S-232b', 'III', timed('memory:7-9', 17), timed('memory:vignette-3', 4)],
     ['S-232c', 'III', before('mq-kettle:forges', 15), before('mq-kettle:baths', 4), scene('kettle-boil', 16), scene('kettle-forges', 12)],
-    ['S-233a', 'side', story('ss-38', 20)], ['S-233b', 'exploration', finds('home', { 'toolFinds+thornglass': 2 })],
-    ['S-234', 'optional', rooms('hollow_kettle_1', 'r1:2w'), rooms('hollow_kettle_2', 'r1:1w')], ['S-234b', 'optional', rooms('hollow_kettle_2', 'r2:c r3'), stage2('hollow_kettle_1')],
+    ['S-233a', 'side', story('ss-38', 20)], ['S-233b', 'exploration', toolFinds('home', 'thornglass-woods thornglass-meadow'.split(' '))],
+    ['S-234', 'optional', rooms('hollow_kettle_1', 'r1:2w'), rooms('hollow_kettle_2', 'r1:1w')], ['S-234b', 'optional', rooms('hollow_kettle_2', 'r2:2c r3'), stage2('hollow_kettle_1')],
   ],
   M27: [
     ['S-236a', 'side', story('ss-39', 15)], ['S-236b', 'side', story('ss-40', 20)], ['S-237a', 'side', story('ss-41', 15)], ['S-237a', 'activities', activity('act-sling-gallery')],
-    ['S-237b', 'activities', activity('act-steam-hop')], ['S-238', 'optional', rooms('snowglobe', 'r1 r2:1 r3:1w r4:2 r5:2 r6:3w r7:2 r8:1w r9:1w r10')],
+    ['S-237b', 'activities', activity('act-steam-hop')], ['S-238', 'optional', rooms('snowglobe', 'r1 r2:1 r3:1w r4:2 r5:1 r6:3w r7:1 r8:1w r9:w r10')],
     ['S-239a', 'optional', boss('snowglobe')], ['S-239a', 'post', rematch('snowglobe')], ['S-239b', 'side', story('ss-12', 15)], ['S-240', 'side', story('ss-10', 35)],
   ],
   M28: [
-    ['S-243', 'exploration', finds('saltglass', { regions: 4 })], ['S-248b', 'exploration', finds('home', { 'toolFinds+ivy': 3 })], ['S-248b', 'activities', finds('home', { 'vistas+v4': 1 })],
+    ['S-243', 'exploration', finds('saltglass', { regions: 4 })], ['S-248b', 'exploration', toolFinds('home', 'ivy-tree ivy-windmill ivy-lighthouse'.split(' '))], ['S-248b', 'activities', finds('home', { 'vistas+v4': 1 })],
     ['S-249a', 'exploration', finds('saltglass', { chests: 16, hollows: 3 })], ['S-249a', 'activities', finds('saltglass', { vistas: 3 })],
     ['S-249a', 'hunting', finds('saltglass', { keepsakes: 4, acorns: 11, bottles: 1, logs: 5 })],
     ['S-249b', 'exploration', beats('saltglass/gates', 8)],
-    ['S-250', 'III', rooms('buried_academy', 'r1 r2:1 r3:2 r4:1ww r5:2cww r6:3c r7:1ww')], ['S-251', 'III', rooms('buried_academy', 'r8:2 r9:1cww r10:1ww r11:1ww r12:1ww r13:1cww r14')],
+    ['S-250', 'III', rooms('buried_academy', 'r1 r2:1 r3:2 r4:ww r5:1cww r6:3c r7:1ww')], ['S-251', 'III', rooms('buried_academy', 'r8:2 r9:1cww r10:1ww r11:1ww r12:1ww r13:1cww r14')],
     ['S-251b', 'III', rooms('buried_academy', 'r15:4cww r16:3cww'), again('buried_academy', 'r5 r6')], ['S-253', 'III', boss('buried_academy')], ['S-253', 'post', rematch('buried_academy')],
     ['S-254', 'III', steps('mq-saltglass', 'camp*~60 dunes~260+1 enrol~45 place~205'), scene('stone-give-saltglass', 25), scene('sg-hatch', 6), scene('sg-enrol', 12)],
     ['S-254b', 'III', timed('memory:10-12', 17)], ['S-254c', 'III', before('mq-saltglass:lampwalk', 18), scene('sg-lampwalk', 14)], ['S-254d', 'III', timed('memory:vignette-4', 4)],
-    ['S-255', 'optional', rooms('hollow_saltglass_1', 'r1:1'), rooms('hollow_saltglass_2', 'r1:1'), rooms('hollow_saltglass_3', 'r1:1')],
-    ['S-255b', 'optional', rooms('hollow_saltglass_3', 'r2:c r3'), stage2('hollow_saltglass_1', 'hollow_saltglass_2')],
+    ['S-255', 'optional', rooms('hollow_saltglass_1', 'r1:1'), rooms('hollow_saltglass_2', 'r1:1'), rooms('hollow_saltglass_3', 'r1:2')],
+    ['S-255b', 'optional', rooms('hollow_saltglass_3', 'r2:3c r3'), stage2('hollow_saltglass_1', 'hollow_saltglass_2')],
   ],
   M29: [['S-258a', 'side', story('ss-42', 20)], ['S-258b', 'side', story('ss-43', 20)], ['S-259', 'side', story('ss-44', 15)]],
   M30: [
     ['S-262', 'exploration', finds('driftholm', { regions: 4 })], ['S-264', 'III', scene('ch18-arrive', 30)],
     ['S-267a', 'exploration', finds('driftholm', { chests: 8, hollows: 1 }), beats('driftholm/gates', 2)], ['S-267a', 'activities', finds('driftholm', { vistas: 2 })], ['S-267a', 'hunting', finds('driftholm', { keepsakes: 4, acorns: 6 })],
     ['S-267a', 'optional', rooms('hollow_driftholm_1', 'r1:1'), stage2('hollow_driftholm_1')], ['S-267b', 'side', story('ss-45', 15), story('ss-46', 20)],
-    ['S-268', 'exploration', finds('home', { 'toolFinds+nook': 1 })],
-    ['S-269', 'III', rooms('spiral_stair', 'r1 r2:1 r3:1ww r4:1ww r5:2cww')], ['S-270', 'III', rooms('spiral_stair', 'r6:2c r7:1cww r8:1cww r9:1ww r10')],
+    ['S-268', 'exploration', toolFinds('home', ['sky-nook'])],
+    ['S-269', 'III', rooms('spiral_stair', 'r1 r2:1 r3:1ww r4:1ww r5:1cww')], ['S-270', 'III', rooms('spiral_stair', 'r6:2c r7:1cww r8:1cww r9:1ww r10')],
     ['S-270b', 'III', rooms('spiral_stair', 'r11:1c r12:2c r13:2c'), again('spiral_stair', 'r7 r6')], ['S-271', 'III', boss('spiral_stair')],
     ['S-272', 'III', steps('mq-ch18', 'needle~110+1 climb~100 tally~135 spiral~105 arch~30'), scene('ch18-arch', 70)],
   ],
@@ -278,7 +287,7 @@ export const PLANNED_HOURS = {
     ['S-278b', 'IV', steps('mq-ch19', 'arrive~30 crossing~680+1 brightwell*~30 ladder_foot~455'), scene('ch19-brightwell', 85)],
   ],
   M32: [
-    ['S-280', 'IV', rooms('ladder', 'F1:5 F2:1w F3:1w F4:1w F5:1w F6:1'), scene('free-isles', 48)], ['S-281', 'IV', rooms('ladder', 'F7:2w F8:2 F9:2w F10:1 F11:4w')],
+    ['S-280', 'IV', rooms('ladder', 'F1:5 F2:1w F3:1w F4:1w F5:1w F6:2'), scene('free-isles', 48)], ['S-281', 'IV', rooms('ladder', 'F7:2w F8:2 F9:2w F10:1 F11:4w')],
     ['S-282', 'IV', rooms('ladder', 'F12:5w F13:4w F14:3w F15:2w F16')], ['S-283', 'IV', scene('ch21-crown', 45)],
     ['S-284', 'IV', steps('mq-ch21', 'stray_lights~40'), boss('crown')], ['S-285', 'IV', steps('mq-ch21', 'sneeze~20'), scene('ch21-sneeze', 30)],
     ['S-286a', 'IV', steps('mq-ch21', 'given_light~20'), scene('ch21-given', 180)], ['S-286b', 'IV', scene('ch21-epilogue', 40)],
@@ -289,7 +298,7 @@ export const PLANNED_HOURS = {
     ['S-294', 'post', dreams('mossmantle', 'gloop', 'honksworth')], ['S-295', 'post', dreams('wickwork', 'lumbra', 'fumarole')], ['S-295', 'side', story('ss-51', 15)],
   ],
   M34: [
-    ['S-297', 'post', rooms('hundred_lamps', 'F1:1w F2:3w F3:3w F4:1w F5:3w')], ['S-298', 'post', rooms('hundred_lamps', 'F6:3w F7:3w F8:3w F9:4w')],
+    ['S-297', 'post', rooms('hundred_lamps', 'F1:1w F2:3w F3:3w F4:1w F5:5w')], ['S-298', 'post', rooms('hundred_lamps', 'F6:3w F7:3w F8:3w F9:4w')],
     ['S-299', 'post', rooms('hundred_lamps', 'F10'), boss('hundred_lamps')], ['S-299', 'side', story('ss-50', 15)],
     ['S-301a', 'post', beats('margins:corrections', 12)], ['S-301b', 'side', story('ss-52', 20)],
   ],
@@ -298,7 +307,7 @@ export const PLANNED_HOURS = {
 /** the steps from M09 on that have no row above: they add no play of their own (engine, looks, people, tests, close-outs, shops), or they are built. A step
  *  that leaves PLANNED_HOURS comes here; tests/hours.test.js wants every step of INDEX.md in one of the two, so a new or split step is modelled */
 export const NO_ROW = `
-  S-064 S-065 S-066 S-067 S-068a S-068b S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-083 S-084a S-084b S-085 S-086a S-086b S-087 S-088 S-089
+  S-064 S-065 S-066 S-067 S-068a S-068b S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-077 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-083 S-084a S-084b S-085 S-086a S-086b S-087 S-088 S-089
   S-090 S-090b S-092 S-094 S-095a S-095b S-097a S-097b S-098 S-099a S-100 S-102a S-108 S-109 S-116 S-118a S-118b S-119 S-120a S-121 S-122a S-127d S-130 S-133b
   S-137 S-139a S-139b S-140 S-142 S-143a S-150 S-151 S-157a S-157b S-159 S-160 S-161b S-161c S-162a S-166 S-170 S-173 S-174 S-176 S-177 S-178 S-179
   S-181a S-182 S-187 S-188 S-189 S-196 S-197 S-198 S-199 S-201a S-201b S-202 S-204 S-205b S-213 S-218b S-221 S-223a S-223b S-224 S-225 S-226 S-227a
@@ -335,11 +344,11 @@ export const dungeonRows = (d) => dungeonRooms(d).flatMap((r) => [row(`${d.id}:$
 const DEEP_LOGS = ['duskwick:10'];   // the Lamp Log a land's Deep Hollow takes in (dungeons.md §7; Duskwick's: S-093b): its reading nook's minutes have it
 const LISTS = {
   chests: (ids) => ids.filter((id) => !DUNGEONS.some((d) => id.startsWith(d.id + ':')) && !id.startsWith('home:thorn')), thorns: null,
-  keepsakes: (ids) => ids, acorns: (ids) => ids, hollows: (ids) => ids, vistas: (ids) => ids, regions: (ids) => ids, toolFinds: (ids) => ids, bottles: (ids) => ids.filter((id) => id !== 'home:12'), logs: (ids) => ids.filter((id) => !DEEP_LOGS.includes(id)),
+  keepsakes: (ids) => ids, acorns: (ids) => ids, hollows: (ids) => ids, vistas: (ids) => ids, regions: (ids) => ids, bottles: (ids) => ids.filter((id) => id !== 'home:12'), logs: (ids) => ids.filter((id) => !DEEP_LOGS.includes(id)),
 };
 const DUNGEONS = Object.entries(DUNGEON_DATA).filter(([id]) => !REALMS[id]?.debug).map(([, d]) => d);
 /** what a land's finds are, from its STATS → rows */
-const findRows = (land, L) => finds(land, Object.fromEntries(Object.entries(LISTS).map(([k, pick]) => [k, (pick ? pick(L[k] || []) : (L.chests || []).filter((id) => id.startsWith('home:thorn'))).length]).filter(([, n]) => n)));
+const findRows = (land, L) => [...finds(land, Object.fromEntries(Object.entries(LISTS).map(([k, pick]) => [k, (pick ? pick(L[k] || []) : (L.chests || []).filter((id) => id.startsWith('home:thorn'))).length]).filter(([, n]) => n))), ...toolFinds(land, L.toolFinds || [])];
 
 /** every row of what is built, from the game's own tables: { milestone, where, id, kind, minutes, note } */
 function builtRows() {
@@ -377,7 +386,7 @@ const NAMES = { main: 'Main story', side: 'Side stories', optional: 'Optional du
 function print(argv) {
   const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null), h = (min) => (min / 60).toFixed(2).padStart(7) + ' h';
   if (argv.includes('--json')) return console.log(JSON.stringify(hoursJson(), null, 2));
-  const M = model({ planned: argv.includes('--planned') }), act = flag('--act'), bucket = flag('--bucket');
+  const act = flag('--act'), bucket = flag('--bucket'), M = model({ planned: argv.includes('--planned') || !!(act || bucket) });
   if ((act && !ACTS.includes(act)) || (bucket && !BUCKETS.includes(bucket))) { console.error(`usage: --act ${ACTS.join('|')}  --bucket ${BUCKETS.join('|')}`); process.exitCode = 2; return; }
   if (act || bucket) {
     const L = M.rows.filter((r) => (act ? r.where === act : bucket === 'main' ? ACTS.includes(r.where) : r.where === bucket)).sort((a, b) => b.minutes - a.minutes);

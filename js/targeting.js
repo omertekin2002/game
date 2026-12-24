@@ -39,6 +39,7 @@ import { thornCut, GATES } from './gates.js';
 import { t as text, has as hasText, txt } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { plaqueOf } from './shelves.js';
+import { pick as pickDialogue } from './dialogue.js';
 import { has as hasAbility } from './abilities.js';
 import { inView, vista } from './vistas.js';
 import { SKETCH } from './content/vistas.js';
@@ -50,6 +51,8 @@ const NAME = { sign: 'Sign', mooring: 'Mooring post', door: 'Door', chest: 'Ches
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
+/** S-077: a look that meets the well's middle lower than this (m) goes down into it */
+const WELL_LOOK = 0.2;
 const LETTER_LISTS = ['bottles', 'logs'];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side), chests opened and Lamp Logs read (from Pip's side) from the front hemisphere only: a chest's
@@ -97,6 +100,10 @@ export const TargetingMixin = {
     for (const n of this.npcs) {
       if (Math.abs(n.pos.x - pl.pos.x) > 5 || Math.abs(n.pos.z - pl.pos.z) > 5) continue;
       const h = n.height || 1.2;
+      if (n.tiny) {   // S-077: a frog of 12 cm is found by a look anywhere over him (as something tall is, below)
+        cand(out, n, 'npc', n.pos.x, n.pos.y + this.lookOver(n.pos.x, n.pos.y, n.pos.z, -0.3, 1), n.pos.z, 0.4, TC.npcRange, n.pos.x, n.pos.y, n.pos.z, h + 0.3);
+        continue;
+      }
       cand(out, n, 'npc', n.pos.x, n.pos.y + A.npc[0] * h, n.pos.z, A.npc[1], TC.npcRange, n.pos.x, n.pos.y, n.pos.z, h + 0.3);
     }
     const bell = this.skyride?.bell;
@@ -155,8 +162,13 @@ export const TargetingMixin = {
       // S-057: something tall (a lantern high on a wall, a bud as tall as its arch) is aimed at where the look meets it
       let up = a[0], R = a[1];
       if (it.tall) {
-        const e = this.view.bodyOut ? this.camera.position : this.view.eye, dx = it.x - e.x, dz = it.z - e.z;
-        up = clamp(e.y + Math.tan(clamp(this.view.pitch, -1.2, 1.2)) * Math.sqrt(dx * dx + dz * dz) - it.y, it.tall[0], it.tall[1]); R = it.tall[2];
+        up = this.lookOver(it.x, it.y, it.z, it.tall[0], it.tall[1]); R = it.tall[2];
+      }
+      // S-077: the open well: who looks down into it Peeks, else it is the way down (what is held stays held a little longer)
+      if (it.kind === 'well' && S && S.flags.lanternGot) {
+        const h = this.lookOver(it.x, it.y, it.z, -9, 9);
+        up = clamp(h, 0.3, 1.4);   // (a look down at the water finds it, too)
+        if (port && h < WELL_LOOK + (this._tgt && this._tgt.o === it ? 0.12 : -0.03)) port = null;
       }
       cand(out, port || it, port ? 'portal' : it.kind, it.x, it.y + up, it.z, R, it.r, it.x, it.y, it.z, it.h);
     }
@@ -228,6 +240,11 @@ export const TargetingMixin = {
       cand(out, g, 'gate', g.x, y + Math.min(h / 2, 1.2), g.z, Math.max(w, 0.4), w + 1.6, g.x, y, g.z, h);
     }
     return out;
+  },
+  /** how high over (x, y, z) the look passes it (the eye's, or the third-person camera's), from lo to hi (m) */
+  lookOver(x, y, z, lo, hi) {
+    const e = this.view.bodyOut ? this.camera.position : this.view.eye, dx = x - e.x, dz = z - e.z;
+    return clamp(e.y + Math.tan(clamp(this.view.pitch, -1.2, 1.2)) * Math.sqrt(dx * dx + dz * dz) - y, lo, hi);
   },
   /** angle (rad) from the ray (o, d) to the aim point and its distance ({ ang, dist }: a shared record, read it before
    *  the next call), or null when out of range / blocked / behind */
@@ -342,7 +359,11 @@ export const TargetingMixin = {
   /** prompt data for the HUD: verb + name ('Talk · Elder Shellby'); key = the action token (C7) WP6 turns into a glyph */
   labelTarget(t) {
     const o = t.o;
-    if (o instanceof NPC) { t.verb = o.def.shop ? 'Shop' : 'Talk'; t.name = o.name; }
+    if (o instanceof NPC) {
+      t.verb = o.def.shop ? 'Shop' : 'Talk'; t.name = o.name;
+      const does = o.def.talk && !o.def.shop && this.S ? pickDialogue(o.id, this.S, this.talkCtx())?.main.prompt : null;
+      if (does) { t.verb = does.verb; t.name = text(does.name); }   // 'Give · Lily pad' (S-077)
+    }
     else if (isBoss(o)) { t.verb = o.sat ? 'Talk' : (o.def && o.def.rematch && o.def.rematch.verb) || VERB.guardian; t.name = o.name; }   // 'Wake · Grumble Shroom' napping (def.rematch.verb), 'Talk · Grumble Shroom' sat
     else if (t.kind === 'reason') { const r = reasonFor(o); t.verb = 'Look'; t.name = (r && r.name) || 'Something'; }   // 'Look · Night-lights'
     else if (t.kind === 'portal') { t.verb = o.verb || 'Enter'; t.name = o.name || 'Somewhere'; }   // 'Enter · Puddle's Grotto'
@@ -368,6 +389,7 @@ export const TargetingMixin = {
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && txt(s.label)) || 'Something'; }   // 'Look · Something glowing'
     else if (t.kind === 'curio') { t.verb = o.verb || 'Look'; t.name = txt(o.label); }   // 'Look · An empty lamp-stand' (S-082b)
     else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
+    else if (t.kind === 'item') { t.verb = 'Pick up'; t.name = text(o.name); }   // 'Pick up · Lily pad' (S-077)
     else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)
     else if (t.kind === 'shelfbottle') { t.verb = VERB[t.kind]; t.name = text('ui.letter.shelf', { n: o.n }); }   // 'Read · Bottle 12'
     else if (t.kind === 'pedestal' && this.S.flags.wennaAwake && !(progress.carried(this.S) > 0)) { t.verb = 'Talk'; t.name = text('home.wenna.prompt'); }   // 'Talk · the Great Tree' (S-065)

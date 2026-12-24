@@ -602,6 +602,45 @@ the rest is planned, and the table says what each act counts so that nothing bui
   else waits for a step asks for it by name.
 - **Which act it is** (`js/cond.js`) is worked out from the flags, never stored: Hoot's margin notes turn to Act Two when chapter 7 is done, the villagers' memory lines as soon as Pip has the Lantern.
 
+## 9c. Collectibles, hearts and completion
+
+Small things to find, each kind with one job, one cue and one place where it can be seen again (bible:
+docs/roadmap/bible/systems.md#collectibles). The kinds were built before the lands that hold most of them (M10), so the table says how many there are
+**now** and in the finished game. Three rules hold for all of them:
+
+- **A sound and a glint.** Pip's eye is 0.9 m up and the player may be looking elsewhere, so every hidden thing is heard as well as seen, once each time he comes near. What is never hidden (a view, a shop shelf) has no sound.
+- **"(n/N)" counts what is in the game so far.** N is the number the player could find today, in every land that is open to him, and it grows as lands open. The table's last column is the plan.
+- **Nothing is needed for the story.** Neither ending asks for a full row, no villager nags, and a missing thing is counted, never pointed at.
+
+| Kind | Job | Cue, and its twin for the eye | Picked up by | The words | Where it lives after | Now / finished |
+|---|---|---|---|---|---|---|
+| **Story tokens** | carry the plot | the compass | scenes and the pedestal | each beat's own | the pedestal's sockets, later the crown's lanterns | 3 / 11 |
+| **Keepsakes** (§9) | a small story behind every landmark, 25 gems | a faint twinkle within 6 m, no sound yet | `Look · Something glowing`, `Open · A bottle` | "Secret found 1/4" | the Keepsake Hollow's niches in Pip's Nook; four of a land bring a fifth line | 4 / 44 |
+| **The Bottle Chain** (§9.1) | twelve letters, one a century | a glassy clink within 15 m; a glint every 2.5 s, on the water or the sand | `Open · A bottle` | "✿ A letter in a bottle! (n/N)" | the shelf in the lighthouse's Lamp Room, and the Lore tab | 1 / 12 |
+| **Lamp Logs** (§9.1) | thirty pages of the Lamplighters' Book | three soft notes within 8 m; the niche's spiral brightens and sparks | `Read · Lamp Log` | "✿ Lamp Log 4 (n/N)" | the Lore tab, later Granny Wick's Library | 0 / 30 |
+| **Heart petals** (below) | six make a heart | a bright chime within 8 m; a pink glint, again every few seconds | walking, rolling or swinging into it | "Heart petal 3/6"; at the sixth "✿ Your max hearts grew by one!" | the ring beside the hearts, then a heart | 2 / 24 |
+| **Hollows** (§11a) | one puzzle in one dark room, a petal or 60 gems | a low hum as the lit Lantern comes within 6 m; the spiral on the door glows | solving it and taking the prize | the Hollow's name as he comes in; the prize's own box | a gold spiral on its door and on the map | 2 / 24 |
+| **Hoot's vistas** (§9) | a view worth stopping for, 5 gems | none: the easel with the owl stands in plain sight | `Sketch · <the view's name>` | "✿ Sketched: … (n/N) · +5 gems" | the easel, Hoot's Board in the plaza, the Lore tab | 3 / 30 |
+| **Plushies** (§9) | a use for gems, a souvenir of a fight | Miso says when one is in | bought from her | the shop's line | her counter; later a shelf in the Nook | 4 / 16 |
+| **The Bestiary** (§9.1) | what Pip has met | comes by itself at first sight | seeing it, poofing or calming it | "✿ New page in Hoot's Field Notes!" | the Bestiary tab | 11 / 53 |
+| *Sleeping Acorns* | to come, with the Sunglass | a tiny snore within 10 m; a golden "z" | `Wake · Sleeping Acorn` | "✿ An acorn woke up! (n/N)" | a sapling where it slept | 0 / 100 |
+| *Fish* | to come, with Nell's rod | a plip within 12 m; ripples | `Fish` | "✿ New fish: …! (n/N)" | Nell's tank | 0 / 24 |
+
+A thing is found once, for good, and in the save the moment it is, before its toast: a player who quits with the letter still open has it. Six petals are any six, wherever they come from.
+
+**Hearts.** Pip starts with 3 and the finished game takes him to **14**: four heart chests and Miso's Heart Container (8, all that can be had now), a chest in the Lamplighters' Tower, Kinako's Heart Container, and four
+out of the 24 petals. A new heart comes full and fills all the others. A petal floats 0.6 m over its spot, turning. Taking it is an item-get with one line, "You found a heart petal! Six petals make a whole heart."; it is taken on his feet, never
+in the middle of a hop, a line or a dizzy spell. The **petal ring**, a six-petal flower right of the last heart, has a petal filled for each one held; it is hidden with none, so a player without petals never sees it, and empties as the
+sixth becomes a heart. Hearts stand in rows of seven. A hit costs half a heart in every land: later lands are harder by how things move, never by how hard they hit.
+
+**Completion.** The rows are §9.1's, the percentage §10's. What decides the count:
+
+1. **Only what exists counts.** The totals are read off the generated lands (`js/realms/stats.js`, checked by a test), never typed in; a land that is still hidden adds nothing, and one that opens makes the percentage smaller.
+2. **A thing is counted in the land where it lies**: a dungeon's and a Hollow's finds belong to the land their door is in. What belongs to no land (hearts, plushies, bottles …) is under *Whole game*.
+3. **A thing in two rows is one thing**: a heart chest is a chest and a heart, the bottle by the lighthouse a keepsake and a letter, and each adds one to the percentage.
+4. **100 % means every row is full.** Until then it stops at 99, however little is missing.
+5. **It never says where.** A land unfolded says how many of each kind are still to go. (Once a row is three quarters full, a later step names the region, never the spot.)
+
 ## 10. HUD and menus
 
 The HUD is HTML over the canvas in a cream-and-brown storybook style (Fredoka, rounded panels, soft shadows), with
@@ -747,7 +786,7 @@ work out or see off. The first, **Under the Roots**, is chapter 7 (S-067), open 
    floor runs between them; every door, bridge, key and lantern has its own sound as it answers.
 7. **He cannot get stuck.** A solver proves for every dungeon that whatever he does first, every chest and the way out stay within reach,
    on this visit and on the next. A block never leaves its room, and a lever there puts it back.
-8. **There is always a way on.** The compass, the minimap and the map card show the way out of the room he is in. **Ask the Tree** has a nudge and a
+8. **There is always a way on.** The compass, the minimap and the map card show the way out of the room he is in, in a Hollow too. **Ask the Tree** has a nudge and a
    plain answer for each puzzle, and picks the one for the room Pip is in.
 9. **Nothing there is dead, cursed or haunted.** Critters poof, the boss is thanked, and Dimlings are only shy.
 
@@ -788,6 +827,14 @@ soft gold light. Roots hang from the ceilings of four rooms and sway a little, i
 drop falls now and then and leaves a small gold ring. One thick root comes down behind the Lantern's chest and lies over its lid; another leaves the
 heartwood's foot, runs along the floor and goes out through the wall under a carved spiral (S-067: Wenna's light runs along both). A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
+
+**Puddle's Grotto** (S-077; the first side story, for whoever has the Lantern at the end of chapter 7's dungeon). The frog in the well has waved since the first day. Now a tiny *plip* and a ring on the water come from the well every 20 s,
+and `Peek · Well` says "Puddle waves. Then he points down, very seriously." (by night the lily pad is empty: "A tiny light glows far below."). A bucket rope hangs in the well from then on: `Enter · The well`; who looks down into the water can still Peek.
+Below it is a small wet cave of blue-grey rock in three rooms, dark until it is lit. A curtain of sleeping glowbuds wakes when the lit Lantern comes near. Four wall-lanterns want kindling, two in the Bucket Landing and two by the Lily Pond; a
+room whose two are lit is dark no more. Two shy little lights drift over the pond, the only ones down here. Both pond lanterns lit, six **shy stones** with sleepy faces come up out of the water, side by side with moss between them, and stay; whoever steps in it instead comes out dripping at the
+north door, unhurt. On the far side lies Puddle's lost lily pad (`Pick up · Lily pad`). **Puddle**, 12 cm of frog in an acorn cap, sits on a mushroom by his pool: "(tiny voice) Oh! Hello. You waved back, once. ...Nobody waves back." (That comes first, even when Pip has the pad with him already.) `Give · Lily pad`, and he
+croaks, to his own surprise: 30 gems, and a shaft of light falls on him and his leaf. From then on the well's water glows gold by night, he waves twice, and Mayor Ribbit, his uncle, tells it once: "My nephew croaked! A real croak! He gets it from me." Behind the pool is his treasure box: "one shiny
+pebble, a beetle wing, and a very small spoon."
 
 **The fairy rings and their Hollows** (S-073; built, for whoever has the Lantern). Two of the three fairy rings in the Whispering Woods have a round-topped
 panel of bark in the side of their stump, with a spiral carved in it. `Look · Spiral panel` says "A spiral, carved deep in the bark. The little mushrooms all lean
@@ -923,7 +970,9 @@ Settings are stored per device, separate from the save, and survive a new game.
 
 A dungeon room or a house has budgets of its own: ≤ 120 draw calls and ≤ 150 k triangles in any view, no shadow pass, 120 m of far plane, and at
 most 150 ms to generate. Under the Roots draws at most 87 calls and 86 k triangles in its four fixed views, 104 and 89 k once Pip has his Lantern and has lit the lamps, 89 and 88 k with Sir Rollo busy in his hall; the
-Nook at most 51 and 80 k (M08 and M09, both cameras). On the island the evening village after chapter 7 is the fullest view: 201 main-pass calls in third person, from the plaza due north, one over the target.
+Nook at most 51 and 80 k (M08 and M09, both cameras). On the island the evening village after chapter 7 is the fullest view: 201 main-pass calls in third person, from the plaza due north, one over the target. One view beats it at night: from Hoot's easel by the Peaks bridge, over the
+village, the way he asks Pip to look, 207 (first person) and 206, seven over the target and well under the hard cap (252 of 350 in all; M10). At noon it is 193. The Hollows draw at most 44 calls and 56 k
+triangles, the lighthouse 47 and 68 k, Puddle's Grotto 57 and 71 k.
 
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
 off and no menu open. Every checkpoint's full numbers are in `docs/roadmap/progress.md`.
@@ -986,16 +1035,16 @@ is kept, whether or not this build knows the id, so an unknown, renamed or lazil
 never consults the content registries (`js/content/registry.js`, which serve the content lint). `bosses`, `plushies`,
 `rematches` and `secrets` accept any `ID_RE` key beside the bare v6 ids; `visited` keeps `"0"`-`"4"` and
 `"<realm>:<regionId>"`. A malformed realm becomes home with no saved spot (Pip lands at the Tree). Players reach
-home, Cloudbell Gardens and, once Wenna is awake, Pip's Nook and Under the Roots (the debug realms are entered and Continued in only on a `?debug=1` load; elsewhere
+home, Cloudbell Gardens and, once Wenna is awake, Pip's Nook and Under the Roots, with the Lantern also Pinch's Lighthouse, the two Hollows and Puddle's Grotto (the debug realms are entered and Continued in only on a `?debug=1` load; elsewhere
 their saves start at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
 and keeps its realm and spot in the save. Do not revert v8 once released either.
 `MIGRATIONS[8]` (v8 → v9, S-071; docs/roadmap/bible/systems.md#save-v9) keeps every v8 field and adds `collect`, one map per
 collectible kind: `acorn`, `bottle`, `log`, `petal`, `vista`, `hollow` and `dream` (id → true), `fish` (species → times caught,
 1-999) and `dash` (course → best time in tenths of a second, 1-36000). The key patterns are `COLLECT` in `js/save.js`;
 `normalize` drops any other key, value or kind, and marks the shipped keepsake bottle as number 12 of the Bottle Chain
-(`collect.bottle['home:12']`) on every load of a save that has found it. So far the only others the game gives are Hoot's
-vistas (S-076). The same version widens the heart clamp, `CFG.maxHp`, from 20 to 32 HP (16 hearts): it is headroom, Pip can
-still reach only eight hearts in this build. Heart petals (S-072) need no new version: they are `collect.petal`, and the hearts they make are `maxHp`. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
+(`collect.bottle['home:12']`) on every load of a save that has found it. The others the game gives so far are Hoot's
+three vistas (S-076), the two Hollows (S-073) and their petals (S-072). The same version widens the heart clamp, `CFG.maxHp`, from 20 to 32 HP (16 hearts): it is headroom, Pip can
+still reach only eight hearts in this build. The two petals at home (`collect.petal`) are not yet a heart, and the hearts petals make are `maxHp`: no new version. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
 v9 is fixed forward, never reverted.
 
 Three optional fields came without a version bump (`normalize` keeps unknown fields). The first-person build added two: `pitch`,

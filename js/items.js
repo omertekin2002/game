@@ -71,6 +71,7 @@ addItems([
   // S-075a: the pages Granny Wick hands over (S-091): Lamp Logs 1 and 2, found as they are given
   { id: 'log:1', kind: 'key', name: 'item.log_1.name', desc: 'item.log_1.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:1'] },
   { id: 'log:2', kind: 'key', name: 'item.log_2.name', desc: 'item.log_2.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:2'] },
+  { id: 'lily_pad', kind: 'delivery', stack: 1 },   // S-077: Puddle's, until he has it back
   { id: 'nook_gift_sled_plaque', kind: 'furnishing', stack: 1, beat: true, gift: true },   // S-158a: for the Nook's trophy stand (S-302a)
   ...PRIZE_ITEMS,   // S-086a: what the lands' prize chests hold (js/content/prizes.js)
 ]);

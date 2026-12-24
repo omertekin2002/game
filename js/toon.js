@@ -553,6 +553,7 @@ export function sharedOutline(kind = 'char') {
   const T = TP.outline;
   const cfg = {
     char: { ...T.char },
+    tiny: { ...T.tiny },   // S-077: somebody the size of a teacup
     prop: { ...T.prop },
     propOcc: { ...T.propOcc, occ: true },
     big: { ...T.big, occ: true },

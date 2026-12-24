@@ -178,8 +178,8 @@ def main():
     o.append(anchors.rstrip('\n'))
     o += ['', 'Section 2 of this index also cites `atlas-home#passes` (the table of taken post-pass RNG constants) and '
           '`art-audio#style` (the style guide and prompt preamble).', '',
-          'Every anchor is written as an explicit `<a id="..."></a>` immediately before its heading; S-001 adds '
-          '`tests/docs.test.js`, which fails on a missing one.', '']
+          'Every anchor is written as an explicit `<a id="..."></a>` immediately before its heading. No test checks '
+          'them: the one S-001 added went with the test clean-up of December 2026.', '']
     open(OUT, 'w', encoding='utf-8').write('\n'.join(o))
     print(f'wrote {OUT}: {n_issues} steps, {len(M)} milestones')
 

@@ -82,10 +82,11 @@ export const ringAt = (n, c) => [((n - 1) % c) + 1, Math.floor((n - 1) / c)];
  *  counters' width in px; they sit just under one row of hearts, level with the compass's lower edge), ring (the petal ring
  *  is shown: one more place right of the last heart), left (px from the left edge to the hearts, on a sideways phone), right (px
  *  from the right edge that a sideways phone's top row of touch buttons takes, 0 without them)
- *  → { cols, cw, ch, bw } */
+ *  → { cols, cw, ch, bw, ow }, ow: the widest objective line on a sideways phone (level with the counters and the lower row of touch
+ *  buttons, one place shorter than the top one; 0 = CSS) */
 export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u, ring = false, left = 24 * u, right = 0) {
   // a portrait phone's compass is a row of its own, under two rows of hearts
-  if (lay === 'port') return { cols: HEART_COLS, cw: Math.min(w - 28, 420), ch: 28 * hs, bw: 0 };
+  if (lay === 'port') return { cols: HEART_COLS, cw: Math.min(w - 28, 420), ch: 28 * hs, bw: 0, ow: 0 };
   const land = lay === 'land', hw = land ? 20 : 39 * u, gap = land ? 10 : 12;   // (styles.css --hw + --hg)
   const full = land ? 360 * hs : TH.compassW * u, minimap = mini && !land ? (24 + TH.miniSize) * u : 0, min = land ? 160 : 200 * u;
   const heartsW = (c) => Math.max(Math.min(n, c), ring ? ringAt(n, c)[0] + 1 : 0) * hw;
@@ -94,14 +95,14 @@ export function topFit(lay, w, u, n, mini, hs = 1, cnt = 160 * u, ring = false, 
   const room = (c) => (w / 2 - Math.max(left + Math.max(heartsW(c), n > c ? 0 : cnt), land ? right : minimap) - gap) * 2;
   if (land) {
     // the boss bar is level with the counters here too, whatever the hearts do, and with the lower edge of the touch buttons
-    const bar = (w / 2 - Math.max(left + Math.max(heartsW(HEART_COLS), cnt), right) - gap) * 2;
-    return { cols: HEART_COLS, cw: Math.max(min, Math.min(full, room(HEART_COLS))), ch: 28 * hs, bw: Math.max(min, Math.min(360, bar)) };
+    const low = left + Math.max(heartsW(HEART_COLS), cnt), bar = (w / 2 - Math.max(low, right) - gap) * 2, line = (w / 2 - Math.max(low, right - 46) - gap) * 2;
+    return { cols: HEART_COLS, cw: Math.max(min, Math.min(full, room(HEART_COLS))), ch: 28 * hs, bw: Math.max(min, Math.min(360, bar)), ow: Math.max(min, line) };
   }
   const cols = room(HEART_COLS) >= full ? HEART_COLS : HEART_COLS_NARROW;
   const cw = Math.max(200 * u, Math.min(full, room(cols)));
   // the boss bar sits a row lower: beside the counters and a second row of hearts
   const bw = Math.max(200 * u, Math.min(640 * u, w - 32, (w / 2 - left - Math.max(heartsW(cols), cnt) - gap) * 2));
-  return { cols, cw, ch: TH.compassH * u, bw };
+  return { cols, cw, ch: TH.compassH * u, bw, ow: 0 };
 }
 
 export class UI {
@@ -354,11 +355,12 @@ export class UI {
 
     const at = ringAt(n, f.cols), rs = this.petalRing.style;
     rs.setProperty('--rx', at[0]); rs.setProperty('--ry', at[1]);
-    const cols = Math.min(n, f.cols), key = cols + '|' + f.cw.toFixed(1) + '|' + f.bw.toFixed(1) + '|' + f.ch.toFixed(1);
+    const cols = Math.min(n, f.cols), key = cols + '|' + f.cw.toFixed(1) + '|' + f.bw.toFixed(1) + '|' + f.ch.toFixed(1) + '|' + f.ow.toFixed(1);
     if (!force && key === this.fitKey) return;
     this.fitKey = key; this.fit = f;
     this.hearts.style.setProperty('--hcols', String(cols));       // the grid is only as wide as its hearts
     this.bossbar.style.width = f.bw ? Math.round(f.bw) + 'px' : '';
+    this.objEl.style.maxWidth = f.ow ? Math.floor(f.ow) + 'px' : '';   // (a long line wraps)
     this.compass.size(f.cw, f.ch);
     this.measureSafe();
   }
@@ -649,6 +651,8 @@ export class UI {
       const tn = this.objText.firstChild;
       if (txt && tn && tn.nodeType === 3 && !tn.nextSibling) tn.data = txt;   // the same Text node: no node churn
       else this.objText.textContent = txt;
+      const goal = o ? o.text : txt;   // another goal may take one line more, or less, on a phone (a layout read; never for the distance alone)
+      if (goal !== this.objGoal) { this.objGoal = goal; if (this.fit && this.lay !== 'desk') this.measureSafe(); }
     }
   }
   showHud(on) { this.hud.classList.toggle('off', !on); if (on) this.markersDirty = true; }

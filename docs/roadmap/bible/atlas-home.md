@@ -444,7 +444,7 @@ and the shipped interaction (Peek, Knock) plays unchanged.
 
 | # | Portal id | Owner pass | Anchor | Prompt | To realm · spawn | Needs | Step |
 |---|---|---|---|---|---|---|---|
-| 1 | `home:well` | placePortals | the well (9, −7.5) | `[E] Enter · Puddle's Grotto` (first time also: "The tiny frog waves. This time it waves you down.") | `puddles_grotto` · `entry` | `item:lantern` | S-077 |
+| 1 | `home:well` | placePortals | the well (9, −7.5) | `[E] Enter · The well` (who looks down into the water: `[E] Peek · Well`, whose lines are [ss-07](./side-content.md#ss-07)'s) | `puddles_grotto` · `entry` | `flag:ss07.peeked` (the first Peek with the Lantern) | S-077 |
 | 2 | `home:cottage1` | placePortals | door (−14.1, −12.3) | `[E] Enter · Grandpa Dormy's Cottage` | `cottage_dormy` · `entry` | `met:dormy` | S-115 |
 | 3 | `home:cottage2` | placePortals | door (13.3, −14.1) | `[E] Enter · Nell's Cottage` | `cottage_nell` · `entry` | `met:nell` | S-206 |
 | 4 | `home:cottage3` | placePortals | door (−15.9, 11.5) | `[E] Enter · Hazel's Bakery` | `cottage_hazel` · `entry` | `met:hazel` | S-135 |
@@ -471,12 +471,12 @@ Ids and realm ids follow [systems.md#portal-table](./systems.md#portal-table) an
 home's side and `entry`, `stair` and `lift` inside (R13 of steps/M05-M08.md, applied in S-063). The other interior sections below
 still name their realms by the older `home_*` spelling: `home_cottage_1..5` are `cottage_dormy`, `cottage_nell`, `cottage_hazel`, `cottage_mochi` and
 `cottage_thistledown`, `home_grotto` is `puddles_grotto`, `home_lighthouse` is `lighthouse`, `home_miso_back` is
-`miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`. The step that builds an interior puts its real id in its section (R28, reconciled S-070; the lighthouse's stands).
+`miso_back`, `home_storm_cave` is `storm_cave` and `home_bell_hollow` is `bell_hollow`. The step that builds an interior puts its real id in its section (R28, reconciled S-070; the lighthouse, the grotto and the two Hollows have theirs, S-079).
 
 Exit spawns: each portal record also stores its return spawn in `W.spawns` (`nook_door`, `well`, `cottage_1..5`,
 `lighthouse_door`, `lighthouse_lookout`, `miso_back`, `rootgate`, `jetty_end`, `hollow_1`, `hollow_2`,
 `storm_cave`, `undercap`, `snowglobe`, `bell_hollow`, `stairfoot`, `bench_1..5`, `nook_balcony`): the walkable,
-reachable point 1.5 m out from the portal on its facing side. Cottage door lines change once the door opens: the
+reachable point 1.5 m out from the portal on its facing side (`nook_door` and `lighthouse_door` 2.7 m: decisions 48 and 51). Cottage door lines change once the door opens: the
 shipped line stays the **first** knock's text, then the portal prompt replaces Knock. Meeting each resident
 (`met:*` flags) is written in [side-content.md](./side-content.md) for that side story; the doorstep rules are:
 
@@ -721,8 +721,9 @@ old cat's sunny window seat, a rabbit family's room with tiny beds" · Fallback:
 <a id="puddles-grotto"></a>
 ### Puddle's Grotto, under the well (S-077)
 
-`home_grotto`, card "Puddle's Grotto" / "Drip, drip, splash". Three rooms: g1 at `[0, 0]`, g2 at `[−1, 6]`, g3 at
-`[0, 14]`. Every room is dark (ambient 0.25) until the Lantern lights it; Dimlings do not spawn here (an interior).
+`puddles_grotto`, card "Puddle's Grotto" / "Drip, drip, splash". Three rooms: g1 at `[0, 0]`, g2 at `[−1, 6]`, g3 at
+`[0, 14]`. Every room is dark (ambient 0.25) until it is lit: g1 and g2 once their two lanterns are, g3 by the light from the well when the story is done.
+Two Dimlings drift over the pond of g2, and there is no other enemy. As built: decision 57 (the grid is 56 m, and the data's letters are the dungeons').
 
 ```
 g1 Bucket Landing    g2 Lily Pond       g3 Puddle's Pool
@@ -741,15 +742,16 @@ g1 Bucket Landing    g2 Lily Pond       g3 Puddle's Pool
 - g2: the pond rows are water (`_`; stepping in is a splash, Pip reappears at the north door, no harm). `S` are **shy
   stones**: under water until both `t` lamps are kindled, then they rise 0.6 s and stay up (Puddle's line, side
   story). `c` (1, 5) is Puddle's **lost lily pad** (key item for [side-content.md#ss-07](./side-content.md#ss-07)).
-- g3: `P` is Puddle's spot on his lily-pad throne in the pool; `c` (3, 4) is the chest with **1 heart petal**, which
-  opens when side story 7 is done. Solver: exit and chest reachable from the entry with the Lantern.
+- g3: `P` is Puddle's spot, on a mushroom stool at the edge of the pool, and on his lily pad once he has it back; `c` (3, 4) is
+  **Puddle's treasure box**, a curio with no reward (`[E] Look · Puddle's treasure box`). Solver: the way up, the pad, Puddle and the box
+  reachable from the entry with the Lantern.
 
 **ART BRIEF `grotto_kit`** (set) · a small wet cave of smooth blue-grey rock, drips, ferns, a pool with lily pads,
-glowbud curtains (strings of closed pale buds), round shy stepping stones with sleepy faces carved faintly ·
-stones 1.6 m, lily pads 0.8-2 m · `#4a5a6a` `#7a8a9a` rock, `#3fa79a` water, `#6aae3a` pads, `#f6f3d8` buds (lit
+glowbud curtains (strings of closed pale buds), shy stepping stones like cushions with sleepy faces carved faintly ·
+stones 1.94 m, square with round corners, moss at each (they fill their 2 m tiles), lily pads 0.8-2 m · `#4a5a6a` `#7a8a9a` rock, `#3fa79a` water, `#6aae3a` pads, `#f6f3d8` buds (lit
 `#ffe7a0`) · toon; buds `glow` 0 → 0.8 · stones rise 0.6 s · room set ≤ 4,000 tris · Prompt (concept): "a tiny
 friendly grotto under a village well, smooth blue-grey rock, a still pool with lily pads, curtains of sleeping pale
-glowing buds, round stepping stones peeking out of the water, lantern light, storybook style" · Fallback: kit pieces.
+glowing buds, cushion-shaped stepping stones side by side in the water, lantern light, storybook style" · Fallback: kit pieces.
 
 <a id="lighthouse"></a>
 ### Pinch's Lighthouse inside (S-075; Lookout S-102; the 13th letter S-290)
@@ -819,7 +821,7 @@ in [systems.md#gates](./systems.md#gates); this file places them.
 
 | Tool | Finds on home | Rewards |
 |---|---|---|
-| Glowbud Lantern | Puddle's Grotto; Hollow 1; Hollow 2 | heart petal ×3 |
+| Glowbud Lantern | Puddle's Grotto; Hollow 1; Hollow 2 | 30 gems (ss-07); heart petal ×2 |
 | Leaf Glider | the Blossom Run; Tern Stack; the Old Stump | 20 gems ×3, acorns a07, a02 |
 | Tide Bell | the Storm Cave; tide cache 1; tide cache 2 | acorn a08, 30 gems, fish spot; 25 ×2 |
 | Thistle Hook | the Stairfoot route (First Ledge); the Cap Ledge; the Gull's Nest | 20 gems, Starstair foot; acorn a03; 25 gems |
@@ -1542,8 +1544,8 @@ CANON left these open; this file decides them. Writers of the other bible files 
 15. **Home tool finds pay in gem pouches** (615 gems in all), since CANON gives home no new chests, and the home
     Completion group gains a **"Tool finds" row (45)**; [systems.md#completion](./systems.md#completion) and
     [systems.md#economy](./systems.md#economy) should add both.
-16. **Puddle's Grotto's heart petal** (S-077) would make 25 petals; to keep 24, one non-home Hollow should hold a gem
-    bag instead of a petal ([dungeons.md#hollows](./dungeons.md#hollows)).
+16. **Puddle's Grotto has no heart petal** (S-077): it would have made 25. The grotto's prize is ss-07's 30 gems
+    ([side-content.md](./side-content.md#decisions) decision 1).
 17. **The Bell Hollow** is in a Meadow mound; its puzzle answer is E, S, W, N ("Ring us as the sun walks."); reward
     60 gems and the Lore entry "The Bell Signal"; bell pitches C4/G4/E4/D4.
 18. **Star doors** open with *Calling* at night; alcoves hold acorn a05 and three 30-gem pouches.
@@ -1647,6 +1649,7 @@ CANON left these open; this file decides them. Writers of the other bible files 
     camera aside until he was out of the picture), above at (2,4) looking at the lamp and the shelf. A table and
     chair, a rug and a ship's lantern were added so the room is lived in and lit; the hammock hangs between two posts along the west
     wall. Two portholes flank the shelf upstairs: dressing (furniture), so the drawn map keeps its letters.
+    `lighthouse_door` stands **2.7 m** out (2026-12-24, review of the join), as `nook_door` does (decision 48): at 1.5 m the third-person camera hung on his back against the tower's wall.
 52. **The vistas and the Board as built** (2026-12-23, S-076). The Board draws nothing from its stream: it is the valid spot nearest to
     (r 15 m, bearing 300°), which is (300.8°, 15.1 m) on every seed tried, so the plaza is composed the same everywhere. It is also kept
     off the fruit cart's pitch, which would move otherwise, and takes the place of one flower box beside it. A post is solid too (r 0.3 m: Pip
@@ -1689,3 +1692,10 @@ CANON left these open; this file decides them. Writers of the other bible files 
     round it is too deep to step into. Two more posts stand at the deck's mouth and three under the T-head's corners; the fourth corner is the mooring post. Nell stands 0.62 m west of the deck's middle: in the
     middle she would shut a 2.4 m deck. At the old posts the *Dandelion* does have a body, though the step gives her none, because Pip can wade to her stern there and stood inside the hull. `placeSpots`' print changed
     with its second row; no earlier spot moved.
+57. **Puddle's Grotto as built** (2026-12-24, S-077; `js/realms/interiors/puddles_grotto.js`). Its three rooms are 20 tiles long, so the grid is **56 m**, not the 48 of the other homes, and all of it stands one
+    tile further east (a level cannot begin at −1). It is a home interior in the registry (its save, its map card), but the dungeon recipe builds it: it has water, darkness, a wave and a bridge, and no furniture. So the map is in
+    the dungeons' letters: `t` is the unlit lantern `l`, g1's `D` the glowbud door `g`, the other three `D` open arches, `_` deep water `~`, `S` a hidden bridge `=`; Puddle, the pad and the box have letters of their own.
+    The curtain wakes when the lit Lantern is 3 m off, by Kindle, or once both lanterns of g1 burn: the room is bright then, the Lantern goes down by itself, and nobody should have to raise it again.
+    `[E] Climb · Bucket rope` hangs without a door round it. **The well keeps both its prompts**: from the first Peek on `Enter · The well` is what a level look finds, and a look down into the water still Peeks.
+    By night, once the story is done, the water's gold has a soft light over it as well, or it could not be told from the Lantern's own light on the water.
+    The **shy stones** are cushions of 1.94 m, not round ones of 1.6 m: all of their tiles is floor, and between round ones Pip stood on open water. Moss at their corners closes the gap where four meet.

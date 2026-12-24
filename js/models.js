@@ -399,7 +399,9 @@ export function villagerRig(def, scene) {
   const map = parts[1]?.material?.map;
   if (!map || !parts[1].geometry?.attributes.uv || parts.some(p => !p?.geometry?.index ||
       !p.geometry.attributes.color || !p.geometry.attributes._ink || !p.geometry.attributes._glow)) {
-    return instRig(npcDef(def.id));
+    const own = npcDef(def.id), rig = instRig(own, own.scale < 0.5 ? { outline: 'tiny' } : {});   // (a line as thick as everybody's would drown a frog of 12 cm: S-077)
+    if (own.scale) rig.root.scale.setScalar(own.scale);
+    return rig;
   }
   const root = new THREE.Group(), nodes = { root };
   const cloth = toonMat({ glow: true }), face = toonMat({ map, glow: true });
@@ -564,8 +566,58 @@ export function birdDef(look) {
   for (const q of all) for (const g of q[3].parts) g.scale(s, s, s);
   return buildRig(all.map(([name, parent, pivot, b]) => ({ name, parent, pivot: pivot.map((v) => v * s), b })));
 }
+/** the frog rig family (S-077): the Mayor's own kind without his coat and top hat, sitting: a round body on folded hind legs, a wide head with the eyes on top of it, two
+ *  arms, one to wave with. `look`: a js/content/looks.js record. acc: 'acornCap'; 'lilyPad', the node `pad` under him (0.4 m across at look.h 0.12; shown or not by who
+ *  owns the story). Built about a metre tall; the rig's `scale` takes it to look.h (its shapes are too fine to weld at 12 cm) */
+export function frogDef(look) {
+  const hex = (c) => new THREE.Color(c).getHex(), P = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, hex(c)])), wears = (x) => look.acc.includes(x);
+  const c1 = new THREE.Color(), c2 = new THREE.Color(), mix = (a, b, k) => c1.set(a).lerp(c2.set(b), clamp(k, 0, 1)).getHex();
+  const body = new GB(), head = new GB(), armL = new GB(), armR = new GB(), pad = new GB(), LO = mix(P.skin, 0x3f7a4a, 0.4), HI = mix(P.skin, 0xf4ffb0, 0.3);
+  const shade = (y0, y1) => (x, y, z, nx, ny) => mix(LO, HI, (y - y0) / (y1 - y0) * 0.7 + ny * 0.25);
+  body.sphere(0.23, 0, { y: 0.26, sy: 1.08, ws: 10, hs: 6, colorFn: shade(0, 0.5) });
+  body.sphere(0.175, P.belly, { y: 0.24, z: 0.085, sy: 1.12, ws: 8, hs: 5, outline: false });
+  for (const sd of [-1, 1]) {
+    body.sphere(0.13, 0, { x: sd * 0.23, y: 0.14, z: -0.02, sy: 0.95, sz: 1.35, rx: -0.35, ws: 7, hs: 5, colorFn: shade(0, 0.3) });   // a folded leg
+    for (const a of [-0.5, 0, 0.5]) body.sphere(0.036, HI, { x: sd * 0.27 + Math.sin(a + sd * 0.5) * 0.12, y: 0.025, z: 0.13 + Math.cos(a + sd * 0.5) * 0.1, sy: 0.55, sz: 1.7, ry: a + sd * 0.5, ws: 5, hs: 3 });
+  }
+  // ---- the head: wide, a big smile, the eyes standing up out of it
+  head.sphere(0.31, 0, { y: 0.66, sx: 1.1, sy: 0.78, ws: 12, hs: 7, colorFn: shade(0.42, 0.9) });
+  head.sphere(0.24, P.belly, { y: 0.585, z: 0.115, sx: 1.05, sy: 0.52, sz: 0.78, ws: 9, hs: 4, outline: false });
+  for (const sd of [-1, 1]) {
+    head.sphere(0.125, 0, { x: sd * 0.19, y: 0.86, z: 0.09, ws: 7, hs: 5, colorFn: shade(0.7, 1) });
+    head.sphere(0.092, 0xffffff, { x: sd * 0.195, y: 0.872, z: 0.145, ws: 7, hs: 4, outline: false });
+    head.sphere(0.062, 0x4a2a18, { x: sd * 0.19, y: 0.872, z: 0.196, sy: 1.18, ws: 6, hs: 4, outline: false });
+    head.sphere(0.024, 0xffffff, { x: sd * 0.19 + 0.022, y: 0.905, z: 0.248, glow: 1, ws: 5, hs: 3, outline: false });
+    head.sphere(0.062, 0xff9f8f, { x: sd * 0.25, y: 0.635, z: 0.195, sz: 0.35, sy: 0.72, ry: sd * 0.75, ws: 6, hs: 4, outline: false });
+  }
+  head.sphere(0.085, 0xa8413a, { y: 0.615, z: 0.262, sy: 0.62, sz: 0.4, t0: Math.PI / 2, t1: Math.PI / 2, ws: 8, hs: 3, outline: false });   // the smile, open
+  head.torus(0.12, 0.011, INK, { y: 0.66, z: 0.268, arc: Math.PI, rz: Math.PI, sy: 0.62, ts: 8, rs: 3, outline: false });
+  if (wears('acornCap')) {
+    // tipped back between his eyes: scales by its colour, a stem on top
+    const cap = { y: 0.9, z: -0.05, rx: -0.16 };
+    head.lathe([[0.001, 0.215], [0.13, 0.2], [0.24, 0.13], [0.295, 0.03], [0.285, -0.02], [0.2, -0.01]], 0, { ...cap, seg: 11, colorFn: (x, y, z) => mix(P.cap, 0xc98a4a, 0.28 + 0.3 * Math.sin(Math.atan2(x, z) * 8 + Math.round(y * 26) * Math.PI)) });
+    head.cyl(0.024, 0.034, 0.12, mix(P.cap, 0x3a2412, 0.25), { x: 0.015, y: 1.14, z: -0.09, rz: -0.35, seg: 6 });
+  }
+  for (const [b, sd] of [[armL, 1], [armR, -1]]) {
+    b.cyl(0.038, 0.05, 0.22, 0, { x: sd * 0.235, y: 0.25, z: 0.1, seg: 7, rz: sd * 0.32, rx: -0.25, colorFn: shade(0.1, 0.4) });
+    for (const a of [-0.6, 0, 0.6]) b.sphere(0.03, HI, { x: sd * 0.275 + a * 0.055, y: 0.105, z: 0.15 + 0.02 * Math.cos(a), sy: 1.25, ws: 5, hs: 4 });
+  }
+  if (wears('lilyPad')) {
+    const r = 2, s = new THREE.Shape();
+    s.moveTo(0.3, 0); s.lineTo(Math.cos(0.22) * r, Math.sin(0.22) * r); s.absarc(0, 0, r, 0.22, TAU - 0.22, false);   // (the notch: an arc alone would begin the shape at its rim)
+    s.closePath();
+    pad.shape(s, 0.05, 0, { rx: -Math.PI / 2, rz: -Math.PI / 2 + 0.6, y: -0.06, bevel: 0.02, curve: 12, colorFn: (x, y, z) => mix(P.pad, 0x9ad070, Math.hypot(x, z) / r * 0.5) });
+    for (let i = 0; i < 7; i++) { const a = 1.15 + i * 0.83; pad.box(0.03, 0.012, r * 0.8, mix(P.pad, 0xd8f0a0, 0.5), { x: Math.sin(a) * r * 0.5, y: 0.005, z: Math.cos(a) * r * 0.5, ry: a, outline: false }); }
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; pad.sphere(0.17, i % 2 ? P.flower : mix(P.flower, 0xffffff, 0.4), { x: -1.2 + Math.sin(a) * 0.17, y: 0.14, z: 0.7 + Math.cos(a) * 0.17, sx: 0.6, sy: 0.62, ry: a, rx: -0.5, order: 'YXZ', ws: 5, hs: 3 }); }
+    pad.sphere(0.1, 0xffc04c, { x: -1.2, y: 0.2, z: 0.7, sy: 0.7, ws: 6, hs: 4, outline: false });
+  }
+  const all = [['body', null, [0, 0, 0], body], ['head', 'body', [0, 0.48, 0], head], ['armL', 'body', [0.2, 0.36, 0.06], armL], ['armR', 'body', [-0.2, 0.36, 0.06], armR], ['pad', null, [0, 0, 0], pad]].filter((q) => !q[3].empty);
+  let top = 0;
+  for (const g of head.parts) { g.computeBoundingBox(); top = Math.max(top, g.boundingBox.max.y); }
+  return { ...buildRig(all.map(([name, parent, pivot, b]) => ({ name, parent, pivot, b }))), scale: look.h / top };
+}
 /** rig family → (look) → a rig def; npcDef builds every id in NPC_LOOKS with one of these */
-const LOOK_RIGS = { bird: birdDef };
+const LOOK_RIGS = { bird: birdDef, frog: frogDef };
 
 export function npcDef(id) {
   return cached('npc_' + id, () => {
@@ -1190,6 +1242,14 @@ export function heartContainerBuilt() {
 }
 /** the item-get stand-in for an item with no model of its own yet (js/tool-run.js builtFor; S-035b): a cream gift box
  *  with a green ribbon */
+/** Puddle's lily pad held up (S-077): the one under him, big enough to see, tipped toward whoever looks */
+export function lilyPadBuilt() {
+  return cached('lily_pad', () => {
+    const { geo, ol } = npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
+    leaf.attributes.glow.array.fill(0.12);
+    return { geo: leaf, ol: ol && up(ol) };
+  });
+}
 export function giftBoxBuilt() {
   return cached('giftbox', () => {
     const b = new GB();

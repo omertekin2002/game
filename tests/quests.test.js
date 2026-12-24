@@ -35,7 +35,7 @@ describe('the registry', () => {
     expect(TRACK_FLAG).toBe('track');
   });
   test('the home table: Act I and the two errands, each an adapter, then the activities (S-158a), by id and n, in QUEST_IDS', () => {
-    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'mq-ch7', 'mq-ch8-tbc', 'errand-clover', 'errand-ribbit', 'act-sledding']);
+    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'mq-ch7', 'mq-ch8-tbc', 'errand-clover', 'errand-ribbit', 'act-sledding', 'ss-07']);
     expect(quest('mq-act1')).toMatchObject({ n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1' });
     expect(quest('mq-act1').steps.map((s) => s.id)).toEqual(['talk', 'seeds', 'bloom', 'dusk']);
     expect(quest('mq-ch7')).toMatchObject({ n: 7, kind: 'main', realm: 'home', start: 'flag:wennaAwake', doneWhen: 'flag:ch7', adapter: null });
@@ -45,7 +45,7 @@ describe('the registry', () => {
     expect(byN(9)).toBe(null);
     expect(quest('nope')).toBe(null);
     expect(quest('act-sledding')).toMatchObject({ n: 206, kind: 'activity', owner: 'frostbun', start: 'ending', adapter: null, reward: [], set: [] });
-    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: q.kind !== 'activity' && !['mq-ch7', 'mq-ch8-tbc'].includes(q.id) });
+    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: !['activity', 'side'].includes(q.kind) && !['mq-ch7', 'mq-ch8-tbc'].includes(q.id) });
   });
   test('the placeholder for chapter 8 (S-068b): no steps; it never starts, moves, reopens or is active, whatever a save says of it', () => {
     const q = quest('mq-ch8-tbc'), S = { ...awake(), quests: { 'mq-ch7': 'done', 'mq-ch8-tbc': 0 } };

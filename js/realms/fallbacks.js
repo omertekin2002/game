@@ -176,6 +176,8 @@ export const FALLBACKS = {
   'models.npc_turtle': MESH,
   'models.npc_cat': MESH,
   'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
+  'models.npc_puddle': MESH,                      // S-077 (js/models.js frogDef)
+  'models.npc_duck': MESH,                        // S-068b (js/models.js birdDef)
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -191,6 +193,7 @@ export const FALLBACKS = {
   'models.prop_tea_tray': MESH,                   // S-158a (js/sled/models.js trayGeo)
   'models.prop_sled_flag': MESH,                  // S-158a (js/sled/models.js flagGeo)
   'models.model_dandelion': MESH,                 // S-068b (js/props.js dandelionModel)
+  'models.home_jetty': MESH,                      // S-068b (js/jetty-mod.js layout, js/props-kit.js)
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
   'models.boss_rollo': MESH,                      // S-061a (js/models.js rolloRig)
@@ -283,6 +286,12 @@ export const FALLBACKS = {
   'models.nook_frame': MESH,
   'models.nook_sconce': MESH,
   'models.nook_shelf': MESH,                      // S-056b
+  'models.int_bud_curtain': MESH,                 // S-077, Puddle's Grotto (js/props-grotto.js)
+  'models.int_shy_stone': MESH,
+  'models.int_lily_pad': MESH,
+  'models.int_mushroom_stool': MESH,
+  'models.int_treasure_box': MESH,
+  'models.int_bucket_rope': MESH,
   'models.lh_hammock': MESH,                      // S-075b, Pinch's Lighthouse inside (js/props-interior-lighthouse.js)
   'models.lh_ship': MESH,
   'models.lh_lantern': MESH,
@@ -336,6 +345,7 @@ export const FALLBACKS = {
   'ui.pictos': 'F-none',                       // as action_icons, for the pic_* keys
   'ui.icons_journal': 'F-glyph:✎ ◆ ♞ ❦ ⌖ ✿ ✲ · ‥ ✉ ✺ ↺',   // S-037b: one per cell, each caller's glyph (js/hud/icons.js)
   'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
+  'ui.portrait_puddle': 'F-canvas:a #8a5a30 disc with a P in Fredoka (js/hud/portraits.js)',   // S-077
   'ui.portrait_nell': 'F-canvas:a #c2563f disc with an N in Fredoka (js/hud/portraits.js)',   // S-068a
   'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b

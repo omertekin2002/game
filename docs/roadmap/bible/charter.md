@@ -20,7 +20,7 @@ folds the choice back in; any other contradiction between a step and the bible i
 [glossary index](#glossary)). When a bible file breaks a rule in this charter, the charter wins and the other file is
 fixed in the same PR that notices it.
 
-**What steps cite.** Four anchors are cited by steps and are enforced by `tests/docs.test.js` (S-001):
+**What steps cite.** Four anchors are cited by steps (the test that checked them went with the test clean-up of December 2026):
 
 | Anchor | Cited by | What a step does with it |
 |---|---|---|
@@ -224,7 +224,7 @@ allowed once per scene when the same scene answers it with light. "Hurt" is allo
   and exits glow. With the Lantern, a 6 m warm circle (9 m with Bright Wick) lights fully.
 - Proof for every dark room or cavern realm: an in-page check captures one frame with the Lantern off at the room's
   entrance and asserts the mean sRGB luminance of the frame is at least 0.10, and that the exit marker is on screen
-  or on the compass (in a dungeon: the way out, dungeons.md decision 56).
+  or on the compass (in a dungeon, a cave or a Hollow: the way out, dungeons.md decision 56).
 - Night is pretty, not scary: stars, fireflies, lit windows, glowing mushrooms. Night-only enemies follow the same
   telegraph rules as day ones. No sound sting announces an enemy at night; the shipped "!" and chirp are the cue.
 
@@ -405,6 +405,7 @@ speaker. Full voices are in `cast.md`; this table only reserves the markers.
 | "Hmph", short grumbles | Grumble Shroom | CANON |
 | rolled r's ("Brrr-rrr"), short sleepy sentences | Frostbun | CANON |
 | "HONK", "Your Honkship" (said to her) | Lady Honksworth | CANON |
+| "(tiny voice)" before the line | Puddle | S-077 (every line of his begins with it; he croaks in one line of the whole game; content lint 7e) |
 | "...eventually." at the end of a promise; fish as units of time ("Back in two mackerels.") | Nell Pelliwick | S-068a (her door's old note is LOCKED; content lint 7e) |
 
 New characters get one marker each (see [verbal tics](#tics)) and add it here in the same PR.
@@ -755,9 +756,7 @@ the Shiny Sword; the save key `starseed-isle-save-v2` and every v6 field name.
 
 Every proper name in the game, and the one file that **defines** it. Other files mention a name and link here or to
 the definition; they never redefine it. Status: **L** = LOCKED shipped name; **C** = CANON name, not yet built.
-Links whose anchor is cited by a step (INDEX Appendix B) are enforced from S-001; the others follow the
-[anchor convention](#ids) and are enforced when the docs test is extended to this file (see
-[decisions](#decisions)). If a link here fails, the defining file adds the anchor; this table is not changed to fit.
+All of them follow the [anchor convention](#ids); no test checks them since the test clean-up of December 2026. If a link here fails, the defining file adds the anchor; this table is not changed to fit.
 
 <a id="glossary-cosmos"></a>
 
@@ -1324,7 +1323,7 @@ Do these in order. The close-out PR is small (docs and records); it never carrie
    vision's "Where it is today" quotes this modelled figure, never the budget. Compare it with the milestone's "Play
    added" in INDEX (regenerated from the model by S-078b) and with CANON §11. A gap above 25 % is noted in the
    progress entry and the vision Log, and `bun test tests/hours.test.js` must stay green (each act's main path within
-   ±20 % of CANON §11; the full planned table ≥ 90 h at 100 %). Before S-078b, estimate from a careful playthrough
+   ±20 % of CANON §11, the Interlude's of 1.5 h in place of its 1.25 until the owner confirms R42 of M09-M12 or changes §11; the full planned table ≥ 90 h at 100 %). Before S-078b, estimate from a careful playthrough
    (the chapter tests' scripted time is a floor, not the estimate) and say it is an estimate.
 8. **Check the release state**: every realm not yet whole is still `hidden: true`; no act card is ahead of its
    content; New Game → furthest shipped chapter → Continue works (chapter chain).

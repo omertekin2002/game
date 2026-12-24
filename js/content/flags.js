@@ -73,6 +73,10 @@ export const FLAGS = [
   ...n('act.sled.t', 1, 3).map((key) => ({ key, kind: 'family', setBy: 'Sledding with Frostbun, S-158a', doc: 'that Sledding tier was earned and paid' })),
   // the pages of Hoot's Sketchbook (S-076; js/content/vistas.js)
   ...n('vista:ch', 1, 3).map((key) => ({ key, kind: 'family', setBy: 'sketching a vista, S-076', doc: 'that page of Hoot\'s Sketchbook is open: 10, 20 and 30 sketches' })),
+  // side stories: ss<NN>.<name> (side-content.md#data-shape)
+  { key: 'ss07.peeked', kind: 'family', setBy: 'the first Peek into the well with the Lantern, S-077 (js/interact.js)', doc: 'the bucket rope hangs in the well: Puddle\'s Grotto is open' },
+  { key: 'ss07.lamps', kind: 'counter', setBy: 'Kindle in Puddle\'s Grotto, S-077 (js/dungeon-mod.js litFlag)', doc: 'its lanterns lit, 0-4' },
+  { key: 'ss07.done', kind: 'family', setBy: 'giving Puddle his lily pad, S-077', doc: 'side story 7 is done: light in the grotto and in the well' },
   // knot:<n> is not stored (systems.md#flags): its count condition is the knot
 
   // ---- counters, toggles and choices

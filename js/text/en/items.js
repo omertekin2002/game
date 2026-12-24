@@ -6,6 +6,10 @@ export default {
   'item.lantern.name': 'Glowbud Lantern',
   'item.lantern.desc': 'A little bud with the Great Tree\'s light inside. It lights the dark, opens glowbud doors and Kindles lanterns.',
   'item.lantern.stat': 'Light: 6 m',
+  'item.lily_pad.name': 'Lily pad',
+  'item.lily_pad.desc': 'Round, green, with a notch just right for a very small somebody.',
+  'item.get.lily_pad.1': 'You found Puddle\'s lily pad!',
+  'item.get.lily_pad.2': 'It has a notch just right for a very small somebody.',
   'item.get.lantern.1': 'You got the Glowbud Lantern! It glows with the Great Tree\'s own light. Hold it up with {tool}.',   // (one page: S-067)
   'item.potion.name': 'Potion',
   'item.potion.desc': 'Heals every heart. Carry up to 3.',

@@ -696,6 +696,17 @@ function well() {
   for (let i = 0; i < 3; i++) b.sphere(0.2, 0x7cbf4a, { x: Math.sin(i * 2) * 1.08, y: 0.1, z: Math.cos(i * 2) * 1.08, sy: 0.6, ws: 6, hs: 4 });
   return b.build();
 }
+/** S-077: what lets Pip down into the well: a thick rope from its beam into the water, knots to hold on to, and a bucket half under. The well's own frame */
+export function wellRopeModel() {
+  const b = new GB(), x = -0.5, z = 0.16, y0 = WELL.water - 0.02;
+  b.cyl(0.032, 0.032, 1.95 - y0, 0xc9a96c, { x, y: (1.95 + y0) / 2, z, seg: 6 });
+  b.torus(0.075, 0.03, 0xb08f58, { x, y: 1.95, z: 0, ry: Math.PI / 2, ts: 10, rs: 5 });
+  b.tube([[x, 1.93, 0.07], [x, 1.9, 0.12], [x, 1.8, z]], 0.032, 0xc9a96c, { tseg: 5, rs: 5 });
+  for (const y of [0.98, 1.34, 1.68]) b.sphere(0.056, 0xb08f58, { x, y, z, sy: 0.8, ws: 7, hs: 5 });
+  b.cyl(0.15, 0.13, 0.12, 0x9a6438, { x, y: y0 + 0.05, z, seg: 10, open: true });
+  b.torus(0.15, 0.016, 0x5a3a24, { x, y: y0 + 0.11, z, rx: Math.PI / 2, ts: 12, rs: 4, outline: false });
+  return b.build();
+}
 // WP9: the altar (art §4.4): a 1.05 m stone lectern on a brick ring, its socket slab tilted 0.5 rad back toward the
 // south approach so the three star sockets read from 5 m at eye level. Socket i sits at x = (i − 1)·0.58, z = 0.05 on
 // the slab top (y = 1.05); world-mod.js lays the pulsing empty-socket glows on them. W.pedestal.sockets holds them

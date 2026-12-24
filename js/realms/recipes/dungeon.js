@@ -16,6 +16,8 @@
 //    interior light profile (dungeonPalette).
 //  - W.arenas[data.boss] (S-061a): the hall of the boss whose spot `M` marks (bossHall; js/boss/arena.js the shape). A map with an
 //    `M` and no `boss` has none.
+//  - S-077: the things of the map's own letters (dungeon-compile.js THINGS), on floor Pip walks: a body for each that has one (`r`, `h`: m; `lamp`: a light of its own, as a house's `O` has;
+//    clearAt() keeps the spots he is put down on out of them), 'npc' a place in W.spots (`<id>:<who>`, lifted `lift` m: js/content/folk.js), 'curio' a Look record.
 import { RealmWorld, RECIPES, REGISTRY } from '../world-realm.js';
 import { compile, WALL, VOID, SOLID, FLOOR, GAP, TILE, WALL_H, STEP, PIT_DEPTH, CELL_PIT, CELL_DEEP, CELL_BRIDGE } from '../dungeon-compile.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
@@ -25,9 +27,10 @@ import SANDBOX_DARK from '../dungeons/sandbox_dark.js';
 import UNDER_ROOTS from '../dungeons/under_roots.js';
 import HOLLOW_HOME_1 from '../hollows/hollow_home_1.js';
 import HOLLOW_HOME_2 from '../hollows/hollow_home_2.js';
+import PUDDLES_GROTTO from '../interiors/puddles_grotto.js';
 
-/** dungeon data by id (REALMS[id].data names one); S-073: the Hollows' too */
-export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK, under_roots: UNDER_ROOTS, hollow_home_1: HOLLOW_HOME_1, hollow_home_2: HOLLOW_HOME_2 };
+/** dungeon data by id (REALMS[id].data names one); S-073: the Hollows' too; S-077: and a home interior's that is a cave, no house */
+export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK, under_roots: UNDER_ROOTS, hollow_home_1: HOLLOW_HOME_1, hollow_home_2: HOLLOW_HOME_2, puddles_grotto: PUDDLES_GROTTO };
 
 /** the interior light profile (bible R6, R11; R10 of the M05-M08 reconciliations: dark rooms at ambient 0.22) */
 //   hemi: a room has no sky: its hemisphere is warm light from above over the stone's bounce, `full` at ambient 1 (the
@@ -171,7 +174,7 @@ export class DungeonWorld extends RealmWorld {
       T.cls[t] = up ? FLOOR : GAP; T.y[t] = y;
       for (let dj = 0; dj < TILE; dj++) for (let di = 0; di < TILE; di++) {
         const k = (j + dj) * size + i + di;
-        C.H[k] = y; C.kind[k] = up ? CELL_BRIDGE : CELL_PIT; C.walk[k] = up ? 1 : 0;
+        C.H[k] = y; C.kind[k] = up ? CELL_BRIDGE : e.water ? CELL_DEEP : CELL_PIT; C.walk[k] = up ? 1 : 0;
         if (this.walk) this.walk[k] = C.walk[k];
         if (this.reach) this.reach[k] = C.walk[k];
       }
@@ -256,7 +259,22 @@ export class DungeonWorld extends RealmWorld {
       return { id: l.id, x: m.x, y: ent.y, z: m.z, rot: Math.atan2(-m.dz, m.dx), lamp: l.y };
     });
     if (data.boss) this.bossHall(data.boss);
+    this.things();
   }
+
+  /** S-077: somebody's place, a thing to pick up, a thing to look at (see the header) */
+  things() {
+    this.bodies = [];
+    for (const e of Object.values(this.dungeon.ents)) {
+      if (e.lamp && e.kind !== 'solid') this.lamps.push({ id: e.id, x: e.x, y: e.y, z: e.z, rot: 0, haloOut: 0, ...e.lamp });
+      if (!['npc', 'item', 'curio'].includes(e.kind)) continue;
+      if (e.r > 0) this.colliders.push(this.bodies[this.bodies.push({ kind: 'dprop', id: e.id, x: e.x, z: e.z, r: e.r, y0: e.y - 0.1, y1: e.y + (e.h ?? 0.5), camTop: e.y + (e.h ?? 0.5), rEye: e.r, fixed: true }) - 1]);
+      if (e.kind === 'npc') (this.spots = this.spots || []).push({ id: `${this.dungeon.id}:${e.who}`, x: e.x, z: e.z, rot: propRot(this.dungeon, e), lift: e.lift || 0 });
+      if (e.kind === 'curio') this.addInteract('look', e.x, e.z, { y: e.y, r: 1.4, h: e.h ?? 0.5, tall: e.tall || [0.2, 1.1, 0.4], name: e.name, say: e.say });
+    }
+  }
+  /** may Pip be put down at (x, z) (js/realms/place.js standable): not inside one of them */
+  clearAt(x, z) { return !this.bodies || !this.bodies.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (q.r + 0.32) ** 2); }
 
   /** S-061a: the room of the boss's spot `M` as the arena W.arenas[name] (js/boss/arena.js): its floor's bounds, the way in (its
    *  boss door, else its first door), the tile outside that, all its doors, its pit-plates */

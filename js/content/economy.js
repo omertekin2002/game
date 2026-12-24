@@ -6,16 +6,18 @@
 //    Interlude is in it, as in js/cond.js act()), II, III, IV and after the main ending. The shipped and the planned ledger have the same
 //    kinds, and the test fails when more of a kind is built than planned: what is new goes into PLANNED and the bible's table too.
 //  shippedSources(stats) → rows, one for each thing; what is built but hidden until its story counts, on both sides.
-//  SELLERS: every shop. A step that opens one adds a line: `items()` → rows { id, name, price, desc, when, once }: `when` is the stock
-//    rule, a js/cond.js condition (null: always), `once`: one of a kind (what is not is a running cost and no part of the ledger).
+//  SELLERS: every shop. A step that opens one adds a line: `items()` → rows { id, name, price, desc, when, once, item? }: `when` is the
+//    stock rule, a js/cond.js condition (null: always), `once`: one of a kind (what is not is a running cost and no part of the ledger),
+//    `item`: the item id that buying it gives, for a stock rule that asks for it (the second potion belt after the first).
 //  shippedSinks(S) → rows: the one-time items whose stock rule can hold in the game as built. S: a save in which everything there is has
-//    been done (tests/lib/built-save.js).
+//    been done (tests/lib/built-save.js); what the shops sell is bought here.
 //  PLANNED: the whole game's ledger, from the bible's table (with reconciliation R24 of steps/M09-M12.md: home's tool finds).
 //  Village Works (S-157), forging (S-233) and upgrades sold elsewhere have no table yet: their steps give them a line in SELLERS.
 import { CFG, ERRANDS, REMATCH, SHOP, plushieRows, rematch, secrets } from '../data.js';
 import { BOSS_DEFS } from '../boss/rules.js';
 import { landOf } from '../completion.js';
 import { parseEffect, test } from '../cond.js';
+import { give } from '../items.js';
 import { QUESTS } from '../quests.js';
 import { REALMS } from '../realms/index.js';
 import { STATS } from '../realms/stats.js';
@@ -31,11 +33,15 @@ export const RULES = { planned: 1.05, fail: 0.9, warn: 1.05, act: 0.9, price: 10
 /** gems an hour from enemies and cut bushes. The hours are tools/hours.mjs's: what it models for the game as built */
 export const DROPS_PER_HOUR = 15;
 
-/** the act in which a land opens */
+/** the act in which a land opens (js/cond.js act(): Driftholm is chapter 18, and `act3done` is set at its Spiral Stair) */
 export const LAND_ACT = {
   home: 1, cloudbell: 1, duskwick: 2, pinewhistle: 2, archwater: 2, threemills: 2,
-  rootdeep: 3, glassway: 3, kettle: 3, saltglass: 3, moonmere: 3, driftholm: 4, starmeadow: 4,
+  rootdeep: 3, glassway: 3, kettle: 3, saltglass: 3, moonmere: 3, driftholm: 3, starmeadow: 4,
 };
+/** chests behind a tool of a later act than their land's → that act: on the four isles of Act II what waits for the Digging Paws, the Starsong
+ *  or the Starsteel Sword (atlas-isles.md's Gate columns) */
+export const LATE_CHESTS = Object.fromEntries(Object.entries({ duskwick: [8, 9, 10], pinewhistle: [12, 13, 14], archwater: [11, 12], threemills: [3, 12, 13, 14] })
+  .flatMap(([land, chests]) => chests.map((n) => [`${land}:c${n}`, 3])));
 const actOf = (land) => { if (!Object.hasOwn(LAND_ACT, land)) throw new Error(`economy: land ${land} has no act in LAND_ACT`); return LAND_ACT[land]; };
 
 /** a ledger row. acts: the act of its one thing, or how many there are in each act */
@@ -74,7 +80,7 @@ export function shippedSources(stats = STATS) {
   const out = [], add = (kind, id, gems, act) => { if (gems > 0) out.push(row(kind, id, gems, act)); };
   for (const [land, L] of Object.entries(stats)) {
     const act = actOf(land), petals = new Set(L.petals.map((key) => key.split(':')[0]));
-    for (const [id, gems] of Object.entries(L.chestGems)) add(chestKind(land, id), id, gems, act);
+    for (const [id, gems] of Object.entries(L.chestGems)) add(chestKind(land, id), id, gems, LATE_CHESTS[id] ?? act);
     for (const id of L.keepsakes) add('keepsakes', id, (secrets.get(id) || KEEPSAKE).gems, act);
     for (const id of L.vistas) add('activities', 'vista:' + id, VISTA_GEMS, act);
     for (const id of L.hollows) if (!petals.has(id)) add('hollows', id, HOLLOW_GEMS, act);   // (a Hollow has a petal or a bag of gems)
@@ -102,39 +108,53 @@ export const SELLERS = [
 
 /** can condition `when` hold in the game as built: it does when everything there is has been done (save S), or at the very start */
 export const canHold = (S, when) => test(S, when) || test(freshState(CFG.seed), when);
-/** every one-time thing on sale whose stock rule can hold → rows */
-export const shippedSinks = (S, sellers = SELLERS) => sellers.flatMap((s) => s.items().filter((it) => it.once && canHold(S, it.when))
-  .map((it) => row(it.kind, s.id + ':' + it.id, it.price, it.act ?? actOf(s.land))));
+/** every one-time thing on sale whose stock rule can hold → rows. What is for sale can be bought, and may be what another row waits for: S goes
+ *  round the shops until nothing new is in stock */
+export function shippedSinks(S, sellers = SELLERS) {
+  const all = sellers.flatMap((s) => s.items().map((it) => ({ s, it }))), sold = new Set(), has = structuredClone(S);
+  for (let more = true; more;) {
+    const next = all.filter((r) => !sold.has(r) && canHold(has, r.it.when));
+    for (const r of next) { sold.add(r); if (r.it.item) give(has, r.it.item); }
+    more = next.length > 0;
+  }
+  return all.filter((r) => r.it.once && sold.has(r)).map(({ s, it }) => row(it.kind, s.id + ':' + it.id, it.price, it.act ?? actOf(s.land)));
+}
 
 // ---------------------------------------------------------------- the whole game as planned
 /** new overworld gem chests by land; a prize chest (CHEST_PRIZES) is one of them without its 30 gems */
 const NEW_CHESTS = { duskwick: 10, pinewhistle: 14, archwater: 12, threemills: 14, rootdeep: 12, glassway: 12, kettle: 12, saltglass: 16, driftholm: 8, starmeadow: 10 };
 const prizesIn = (land) => CHEST_PRIZES.filter((p) => p.chest.startsWith(land + ':')).length;
 const inAct = (act, count) => [1, 2, 3, 4, 5].map((a) => (a === act ? count : 0));
+/** a land's gem chests by act: its own act's, and those behind a later tool */
+const chestActs = (land, n) => {
+  const late = Object.keys(LATE_CHESTS).filter((id) => id.startsWith(land + ':')), by = inAct(LAND_ACT[land], n - prizesIn(land) - late.length);
+  for (const id of late) by[LATE_CHESTS[id] - 1]++;
+  return by;
+};
 /** side-content.md#index: the gems of ss-01 ... ss-53, and the act each one can be finished in */
 const SIDE = [
   [35, 3], [35, 2], [40, 3], [35, 2], [60, 4], [25, 1], [30, 1], [30, 2], [40, 3], [20, 3], [40, 3], [40, 3], [35, 3], [40, 5],   // home
   [35, 3], [45, 3], [35, 2], [40, 3],   // Duskwick
   [35, 2], [30, 2], [30, 2], [35, 2], [35, 2], [35, 2], [30, 2], [35, 2], [35, 2], [30, 2], [30, 2], [30, 2],   // Pinewhistle, Archwater, Threemills
   [35, 3], [35, 3], [30, 3], [55, 3], [35, 3], [40, 3], [35, 3], [0, 3], [40, 5], [35, 3], [30, 3], [35, 3], [35, 3], [35, 3],   // Act III
-  [30, 4], [35, 4], [30, 3], [35, 5], [40, 3], [40, 5], [40, 5], [40, 5], [40, 5],   // the sky, across the lands, after the ending
+  [30, 3], [35, 3], [30, 3], [35, 5], [40, 3], [40, 5], [40, 5], [40, 5], [40, 5],   // Driftholm, Moonmere, across the lands, after the ending
 ];
 
 export const PLANNED = {
   sources: [
     row('chests', 'home', 15, inAct(1, 10)),   // 10-20 gems each, 150 in all on the shipped island
-    ...Object.entries(NEW_CHESTS).map(([land, n]) => row('chests', land, 30, inAct(LAND_ACT[land], n - prizesIn(land)))),
+    ...Object.entries(NEW_CHESTS).map(([land, n]) => row('chests', land, 30, chestActs(land, n))),
     row('caches', 'thornvine', 15, inAct(1, 4)),
     // R24: what home's tools open (atlas-home.md#finds)
     row('caches', 'glider', 20, inAct(2, 3)), row('caches', 'storm cave', 30, 2), row('caches', 'tide caches', 25, inAct(2, 2)),
     row('caches', 'first ledge', 20, 2), row('caches', 'gull\'s nest', 25, 2), row('caches', 'dig spots', 25, inAct(3, 2)), row('caches', 'dig spot 3', 20, 3),
     row('caches', 'star doors', 30, inAct(3, 3)), row('caches', 'bell hollow', 60, 3), row('caches', 'thornglass', 30, inAct(3, 2)),
-    row('caches', 'ivy', 25, inAct(3, 2)), row('caches', 'sky nook', 40, 4),
-    row('dungeons', 'dungeon chests', 40, [3, 16, 22, 6, 1]),   // d1; d2-d5; d6-d9 and o1-o3; d10, d11; o4
-    row('keepsakes', 'home keepsakes', 25, inAct(1, 4)), row('keepsakes', 'new keepsakes', 25, [0, 16, 16, 8, 0]),
+    row('caches', 'ivy', 25, inAct(3, 2)), row('caches', 'sky nook', 40, 3),
+    row('dungeons', 'dungeon chests', 40, [3, 16, 25, 3, 1]),   // d1; d2-d5; d6-d10 and o1-o3; d11; o4
+    row('keepsakes', 'home keepsakes', 25, inAct(1, 4)), row('keepsakes', 'new keepsakes', 25, [0, 16, 20, 4, 0]),
     row('errands', 'errands', 50, inAct(1, 2)),
     ...SIDE.map(([gems, act], i) => row('side', 'ss-' + String(i + 1).padStart(2, '0'), gems, act)),
-    row('activities', 'dash', 35, [1, 4, 4, 1, 0]), row('activities', 'vistas', 5, [3, 11, 12, 4, 0]), row('activities', 'regatta', 40, 1),
+    row('activities', 'dash', 35, [1, 4, 5, 0, 0]), row('activities', 'vistas', 5, [3, 11, 14, 2, 0]), row('activities', 'regatta', 40, 1),
     row('activities', 'spore rally', 80, 1), row('activities', 'sledding', 80, 1), row('activities', 'juggling', 80, 2),
     row('activities', 'harvest cut', 120, 2), row('activities', 'bell duel', 100, 3),
     row('rematches', 'guardians', 40, inAct(1, 3)), row('rematches', 'new rematches', 60, [1, 4, 6, 0, 0]),
@@ -144,7 +164,7 @@ export const PLANNED = {
   sinks: [
     row('upgrades', 'miso:heart', 120, 1), row('upgrades', 'miso:sword', 150, 1), row('plushies', 'guardian plushies', 80, inAct(1, 3)),
     row('plushies', 'new plushies', 100, [1, 4, 4, 0, 4]),
-    row('furnishings', 'miso furnishings', 80, [8, 0, 2, 1, 1]), row('furnishings', 'kinako furnishings', 80, [0, 1, 1, 2, 0]),
+    row('furnishings', 'miso furnishings', 80, [8, 0, 2, 1, 1]), row('furnishings', 'kinako furnishings', 80, [0, 1, 2, 1, 0]),
     row('works', 'village works', 250, [1, 4, 3, 0, 0]),
     row('upgrades', 'dandelion', 200, inAct(3, 3)), row('upgrades', 'belt 4', 300, 2), row('upgrades', 'belt 5', 600, 3),
     row('upgrades', 'kinako:kinako_heart', 300, 2), row('upgrades', 'kinako:bright_wick', 400, 2), row('upgrades', 'kinako:swift_fluff', 400, 2),

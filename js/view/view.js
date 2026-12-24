@@ -390,7 +390,7 @@ export class ViewController {
     this.bodyOut = dEye > 0.4;                  // camera out of the head (Player eases its FP facing while true)
     // RULINGS band by the real camera-to-head distance in every pose (the V blend, a shot leaving the eye), and in settled
     // TP also by the arm (the shoulder point sits beside the head): no solid hood over the crosshair mid-blend
-    this.bodyFade = !this.bodyOut ? 0 : Math.min(this.tp.bodyFade(dEye), this.blend >= 1 && k <= 0 ? this.tp.bodyFade(this.armLen) : 1);
+    this.bodyFade = !this.bodyOut ? 0 : Math.min(this.tp.bodyFade(dEye), this.blend >= 1 && k <= 0 ? this.tp.bodyFade(this.armLen) : 1, this.shots.noPip ? 1 - k : 1);
     this.bodyVisible = this.bodyOut && !pl.blinkOff && this.bodyFade > 0;
     // the dither uniform (player-body.js) follows this frame's fade: Player.render runs before the camera, a frame late
     if (pl.fadeU) pl.fadeU.value = this.bodyOut ? this.bodyFade : 1;

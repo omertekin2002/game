@@ -167,7 +167,7 @@ under 80 KB.
 
 | Step | What it adds |
 |---|---|
-| S-001 | `tests/docs.test.js`: every bible anchor in this index's Appendix B resolves to an explicit anchor, and every CANON / CANON-NOW section reference resolves (S-002a-c extend it to the bible's and the step files' links and run `step-index-src.py check`) |
+| S-001 | `tests/docs.test.js`: every bible anchor in this index's Appendix B resolves to an explicit anchor, and every CANON / CANON-NOW section reference resolves (S-002a-c extend it to the bible's and the step files' links and run `step-index-src.py check`). That test went with the test clean-up of December 2026; the `tests/docs.test.js` of today is S-078b's and compares the play columns only |
 | S-003 | v6 save fixture Continue in test:smoke; Act I save fixtures and debug hooks |
 | S-022 | in-page `realm` suite plus CI job: leaks, spawns, palettes, draw and triangle budgets at 4 views per realm |
 | S-025 | `tests/content.test.js` lint: ids, conditions, text, tokens, line length, manifest fallbacks |
@@ -175,7 +175,7 @@ under 80 KB.
 | S-048 / S-049 | progression solver (realm graph) and dungeon lock-and-key solver, both in `bun test` |
 | S-069 | Act I chapters ch1-ch6 in every seed order |
 | S-078 | economy ledger: fixed sources ≥ 105 % of one-time sinks |
-| S-078b | playtime model `tools/hours.mjs` + `tests/hours.test.js`: each act's modelled main path within ±20 % of CANON section 11; the full planned table models ≥ 90 h at 100 %; regenerates the overview's play columns |
+| S-078b | playtime model `tools/hours.mjs` + `tests/hours.test.js`: each act's modelled main path within ±20 % of CANON section 11 (the Interlude of 1.5 h, R42 of M09-M12); the full planned table models ≥ 90 h at 100 %; regenerates the overview's play columns |
 | every land | realm prints, coverage test (every 40 × 40 m land cell), solver pass, realm-suite views, chapter test of its main quest |
 | every dungeon / Hollow | compiler and solver (exit, boss door and every chest reachable; no soft-lock) |
 | every boss | balance test: a careful bot wins ≥ 90 % in 45-90 s losing ≤ 3 hearts; a never-dodging bot wins ≤ 50 % |
@@ -270,7 +270,7 @@ from a decision issue.
 
 Each file has one owner topic, and the scopes do not overlap. If a fact could live in two files, it lives where
 the **thing is defined**, and the other file links to it. Every anchor a step cites is an explicit
-`<a id="..."></a>` placed immediately before its heading. Ids are case-sensitive; S-001's docs test enforces them.
+`<a id="..."></a>` placed immediately before its heading. Ids are case-sensitive. No test checks them: the one that did went with the test clean-up of December 2026.
 The appendix lists every anchor the steps cite, which is the minimum each file must define.
 
 | File | Scope (owns) | Does not own (links instead) |

@@ -711,6 +711,9 @@ function lintText(tables) {
       if (text.includes('!!') && !id.includes('.kinako.')) bad(id, '7e "!!" is Kinako\'s');
       // S-068a: a promise that ends "...eventually.", and mackerels for hours, are Nell's (her notes at the jetty too)
       if (/\.{3} ?eventually\b|\bmackerels?\b/i.test(text) && !/\.nell\.|^home\.jetty\.post\./.test(id)) bad(id, '7e "...eventually." and mackerels are Nell\'s');
+      // S-077: "(tiny voice)" opens every line of Puddle's and nobody else's; a ribbit is Mayor Ribbit's, and Puddle's once
+      if (text.includes('(tiny voice)') !== /\.puddle\./.test(id) || (/\.puddle\./.test(id) && !text.startsWith('(tiny voice) '))) bad(id, '7e "(tiny voice)" is how Puddle\'s lines begin');
+      if (/\bRIBBIT\b|\bRibbit!|\bribbit\b|\bCroak\./.test(text) && !/\.(ribbit|puddle)\.|^home\.scene\./.test(id)) bad(id, '7e a croak is Mayor Ribbit\'s, and once his nephew\'s');
       if (/\.pip\./.test(id)) bad(id, '7e Pip never speaks');
     }
   }
@@ -726,8 +729,10 @@ const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f
 describe('the content lint on the text tables (rules 7a-7e)', () => {
   test('7a-7e: every table in js/text/en passes', async () => {
     const tables = await textTables();
-    expect(tables.map((t) => t.file)).toEqual(['best', 'cc', 'home', 'items', 'lore', 'quests', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
+    expect(tables.map((t) => t.file)).toEqual(['best', 'cc', 'home', 'items', 'lore', 'quests', 'side-home', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
     expect(lintText(tables)).toEqual([]);
+    // S-077: Puddle croaks in one line of the whole game
+    expect(tables.flatMap((t) => Object.entries(t.table)).filter(([id, s]) => /\.puddle\./.test(id) && /ribbit\b/i.test(s.replaceAll('Uncle Ribbit', ''))).map(([id]) => id)).toEqual(['side.ss07.puddle.3']);
   });
   test('the core tables are loaded with js/text/index.js, and no source in js/text reads as a stray import to the Pages build', async () => {
     const all = allText();
@@ -758,6 +763,9 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
       `${file}: home.7e.tilde: 7e "~" is Miso's`,
       `${file}: home.7e.bang: 7e "!!" is Kinako's`,
       `${file}: home.7e.reef: 7e "...eventually." and mackerels are Nell's`,
+      `${file}: home.7e.tiny: 7e "(tiny voice)" is how Puddle's lines begin`,
+      `${file}: home.7e.croak: 7e a croak is Mayor Ribbit's, and once his nephew's`,
+      `${file}: home.npc.puddle.loud: 7e "(tiny voice)" is how Puddle's lines begin`,
       `${file}: home.npc.pip.hello: 7e Pip never speaks`,
     ]);
     const a = { file: 'a.js', table: { 'ui.x.one': 'One.' }, src: "// text ids: ui.*\nexport default { 'ui.x.one': 'One.' };" };

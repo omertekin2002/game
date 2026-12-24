@@ -9,6 +9,13 @@
 //    rooms taken as done.
 import { compile, condIds, now, replay } from '../../js/realms/dungeon-compile.js';
 
+/** the dungeons whose depth step has landed: the step, the rooms the bible's table gives them (all, counted), the kinds of beat that are
+ *  their signature or tool, and for the first dungeon its own floors (R14: rooms, beats and compound rooms in place of 1.6 and 4). The
+ *  playtime model (tools/hours.mjs) prices the compound rooms that depth() finds in these */
+export const LANDED = {
+  under_roots: { step: 'S-060b', rooms: 11, counted: 8, tool: ['kindle'], first: { beats: 12, compound: 2 } },
+};
+
 const clears = (when) => (when == null ? false : [when].flat(9).some((w) => String(w) === 'clear'));
 
 /** depth(data, { tool: kinds }) → { id, rooms, counted, beats, per: [{ id, name, counted, beats, compound }], compound, flip: { rooms },

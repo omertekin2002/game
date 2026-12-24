@@ -34,7 +34,7 @@ stay relative. Neither `js/`'s source modules nor `vendor/three/` ship: `bun run
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 31 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 32 MB) and each bundle's. A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
@@ -43,7 +43,7 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
 come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-31 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+32 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch
@@ -108,7 +108,12 @@ door in her roots, on the north side. Behind it lies chapter 7, **Under the Root
 first dungeon with its keys, blocks and shy creatures of the dark, a big chest with the **Glowbud Lantern** in it, and Sir
 Rollo, who has rolled the tunnels flat for forty years because nobody told him to stop. Nell Pelliwick is home from past the
 reef, and Mayor Ribbit has a speech to make about her jetty. An island that has already bloomed goes on from there: come to Sprout
-Village in the evening. Where the *Dandelion* sails is still behind the fog. To be continued ✿
+Village in the evening. With the Lantern in hand, look again at the door of Pinch's Lighthouse, at the fairy rings in the Woods and down the
+village well. Where the *Dandelion* sails is still behind the fog. To be continued ✿
+
+There is more to find on the way. Behind each fairy ring's door is a **Hollow**, one small dark puzzle with a **heart petal** at its
+end (six petals make a heart). Under the well lives Puddle, the smallest frog on the isle, who has lost something. Up in the lighthouse a shelf waits
+for twelve bottles. The Field Notes' **Completion** tab lists what is left, land by land, and never says where.
 
 ## Fly with Nori
 
@@ -182,7 +187,7 @@ Open Settings from the pause menu or the title.
 
 - A deterministic 360 m island: Sprout Village with the 19.8 m Great Tree, Whispering Woods (north), Frostcap Peaks
   (east), Sunny Shores (south) and Bloom Meadow (west), each with a landmark you can see over the trees.
-- Seven enemy types that always telegraph their attacks, four boss fights, seven villagers, a dungeon, a shop, 14 chests (4 heart
+- Seven enemy types that always telegraph their attacks, four boss fights, seven villagers and a small frog in the well, a dungeon, a shop, 14 chests (4 heart
   containers), a day / night cycle, positional sound, autosave.
 - Two villager errands: once Captain Pinch is beaten, Clover asks Pip to find five rainbow shells on the Sunny Shores, and
   rewards him when he brings them back; after the bloom, Mayor Ribbit's parade has Pip lead him around Sprout Village
@@ -334,6 +339,7 @@ page, so that **Sail · the Dandelion** at the end of the jetty goes there; `awa
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
 doors and the prize.
+`G.debug.flags.set('ss07.peeked', true)` hangs the rope in the village well, and `G.debug.realm('puddles_grotto')` goes straight down into Puddle's Grotto (S-077; with the Lantern); `G.debug.grotto()` shows what his story has changed there and in the well.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:
 

@@ -149,8 +149,8 @@ describe('talkLines and VARS', () => {
   });
   test('each provider reads the shipped helpers; each fills a TEXT_VARS name', () => {
     const S = save({ seeds: { woods: 2, peaks: 2, shores: 1 }, shells: { shell2: true, lantern1: true, lantern4: true, lantern2: true } });
-    expect(Object.fromEntries(Object.entries(VARS).map(([k, f]) => [k, f(S)]))).toEqual({ seedsLeft: 1, seedsPlaced: 2, paradeLit: 3, paradeTotal: 4, shellsFound: 1, shellsTotal: 5 });
-    expect(Object.fromEntries(Object.entries(VARS).map(([k, f]) => [k, f(save())]))).toEqual({ seedsLeft: 3, seedsPlaced: 0, paradeLit: 0, paradeTotal: 4, shellsFound: 0, shellsTotal: 5 });
+    expect(Object.fromEntries(Object.entries(VARS).map(([k, f]) => [k, f(S)]))).toEqual({ seedsLeft: 1, seedsPlaced: 2, paradeLit: 3, paradeTotal: 4, shellsFound: 1, shellsTotal: 5, grottoLamps: 0 });
+    expect(Object.fromEntries(Object.entries(VARS).map(([k, f]) => [k, f(save())]))).toEqual({ seedsLeft: 3, seedsPlaced: 0, paradeLit: 0, paradeTotal: 4, shellsFound: 0, shellsTotal: 5, grottoLamps: 0 });
     expect(Object.keys(VAR_TOKENS).sort()).toEqual(Object.keys(VARS).sort());
     expect(Object.values(VAR_TOKENS).filter((v) => !TEXT_VARS.includes(v))).toEqual([]);
   });

@@ -12,12 +12,13 @@
 //   a gem bag         the prize `*`: 60 gems, once
 //   the solver        plays both Hollows in the game: the two agree, the live bridge up and down included
 //   the light         from the lit lantern (the plate) to the bridge and over it, for as long as the bridge stands: up and down differ from the way in
-//   dark, never black the entrances' luminance in both cameras, and no shader compiled inside
+//   dark, never black the entrances' luminance in both cameras, the way out on the compass, and no shader compiled inside
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { EV } from '../../events.js';
 import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 import { shapeDist } from '../../world-collide.js';
+import { navMarkers } from '../../hud/nav.js';
 import { t as text } from '../../text/index.js';
 
 const H1 = 'hollow_home_1', H2 = 'hollow_home_2', NORTH = Math.PI, SOUTH = 0;
@@ -353,7 +354,11 @@ export const hollowTests = [
       t.frames(5);
       const d = D.hollow.state().doors;
       t.ok(d[0].solved && d[0].back === 'gold' && !d[1].solved && d[1].back === 'dull', 'its Spiral is gold, the other\'s is not', d);
+      // (the card as sharp as on a real screen: CI's TEST_DPR=0.5 would blur the Spiral's gold away)
+      const dpr = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+      Object.defineProperty(window, 'devicePixelRatio', { value: Math.max(1, window.devicePixelRatio), configurable: true });
       D.press('map', 0); t.frames(3);
+      Object.defineProperty(window, 'devicePixelRatio', dpr);
       t.eq(JSON.stringify(game.ui.mapCard.spirals), '["home:hollow1"]', 'and one gold Spiral on the map');
       const M = game.ui.mapCard, px = M.cv.width / M.cw, golden = home.hollowDoors.map((q) => {
         const r = 12 * px, d = M.x.getImageData(Math.round((M.cw / 2 + q.x * M.sc) * px - r), Math.round((M.cw / 2 + q.z * M.sc) * px - r), Math.round(2 * r), Math.round(2 * r)).data;
@@ -551,7 +556,7 @@ export const hollowTests = [
     } finally { D.move(0, 0); D.dungeon.press('r1:P1', null); await done(t); }
   }],
 
-  ['Hollows: dark, and never black: both entrances with the Lantern down at 0.10 luminance or more, lighter with it up, lighter still with the wall-lanterns lit, in both cameras; nothing seen there compiles a shader', async (t) => {
+  ['Hollows: dark, and never black: both entrances with the Lantern down at 0.10 luminance or more, lighter with it up, lighter still with the wall-lanterns lit, in both cameras; the way out on the compass; nothing seen there compiles a shader', async (t) => {
     const { game, D } = t, notes = {};
     await start(t);
     try {
@@ -561,7 +566,12 @@ export const hollowTests = [
         // (what a wall-lantern adds is measured 3 m before one: H02's two hang beside the way in, out of the view ahead, which they change
         // by less than the measure's own noise)
         const v = {}, side = {}, wl = Object.values(W.dungeon.ents).filter((q) => q.glyph === 'l').sort((a, b) => a.x - b.x || b.z - a.z)[0], by = (mode) => view(mode, true, wl.x + 3, wl.z, -Math.PI / 2);
-        for (const mode of ['fp', 'tp']) { v[mode] = [view(mode, false), view(mode, true)]; side[mode] = [by(mode)]; }
+        // the charter's other half: the way out is on the compass (in its window, or pinned at its edge), from the way in and from in there
+        const wayOut = (what) => {
+          const X = W.dungeon.ents['r1:X1'], out = navMarkers(W, game.S).find((m) => m.id === 'way-out'), badge = [...document.querySelectorAll('#compass .k-exit')].filter((q) => q.style.opacity !== '0').length;
+          t.ok(out && out.x === X.x && out.z === X.z && badge === 1, `${W.realm} ${what}: the compass shows the way out`, { out, badge });
+        };
+        for (const mode of ['fp', 'tp']) { v[mode] = [view(mode, false), view(mode, true)]; wayOut(mode); side[mode] = [by(mode)]; wayOut(mode + ', before a wall-lantern'); }
         for (const l of Object.keys(D.dungeon.state().lanterns)) D.dungeon.kindle(l);
         until(t, () => game.lantern.pulse === 0, 90);
         if (n) { D.dungeon.push('r1:b1', 'E'); t.frames(4, { draw: true }); }

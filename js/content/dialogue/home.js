@@ -10,7 +10,7 @@
 import { atStep } from '../quests/home.js';
 const S = (k) => 'home.npc.shellby.' + k, R = (k) => 'home.npc.ribbit.' + k, M = (k) => 'home.npc.miso.' + k;
 const C = (k) => 'home.npc.clover.' + k, H = (k) => 'home.npc.hoot.' + k, D = (k) => 'home.npc.digby.' + k;
-const N = (k) => 'home.npc.nell.' + k;
+const N = (k) => 'home.npc.nell.' + k, P = (k) => 'side.ss07.' + k;
 const RIBBIT_HINT = 'home.errand.ribbit.hint', CLOVER_HINT = 'home.errand.clover.hint';
 /** Digby's four heart chests (js/world.js, S.chests) */
 const HEARTS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
@@ -163,6 +163,19 @@ export default [
   ].map((e) => ({ npc: 'nell', set: ['set:met:nell'], ...e, when: e.when && [...[].concat(e.when), 'in:home'] })),
   // by the bollard of another land, where she waits for him (S-081)
   { id: 'home.nell.away', npc: 'nell', set: ['set:met:nell'], when: '!in:home', priority: 20, lines: [N('away.1')] },
+
+  // ---- Puddle, in his grotto under the well (S-077; side-content.md#ss-07). His first Talk is where Pip has met him, and it begins with
+  // his hello, whatever comes after it: the way to him leads past the pad. He takes that once the four lanterns are lit (the quest's step `return`);
+  // before that he asks for the light first
+  ...[
+    { id: 'home.puddle.after', when: 'flag:ss07.done', priority: 48, lines: [P('puddle.4')] },
+    { id: 'home.puddle.give', when: [atStep('ss-07', 'return'), 'item:lily_pad'], priority: 46, prompt: { verb: 'Give', name: 'item.lily_pad.name' }, set: ['set:met:puddle', 'set:ss07.done'], lines: [P('puddle.3')] },
+    { id: 'home.puddle.pad', when: 'item:lily_pad', priority: 44, lines: [P('puddle.pad')] },
+    { id: 'home.puddle.hello', when: '!met:puddle', prepend: true, priority: 42, lines: [P('puddle.1'), { t: P('puddle.2'), when: 'item:lily_pad' }] },   // (without the pad, home.puddle.dark says the second)
+    { id: 'home.puddle.dark', when: null, priority: 40, lines: [P('puddle.2')] },
+  ].map((e) => ({ npc: 'puddle', set: ['set:met:puddle'], ...e })),
+  // his uncle, once, one box before whatever else he has to say (a main entry of the SIDE band would wait behind every beat of Act II)
+  { id: 'home.ribbit.puddle', npc: 'ribbit', when: 'flag:ss07.done', prepend: true, once: true, priority: 40, lines: [P('ribbit.1')] },
 
   // ---- Act II, beat by beat (story.md #act-II-reactions): a villager's top line from its beat until the next
   ...reactions('ch7', ['flag:lanternGot', '!flag:ch8']),

@@ -2102,7 +2102,7 @@ export class World {
   /** the home portals' places (S-026; docs/roadmap/bible/atlas-home.md #placePortals, pass row 3): W.portalAnchors =
    *  portal records (systems.md#portals: { id, x, y, z, r, facing, to, how, verb, name, needs, locked, bundle, back }) in
    *  content/portals.js HOME_PORTALS order (append-only), and each record's `back` spawn in W.spawns: the walkable,
-   *  reached point BACK_D (1.5 m) out from the portal on its facing side. Records 1-8 stand on named things (the well,
+   *  reached point BACK_D (1.5 m; the lighthouse's `backD`, 2.7 m, where that is ground) out from the portal on its facing side. Records 1-8 stand on named things (the well,
    *  the five house doors in W.houses order, the lighthouse door, the shop door) and draw nothing; when the 1.5 m point
    *  on the facing side is not walkable and reached, the nearest bearing within ±90° (15° steps) at 1.5-3 m is taken.
    *  Record 9, the root-gate, is the pass's only draw: postNear(windmill + 7 m on bearing 315°, 0, 5) where the default
@@ -2116,8 +2116,9 @@ export class World {
     const earlier = (this.shells || []).concat(this.lanterns || [], this.secrets || [], (this.reasons || []).filter((q) => q.x != null), this.thorns || []);
     const spot = (x, z) => this.walkable(x, z) && this.isReached(reach, x, z, false);
     const out = [], spawns = (this.spawns = this.spawns || {});
-    // the back spawn of a portal at (x, z) facing `facing`: 1.5 m out, else the nearest bearing / distance that works
-    const backOf = (x, z, facing) => {
+    // the back spawn of a portal at (x, z) facing `facing`: `far` m straight out if it asks for that, 1.5 m out, else the nearest bearing / distance that works
+    const backOf = (x, z, facing, far) => {
+      if (far) { const bx = r3(x + Math.sin(facing) * far), bz = r3(z + Math.cos(facing) * far); if (spot(bx, bz)) return { x: bx, z: bz }; }
       for (const d of [BACK_D, 2, 2.5, 3]) for (let k = 0; k <= 6; k++) for (const s of k ? [1, -1] : [1]) {
         const a = facing + s * k * (Math.PI / 12), bx = r3(x + Math.sin(a) * d), bz = r3(z + Math.cos(a) * d);
         if (spot(bx, bz)) return { x: bx, z: bz };
@@ -2149,7 +2150,7 @@ export class World {
         if (p) at = { x: p.x, z: p.z, facing: away(p.x, p.z), back: backAt(p.x, p.z) };
       }
       if (!at) continue;
-      const back = at.back || backOf(at.x, at.z, at.facing);
+      const back = at.back || backOf(at.x, at.z, at.facing, row.backD);
       out.push({ id: row.id, x: at.x, y: r3(this.hAt(at.x, at.z)), z: at.z, r: PORTAL_R, facing: r4(at.facing), to: { ...row.to }, how: 'use',
         verb: row.verb, name: row.name, needs: row.needs, locked: null, bundle: row.to.realm, back: row.back, ...(kind === 'door' ? { door: +n } : kind === 'lighthouse' ? { door: true } : null), ...(row.aim != null ? { aim: row.aim } : null) });
       if (back) spawns[row.back] = { x: back.x, z: back.z, facing: r4(at.facing) };

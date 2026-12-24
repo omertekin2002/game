@@ -5,6 +5,7 @@
 //    something of hers reaches past r, as Nell's bill does; r), wander, talk (the dialogue table she speaks from), realm, spot (an id of W.spots),
 //    when (a js/cond.js condition: she is in the world while it holds), cue,
 //    ferry (S-081: she takes Pip to the other lands, so in any that has a spot `<land>:spot-<id>` she stands there while he is about) }
+//    S-077: a spot may be `lift`ed m over the ground (what he sits on: js/realms/recipes/dungeon.js things).
 //    cue: her sound and its visual twin (js/npcs.js): { sfx, every (s), r (m), part (the rig's node), kicks, gap (s), deg }: every `every` s with Pip
 //    within r m the sound plays at her, and `part` jumps `deg` degrees `kicks` times, `gap` s apart, one with each click.
 //  PLACES (S-068b): somebody's other places, by id: [{ spot (an id of W.spots) or stage (a name of W.jetty.stage), when }]: he stands at the first whose
@@ -18,6 +19,8 @@ export const FOLK = [
     id: 'nell', name: 'Nell Pelliwick', key: 'npc_nell', portrait: 'portrait_nell', r: 0.55, berth: 0.9, wander: 0, talk: 'home', realm: 'home', spot: 'home:spot-nell-door', when: 'flag:nellHome', ferry: true,
     cue: { sfx: 'reel', every: 12, r: 10, part: 'tip', kicks: 4, gap: 0.07, deg: 8 },
   },
+  // the frog in the well, at home (S-077): on his stool, and once Pip has brought it back on his lily pad (js/grotto-mod.js)
+  { id: 'puddle', name: 'Puddle', key: 'npc_puddle', portrait: 'portrait_puddle', r: 0.28, berth: 0.34, wander: 0, talk: 'home', realm: 'puddles_grotto', spot: 'puddles_grotto:puddle', when: null },
 ];
 
 export const PLACES = {
