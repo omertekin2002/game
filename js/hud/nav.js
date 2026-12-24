@@ -458,7 +458,9 @@ export class MapCard {
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));
     // the solved Hollows (S-073): a gold Spiral at each door, which the names keep off too
-    const gold = ((c.W && c.W.hollowDoors) || []).filter((d) => solvedHollow(c.S, d.portal.to.realm));
+    // (home's own doors, and an isle's: S-093, its portals with a Hollow door for a piece)
+    const isle = ((c.W && c.W.portals) || []).filter((p) => p.piece === 'kit_hollow_door').map((p) => ({ id: p.id, x: p.x, z: p.z, portal: p }));
+    const gold = [...((c.W && c.W.hollowDoors) || []), ...isle].filter((d) => solvedHollow(c.S, d.portal.to.realm));
     this.spirals = gold.map((d) => d.id);   // (tests: which)
     x.font = `700 ${fpx}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     const marks = [...c.list, ...(c.benches || []), ...gold];

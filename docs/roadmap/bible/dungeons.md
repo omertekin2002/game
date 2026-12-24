@@ -125,7 +125,7 @@ Rules of the format:
 | `b` | push-block | 2 m block, slides one tile per push |
 | `s` | crystal switch | toggles on a sword hit (0.5 s cooldown) |
 | `t` | lit torch | wall torch, always lit; joins the lamp-light pool |
-| `l` | unlit wall-lantern | lit by its trigger or `[E] Kindle · Lantern`; once lit, lit for good |
+| `l` | unlit wall-lantern | lit by its trigger or `[E] Kindle · Lantern`; once lit, lit for good. With no wall beside its tile it stands on a post ([decision 68](#decisions)) |
 | `r` | reset lever | `[E] Use · Lever`: returns every block of its room to its start tile |
 | `e` | enemy spawn point | waves in `spawns` |
 | `M` | boss spawn | the boss's start tile (creatures.md owns the fight). The data's `boss: '<name>'` makes its room the arena `W.arenas.<name>` (S-061a) |
@@ -3943,6 +3943,7 @@ Hint (room 2): "Two lights and a weight." / "In the Wax Cellar, push the block o
 ```
 
 Exit `X` (5, 10). Blocks (2,6) and (8,6); hold plates (3,8) and (7,8): block 1 east ×1, south ×2; block 2 west ×1, south ×2. Bridge rises while both are held. Lever (1,9).
+Roots lie across the floor at (1,8), (2,9), (5,8) and (5,9): no stone slides over them ([decision 68](#decisions)).
 
 **Stage 2:** reliquary over the gem bag; Dimling ×2 rise on rows 1-2 once the bridge is up (hittable only in Lantern light) and a crystal switch `s` (9,1) sits on a raised root (digit 2, a hop); condition `clear && sw`.
 Hint: "Two blocks, two square plates." / "Push each block one step towards the middle, then twice south onto its square plate."
@@ -4683,3 +4684,13 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     among `~` tiles is water while it is down. A room may name the tile where he comes out (`back`; R4's last safe tile without it) and the condition that ends its dark for good (`bright`): then it is lit for Pip, his Lantern and the Dimlings alike. A glowbud door with
     `near` opens as the lit Lantern comes within 3 m, as a hatch does. `items` picked up are saved like keys (`open[ent]`). `litFlag` keeps a quest's count of the lanterns. The palette's `wash` colours every wall and the floor: the painted stone is warm grey, and the grotto's is blue.
     Its two Dimlings are a wave like any other: they are back on each visit.
+68. **Duskwick's two Hollows as built** (2026-12-24, S-093).
+    - *Lanterns with no wall* (H03's three, later the Hundred Lamps' and H15's): each stands on a crooked driftwood post in the middle of its tile (`lantern_post`), in the wall-lantern's own frame. Pip goes round it; a block is never pushed there.
+    - *Low walls* (`low` in the data) are 1 m high: Pip's eye is at 0.88 m and his highest hop is 0.85 m, so on foot he goes round, and the third-person camera and the far lanterns' light go over. They hold no lantern.
+    - *H04 could be lost for good.* With one stone at (1,8) and the other at (2,9) nobody reaches the lever; with one inside the door on (5,9) and the other behind it Pip stands in the doorway and can push neither, and the save keeps it so. The map is as it
+      was: roots lie across four floor tiles (`rough` in the data), which Pip walks over and no stone does. One tile by the lever and the `@` would do for the proof; both by the lever and the tile where Pip is put down are kept clear, so that the roots read as what they are.
+      A Hollow or room with two blocks and one lever wants the same look.
+    - *Looks.* H03: Under the Roots' root walls over the dunes' black-gold sand; H04: the terrace's basalt over the reef's pale coral sand (the step names root wall and basalt; the two floors are their land's own ground, in the same bundle, and set the
+      Hollows apart from home's and from each other). H04 is lit like any room and holds no Dimling before its second stage.
+    - H03 is room 1 of the composite alone until S-093b: the petal stands at (5,1), and (10,1) is wall. The Dimling "near (2,5)" starts at (3,5).
+    - Both Hollows are `hidden` for as long as Duskwick is.

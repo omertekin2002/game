@@ -27,7 +27,7 @@ const label = (game) => (game.target ? game.target.label : null);
 const feed = (game) => game.ui.feed.lines.map((l) => l.txt.textContent);
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
 /** the centre of map tile (col, row) */
-const at = (W, col, row) => [col * TILE + 1 + MARGIN - W.half, row * TILE + 1 + MARGIN - W.half];
+export const at = (W, col, row) => [col * TILE + 1 + MARGIN - W.half, row * TILE + 1 + MARGIN - W.half];
 
 /** frames until a swap (and its fades) are over */
 async function settle(t, max = 20000) {
@@ -59,7 +59,7 @@ function before(t, n, k, side = 0, pitch = -0.1) {
   return d;
 }
 /** Pip runs to tile (col, row), looking where he goes → did he get within `near` m of it? */
-function go(t, col, row, near = 0.3, max = 420) {
+export function go(t, col, row, near = 0.3, max = 420) {
   const { game, D } = t, p = game.player.pos, [x, z] = at(game.world, col, row);
   const n = until(t, () => {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
@@ -71,7 +71,7 @@ function go(t, col, row, near = 0.3, max = 420) {
   return n >= 0;
 }
 /** Pip turns to wall-lantern e (its glass hangs 1.97 m up), and kindles it with Use → did it light? */
-function kindle(t, id) {
+export function kindle(t, id) {
   const { game, D } = t, e = game.world.dungeon.ents[id], p = game.player.pos, l = mod(game, 'dungeon').pz.lanterns.find((q) => q.e.id === id).glass;
   D.look(Math.atan2(l.x - p.x, l.z - p.z), Math.atan2(l.y - (p.y + 1), Math.hypot(l.x - p.x, l.z - p.z)));
   t.frames(4);
@@ -79,9 +79,9 @@ function kindle(t, id) {
   t.press('interact'); t.frames(3);
   return D.dungeon.state().lanterns[e.id];
 }
-/** Pip leans on the block toward (dx, dz) from the tile behind it, on foot, until it has slid n tiles → did it? */
-function push(t, dx, dz, n) {
-  const { game, D } = t, b = mod(game, 'dungeon').pz.blocks[0], x0 = b.x, z0 = b.z, p = game.player.pos;
+/** Pip leans on the block (the `i`th) toward (dx, dz) from the tile behind it, on foot, until it has slid n tiles → did it? */
+export function push(t, dx, dz, n, i = 0) {
+  const { game, D } = t, b = mod(game, 'dungeon').pz.blocks[i], x0 = b.x, z0 = b.z, p = game.player.pos;
   // round it, never through it
   const [bx, bz] = [b.x - dx * 2, b.z - dz * 2];
   D.teleport(bx, bz, Math.atan2(dx, dz), 0); t.frames(2);
@@ -91,9 +91,9 @@ function push(t, dx, dz, n) {
   return Math.abs(b.x - x0 - dx * TILE * n) < 0.01 && Math.abs(b.z - z0 - dz * TILE * n) < 0.01;
 }
 /** through the item-get's box → its lines */
-function beat(t) { const { game } = t; until(t, () => !!game.ui.dlg, 60); const l = game.ui.dlg ? game.ui.dlg.lines.map(String) : null; t.dlgDone(); t.frames(4); return l; }
+export function beat(t) { const { game } = t; until(t, () => !!game.ui.dlg, 60); const l = game.ui.dlg ? game.ui.dlg.lines.map(String) : null; t.dlgDone(); t.frames(4); return l; }
 /** the mean luminance (0-1) of the frame as drawn now */
-function luma(t) {
+export function luma(t) {
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
   c.width = 64; c.height = 36;
   t.frames(1, { draw: true });
@@ -123,7 +123,7 @@ function barkShare(t, n) {
   try { return share(t, (r, g, b) => r > 110 && b > 110 && g < 70); } finally { m.forEach((q, i) => { q.userData.flash.value = was[i][0]; q.userData.flashColor.value.copy(was[i][1]); }); }
 }
 /** where Pip's middle is across the picture, -1 (left edge) to 1, on a screen of this shape, once the camera has settled over the shoulder s */
-function across(t, s, w, h) {
+export function across(t, s, w, h) {
   const { game, view, settings } = t, p = game.player.pos;
   settings.set('tpShoulder', s); view.onResize(w, h); view.snap(); t.frames(90);
   const x = p.clone().setY(p.y + 0.5).project(game.camera).x;
@@ -143,6 +143,7 @@ async function enter(t, n) {
   return game.world;
 }
 
+/** the tests of home's two; the helpers above are Duskwick's too (js/debug/tests/duskwick-hollows.js) */
 export const hollowTests = [
   ['Hollows: the panel in a fairy ring\'s stump: nothing there without the Lantern; shut, it asks for a light; its Spiral glows for the lit Lantern within 6 m, the panel sinks within 3 m in 0.8 s and stays open; the third ring is plain', async (t) => {
     const { game, D } = t, p = game.player.pos;

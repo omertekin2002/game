@@ -597,7 +597,8 @@ star door on the Reef Shelf (170, 80) r 8 (Starsong, night only, S-208). Default
 
 **Hollow doors** (`kit_hollow_door`; rooms in `./dungeons.md#hollows`): `hollow-1` Ember Sands, in a dune bank
 (−96, 4) r 8, the Lantern Hollow (dark-room puzzle); `hollow-2` Coral Steps, in the 9 m riser (128, 92) r 8, the
-push-block Hollow. Names come from `./dungeons.md#hollows`.
+push-block Hollow. Names come from `./dungeons.md#hollows`. Both are built (S-093): with the Lantern the doors open, the lamp over one burns once its Hollow
+is solved, and the map card draws a gold spiral there.
 
 **Benches** (`kit_bench`): `bench-1` Jetty Bench, Wick Square south rail (−2, 97) on deck; `bench-2` Knoll Bench,
 Candle Knoll summit (24, −26); `bench-3` Tower Bench, saddle top (80, −88); `bench-4` Pool Bench, hot pools

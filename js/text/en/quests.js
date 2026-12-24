@@ -101,6 +101,10 @@ export default {
   'ht.hollow_home_1.a': 'Kindle all four lanterns with the Glowbud Lantern; the root bridge grows to the petal.',
   'ht.hollow_home_2.n': 'The square plate wants the stone.',
   'ht.hollow_home_2.a': 'Push the block four times east and twice south onto the square plate; walk the bridge to the petal.',
+  'ht.hollow_duskwick_1.n': 'Three little lights.',
+  'ht.hollow_duskwick_1.a': 'Kindle the three lanterns; the bridge rises to the petal.',
+  'ht.hollow_duskwick_2.n': 'Two blocks, two square plates.',
+  'ht.hollow_duskwick_2.a': 'Push each block one step towards the middle, then twice south onto its square plate.',
   // Under the Roots' own hints (dungeons.md #d1, S-059: js/dungeon-hints.js)
   'ht.under_roots.1.n': 'That little crystal up on the root looks like it wants a bonk.',
   'ht.under_roots.1.a': 'Hop onto the raised root in the Drip Hall and swing at the crystal. Both lanterns light and the bud door opens.',

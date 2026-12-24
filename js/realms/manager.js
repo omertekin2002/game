@@ -51,9 +51,9 @@ export const CROSSING = { min: 4, max: 6, rise: 0.4, ahead: 6 };
 /** one rendering opportunity: the loading card is on screen before the work starts */
 const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
-/** S-062: the bundle realm `id`'s art is in (its REALMS entry's `bundle`: another realm's when it shares that one's walls, as the
- *  Nook does Under the Roots'), else its own */
-export const bundleOf = (id) => (Object.hasOwn(REALMS, id) && REALMS[id].bundle) || id;
+/** S-062: the bundles realm `id`'s art is in (its REALMS entry's `bundle`: another realm's when it shares that one's walls, as the
+ *  Nook does Under the Roots', or a list, S-093: an isle's Hollow has its land's rock and Under the Roots' walls), else its own */
+export const bundlesOf = (id) => [].concat((Object.hasOwn(REALMS, id) && REALMS[id].bundle) || id);
 const realmOf = (W) => (W && W.realm) || 'home';
 const _pt = { x: 0, y: 0, z: 0 };
 /** realm ids whose tracks and beds are registered this page (once per page) */
@@ -87,7 +87,7 @@ export class RealmManager {
     this.seen = new Set();       // portal ids already reported by EV.PORTAL_SEEN this page session
     this.seeT = 0;
     // S-029: a portal first seen asks the service worker for its bundle (the portal's `bundle`, else its target realm)
-    if (game.events) game.events.on(EV.PORTAL_SEEN, (e) => { const b = e && (e.bundle || e.realm); if (b && b !== 'home') requestBundle(bundleOf(b)); });
+    if (game.events) game.events.on(EV.PORTAL_SEEN, (e) => { const b = e && (e.bundle || e.realm); if (b && b !== 'home') bundlesOf(b).forEach((q) => requestBundle(q)); });
   }
   /** the active realm's id */
   get id() { return realmOf(this.game.world); }
@@ -176,8 +176,8 @@ export class RealmManager {
     if (sea) await new Promise((ok) => setTimeout(ok, CROSSING.rise * 1000));
     // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029):
     // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
-    if (id !== 'home') requestBundle(bundleOf(id));
-    try { await Assets.loadRealm(bundleOf(id)); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
+    if (id !== 'home') bundlesOf(id).forEach((q) => requestBundle(q));
+    try { await Promise.all(bundlesOf(id).map((q) => Assets.loadRealm(q))); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
     installLandModels(Assets.gltf, id);   // S-084a: the painted models of the land's own props, before its scene is built
     if (sea) musicAhead(CROSSING.ahead);
     const r = this.swap(id, spawnId, sea ? { ...o, travel: 'chart:' + id } : o);   // 3, 4, 6, 7, 8
@@ -344,11 +344,11 @@ export class RealmManager {
     }
   }
 
-  /** S-029: after a swap from `prev` to `id`, the bundles that stay loaded are `id`'s (bundleOf) and, when one is the
+  /** S-029: after a swap from `prev` to `id`, the bundles that stay loaded are `id`'s (bundlesOf) and, when one is the
    *  other's parent, `prev`'s; every other loaded realm's assets are disposed (Assets.unloadRealm) */
   keepAssets(id, prev, kept = false) {
-    const R = REALMS[id], P = Object.hasOwn(REALMS, prev) ? REALMS[prev] : null, keep = new Set([bundleOf(id)]);
-    if (prev !== id && (kept || R.parent === prev || (P && P.parent === id))) keep.add(bundleOf(prev));
+    const R = REALMS[id], P = Object.hasOwn(REALMS, prev) ? REALMS[prev] : null, keep = new Set(bundlesOf(id));
+    if (prev !== id && (kept || R.parent === prev || (P && P.parent === id))) for (const q of bundlesOf(prev)) keep.add(q);
     for (const r of [...Assets.realms]) if (!keep.has(r)) Assets.unloadRealm(r);
   }
 

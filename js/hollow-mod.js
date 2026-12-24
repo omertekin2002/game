@@ -9,6 +9,7 @@
 //     card, js/hud/nav.js).
 //   - It answers from its front only (`front` on both records, js/targeting.js). The third-person camera goes through it, and it dithers away
 //     while it stands between the camera and Pip: he comes out 1.5 m before it with the camera behind it.
+//  An isle's doors are the kit's (W.portals with the piece kit_hollow_door, js/kit-mod.js, S-093): this module has only the inside of theirs.
 //  Inside, the prize on its root pedestal (PEDESTAL m high):
 //   - `+` a heart petal, key `<realm>:p<n>`: a record in W.pickups, which js/collect-mod.js draws and gives;
 //   - `*` a bag of GEMS gems.

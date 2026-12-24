@@ -117,7 +117,13 @@
   "its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut": 5.4,
   "Hoot's two easels (S-086b): Steam and Stacks on foot, The Last Light up on the Tower's ledge and not from the ground under it; sketched in both cameras, paid once, up on their cards": 21.7,
   "the Sleeping Acorns (S-086b): on foot to each; a soft snore every 4 s within 10 m and a golden z with it, no prompt; one that is awake is gone": 37.1,
-  "its curios and sites (S-086b): each says its line, by turns in both cameras; the round door at the foot of the cliff is out of reach": 21.1
+  "its curios and sites (S-086b): each says its line, by turns in both cameras; the round door at the foot of the cliff is out of reach": 21.1,
+  "its Hollows (S-093): the Ember-Sand Hollow end to end: no way in without the Lantern; three lanterns on posts kindled on foot, the bridge, the petal; out again its door's lamp comes on": 31.2,
+  "its Hollows (S-093): the Coral Shelf Hollow end to end: two stones leaned on, a bridge only while both plates are held, the lever, 60 gems once; both doors lit, two gold Spirals on the map, 2/2 on the Completion page": 28.0,
+  "its Hollows (S-093): left half-way: a Continue is at the entrance, two lanterns still lit in the one, one stone on its plate in the other, and no bridge in either": 43.1,
+  "its Hollows (S-093): what stands loose: a low wall stops him on foot, at a hop and a roll and hides nothing from the camera behind him; he walks round a lantern's post; no stone goes on to the roots by the lever and the door": 18.3,
+  "its Hollows (S-093): the light in them: the dark one at 0.10 luminance or more with the Lantern down, the other lighter than that; the way out on the compass; no shader compiled inside; room behind Pip as he comes out, on a wide screen and on a phone": 39.1,
+  "its Hollows (S-093): both solutions by G.debug.dungeon.solve: the game and the solver agree after every step, and after the lever too": 19.1
  },
  "realm": {
   "terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere": 33.1,
@@ -158,7 +164,13 @@
   "hollow_home_1: budgets at its 4 views": 8.9,
   "hollow_home_2: enter, leave, re-enter with no leaks": 37.8,
   "hollow_home_2: fog applied": 4.4,
-  "hollow_home_2: budgets at its 4 views": 9.7
+  "hollow_home_2: budgets at its 4 views": 9.7,
+  "hollow_duskwick_1: enter, leave, re-enter with no leaks": 51.5,
+  "hollow_duskwick_1: fog applied": 12.6,
+  "hollow_duskwick_1: budgets at its 4 views": 28.7,
+  "hollow_duskwick_2: enter, leave, re-enter with no leaks": 76.4,
+  "hollow_duskwick_2: fog applied": 11.2,
+  "hollow_duskwick_2: budgets at its 4 views": 23.3
  },
  "wenna": {
   "the horizon: six isles at their bearings, each window's light on its painted spot, none of it without the painting (S-064)": 1.8,

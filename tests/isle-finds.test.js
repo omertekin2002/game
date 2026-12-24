@@ -187,12 +187,12 @@ describe('the keepsakes', () => {
 });
 
 describe('the doors, the root-gate, the gates', () => {
-  test('two round doors, hidden until their Hollows are built, each with a bank behind it and room before it', () => {
+  test('two round doors, hidden while their Hollows are (S-093), each with a bank behind it and room before it', () => {
     const D = W.portals.filter((p) => p.piece === 'kit_hollow_door');
     expect(D.map((p) => [p.id, p.to.realm, `${p.verb} · ${p.name}`, p.back])).toEqual([[id('hollow1'), 'hollow_duskwick_1', 'Enter · Spiral door', 'hollow_1'], [id('hollow2'), 'hollow_duskwick_2', 'Enter · Spiral door', 'hollow_2']]);
     const S = freshState(CFG.seed); give(S, 'lantern');
     for (const p of D) {
-      if (!REALMS[p.to.realm]) expect(portalState(p, S)).toBe('hidden');
+      expect([p.id, portalState(p, S)]).toEqual([p.id, REALMS[p.to.realm].hidden ? 'hidden' : 'open']);
       const s = W.spawns[p.back];
       expect(far(s, ahead(p, 2.7))).toBeLessThan(0.05);
       expect([p.id, P.walkable(s.x, s.z), P.isReached(P.reach, s.x, s.z, false)]).toEqual([p.id, true, true]);

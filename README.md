@@ -248,10 +248,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 31 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, five `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in two shards), `pwa`, `playthrough`, and 23 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 32 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, five `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in two shards), `pwa`, `playthrough`, and 24 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
-`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, `travel` with `travel-layout` at two sizes, `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
+`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in four, `travel` with `travel-layout` at two sizes, `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
 with `wenna-layout`, the latter again on the same two phones); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
@@ -338,7 +338,7 @@ its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on 
 page, so that **Sail · the Dandelion** at the end of the jetty goes there; `await G.debug.chart.sail('sandbox')` sails at once, and the bollard on the other side leads home.
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
-doors and the prize.
+doors and the prize. Duskwick's two are behind its round Spiral doors, at `G.debug.realm('duskwick', 'hollow_1')` and `'hollow_2'`, or straight in with `G.debug.realm('hollow_duskwick_1')` and `'hollow_duskwick_2'`.
 `G.debug.flags.set('ss07.peeked', true)` hangs the rope in the village well, and `G.debug.realm('puddles_grotto')` goes straight down into Puddle's Grotto (S-077; with the Lantern); `G.debug.grotto()` shows what his story has changed there and in the well.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:

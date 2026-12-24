@@ -127,6 +127,27 @@ export const REALMS = {
       { x: -13, z: 3, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
     ],
   },
+  // S-093: Duskwick's two Hollows, behind the Spiral doors S-086a set in the dunes and the third terrace (W.portals `duskwick:hollow1`, `hollow2`; the
+  // Lantern opens them). Hidden for as long as their land is: S-091 opens all three (tests/hollows.test.js holds them together). Rock and floors
+  // are their land's; H03's walls are Under the Roots', so it loads both bundles. The views: as home's; H04's third stands a tile up, clear of its lever
+  hollow_duskwick_1: {
+    id: 'hollow_duskwick_1', name: 'The Ember-Sand Hollow', kind: 'hollow', size: 48, seed: 40378, recipe: 'dungeon', data: 'hollow_duskwick_1', bundle: ['duskwick', 'under_roots'],
+    palette: 'hollow_duskwick_1', music: 'hollow', hidden: true, parent: 'duskwick', arrive: 'entry', tod: 0.5,
+    beds: { dungeon: { drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] } },
+    views: [
+      { x: -5, z: 3, yaw: Math.PI, pitch: 0 }, { x: -5, z: -11, yaw: 0, pitch: 0 },
+      { x: -13, z: 3, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
+    ],
+  },
+  hollow_duskwick_2: {
+    id: 'hollow_duskwick_2', name: 'The Coral Shelf Hollow', kind: 'hollow', size: 48, seed: 40379, recipe: 'dungeon', data: 'hollow_duskwick_2', bundle: 'duskwick',
+    palette: 'hollow_duskwick_2', music: 'hollow', hidden: true, parent: 'duskwick', arrive: 'entry', tod: 0.5,
+    beds: { dungeon: { drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] } },
+    views: [
+      { x: -5, z: 3, yaw: Math.PI, pitch: 0 }, { x: -5, z: -11, yaw: 0, pitch: 0 },
+      { x: -13, z: 1, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
+    ],
+  },
   // S-077: Puddle's Grotto (js/realms/interiors/puddles_grotto.js), down the village well. A home interior like the cottages, but a cave with water in it,
   // so the dungeon recipe builds it. Not hidden: the well shows the way down from the first Peek with the Lantern on (js/content/portals.js home:well).
   // 56 m, not the 48 of the others: its three rooms are 20 tiles long. The views: the landing from the rope, the pond from its north door and from its far side,

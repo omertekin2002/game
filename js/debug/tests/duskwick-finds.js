@@ -7,7 +7,7 @@
 //   out of reach     c5 to c10 from every place near them: no prompt; the earth, the heap and the banks are as solid as they look
 //   once a tool opens them   the earth's and the heap's gates in the save: the chest stands there and opens, and does after a Continue; not before
 //   the prizes       the Lantern String, the trim and the sticker, each with its box; the sticker on the map card's corner, in the Field Notes' Keepsakes; G.debug.prizes
-//   seen             each group drawn (pixels: there and not there), the round doors silent, the star door's line by day; the chest on the lagoon's bed from two decks, by day and night
+//   seen             each group drawn (pixels: there and not there), the round doors' prompts, the star door's line by day; the chest on the lagoon's bed from two decks, by day and night
 //   left lying       a chest's gems he has not picked up are his when he goes to another land
 //   letters          S-086b: on foot to the bottle and Logs 4 and 9, each read and saved, Oona's hand, "(1/2)"; Log 10 silent and out of reach while the star door is shut
 //   easels           v2 on foot, v1 up on the ledge and not from the ground under it; both cameras, sketched, paid once, on their cards
@@ -242,12 +242,12 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
         }
         t.ok(met >= 4 && min > r + 0.2, `${name}: solid all round`, { min, met });
       }
-      // a star door by day, a round door whose Hollow is not built
+      // a star door by day, and the round doors of the Hollows (S-093)
       const star = gateAt(W, 'star-1'), feed = [], push = game.ui.feed.push; game.ui.feed.push = function (m, ...r) { feed.push(m); return push.call(this, m, ...r); };
       try { D.setTime(12); put(t, ...ahead(star, 6), star.x, star.z); D.move(0, 1); t.frames(150); D.move(0, 0); } finally { game.ui.feed.push = push; }
       t.ok(feed.includes(text('ui.gate.star_door.no')) && Math.hypot(p.x - star.x, p.z - star.z) > 0.4, 'the star door is shut, and says so by day', feed);
       for (const d of W.portals.filter((q) => q.piece)) {
-        for (const cam of ['fp', 'tp']) { D.setView(cam, { instant: true }); put(t, ...ahead(d, 1.6), d.x, d.z); const l = lookAt(t, d.x, d.y + 1.1, d.z); t.ok(!!REALMS[d.to.realm] === /Enter · Spiral door/.test(l || ''), `${d.id} by ${cam}: offered only once its Hollow is there`, l); }
+        for (const cam of ['fp', 'tp']) { D.setView(cam, { instant: true }); put(t, ...ahead(d, 1.6), d.x, d.z); const l = lookAt(t, d.x, d.y + 1.1, d.z); t.ok(!!REALMS[d.to.realm] && /Enter · Spiral door/.test(l || ''), `${d.id} by ${cam}: offered`, l); }
         put(t, ...ahead(d, 3), d.x, d.z); D.look(Math.atan2(d.x - p.x, d.z - p.z), 0); D.move(0, 1); t.frames(80); D.move(0, 0);
         t.ok((p.x - d.x) * Math.sin(d.facing) + (p.z - d.z) * Math.cos(d.facing) > 0.4, d.id + ': solid');
       }

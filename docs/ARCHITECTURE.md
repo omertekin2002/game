@@ -100,8 +100,8 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/chart.js`, `js/hud/chart-card.js` | the sea chart (S-080; the files S-068b names): `CHART_NODES`, `chartView`, `chartKnown`, `chartHere`, `landProgress` (pure; `tests/chart.test.js`); `ChartCard`, the canvas view the map card's World tab shows | §9a.9, §15 |
 | `js/sail-mod.js`, `js/realms/berth.js` | sailing to another land (S-081, `docs/roadmap/bible/systems.md#travel`): module `sail` (`game.sail.go(id)`, the *Dandelion* at a land's bollard, `G.debug.chart`); `addBerth`, a land's own jetty: her berth, her portal, Nell's spot (pure). `sailable`, `portOf` and `forceOpen` are `js/chart.js`'s. `tests/sail.test.js` | §9a.9 |
 | `js/realms/dungeon-compile.js`, `js/realms/dungeons/*.js`, `js/realms/hollows/*.js`, `js/realms/recipes/dungeon.js` | dungeons (S-049, S-050, `docs/roadmap/bible/dungeons.md#format`): the text-map compiler `compile` and the lock-and-key solver `solve`, its rules one move at a time (`machine`, `replay`, S-060b), with the reach and push rules the game shares (`reachStep`, `canPush`, `pushTo`, `doorOpen`); one data file per dungeon (`under_roots`, the first; `sandbox_dungeon`, `sandbox_dark`; the Hollows `hollow_home_1`, `hollow_home_2`); the recipe `DungeonWorld`, `DUNGEON_DATA`, the light profile `INTERIOR` / `dungeonPalette` (all pure; `tests/dungeon-compile.test.js`, `dungeon-maps.test.js`, `dungeon-realm.test.js`) | §9b |
-| `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`, `js/props-dungeon.js` | dungeons at play (S-050 - S-053, S-057, S-060): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, hidden bridges, stairs and hatches, the flip, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); `dungeon-drips.js`, its drips (S-062, 9b.8); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) and the dungeons' own pieces (`DUNGEON_PIECES`); `js/debug/dungeon-solve.js`, `G.debug.dungeon.solve` | §9b |
-| `js/hollow-mod.js`, `js/spiral.js` | the Hollows (S-073, `docs/roadmap/bible/dungeons.md#hollows`): module `hollow` (their doors in the fairy rings of `W.hollowDoors`, the prize on its pedestal, the toast, `G.debug.hollow`); the Lamplighters' Spiral as points and canvas strokes (`tests/hollows.test.js`) | §9b.11 |
+| `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`, `js/window-card.js`, `js/props-dungeon.js` | dungeons at play (S-050 - S-053, S-057, S-060): module `dungeon` (doors, keys, plates, chests, switches, blocks, levers, lanterns, glowbud doors, hidden bridges, stairs and hatches, the flip, waves, pits, dark rooms, `G.debug.dungeon`) over the pure rules and save marks in `dungeon-puzzle.js` (`tests/dungeon-puzzle.test.js`); `dungeon-hints.js`, a dungeon's own hints (S-059, §15f); `dungeon-drips.js`, its drips (S-062, 9b.8); the instanced prop kit (`PIECES`, `layoutDungeon`, `InteriorKit`; `tests/props-interior.test.js`) and the dungeons' own pieces (`DUNGEON_PIECES`); `js/debug/dungeon-solve.js`, `G.debug.dungeon.solve` | §9b |
+| `js/hollow-mod.js`, `js/spiral.js` | the Hollows (S-073, Duskwick's S-093, `docs/roadmap/bible/dungeons.md#hollows`): module `hollow` (their doors in the fairy rings of `W.hollowDoors`, the prize on its pedestal, the toast, `G.debug.hollow`); the Lamplighters' Spiral as points and canvas strokes (`tests/hollows.test.js`) | §9b.11 |
 | `js/grotto-mod.js`, `js/content/grotto.js`, `js/realms/interiors/puddles_grotto.js`, `js/props-grotto.js`, `js/dungeon-water.js` | Puddle's Grotto and side story 7 (S-077, `docs/roadmap/bible/side-content.md#ss-07`): module `grotto` (the well's rope, plip, empty pad and gold; the light in the cave; `G.debug.grotto`), what a Peek says (`peek`, `frogAway`; pure), the cave's map, its pieces (`GROTTO_PIECES`, `GROTTO_DRESS`); the deep water of any dungeon (`Pond`) (`tests/grotto.test.js`) | §9b.12 |
 | `js/realms/recipes/interior.js`, `js/realms/interiors/*.js`, `js/props-interior-home.js`, `js/props-interior-lighthouse.js`, `js/content/nook.js`, `js/content/lighthouse.js`, `js/shelves.js`, `js/shelves-mod.js`, `js/lighthouse-mod.js` | home interiors (S-054, `docs/roadmap/bible/atlas-home.md#interiors`): `InteriorWorld` (a `DungeonWorld` with furniture), `INTERIOR_DATA`, `FURNITURE` (footprints and boxes; pure), `PALETTES.home_interior`; one data file per interior (`sandbox_cottage`, `nook`, `lighthouse`); the house furniture, walls, ceiling and windows the interior kit draws (`HOME_PIECES`); what changes in Pip's Nook (module `shelves`) and in Pinch's Lighthouse (module `lighthouse`) (`tests/interior-realm.test.js`, `nook.test.js`, `lighthouse.test.js`) | §9b.9 |
 | `js/realms/palettes.js`, `js/realms/fallbacks.js` | the realm palettes (S-027, `docs/roadmap/bible/art-audio.md#palettes`): `PALETTES`, `paletteOf`, `skyFrom`, `cloudFrom`, `fogOf`, `waterOf`, `HOME_LAYERS` (pure; `tests/palettes.test.js`); every manifest key's fallback code `FALLBACKS` (S-029b; `tests/assets.test.js`) | §9a.7, §14.1 |
@@ -744,7 +744,7 @@ The steps (`systems.md#realm-swap`):
 5. (Ahead of 3 and 4, under the card: the world is never half gone while the network works) `requestBundle(id)` asks
    the service worker to cache the realm's bundle (§14.5; also on `EV.PORTAL_SEEN`, for the portal's `bundle` or its
    target realm), then `await Assets.loadRealm(id)` (S-029); missing keys fall back. The bundle is the one the `REALMS` entry's
-   `bundle` names (`bundleOf`, S-062: the Nook wears Under the Roots' walls), else the realm's own.
+   `bundle` names (`bundlesOf`, S-062: the Nook wears Under the Roots' walls; S-093: a list, for a realm that wears two lands'), else the realm's own.
 6. `generateRealm(id)`, or the resident parent again (home from `game.homeSeed`, with `attachPost`).
 7. `buildWorldView` (or re-attach the resident's), `game.setWorld`, home's actors when in play, the WP7 warm-up on the
    new view only.
@@ -1114,8 +1114,10 @@ fault.
 | `needsOnEntry` | tools Pip surely has on the way in, for the solver: `['lantern']` (the only one it uses today) |
 | `litFlag` | a save flag that counts the wall-lanterns Pip has lit here, written before the lantern's `EV.PUZZLE` (a quest's "n of 4", S-077) |
 | `legend` | extension glyphs: `{ g: 'glowbud' }`. A letter may stand for a **thing** (S-077, 9b.12): `'npc'`, `'item'` or `'curio'`. A letter the engine knows (`EXT` in `dungeon-compile.js`; today only `g`) needs no more than its name here. Any other is accepted without a rule: `{ q: 'thing' }` is plain floor, `{ q: { kind: 'thing', door: true } }` stands in a wall and never opens. The step that ships the entity adds it to `EXT` |
-| `palette` | `{ stone, trim, accent, dark }` colours (`#rrggbb`) and `{ wall, floor }` texture sets of the kit: `wall_stone` (default), `wall_brick`, `wall_moss`, `plaster`, `planks`, `floor_earth`, and `wall_rootwood`, `wall_glowroot` from the bundle `under_roots` (`KIT_TEX`); `wash`: a colour over every wall and the floor, `water`: the deep water's (S-077) |
+| `palette` | `{ stone, trim, accent, dark }` colours (`#rrggbb`) and `{ wall, floor }` texture sets of the kit: `wall_stone` (default), `wall_brick`, `wall_moss`, `plaster`, `planks`, `floor_earth`, and `wall_rootwood`, `wall_glowroot` from the bundle `under_roots` (`KIT_TEX`), and an isle's own ground, which its step adds there (Duskwick's: `js/props-dungeon.js`); `wash`: a colour over every wall and the floor, `water`: the deep water's (S-077) |
 | `dress` | what only the eye meets (S-062): `{ walls: { r5: 'wall_glowroot_hd' }, curtains: { r1: [[col, row], …] }, drips: true }`: a texture set of its own for the walls of a room, roots hanging from its ceiling over those tiles, a drip a room. `props: [{ piece, room, at: [col, row], off: [x, z], y, rot }]` (S-077): kit pieces merged with the dressing. Nothing of it is solid |
+| `low` | `{ r1: [[col, row], …] }` (S-093): wall tiles `#` that stand free in that room and are only 1 m high (`LOW_H`; piece `wall_low`, `compiled.low`). A wall to Pip, whose highest hop is 0.85 m, and to the solver; the third-person camera rides over it |
+| `rough` | `{ r1: [[col, row], …] }` (S-093): floor with roots across it (piece `floor_roots`, `compiled.rough`): Pip walks there, no block is pushed there, for the game and the solver (`canPush`). It keeps a room of two blocks from being shut for good: round its lever, and inside the door (a new visit puts Pip on the `@`) |
 | `light` | `{ ambient, sun, tod, fill, fillK, dark }`: 9b.8 |
 | `music` | the track it plays; a track of its own comes from its `REALMS` entry's `tracks` |
 | `ambience` | the ambience bed of every room; its own comes from its `REALMS` entry's `beds` |
@@ -1138,7 +1140,7 @@ nothing.
 
 | Glyph | Meaning | Tile | In the game |
 |---|---|---|---|
-| `#` | wall, 3.2 m over the highest floor beside it | wall | ✓ |
+| `#` | wall, 3.2 m over the highest floor beside it (one of the data's `low` tiles: 1 m) | wall | ✓ |
 | space | nothing: no floor, no wall, never drawn | void | ✓ |
 | `.` | floor at height 0 | floor | ✓ |
 | `1` - `9` | floor at 0.3 m × the digit | floor | ✓ |
@@ -1165,7 +1167,7 @@ nothing.
 | `r` | lever: sends the blocks that began in its room back to their start | solid | ✓ |
 | `s` | crystal switch: a sword hit flips it | solid | ✓ |
 | `t` | torch on the wall beside its tile, always lit | floor | ✓ |
-| `l` | wall-lantern, unlit; hangs on the wall beside its tile | floor | ✓ Kindle with the Lantern within 2 m, or a switch's `lights` |
+| `l` | wall-lantern, unlit; hangs on the wall beside its tile; with none there (a low one holds nothing) it stands on a post of its own (S-093, `compiled.posts`), which Pip walks round and no block is pushed on to; a torch too | floor | ✓ Kindle with the Lantern within 2 m, or a switch's `lights` |
 | `g` | glowbud door (an extension letter: declare it in `legend`) | door | ✓ its `lit` lanterns, or Kindle within 3 m |
 | `e` | where a wave's enemies rise | floor | ✓ |
 | `M` | the boss's spot | floor | ✓ with `boss` in the data; the map card's spiral |
@@ -1506,7 +1508,7 @@ What differs:
   - Its furniture's footprints are `NOOK_FURNITURE`; `js/content/nook.js` holds the 24 furnishing spots (S-302) and the
     `WALKWAY` tiles that stay clear.
   - `shell.card` names a painted window: billboards `<card>` and `<card>_night` (deferred), drawn onto the window card's two
-    halves (`windowCard`, `js/props-interior.js`), the drawn sky in place of a missing one and until they land (`onTex`).
+    halves (`windowCard`, `js/window-card.js`), the drawn sky in place of a missing one and until they land (`onTex`).
 - **The Keepsake Hollow** (S-056b; n2 of the Nook):
   - `KEEPSAKE_SHELVES` (`js/content/nook.js`): `{ land, tile, ids, line }` × 11, in shelf order. `nook.js` turns each row into
     furniture `nook_shelf` with `land` and a Use record of kind `plaque` (in front of the shelf, `W.interact[].land`).
@@ -1592,7 +1594,7 @@ What differs:
    the sandbox, and one for anything new in it. A dungeon players reach also needs its door: a portal in the parent
    (§9a.6) whose back spawn is `exit.spawn`.
 
-**9b.11 Hollows** (S-073; bible `dungeons.md#hollows`): one-room puzzle caves. The data is a dungeon's, `kind: 'hollow'`, in `js/realms/hollows/<realm id>.js`
+**9b.11 Hollows** (S-073, S-093; bible `dungeons.md#hollows`): one-room puzzle caves. The data is a dungeon's, `kind: 'hollow'`, in `js/realms/hollows/<realm id>.js`
 with a row in `DUNGEON_DATA`; the `REALMS` entry has `kind: 'hollow'`, `size: 48`, `music: 'hollow'` (a core track), `tod: 0.5` and the land it is in as
 `parent`. What differs from a dungeon:
 - **The prize** is the map's one `+` or `*` (module `hollow`, `js/hollow-mod.js`), taken by walking up to its pedestal; a soft light over it (`SHINE`, a card the
@@ -1613,7 +1615,11 @@ with a row in `DUNGEON_DATA`; the `REALMS` entry has `kind: 'hollow'`, `size: 48
   Shut, a `look` record answers Use. Both records carry `front`, the bearing the panel looks: `js/targeting.js` offers a record with one only from before it
   (the hood is blank bark on its other sides). The third-person camera goes through the door (its collider's `camTop` is the ground), which dithers away while it
   stands between the camera and Pip (`inWay`, `hide`: the near fade of its own materials), as it does each time he comes out. On the back of the open doorway the Spiral is gold once the Hollow is solved, and the map card draws one at the door
-  (`MapCard.spirals`). `kit_spiral` in the billboards takes the drawn Spiral's place by itself. An isle's Hollow door is S-082b's `kit_hollow_door`.
+  (`MapCard.spirals`). `kit_spiral` in the billboards takes the drawn Spiral's place by itself. 
+- **An isle's door** (S-093) is a row of `hollows` in the land's finds (`js/realms/isle-finds.js` `placeIsleHollowDoors`): a portal of `W.portals` with `piece: 'kit_hollow_door'` and `needs: 'item:lantern'`,
+  drawn and solid from the start, offered once its Hollow is in `REALMS` and not hidden. Module `kit` lights the lamp over it from `S.collect.hollow`, and the map card draws its gold Spiral. **To give a land its Hollow**: the data file and its row in `DUNGEON_DATA`, the
+  `REALMS` entry with the land as `parent`, the land's own `hidden` (whoever opens the land opens its Hollows; `tests/hollows.test.js` holds Duskwick's together) and a `bundle` that names the land's, since its floor and rock are the land's ground;
+  the print, `node tools/realm-stats.mjs`, the hint pair, and `tools/hours.mjs` (§12c).
 
 **To add one**: the six steps of 9b.10, then its prize in the petals' table (S-072) or the gem ledger, its door, and `needsOnEntry` with every tool its puzzle takes.
 
@@ -3215,7 +3221,7 @@ all that can cut a rematch short, his plushie in the real shop, and one fight ea
 suite `bosses-heavy` (50 fights, about 2 min on the GPU): `INPAGE_GPU=1 node tests/inpage.mjs bosses-heavy`. Its log gives each fight as `seed end time -HP lost
 (plates/sulks, rolls+pebbles)` and the HP either side lost by his state; `INPAGE_OPTS='{"seeds":30,"react":0.35,"tune":{"cool":[1.6,2.0],"n":4}}'` plays other
 seeds, a slower careful player or other numbers.
-The `duskwick` suite (S-083, `js/debug/tests/duskwick.js`; its own CI entry) walks the land with the stick: the arrival with its card, fog
+The `duskwick` suite (S-083, `js/debug/tests/duskwick.js`; four CI entries) walks the land with the stick: the arrival with its card, fog
 and its own ground, P1, P2 and P3 to their ends with each region's card and no other, every deck of the town, its rails and open ends against a walk, a roll and
 hops, the lagoon's rim all round under the boardwalks in both cameras, the ramps, the Tube, the Cupboard, the Vault Stair shut and open, and a second visit's memory;
 and what the land asks of shared files (the grass's tint, the map's colours, the sea at dusk, a prop's `tint`, a view's `y`: `G.debug.perf.views` gives each row's `eye`). Its
@@ -3227,7 +3233,8 @@ what the sword cuts, each hot pool by its way in, the paths through the grove an
 camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops, and against a hop to the side on the way down at a run and a sprint), quit up there and Continue on the same floor, walk into the Chimneys and the Cupboard's lid from every side, knock at its door, count the lanterns that burn and the light they give, look for
 the mast and the Tower from the jetty, and stand under the rock lids in third person. S-089's tests of the two creatures (`duskwickSpecies`) run on Ember Sands as well as in the sandbox, with the
 live spawner from six places of the land; both creatures at the Tower's foot let him be up on its stair; and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in. S-086a's (`findsTests`, `js/debug/tests/duskwick-finds.js`) walk from the nearest path to every bench, open chest,
-keepsake and the root-gate and use them, in both cameras by turns, open the two chests in the dark, try the others from every place near them, open the gates of earth and rock in the save, and look at the prizes. No creature comes
+keepsake and the root-gate and use them, in both cameras by turns, open the two chests in the dark, try the others from every place near them, open the gates of earth and rock in the save, and look at the prizes. S-093's (`duskHollowTests`, `js/debug/tests/duskwick-hollows.js`; alone: `INPAGE_OPTS='{"only":"its Hollows"}'`)
+play both Hollows from door to door, look at the lamps and the gold Spirals after them, Continue inside, walk, hop and roll at a low wall and a lantern's post, push stones at the roots, and measure the light. No creature comes
 by itself in any other test (`enter` stops the spawner). `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting
@@ -3295,7 +3302,7 @@ loading card; run them with `INPAGE_QUERY=noassets=all` too, where they check th
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3`; `wp8 wp9 act1`; `wp4`-`wp7`;
 `bosses`; `story species journal journal-layout`, with `journal-layout` again at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'` and at `INPAGE_VIEWPORT=667x375`; `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `duskwick:1/3` to `duskwick:3/3`; `travel`, with `travel-layout` at 1920x1080 and 390x844; `collect` at `INPAGE_VIEWPORT=1920x1080` and, in a job of its own, at `390x844`; `wenna:1/3 wenna-layout`, `wenna:2/3` and `wenna:3/3`, with `wenna-layout` once more on the same phone and once at 667 × 375); heavy suites stay out of CI. A shard's tests are picked by
+`INPAGE_QUERY='noassets=all'` and at `INPAGE_VIEWPORT=667x375`; `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `duskwick:1/4` to `duskwick:4/4`; `travel`, with `travel-layout` at 1920x1080 and 390x844; `collect` at `INPAGE_VIEWPORT=1920x1080` and, in a job of its own, at `390x844`; `wenna:1/3 wenna-layout`, `wenna:2/3` and `wenna:3/3`, with `wenna-layout` once more on the same phone and once at 667 × 375); heavy suites stay out of CI. A shard's tests are picked by
 their measured times (`tests/lib/shards.mjs`, `tests/inpage-times.json`). Entries draw at half resolution (`TEST_DPR=0.5`) unless they set
 `dpr: 1`, as the `wpN` ones do. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker

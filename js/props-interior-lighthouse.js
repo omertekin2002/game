@@ -47,7 +47,7 @@ function lhCorner() {
   b.box(w + 0.04, STRIPE[1], 0.06, LH.coral, { y: STRIPE[0], z: z - 0.015, ...plain }).box(w + 0.06, FOOT[1], 0.06, LH.stone, { y: FOOT[0], z: z - 0.005, ...plain });
   return o;
 }
-/** a brass-rimmed porthole and its pane, the outside's card (js/props-interior.js windowCard) */
+/** a brass-rimmed porthole and its pane, the outside's card (js/window-card.js) */
 const PANE = { y: 1.5, r: 0.5 };
 const pane = (o) => o.window.add(new THREE.CircleGeometry(PANE.r, 20), 0xffffff, { y: PANE.y, z: 0.03, uv: 'own', glow: 1, outline: false });
 function lhPorthole() {

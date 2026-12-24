@@ -148,8 +148,8 @@ export const FALLBACKS = {
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
   'billboards.card_fx_zpuff': 'F-canvas:a soft cream z with a lilac edge (js/acorns-mod.js zTex)',   // S-086b
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
-  'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
-  'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
+  'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/window-card.js)',   // S-056b
+  'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/window-card.js)',
   // S-085, Duskwick's cards: home's grass and flowers grow there without the first; the others are drawn (js/realms/air-cards.js DRAWN)
   'billboards.duskwick_card_palmfrond': 'F-home:grass_cards',
   'billboards.duskwick_card_lagoonglow': 'F-canvas:a ring of teal dots (js/realms/air-cards.js)',
@@ -247,6 +247,9 @@ export const FALLBACKS = {
   'models.int_oil_pipe': MESH,
   'models.int_wick_wheel': MESH,
   'models.int_wick_rim': MESH,
+  'models.int_wall_low': MESH,                    // S-093 (js/props-dungeon.js LOOSE_PIECES)
+  'models.int_lantern_post': MESH,
+  'models.int_floor_roots': MESH,
   'models.int_root_curtain': MESH,                // S-062 (js/props-interior.js root_curtainParts)
   'models.kit_spiral_door_stump': MESH,           // S-073 (js/props.js hollowDoorBuilt)
   'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)

@@ -73,10 +73,15 @@
 //    (`water` on its entity as compiled): its tiles are deep water, not a pit, while it is down. A room may have `bright`: the condition (lit, flag, flip,
 //    always) that ends its dark, and `back`: the tile [col, row] where Pip comes out who fell in it, looking `facing` (R4's own tile without
 //    it). A `g` with `near: true` opens as the lit Lantern comes near. `dress.props`: [{ piece, room, at: [col, row], off, rot, y }], merged.
+//  S-093, for every dungeon: `low: { <room>: [[col, row], …] }`, wall tiles `#` standing in that room that are only LOW_H high (c.low, their tile
+//    indices; their boxes in c.walls are marked `low`): Pip never crosses them, a camera sees over them. A lantern `l` or torch `t` with no wall beside it
+//    (a low one holds none) stands on a post of its own (c.posts, tile indices): Pip walks round it, a block is not pushed there.
+//    `rough: { <room>: [[col, row], …] }`: floor with roots across it, which Pip walks over and no block is pushed on to (c.rough, the posts' tiles too): it
+//    keeps the stones of a room of two from shutting its lever in.
 import { ENEMY } from '../data.js';
 import { abilityOf } from '../abilities.js';
 
-export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, PIT_DEPTH = 4, CEIL = 5, CAP = 200000, LAMP_Y = 2;
+export const TILE = 2, MARGIN = 8, WALL_H = 3.2, LOW_H = 1, STEP = 0.3, PIT_DEPTH = 4, CEIL = 5, CAP = 200000, LAMP_Y = 2;
 export const VOID = 0, WALL = 1, FLOOR = 2, GAP = 3, SOLID = 4, DOOR = 5;
 const BASE = '# .123456789_~w=@XODLBkK$c&%H+*pPbstlreM^I?!', TERRAIN = '.123456789_~w=', DOORS = 'XODLB';
 const CHESTS = 'c&%K$H', PICKUPS = '+*', SOLIDS = 'Isr!?' + CHESTS + PICKUPS;
@@ -142,10 +147,10 @@ export function reachStep(c, a, b) {
 }
 
 /** where a block on tile t goes when pushed `dir` (N E S W): the next tile if it is floor of the same height (never
- *  `_ ~ w = ^`, a wall, pillar or chest) and not blocked(tile) (other blocks, closed doors), else −1 */
+ *  `_ ~ w = ^`, a wall, pillar, chest, a lantern on its post or roots) and not blocked(tile) (other blocks, closed doors), else −1 */
 export function canPush(c, t, dir, blocked = () => false) {
   const T = c.tiles, [dx, dz] = DXZ[dir], n = t + dx + dz * T.w, g = String.fromCharCode(T.g[n]);
-  if (T.lv[n] !== T.lv[t] || (T.cls[n] !== FLOOR && T.cls[n] !== DOOR) || g === 'w' || g === '=' || g === '^') return -1;
+  if (T.lv[n] !== T.lv[t] || (T.cls[n] !== FLOOR && T.cls[n] !== DOOR) || g === 'w' || g === '=' || g === '^' || (c.rough && c.rough.has(n))) return -1;
   return T.dig[n] === T.dig[t] && !blocked(n) ? n : -1;
 }
 
@@ -412,21 +417,47 @@ export function compile(data) {
     if (t < 0 || T.room[t] !== ri) { errs.push(`${id}: dress ${q.piece} (${q.at}) is not in room ${q.room}`); continue; }
     dress.props.push({ piece: q.piece, room: q.room, x: wx(t) + (q.off?.[0] || 0), z: wz(t) + (q.off?.[1] || 0), y: L.base + (T.cls[t] === GAP ? 0 : T.dig[t] * STEP) + (q.y || 0), rot: ((q.rot || 0) * Math.PI) / 180 });
   }
+  // S-093: the low walls, and the lights that no wall holds
+  const low = new Set();
+  for (const [room, spots] of Object.entries(data.low || {})) {
+    const ri = rooms.findIndex((R) => R.id === room), L = ri >= 0 && levels.find((l) => l.name === rooms[ri].level);
+    if (!L) { errs.push(`${id}: low walls name unknown room ${room}`); continue; }
+    for (const [col, r] of spots) {
+      const t = (r + L.az + 4) * TW + col + L.ax + 4;
+      if (T.lv[t] !== L.i || glyph(t) !== '#') errs.push(`${id}: low wall ${room} (${col},${r}) is no wall`);
+      else low.add(t);
+    }
+    // (nothing but the room itself on every side: over a low wall one sees into no other room, and not out of the map)
+    for (const [col, r] of spots) { const t = (r + L.az + 4) * TW + col + L.ax + 4; if (low.has(t) && nb4(t).some((u) => T.room[u] !== ri && !low.has(u))) errs.push(`${id}: low wall ${room} (${col},${r}) does not stand free in that room`); }
+  }
+  const posts = new Set(Object.values(ents).filter((e) => 'lt'.includes(e.glyph) && kindOf(e.glyph) && !nb4(e.t).some((u) => T.lv[u] >= 0 && T.cls[u] === WALL && !low.has(u))).map((e) => e.t));
+  const rough = new Set(posts);
+  for (const [room, spots] of Object.entries(data.rough || {})) {
+    const ri = rooms.findIndex((R) => R.id === room), L = ri >= 0 && levels.find((l) => l.name === rooms[ri].level);
+    if (!L) { errs.push(`${id}: rough floor names unknown room ${room}`); continue; }
+    for (const [col, r] of spots) {
+      const t = (r + L.az + 4) * TW + col + L.ax + 4;
+      if (T.room[t] !== ri || (!isFloor(t) && glyph(t) !== '@')) errs.push(`${id}: rough ${room} (${col},${r}) is not plain floor of that room`);
+      else rough.add(t);
+    }
+  }
   const entry = Object.values(ents).find((e) => e.glyph === '@');
   if (!entry) errs.push(`${id}: no entry '@'`);
   if (errs.length) throw fail(errs);
-  // walls: greedy rectangles of '#' per level; a box's top is 3.2 m over the highest floor tile beside it
-  const walls = [], used = new Uint8Array(N), isWall = (t, L) => T.lv[t] === L.i && T.cls[t] === WALL && !used[t];
+  // walls: greedy rectangles of '#' per level; a box's top is 3.2 m over the highest floor tile beside it (S-093: a low one's LOW_H; its cells
+  // still say 3.2 over its foot, which is how every reader finds that)
+  const walls = [], used = new Uint8Array(N), isWall = (t, L, lo) => T.lv[t] === L.i && T.cls[t] === WALL && !used[t] && low.has(t) === lo;
   const beside = (t) => Math.max(0, ...nb8(t).filter((u) => T.lv[u] === T.lv[t] && T.cls[u] !== WALL && T.cls[u] !== GAP && T.cls[u] !== VOID).map((u) => T.dig[u] * STEP));
   for (const L of levels) for (let r = 0; r < L.h; r++) for (let col = 0; col < L.w; col++) {
     const t = (r + L.az + 4) * TW + col + L.ax + 4;
-    if (!isWall(t, L)) continue;
+    const lo = low.has(t);
+    if (!isWall(t, L, lo)) continue;
     let w = 1, h = 1;
-    while (col + w < L.w && isWall(t + w, L)) w++;
-    for (;;) { const s = t + h * TW; let ok = r + h < L.h; for (let i = 0; ok && i < w; i++) ok = isWall(s + i, L); if (!ok) break; h++; }
+    while (col + w < L.w && isWall(t + w, L, lo)) w++;
+    for (;;) { const s = t + h * TW; let ok = r + h < L.h; for (let i = 0; ok && i < w; i++) ok = isWall(s + i, L, lo); if (!ok) break; h++; }
     let top = 0;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { used[t + j * TW + i] = 1; top = Math.max(top, beside(t + j * TW + i)); }
-    walls.push({ x: wx(t) - 1 + w, z: wz(t) - 1 + h, hx: w, hz: h, h: L.base + WALL_H + top, _t: t, _w: w, _h: h });
+    walls.push({ x: wx(t) - 1 + w, z: wz(t) - 1 + h, hx: w, hz: h, h: L.base + (lo ? LOW_H : WALL_H) + top, _top: L.base + WALL_H + top, _t: t, _w: w, _h: h, ...(lo ? { low: true } : {}) });
   }
   if (walls.length > 300) warnings.push(`${id}: ${walls.length} wall boxes (over 300)`);
   // the 1 m cells
@@ -437,7 +468,7 @@ export function compile(data) {
     for (let j = j0; j < j0 + 2; j++) for (let i = i0; i < i0 + 2; i++) { const k = j * size + i; cells.H[k] = H; cells.tile[k] = t; cells.kind[k] = kind; cells.walk[k] = T.cls[t] === FLOOR || T.cls[t] === DOOR ? 1 : 0; }
   };
   for (let t = 0; t < N; t++) if (T.lv[t] >= 0) paint(t, T.y[t]);
-  for (const W of walls) for (let j = 0; j < W._h; j++) for (let i = 0; i < W._w; i++) paint(W._t + j * TW + i, W.h);
+  for (const W of walls) for (let j = 0; j < W._h; j++) for (let i = 0; i < W._w; i++) paint(W._t + j * TW + i, W._top);
   // where Pip stands to take a `^` and as he comes out of it: on it (or on the floor it faces: stairFoot), or beside a hatch, the side it opens to first
   for (const e of Object.values(ents)) {
     if (e.glyph !== '^' || e.kind === 'stair') continue;
@@ -451,14 +482,14 @@ export function compile(data) {
   return {
     id, kind: data.kind || 'dungeon', size, cells, tiles: T, warnings, needsOnEntry: data.needsOnEntry || [], solution: data.solution || null,
     rooms: rooms.map(({ _y, _hx, _hz, ...R }) => R),
-    walls: walls.map(({ x, z, hx, hz, h }) => ({ x, z, hx, hz, h })),
+    walls: walls.map(({ _top, _t, _w, _h, ...w }) => w),
     ceilings: rooms.map((R) => ({ room: R.id, x: R.centre.x, z: R.centre.z, hx: R._hx, hz: R._hz, y: R._y })),
     ents,
     spawns: { entry: { x: k ? +(entry.x + Math.sin(enter) * k).toFixed(3) : entry.x, z: k ? +(entry.z + Math.cos(enter) * k).toFixed(3) : entry.z, facing: enter } },
     exits: E.filter(isExit).map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
     warps: E.filter((e) => e.glyph === '^' && e.kind !== 'stair' && !e.sealed).map((e) => ({ id: e.id, pair: e.pair })),
     lamps: E.filter((e) => e.glyph === 't' || e.glyph === 'l').map((e) => ({ x: e.x, y: e.y + LAMP_Y, z: e.z, id: e.id })),
-    waves, flip, dress,
+    waves, flip, dress, ...(low.size ? { low } : {}), ...(posts.size ? { posts } : {}), ...(rough.size ? { rough } : {}),
     stays: E.filter((e) => e.glyph === 'b').map((e) => e.stays === true),
   };
 }

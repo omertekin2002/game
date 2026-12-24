@@ -170,7 +170,7 @@ function placeIsleKeepsakes(W, F, R) {
 }
 
 /** 15: the Hollows' round doors (W.portals with a `piece`), each set in a bank of its own (W.rocks) that grows out of what lies behind it. Drawn and solid from the start;
- *  offered once its Hollow is built (js/portals.js: a realm nobody has is hidden) */
+ *  offered once its Hollow is built and not hidden (js/portals.js) */
 function placeIsleHollowDoors(W, F, R) {
   const reach = reachNow(W);
   for (const h of F.hollows) {

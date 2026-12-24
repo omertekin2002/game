@@ -15,9 +15,14 @@
 //   they have no GLB slot: their line is the light's. Both in the frame of the thing they belong to, +x east and +z south whatever way that faces
 //   spark_root    comes down out of the dark behind the Lantern's chest and lies over its lid
 //   spiral_root   leaves the heartwood's foot along the floor and goes out through a hole in the chamber's east wall, a spiral carved over it
+//  S-093, for every dungeon (LOOSE_PIECES):
+//   wall_low      a wall tile a metre high that stands in the middle of a room (`low` in the data)
+//   lantern_post  a crooked driftwood post under a wall-lantern whose tile has no wall beside it, in that lantern's own frame (its bracket's foot at z = 0)
+//   floor_roots   roots across a floor tile (`rough`): no block slides over them; part of the dressing
 //   wick_wheel, wick_rim   Under the Roots' flip prop: a post with two oil pipes, and the brass hand wheel on it (its origin its hub)
 import * as THREE from 'three';
-import { addPieces, parts, mix, KIT } from './props-interior.js';
+import { KIT_TEX, KIT_TINT, addPieces, parts, mix, KIT } from './props-interior.js';
+import { LOW_H } from './realms/dungeon-compile.js';
 
 const R = { bark: 0x5a3d2b, light: 0x8a5a3c, vein: 0xf29a2e, day: 0xffcf7a, moss: 0x6f8f3a, pit: 0x1e1610 };   // (vein: glowing it shows as #ffcf7a)
 const plain = { outline: false };
@@ -178,5 +183,36 @@ export const DUNGEON_PIECES = {
   wick_wheel: { size: [1.6, 1.25, 1.1], tris: 60, occ: false, build: wickWheel },   // (with its rim at most 150)
   wick_rim: { size: [1.02, 1.02, 0.25], tris: 92, occ: false, build: wickRim },
 };
+function wallLow(P) {
+  const o = parts(), S = Math.SQRT2, cap = 0.16;
+  o.wall.cyl(S, S, LOW_H - cap, P.body, { seg: 4, open: true, ry: Math.PI / 4, y: (LOW_H - cap) / 2, flat: true });
+  o.wall.cyl(1.245, S, cap, P.cap, { seg: 4, open: true, ry: Math.PI / 4, y: LOW_H - cap / 2, flat: true });
+  o.wall.quad(1.76, 1.76, P.cap, { rx: -Math.PI / 2, y: LOW_H });
+  return o;
+}
+function lanternPost() {
+  const o = parts(), b = o.prop;
+  limb(b, [[0.02, -0.05, 0.02], [-0.04, 0.7, 0.03], [0.03, 1.5, -0.03], [0, 2.36, 0]], 0.12, 0.07, R.bark, { tseg: 5 });
+  b.ico(0.1, R.light, { y: 2.38, sy: 0.7 });
+  for (let i = 0; i < 3; i++) { const a = 0.5 + (i * Math.PI * 2) / 3, s = Math.sin(a), c = Math.cos(a); limb(b, [[s * 0.04, 0.3, c * 0.04], [s * 0.16, 0.1, c * 0.16], [s * 0.36, -0.03, c * 0.36]], 0.08, 0.04, R.bark, { tseg: 2, rs: 4 }); }
+  b.torus(0.1, 0.03, KIT.brass, { rs: 3, ts: 8, rx: Math.PI / 2, y: 2.22, ...plain });   // what holds the bracket
+  return o;
+}
+function floorRoots() {
+  const o = parts(), b = o.prop;
+  limb(b, [[-1, -0.14, -0.62], [-0.55, 0.07, -0.38], [0.2, 0.1, -0.5], [1, -0.14, -0.18]], 0.1, 0.07, R.bark, { tseg: 6 });
+  limb(b, [[-1, -0.14, 0.3], [-0.4, 0.09, 0.02], [0.45, 0.09, 0.3], [1, -0.14, 0.1]], 0.11, 0.08, R.light, { tseg: 6 });
+  limb(b, [[-0.62, -0.12, 1], [-0.4, 0.07, 0.6], [0.3, 0.09, 0.7], [0.8, -0.12, 1]], 0.09, 0.06, R.bark, { tseg: 5 });
+  limb(b, [[-0.5, 0.05, -0.36], [-0.32, 0.09, 0], [-0.28, 0.09, 0.4], [-0.36, 0.05, 0.62]], 0.06, 0.06, R.light, { tseg: 4, rs: 4 });
+  return o;
+}
+export const LOOSE_PIECES = {
+  wall_low: { size: [2, LOW_H, 2], tris: 20, occ: false, build: wallLow },
+  lantern_post: { size: [0.72, 2.45, 0.72], tris: 180, occ: false, build: lanternPost },
+  floor_roots: { size: [2, 0.4, 2], tris: 210, occ: false, build: floorRoots },   // (half of its height under the floor)
+};
+Object.assign(KIT_TEX, { duskwick_basalt: '#5a4a5a', duskwick_goldsand: '#7a5a48', duskwick_coral: '#e8c8b0' });   // S-093: Duskwick's Hollows wear their land's own ground (its bundle)
+KIT_TINT.duskwick_basalt = [1.5, 1.4, 1.45];   // (black rock by the light of a cave: lighter, and its plates are of the kit's stone)
 addPieces(DUNGEON_PIECES);
 addPieces(ROOT_PIECES);
+addPieces(LOOSE_PIECES);
