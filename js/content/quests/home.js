@@ -8,8 +8,10 @@
 //    seeds stays active until all three Starseeds are placed (seeds>=3), counting placed seeds ({n} of 3); while Pip is
 //    carrying a Starseed (carried>=1, or carried>=3), Ask the Tree's hintIf gives pedestal-placement advice instead of
 //    pointing at the guardians.
-//  mq-ch7 (S-066; steps/M09-M12.md R31): chapter 7 ships in four parts, S-067, S-068a and S-068b appending steps. doneWhen: a save that
-//    finished the steps there were gets the new ones (js/quests.js reopen).
+//  mq-ch7 (S-066; steps/M09-M12.md R31): chapter 7 came in four parts (S-067: lantern, rollo, wenna). doneWhen: a save that finished the steps
+//    there were gets the new ones (js/quests.js reopen). Its three steps down there move on with any event (no `on`): what each asks for is set by a scene (the
+//    Lantern's, Sir Rollo's handover, Wenna's at the bottom), after the ITEM_GET or BOSS_DEFEATED it comes with, and a player may quit between that flag and the scene's end. Their targets are in under_roots: from
+//    the island and from the Nook the line points at the way down (js/quests.js stepPos).
 //  mq-ch8-tbc (S-068b): no quest but a row of the journal, "Chapter 8 · To be continued ✿", while every land across the sea is behind fog
 //    (js/chart.js tbc). placeholder: no steps, never started. S-091 takes it out as chapter 8 comes.
 //  errand-clover, errand-ribbit: started once S.errands[id] leaves 0; no compass target.
@@ -40,7 +42,12 @@ const QUESTS = [
     steps: [
       { id: 'nook', text: 'qt.mq-ch7.nook', obj: 'qt.mq-ch7.nook.obj', short: 'qt.mq-ch7.nook.short', target: { anchor: 'rootDoor' }, done: 'realm:nook.visited',
         on: 'REALM', hint: hint('mq-ch7', 'nook') },
-      // (S-067's lantern, rollo and wenna go in here)
+      { id: 'lantern', text: 'qt.mq-ch7.lantern', obj: 'qt.mq-ch7.lantern.obj', short: 'qt.mq-ch7.lantern.short', target: { realm: 'under_roots' }, done: 'flag:lanternGot',
+        hint: hint('mq-ch7', 'lantern') },   // (js/content/scenes/under_roots.js ch7-lantern)
+      { id: 'rollo', text: 'qt.mq-ch7.rollo', obj: 'qt.mq-ch7.rollo.obj', short: 'qt.mq-ch7.rollo.short', target: { realm: 'under_roots', ent: 'r8:M1' }, done: 'flag:rolloCalm',
+        hint: hint('mq-ch7', 'rollo') },   // (js/boss/rollo.js handover)
+      { id: 'wenna', text: 'qt.mq-ch7.wenna', obj: 'qt.mq-ch7.wenna.obj', short: 'qt.mq-ch7.wenna.short', target: { realm: 'under_roots', ent: 'r9:I1' }, done: 'flag:scene:ch7-wenna-bottom',
+        hint: hint('mq-ch7', 'wenna') },   // (js/content/scenes/under_roots.js)
       { id: 'nell', text: 'qt.mq-ch7.nell', obj: 'qt.mq-ch7.nell.obj', short: 'qt.mq-ch7.nell.short', target: { npc: 'nell' }, done: 'flag:seen:home.nell.lantern',
         on: 'TALK_END', hint: hint('mq-ch7', 'nell') },   // (js/content/dialogue/home.js)
       { id: 'jetty', text: 'qt.mq-ch7.jetty', obj: 'qt.mq-ch7.jetty.obj', short: 'qt.mq-ch7.jetty.short', target: { anchor: 'jetty' }, done: 'flag:jettyOpen',

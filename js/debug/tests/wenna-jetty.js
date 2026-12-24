@@ -156,12 +156,15 @@ export const jettyTests = (H) => [
   }],
   ['on foot to the old posts among the critters of the Shores, stopping on the way: Mayor Ribbit begins as Pip gets there, and they are gone; only one just going for Pip holds him up, and he says so (S-068b)', async (t) => {
     const { game, D, ui } = t, walks = [];
-    for (const [from, rest] of [[[8, -60], true], [[-30, -50], true], [[14, -44], false]]) for (let seed = 1; seed <= (rest ? 6 : 3); seed++) {
+    const plan = [[[8, -60], true], [[-30, -50], true], [[14, -44], false]].flatMap(([from, rest]) => Array.from({ length: rest ? 6 : 3 }, (_, i) => [from, rest, i + 1])), met = () => walks.filter((w) => w[1] > 0).length;
+    // (who comes up is chance, and another order of the tests is another draw: after those fifteen he walks on, twelve times at most, until four walks had critters about)
+    for (let i = 0; i < plan.length || (met() < 4 && i < 27); i++) {
+      const [from, rest, seed] = plan[i] || [[[8, -60], [-30, -50]][i % 2], true, i];
       const w = await walkTo(t, H, seed, from, rest), name = `from ${from}, ${rest ? 'stopping' : 'straight'}, seed ${seed}`; walks.push([name, w.near, w.start - w.at]);
       if (!t.ok(w.at >= 0 && w.start >= 0 && w.start - w.at <= 180, name + ': it begins as he steps up', [w.at, w.start, w.near, game.enemies.map((e) => [e.type, e.state, +len(e.pos, t.pl.pos).toFixed(1)])])) continue;
       run(t, () => !!ui.dlg); t.eq(game.enemies.length + game.projectiles.filter((p) => p.alive).length, 0, name + ': and nobody else is there'); D.scene.skip();
     }
-    t.note('critters within 24 m as he got there, frames until it began', walks); t.ok(walks.filter((w) => w[1] > 0).length >= 4, 'there were critters about', walks);
+    t.note('critters within 24 m as he got there, frames until it began', walks); t.ok(met() >= 4, 'there were critters about', walks);
     // one that is just going for him, a bubble in the air
     const J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } }), S = game.S; t.clearEnemies(); D.freezeAI(true); D.god(true);
     const e = spawnAt(game, 'crab', J.x + 4, J.z - 14), idle = spawnAt(game, 'crab', J.x - 5, J.z - 12); e.token = true; e.state = e.ai.attack.states[0]; t.ok(e.attacking && !idle.attacking, 'a crab in the middle of its attack, and one that is not');

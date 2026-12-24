@@ -58,7 +58,7 @@ export const FLAGS = [
   { pattern: 'nap:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that boss naps at its after spot and can be woken for a rematch' },
   { pattern: 'nap:*:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that realm boss naps at its after spot and can be woken for a rematch (key <realm>:<boss>)' },
   { pattern: 'met:*', kind: 'family', setBy: 'the first Talk', doc: 'the first Talk with that NPC ended' },
-  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b); a line of Wenna\'s was heard (seen:wenna.w<n>, S-065)' },
+  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b); a line of Wenna\'s was heard (seen:wenna.w<n>, S-065); a chapter\'s banner has stood its time (seen:banner.<quest>, S-067)' },
   { pattern: 'scene:*', kind: 'family', setBy: 'scenes', doc: 'a scene finished the first time' },
   { pattern: 'gate:*:*', kind: 'family', setBy: 'gate objects, S-013', doc: 'a gate object opened for good (js/gates.js gateFlag)' },
   { pattern: 'bells:*', kind: 'family', setBy: 'bell targets', doc: 'all bell targets of a land rung' },

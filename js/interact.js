@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { BOSSES, CFG, SEED_ORDER, SEEDS, ERRANDS, SECRETS, HANDOVER, CATCHER_TALK, progress, errands, secrets, reasonFor } from './data.js';
-import { test as condTest } from './cond.js';
+import { apply, test as condTest } from './cond.js';
 import { NPC } from './npcs.js';
 import { Boss } from './bosses.js';
 import { Pickup } from './entities.js';
@@ -126,13 +126,21 @@ export const InteractMixin = {
   /** Talk to a non-Catcher boss sitting after its handover (S-045): its handover scene from its first line while
    *  handover:<key> is unset, else its def's after.talk lines in turn (a runtime counter, not saved) */
   talkSatBoss(b) {
-    const S = this.S, id = b.id, def = b.def, lines = (def && def.after && def.after.talk) || [];
+    const S = this.S, id = b.id, def = b.def, lines = ((def && def.after && def.after.talk) || []).map((l) => (typeof l === 'string' ? { t: l } : l)).filter((l) => condTest(S, l.when ?? null));
     if (def && def.handover && S.bosses[id] && !condTest(S, 'flag:handover:' + id)) return this.startHandover(b, { resume: true });
     if (!lines.length) return false;
     const n = (this.catcherTalks || (this.catcherTalks = {}))[id] || 0;
     this.catcherTalks[id] = n + 1;
     sfx('talk');
-    this.ui.say([text(lines[n % lines.length])], { name: def.name, portrait: def.portrait || def.model });
+    this.ui.say([text(lines[n % lines.length].t)], { name: def.name, portrait: def.portrait || def.model });
+    return true;
+  },
+  /** Use on a napping boss: the rematch (fight.js wakeRematch), after what it has to say first, if its def has something (S-067: after.wake, each line once) */
+  wakeBoss(b) {
+    const S = this.S, def = b.def, l = ((def && def.after && def.after.wake) || []).find((q) => !condTest(S, 'flag:seen:' + q.t) && condTest(S, q.when ?? null));
+    if (!l || !b.rematch || b.state !== 'sleep') return this.wakeRematch(b);
+    sfx('talk');
+    this.ui.say([text(l.t)], { name: def.name, portrait: def.portrait || def.model, onDone: () => { apply(S, 'set:seen:' + l.t); this.save(true); this.wakeRematch(b); } });
     return true;
   },
   /** item-get: Pip holds the item up. FP never turns the view: the item is presented in front of the eye (viewmodel.js);
@@ -208,7 +216,7 @@ export const InteractMixin = {
     this.faceSubject(t.px ?? t.x, t.py ?? (t.y ?? pl.pos.y) + 0.8, t.pz ?? t.z); // FP eases onto the aim point (NPC face, sign board, lid…)
     this.events.emit(EV.INTERACT, { kind: o instanceof NPC ? (o.def.shop ? 'shop' : 'npc') : o instanceof Boss ? 'guardian' : t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind, target: o });
     if (o instanceof NPC) return this.talkTo(o);
-    if (o instanceof Boss) return o.sat ? this.talkCatcher(o) : this.wakeRematch(o);   // a sat Catcher, or a napping rematch guardian (fight.js)
+    if (o instanceof Boss) return o.sat ? this.talkCatcher(o) : this.wakeBoss(o);   // a sat Catcher, or a napping rematch guardian (fight.js)
     switch (t.kind === 'reason' || t.kind === 'pouch' ? t.kind : o.kind) {
       case 'reason': { const r = reasonFor(o); if (r) { sfx('talk'); this.ui.say([r.text], {}); } break; }   // a Catcher's reason: no flag, no gems
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
@@ -492,7 +500,12 @@ export const InteractMixin = {
       c._opening = false;
       this.player.frozen = false;
       if (this.state !== 'play' || this.leaving) return;
+      // what a scene gives (S-067, js/scenes.js `chest`): it starts before the chest counts as open, and until its end nothing is saved, so a player who quits
+      // in the middle finds the chest shut again. Should something else have the stage, the lid falls shut and the next Use opens it
+      const scene = this.chestScene(c);
+      if (scene && !this.startChestScene(scene)) { if (!c.setOpen) this.scenery.setChestOpen(c.id, false); return; }
       S.chests[c.id] = true;
+      if (scene) return;
       if (c.reward) c.reward(this);   // a dungeon's story chest: the map, the Chime Stone, the Root Key, a `$` item (S-052)
       else if (c.kind === 'heart') {
         sfx('fanfare');

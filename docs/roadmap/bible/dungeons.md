@@ -4653,3 +4653,5 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
 61. **The map card tells what is left to open** (2026-12-23, review of M08): a lock or a bud open for good is drawn plain, a shut bud round, and the legend names buds and stairs where a dungeon has any.
     The boss's door keeps his colour: it says where he is.
 62. **A door shows its lock on both sides** (2026-12-23, review of M08), a plain one its knob: r7:L1 is met from the back.
+63. **The two roots of the story** (2026-12-24, S-067). `dress.roots` puts a thick root behind the Lantern's chest in r5 and one with a carved spiral from the heartwood's foot out through r9's east wall. They are looked at, never met: no wall, collider, tile or print
+    moved, and they are merged with the dressing. The chest `r5:$1` gives its Lantern through the scene `ch7-lantern`; `item: 'lantern'` stays in the data for the solver, and for a visit without the story (`?realm=`).

@@ -33,6 +33,7 @@
 //                     older session, the same after the Nook
 //   Talk                 her lines by the Lantern and the chapter's step, her portrait, the compass to her; a save that had finished chapter 7
 //   the village          the six on the Lantern, then what they still point at (rematches, plushies, thornvine, hearts, keepsakes), and the parade's own words after it
+//   S-067, chapter 7 beneath the Tree, from its banner to the lift: js/debug/tests/wenna-roots.js
 //   S-068b, Nell's Jetty, Mayor Ribbit's speech and the sea chart: js/debug/tests/wenna-jetty.js
 // `wenna-layout`: her frame at this viewport (CI runs it on a portrait phone with no art too): the HUD audit, 4.5:1 for the line and
 // the name, the ornament on screen, her two paintings in their places (with no art: the gradient, no corner), no glint with motion comfort. I.6's wide shot
@@ -55,6 +56,7 @@ import { forgetAsked } from '../../hud/journal.js';
 import { t as text } from '../../text/index.js';
 import { spawnAt } from '../debug.js';
 import { jettyLayout, jettyTests } from './wenna-jetty.js';
+import { rootsTests } from './wenna-roots.js';
 
 const FIX = {};
 /** a save fixture by name (fetched once from the served repo) → a fresh copy */
@@ -72,7 +74,9 @@ function load(t, obj) {
 }
 /** into realm `id`, its fades run out */
 async function goRealm(t, id) {
-  const { game, D } = t, r = await D.realm(id);
+  const { game, D } = t;
+  if (id === 'nook') D.flags.set('scene:ch7-nook', true);   // (Wenna's word on his first visit is js/debug/tests/wenna-roots.js's)
+  const r = await D.realm(id);
   for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
   return t.ok(r && r.id === id, `G.debug.realm('${id}')`, r);
 }
@@ -833,6 +837,7 @@ export default function register(suite) {
       t.press('interact'); t.frames(1);
       for (let i = 0; i < 20000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
       t.eq(game.realms.id, 'nook', 'inside'); t.eq(game.S.quests['mq-ch7'], 1, 'mq-ch7: on to the step after it');
+      t.frames(10); t.ok(game.cutscene && game.cutscene.id === 'ch7-nook', 'and Wenna has a word there (S-067)'); D.scene.skip(); t.frames(5);
       await goRealm(t, 'home'); t.frames(40);
       t.eq(game.S.quests['mq-ch7'], 1, 'and it stays there'); D.freezeTime(false);
     }],
@@ -908,7 +913,7 @@ export default function register(suite) {
       t.eq(store.get(SAVE_KEY).flags['seen:home.nell.lantern'], true, 'saved');
       b = at('fp'); t.eq(b && b.lines.join(), L('lantern.2'), 'then: the jetty'); t.dlgDone();
       // a save that had finished the chapter when it was shorter
-      const S = structuredClone(store.get(SAVE_KEY)); S.quests['mq-ch7'] = 'done'; delete S.flags['seen:home.nell.lantern']; S.visited = { ...S.visited, 'nook:n1': true };
+      const S = structuredClone(store.get(SAVE_KEY)); S.quests['mq-ch7'] = 'done'; delete S.flags['seen:home.nell.lantern']; Object.assign(S.flags, { lanternGot: true, rolloCalm: true, 'scene:ch7-wenna-bottom': true }); S.visited = { ...S.visited, 'nook:n1': true };
       load(t, S); t.frames(20); t.eq(game.S.quests['mq-ch7'], step, 'Continue: chapter 7 goes on at Nell'); t.eq(ui.obj && ui.obj.short, 'Nell', 'and the compass says so');
       D.setView('fp', { instant: true }); D.freezeTime(false);
     }],
@@ -931,8 +936,9 @@ export default function register(suite) {
       for (const id of six) { const l = await say(id); t.ok(l && !l.includes(line(id)), id + ': not after chapter 8', l); }
       D.freezeTime(false);
     }],
+    ...rootsTests({ fixture, load, goRealm }),
     ...jettyTests({ fixture, load, goRealm, mainCalls, hearing }),
-  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab; S-066 the scene I.6; S-068a Nell at her door; S-068b her jetty, the speech, the chart', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
+  ], { desc: 'M09, Wenna wakes: S-064 the isles on the horizon, their night windows and the mist; S-065 her voice at the pedestal, in Ask the Tree and the Lore tab; S-066 the scene I.6; S-067 chapter 7 under the roots; S-068a Nell at her door; S-068b her jetty, the speech, the chart', prepare: { view: 'fp', pose: 'spawn', god: true, freeze: true } });
 
   suite('wenna-layout', [
     ['Wenna\'s frame: the HUD audit is clean, her line and her name read at 4.5:1 or better, the ornament is on screen, motion comfort stops the glint (S-065)', async (t) => {

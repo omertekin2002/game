@@ -55,10 +55,12 @@ export class Notices {
     this.bossUp = false;
   }
   /** region chapter card in the notification slot; first visit adds the vista painting. Suppressed while the boss card
-   *  or a boss intro is up (they never share the screen) */
-  showBanner(title, sub) {
+   *  or a boss intro is up (they never share the screen). `held` (S-067, a chapter's: js/quests-mod.js): it stays until hideBanner, and
+   *  a region's card that comes meanwhile waits for it */
+  showBanner(title, sub, { held = false } = {}) {
     const g = G.game;
     if (this.bossUp || (g && g.fight && g.fight.phase === 'intro')) return false;
+    if (this.held && !held) { this.next = [title, sub]; return true; }
     // the world's own region table and visit keys (S-027): a card for a region not yet visited in this realm adds its vista
     const RS = (g && g.regions) || [], ri = RS.findIndex((r) => r.name === title), R = RS[ri];
     const first = !!(g && g.S && ri >= 0 && !g.S.visited[g.visitKey ? g.visitKey(ri) : ri]);
@@ -75,10 +77,15 @@ export class Notices {
     try { const O = this.ui.objEl; this.ui.bannerExtra = Math.max(0, B.offsetTop + B.offsetHeight - (O.offsetHeight ? O.offsetTop + O.offsetHeight : 0)); } catch (e) { /* ignore */ }
     this.ui.bannerUntil = performance.now() + (first ? TH.bannerT + 0.8 : TH.bannerT) * 1000 + 450;
     clearTimeout(this.bannerT);
-    this.bannerT = setTimeout(() => B.classList.remove('show'), (first ? TH.bannerT + 0.8 : TH.bannerT) * 1000);
+    this.held = held; this.next = null;
+    if (!held) this.bannerT = setTimeout(() => B.classList.remove('show'), (first ? TH.bannerT + 0.8 : TH.bannerT) * 1000);
     return true;
   }
-  hideBanner() { clearTimeout(this.bannerT); this.banner.classList.remove('show'); this.ui.bannerUntil = Math.min(this.ui.bannerUntil || 0, performance.now() + 450); }
+  hideBanner() { clearTimeout(this.bannerT); this.held = false; this.next = null; this.banner.classList.remove('show'); this.ui.bannerUntil = Math.min(this.ui.bannerUntil || 0, performance.now() + 450); }
+  /** is a card up (or on its way out)? */
+  get bannerUp() { return this.banner.classList.contains('show'); }
+  /** the held card's time is over: it goes, and a region's that came meanwhile takes its place */
+  releaseBanner() { const n = this.next; this.hideBanner(); if (n) this.showBanner(...n); }
   /** the card covers the upper centre, where flyers rise and wind up: it fades as soon as a fight starts around Pip (an
    *  enemy within TH.bannerThreat m has noticed him; telegraphs and hurts hide it from hud.js). Cheap: only while it is up */
   frame(g) {

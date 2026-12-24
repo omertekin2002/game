@@ -311,7 +311,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   Bushes, pots and tall grass can be cut and sometimes hide them; they grow back out of view.
 - **Pedestal and ending**: at the altar by the Great Tree each carried Starseed flies into its star socket. With all
   three, the view looks up the trunk, the tree blooms, the camera cranes up and around it, and the card "✿ Starseed Isle
-  is blooming again! ✿ — Thanks for playing" appears. Free roaming continues; the village music becomes the ending theme.
+  is blooming again! ✿ — End of Act One · The Sneeze — But far across the water, the lights are going out..." appears (S-067: the end of an act, not of the game). Free roaming continues; the village music becomes the ending theme.
 - **Wenna wakes** (S-066, scene `i6-wenna-wakes`, `js/content/scenes/home.js`; bible: docs/roadmap/bible/story.md#I.6): after the bloom the
   compass reads "Visit the Great Tree at dusk". At the first dusk after it (17:24; a bloom that falls in the evening gets the next one, and the
   compass, the journal and Ask the Tree say "tomorrow" until that evening and its night are over), or
@@ -327,6 +327,14 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   — N." On a touch screen, where a scene hides the buttons, any scene is skipped by holding a finger anywhere; "Hold to skip" says so as it
   begins, and again after a tap with no line to read. Skipped, watched or cut off by quitting, the save comes to the same: nothing is saved while it runs, so a scene the player quits in the middle of
   starts again on the next Continue.
+- **Chapter 7, Under the Roots** (S-067, `js/content/scenes/under_roots.js`; bible: docs/roadmap/bible/story.md#ch7). It opens with a banner under the compass, "Chapter 7 / Under the Roots", three
+  seconds long; every chapter from here on has one, once. Its scenes are short, in Wenna's voice, skippable, and in the Lore tab after. **The Nook**, the first time: "Your room's grown, little sprout.", a look at the bed and at the stair.
+  **The Lantern**: the big chest in the Bud Chamber opens, "Hold still. This might tickle.", a gold spark runs down the root behind it onto the lid, and Pip holds up the Glowbud Lantern. Then
+  **Sir Rollo** (§8), and as Pip steps into **the Heartwood** she tells him the rest: every isle has a beacon that burns with a little of her light, someone has gathered them up, and his Lantern holds that light too; gold runs
+  out along a root with a spiral carved over its end. "You'll need a boat." The root lift takes him up to the Nook, and there **his keepsakes** pop into their niches one after the other: "✿ Your
+  keepsakes found a home in the Nook" (with none found yet: "✿ The Nook has shelves for every keepsake you find"). The chapter goes on above ground with Nell and her jetty (below). The line under the compass names each step, and while that is in another
+  realm it points at the way there: the root door, the stair in the Nook, the lift or the stair back up. What the Lantern's chest gives is safe: a player who quits in the middle finds the chest shut again, and watched, skipped or
+  cut off the save comes to the same. Sir Rollo sits and talks until Pip leaves ("Forty years of rolling..."), and naps after that; once the jetty stands he says something new the first time he is woken: he rolls Digby's tunnels now. "He asked nicely."
 - **Wenna at the pedestal** (S-065, `js/content/wenna.js`; bible: docs/roadmap/bible/story.md#wenna-lines): once the Great Tree is
   awake (`wennaAwake`, I.6 above) the empty-handed prompt there is **Talk · the Great Tree**, and from the front of it the look goes up to
   her face and comes back down after, unless the player has turned away meanwhile (from beside or behind, and with Motion comfort, it stays on the
@@ -569,7 +577,7 @@ and nothing to notice.
 
 **The Keepsake Hollow** (S-056b) has a shelf for each of the eleven lands, carved into the roots: four round niches over a brass
 plaque. A keepsake Pip has found stands in its niche (home's are the four landmark secrets, the bottle opened); an empty
-niche shows a faint dotted ring. A plaque carries its land's name only once Pip has been there; until then it is blank brass and
+niche shows a faint dotted ring. Until he comes back from the bottom of Under the Roots (S-067) they are all empty, whatever he has found. A plaque carries its land's name only once Pip has been there; until then it is blank brass and
 offers nothing. `Look · Plaque` counts: "Starseed Isle · 2 of 4". With all four the plaque lights up as he walks in, and
 `Read · Plaque` shows the land's fifth line on letter paper; Starseed Isle's is "Something kept awake, something carried up,
 something written down, something planted. That is how a home is kept."
@@ -577,7 +585,7 @@ something written down, something planted. That is how a home is kept."
 ## 11a. Dungeons
 
 A dungeon is a small world of its own under an isle: rooms joined by doors, no sky, its own music, and in every room one thing to
-work out or see off. The first, **Under the Roots**, is open from the evening Wenna wakes on (I.6, S-066), as Pip's Nook over it is. Ten more lie on the story's way and four off it, all still to come.
+work out or see off. The first, **Under the Roots**, is chapter 7 (S-067), open from the evening Wenna wakes on (I.6), as Pip's Nook over it is. Ten more lie on the story's way and four off it, all still to come.
 
 **What is in one**
 
@@ -654,7 +662,8 @@ heartwood, a knot of roots in the shape of a heart, its amber veins glowing slow
 
 *The look.* Its walls are packed brown earth threaded with roots (S-062; the Nook's are the same), and the Bud Chamber's and the Heartwood's have veins of
 soft gold light. Roots hang from the ceilings of four rooms and sway a little, in the Drip Hall the sleeping bats among them; somewhere in every room a
-drop falls now and then and leaves a small gold ring. A bud door is a round root door with a closed flower on it, in two halves that
+drop falls now and then and leaves a small gold ring. One thick root comes down behind the Lantern's chest and lies over its lid; another leaves the
+heartwood's foot, runs along the floor and goes out through the wall under a carved spiral (S-067: Wenna's light runs along both). A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
 
 ## 12. Atmosphere and sound

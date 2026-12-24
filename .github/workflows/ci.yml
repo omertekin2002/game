@@ -46,6 +46,8 @@ jobs:
           - { id: smoke, run: 'node tests/smoke.mjs' }
           - { id: opening, run: 'node tests/opening.mjs' }
           - { id: sky ride, run: 'node tests/skyride.mjs' }
+          # the chapters played from their start saves (tests/fixtures/chapters/GROUPS.json); they draw next to nothing
+          - { id: chapters, run: 'node tests/chapter.mjs --group act1' }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/browser
@@ -127,8 +129,9 @@ jobs:
           - { id: dungeons-3, args: 'dungeons:3/4' }
           - { id: dungeons-4, args: 'dungeons:4/4' }
           - { id: act-home, args: 'act-home' }
-          - { id: wenna-1, args: 'wenna:1/2 wenna-layout' }
-          - { id: wenna-2, args: 'wenna:2/2' }
+          - { id: wenna-1, args: 'wenna:1/3 wenna-layout' }
+          - { id: wenna-2, args: 'wenna:2/3' }
+          - { id: wenna-3, args: 'wenna:3/3' }
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/browser

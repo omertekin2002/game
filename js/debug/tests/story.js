@@ -355,7 +355,7 @@ export default function register(suite) {
         lines.length = 0; run('test.give'); drain('test.give');
         t.eq(gets.length, 1, 'after: give:lantern shows one item-get');
         t.eq(game.S.items.lantern, 1, 'and gives the Lantern');
-        t.ok(lines.includes(text('item.get.lantern.1')) && lines.includes(text('item.get.lantern.2')), 'with its two lines', lines);
+        t.ok(lines.includes(text('item.get.lantern.1')), 'with its page', lines);
         run('test.both'); drain('test.both');
         t.eq(gets.length, 1, 'an emit: item and a give: of the same item in one scene: one item-get');
         run('test.skip', true); drain('test.skip');

@@ -57,6 +57,7 @@ export default {
   'ui.best.poofed': 'Poofed × {n}',
   'ui.best.calmed': 'Calmed × {n}',
   'ui.best.unknown': '???',
+  'ui.chapter': 'Chapter {n}',   // the banner of a chapter's beginning, over its title (S-067, js/quests-mod.js)
   'ui.quest.new': 'New in the Field Notes: {title}',   // an activity opened (S-158a, js/quests-mod.js)
   // Sledding with Frostbun (S-158a, js/sled/)
   'ui.sled.run': 'Sled run',

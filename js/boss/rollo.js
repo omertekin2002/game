@@ -48,7 +48,9 @@ export const ROLLO = {
   },
   handover: { lines: ['home.handover.rollo.1', 'home.handover.rollo.2', 'home.handover.rollo.3'], title: 'Nobody Said Stop',
     reward: { open: 'r8:D1', flag: 'rolloCalm' }, sit: 'dizzy' },
-  after: { anchor: 'rollo', talk: ['home.npc.rollo.after.1'] },
+  // (he naps from the moment Pip has left the dungeon, so what the jetty brought him he says as he is first woken after it: S-067)
+  after: { anchor: 'rollo', talk: [{ t: 'home.npc.rollo.after.1', when: '!flag:jettyOpen' }, { t: 'home.npc.rollo.after.2', when: 'flag:jettyOpen' }],
+    wake: [{ t: 'home.npc.rollo.after.2', when: 'flag:jettyOpen' }] },
   bestiary: { card: 'card_boss_rollo', lore: 'best.rollo.hoot', tip: 'best.rollo.clover' },
   from: 'wennaAwake',
   plushie: { key: 'under_roots:rollo', name: 'Sir Rollo plushie', price: 100, icon: 'portrait_rollo', desc: text('home.npc.miso.plush.rollo.desc'), got: text('home.npc.miso.plush.rollo.got'), when: 'boss:under_roots:rollo' },

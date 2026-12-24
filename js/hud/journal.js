@@ -38,13 +38,14 @@
 //    main quests that says so and offers nothing (mq-ch8-tbc in js/content/quests/home.js). S-091 takes it out.
 import { G, spriteUrl } from '../core.js';
 import { BOSSES, NPCS } from '../data.js';
-import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepText, stepVars, targetPos, tracked } from '../quests.js';
+import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepPos, stepText, stepVars, tracked } from '../quests.js';
 import { HINT_VOICES, askCtx, askHint, hintVoice, marginNote } from '../hints.js';
 import { has, t } from '../text/index.js';
 import { fmtKeys, deviceKind, esc } from './keys.js';
 import { Assets } from '../assets.js';
 import { tbc } from '../chart.js';
 import { REALMS } from '../realms/index.js';
+import { wayTo } from '../realms/route.js';
 import { iconHtml, leafHtml, loadSheet } from './icons.js';
 import { Nav } from './menus.js';
 import { uiSfx } from './sound.js';
@@ -140,10 +141,10 @@ registerTab({
     if (r.step === 'tbc') { el.innerHTML = `<h3 class="jdt">${esc(t(r.quest.title))}</h3><p class="jstep">${esc(t('ui.tbc'))}</p>`; return; }
     const q = r.quest, done = r.step === 'done', st = done ? null : q.steps[r.step];
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
-    // A coordinate target belongs to its quest's map. Never project a
-    // village errand onto a different realm's chart.
-    const local = (q.realm || 'home') === (G.world?.realm || 'home');
-    const pos = local && st && st.target ? targetPos(st.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
+    // a target belongs to its own realm's map; from another realm it is the way there (S-067: the root door, a stair), or nothing: a village
+    // errand is never projected onto another isle's chart
+    const here = G.world?.realm || 'home', where = () => stepPos(q, st, here, { W: G.world, npcs: G.game && G.game.npcs, way: (id) => wayTo(G.world, S, id, G.game && G.game.player.pos) });
+    const pos = st && st.target ? where() : null;
     const on = !done && tracked(S) === q.n;
     const key = done ? '' : askKey(S, q, r.step), A = asked(S), lv = A.get(key) || 0, at = q.id + ':' + r.step;
     for (const k of A.keys()) if (k !== at && k.startsWith(q.id + ':') && !k.startsWith(at + ':')) A.delete(k);   // the step moved on: reset
@@ -160,8 +161,8 @@ registerTab({
       const next = Math.min(2, askedLevel(S, q, r.step) + 1);
       A.set(key, next);
       fly = next > lv ? key : null;
-      if (local && next === 2) {
-        const h = askHint(S, ctxOf(S, q, 2)), p = h.target ? targetPos(h.target, { W: G.world, npcs: G.game && G.game.npcs }) : null;
+      if (next === 2) {
+        const p = askHint(S, ctxOf(S, q, 2)).target ? where() : null;
         if (p) J.ui.setWaypoint(p.x, p.z);
       }
       uiSfx(next > lv ? 'uiOpen' : 'uiMove');

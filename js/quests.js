@@ -6,8 +6,9 @@
 //    text / obj (the objective line, ≤ 32 characters) / short (the compass label, ≤ 15) / title / hint are text ids
 //    (js/text/en/quests.js); textIf (S-066): [[cond, { text, obj }], ...], what the first that holds puts in their place (stepText; hintIf, the same for
 //    the hint: js/hints.js); vars names js/dialogue.js VARS providers that fill their {tokens}. target: null, { npc },
-//    { spawn }, { anchor } (S-066: a named record of the world, W[anchor]), { course } (S-158a: its start in W.courses), [x, z] or { realm } (S-080), with an
-//    optional realm. on: an EV key name ('TALK_END' ...), or omitted (any).
+//    { spawn }, { anchor } (S-066: a named record of the world, W[anchor]), { course } (S-158a: its start in W.courses), { ent } (S-067: a thing on a
+//    dungeon's map, by its id), [x, z] or { realm } alone (S-067: somewhere in it, no point), with an optional realm. While that is another realm than Pip's the
+//    line points at the way there (stepPos). on: an EV key name ('TALK_END' ...), or omitted (any).
 //    doneWhen (S-066): what the finished quest leaves true, for a quest whose later steps ship later: reopen below
 //  placeholder: true (S-068b): a row of the journal and no quest: it has no steps, never starts and is never done (mq-ch8-tbc)
 //  adapter: null for a data quest (its step lives in S.quests[id]: an integer step, 'done', or absent = not started), or
@@ -24,9 +25,12 @@
 //  active(S) → the started, not-done quests: main by n, then side, activities, errands.
 //  objective(S, realm, ctx) → { legacy: true, id, step } (Act I up to the bloom: the HUD keeps its own rules), a step view
 //    { quest, id, n, step, def, vars, target }, or null. Order: the active main quest whose step's target is in `realm`
-//    (or ctx.reachable(realm) says it can be reached); then the quest whose n is the `track` flag; then null.
+//    (or ctx.reachable(realm), or ctx.way(realm) with a point, says it can be reached); then the quest whose n is the `track` flag; then null.
 //  hudObjective(S, realm, ctx) → what js/hud/nav.js shows: 'legacy', null, or { id: 'quest-<id>', text, short, x, z,
 //    quest } (x / z absent when the step has no target Pip can be pointed at; ctx.W / ctx.npcs resolve a target).
+//    (way: true: the point is only the way to its realm, S-067.)
+//  stepPos(q, st, realm, ctx) → { x, z } | null: where step st of quest q sends Pip from where he is: its target in this realm, else the way to its realm
+//    (ctx.way(realm) → { x, z } | null: js/realms/route.js wayTo).
 //  questMarker(obj) → the compass / minimap marker of such an objective with x / z, or null.
 //  journalQuests(S, waits) → the journal's Quests tab (S-037a): { main, side, activities, done }, each a list of { quest, step }
 //    (errands sit in side; done holds every finished quest), ordered like active(); waits (S-068b, js/chart.js tbc): the placeholders too, last
@@ -184,7 +188,7 @@ function view(S, q, i) {
 
 /** what the objective line follows (see the header): { legacy }, a step view, or null */
 export function objective(S, realm = 'home', ctx = {}) {
-  const here = (q, st) => { const r = targetRealm(q, st); return r === realm || (typeof ctx.reachable === 'function' && !!ctx.reachable(r)); };
+  const here = (q, st) => { const r = targetRealm(q, st); return r === realm || (typeof ctx.reachable === 'function' && !!ctx.reachable(r)) || (typeof ctx.way === 'function' && !!ctx.way(r)); };
   for (const q of active(S)) {
     if (q.kind !== 'main') break;
     const i = stepOf(S, q.id), st = q.steps[i];
@@ -196,16 +200,23 @@ export function objective(S, realm = 'home', ctx = {}) {
 }
 
 /** a step target → { x, z } Pip can be pointed at, or null: an npc at its current spot (ctx.npcs [{ id, pos }]), a spawn
- *  (ctx.W.spawns[id]), an anchor (ctx.W[id]: pedestal, rootDoor), a course's start (ctx.W.courses), a literal [x, z]; a realm waits for S-080 */
+ *  (ctx.W.spawns[id]), an anchor (ctx.W[id]: pedestal, rootDoor), a course's start (ctx.W.courses), a dungeon's thing (ctx.W.dungeon.ents[id]), a literal [x, z]; a realm alone is no point */
 export function targetPos(target, ctx = {}) {
   const ok = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null);
   if (Array.isArray(target)) return target.length === 2 ? ok({ x: target[0], z: target[1] }) : null;
   if (!isObj(target)) return null;
   if (typeof target.npc === 'string') { const n = (ctx.npcs || []).find((m) => m && m.id === target.npc); return ok(n && n.pos); }
   if (typeof target.anchor === 'string') return ok(ctx.W && ctx.W[target.anchor]);
+  if (typeof target.ent === 'string') return ok(ctx.W && ctx.W.dungeon && ctx.W.dungeon.ents[target.ent]);
   if (typeof target.course === 'string') return ok(((ctx.W && ctx.W.courses) || []).find((c) => c.id === target.course));
   if (typeof target.spawn === 'string') { const W = ctx.W, s = W && isObj(W.spawns) ? W.spawns[target.spawn] : null; return ok(s); }
   return null;
+}
+
+/** where step st of quest q sends Pip from realm `realm` (see the header) */
+export function stepPos(q, st, realm = 'home', ctx = {}) {
+  const r = targetRealm(q, st);
+  return r === realm ? targetPos(st.target, ctx) : typeof ctx.way === 'function' ? ctx.way(r) : null;
 }
 
 /** the objective line's quest answer for the HUD: 'legacy' (today's rules), null (today's rules too: nothing tracked), or
@@ -215,8 +226,8 @@ export function hudObjective(S, realm = 'home', ctx = {}) {
   if (!o) return null;
   if (o.legacy) return 'legacy';
   const st = o.def, out = { id: 'quest-' + o.id, quest: o.id, text: t(stepText(S, st, 'obj') || stepText(S, st, 'text'), o.vars), short: st.short ? t(st.short, o.vars) : '' };
-  const p = targetPos(o.target, ctx);
-  if (p) { out.x = p.x; out.z = p.z; }
+  const p = stepPos(o.quest, st, realm, ctx);
+  if (p) { out.x = p.x; out.z = p.z; if (targetRealm(o.quest, st) !== realm) out.way = true; }
   return out;
 }
 

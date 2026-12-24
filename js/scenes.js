@@ -1,9 +1,12 @@
 // Scene scripts (S-034; docs/roadmap/bible/systems.md#scenes, story.md#scene-format). Pure: no Three.js, DOM or storage,
 // so `bun test` covers it. The runtime that drives the camera, the dialogue and the actors is js/cutscenes.js
-// (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034.
+// (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034, Under the Roots' since S-067.
 //  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }
 //    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
 //    enter:w:<anchor> (S-068b, S-090): Pip steps within `r` m of it (2 unless the scene says), on its floor; once, like an auto scene
+//    enter:<realm> (S-067): he is in that realm (the scene's own), just arrived or Continuing there · enter:room:<id>: in that room of its dungeon
+//    chest (S-067, with start event:CHEST_OPEN): the chest whose gift the scene gives. js/interact.js openChest starts it at once as the lid is up, and
+//    the chest counts as open only with the scene's end: whole: true
 //    cast: { actor id: anchor } · steps: the seven step kinds (STEP_KINDS), each may carry go: true (non-blocking)
 //    after: effects applied when the scene ends (not in replay) · endFace: the anchor Pip faces at the end (default:
 //    the main speaker, the first cast entry) · seen: an optional condition that also counts the scene as seen (saves
@@ -19,11 +22,12 @@
 //  sceneSeen(def, S): scene:<id> is set, or the scene's `seen` holds. replayable(def): replay is true and the id is
 //    not on NO_REPLAY (the journal's Lore tab lists the seen, replayable scenes).
 //  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
-//  whole(def): a scene that starts by itself, or where Pip steps, is all or nothing (S-066, S-068b): nothing is saved while it runs, so one the player quits in the
+//  whole(def): a scene that starts by itself, or where Pip steps (or that says so: `whole`, S-067), is all or nothing (S-066, S-068b): nothing is saved while it runs, so one the player quits in the
 //    middle of never happened, and it starts again. staged(def): it puts Pip in his place itself (js/cutscenes.js).
 //  hour (a scene's field, S-066): the hour it is played at when the clock's is lighter; the evening has come by its end (sceneHour).
 import { TOD_EDGES, test } from './cond.js';
 import home from './content/scenes/home.js';
+import underRoots from './content/scenes/under_roots.js';
 
 /** the seven step kinds (story.md#scene-format); a step is the one of these it carries */
 export const STEP_KINDS = ['shot', 'say', 'wait', 'flag', 'emit', 'fade', 'pose'];
@@ -34,13 +38,15 @@ export const FADES = ['out', 'white', 'in'];
 /** what starts a scene */
 export const START_RE = /^(auto|call|talk:[a-z0-9_]+|event:[A-Z][A-Z0-9_]*|enter:[A-Za-z0-9_.:-]+)$/;
 /** the anchors a step may name (story.md#scene-format "Anchors"), or a cast id. A boss anchor is its S.bosses key, a
- *  Catcher's bare id or a realm boss's `<realm>:<boss>` (S-045) */
-export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:-]+|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
+ *  Catcher's bare id or a realm boss's `<realm>:<boss>` (S-045). A thing on a dungeon's map is w:dungeon.ents.<id> (its foot); tile:<col>,<row>[,<m over
+ *  its floor>] is a place on that map (S-067) */
+export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:$^-]+|tile:\d+(\.\d+)?,\d+(\.\d+)?(,\d+(\.\d+)?)?|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
 /** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
  *  emit against this list, and the in-page story suite checks the runtime handles each */
 export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open',
   'jetty.none', 'jetty.old', 'jetty.build',   // S-068b
-  'warp', 'label', 'sky.windowsOn', 'sky.windowsOut', 'sky.streak', 'fx.skyGlint', 'actor.path', 'fx.rootDoorOpen', 'light'];   // the second row: S-066
+  'warp', 'label', 'sky.windowsOn', 'sky.windowsOut', 'sky.streak', 'fx.skyGlint', 'actor.path', 'fx.rootDoorOpen', 'light',   // S-066
+  'fx.sparkDown', 'fx.rootGlow', 'shelves.show'];   // S-067
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
 /** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
  *  every emit marked persist */
@@ -81,9 +87,10 @@ export function removeScenes(...ids) {
 }
 export const getScene = (id) => SCENES.get(id) || null;
 export const allScenes = () => [...SCENES.values()];
-/** the scenes that start where Pip steps (enter:w:<anchor>): asked every step, so the list is kept */
-export const walkIns = () => entered || (entered = allScenes().filter((s) => /^enter:w:/.test(s.start)));
+/** the scenes that start where Pip is (enter:): asked every step, so the list is kept */
+export const walkIns = () => entered || (entered = allScenes().filter((s) => /^enter:/.test(s.start)));
 addScenes(home);
+addScenes(underRoots);
 
 /** the effect strings of a flag step on save S: { flag: 'name' } → ['set:name']; { flag: { name: value } } →
  *  ['set:name=value'] (true → 'set:name'); the value 'next' is 1 + the number of keys already in S.flags with the
@@ -115,8 +122,8 @@ export function sceneSeen(def, S) {
 /** can scene `def` be replayed from the journal? (replay: true and not on NO_REPLAY) */
 export const replayable = (def) => !!def && def.replay === true && !NO_REPLAY.includes(def.id);
 
-/** a scene that starts by itself, or where Pip steps, is all or nothing (see the header) */
-export const whole = (def) => !!def && (def.start === 'auto' || /^enter:/.test(def.start));
+/** a scene that starts by itself, or where Pip steps, or that says so, is all or nothing (see the header) */
+export const whole = (def) => !!def && (def.whole === true || def.start === 'auto' || /^enter:/.test(def.start));
 /** does `def` put Pip in his place itself (a `warp`), as a scene staged like a play does? A handover takes him where he stands */
 export const staged = (def) => def.steps.some((s) => s.emit === 'warp' && s.who === 'pip');
 /** the hour `def` plays at when the clock says h: its own `hour` (an evening hour) from dawn until then, else null (the clock's) */

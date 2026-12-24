@@ -25,7 +25,8 @@ const STEP = QUESTS['mq-ch7'].steps.findIndex((s) => s.id === 'jetty'), W = { ..
 /** act1-bloomed with I.6 and the Lantern behind it, chapter 7 at its step `jetty` */
 const waiting = (flags = {}) => {
   const S = loadSave(JSON.parse(read('tests/fixtures/saves/act1-bloomed.json')), CFG.seed);
-  Object.assign(S.flags, { bloomDusk: true, nellHome: true, wennaAwake: true, 'scene:i6-wenna-wakes': true, 'inst:1': true, 'inst:2': true, 'inst:3': true, 'met:nell': true, 'seen:home.nell.lantern': true }, flags);
+  Object.assign(S.flags, { bloomDusk: true, nellHome: true, wennaAwake: true, 'scene:i6-wenna-wakes': true, 'inst:1': true, 'inst:2': true, 'inst:3': true, 'met:nell': true, 'seen:home.nell.lantern': true,
+    lanternGot: true, rolloCalm: true, 'scene:ch7-wenna-bottom': true }, flags);
   give(S, 'lantern');
   S.quests['mq-ch7'] = STEP; S.visited = { ...S.visited, 'nook:n1': true };
   return S;

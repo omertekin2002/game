@@ -204,8 +204,7 @@ as the content behind it (CANON §14). Art briefs: [#art](#art).
 
 | Card id | When | `.et` | `.es` | `.ex` | Art key |
 |---|---|---|---|---|---|
-| `act1-shipped` | I.5 until ch7 ships (today's card, unchanged) | ✿ Starseed Isle is blooming again! ✿ | Thanks for playing | The isle is yours to explore. | `ending_art` (shipped) |
-| `act1` | I.5, from the release with ch7 (S-067) | ✿ Starseed Isle is blooming again! ✿ | End of Act One · The Sneeze | But far across the water, the lights are going out... | `ending_art` (shipped) |
+| `act1` | I.5 (since S-067; until then the shipped card said "Thanks for playing") | ✿ Starseed Isle is blooming again! ✿ | End of Act One · The Sneeze | But far across the water, the lights are going out... | `ending_art` (shipped) |
 | `act2` | ch12, end of the Tower scene | End of Act Two · The Dimming | The Ladder is going up. | (none) | `card_act2` |
 | `act3` | ch18, end of the arch scene | End of Act Three · The Remembering | Above the clouds, the stars are waiting. | (none) | `card_act3` |
 | `act4` | ch21, end of Given Light | ✿ The lights are home ✿ | End of Act Four · The Lantern Sky | Mote's star is the new one, just above the Tree. | `card_act4` |
@@ -377,9 +376,7 @@ real bosses stay in their arenas. Marks (nearest walkable cell, at least 3 m fro
 | Frostbun | (11, 4) | ears up, a happy hop |
 | Captain Pinch | (−8, 18) | doffs his hat |
 
-The card is `act1-shipped` until the ch7 release, then `act1` ([#act-cards](#act-cards)). In the same PR that
-switches the card (S-067), `test:playthrough`, `test:opening` and the ending-art caption are updated (owner
-decision 7).
+The card is `act1` ([#act-cards](#act-cards)), since S-067, the release with chapter 7 (owner decision 7).
 
 <a id="I.6"></a>
 ### I.6 Wenna Wakes (NEW, chapter 6)
@@ -1765,3 +1762,12 @@ radial gradient in the listed colours.
     out of the picture as long as this one is up. I.6 watched again shows nothing of the jetty nor of her moored boat, which is only just coming home in it. Each duck
     hops with its quack. Ribbit's call neither begins nor ends his parade; one under way goes on at his next Talk after the speech. New lines, from the step: his call (`home.npc.ribbit.jetty.1`), Nell's two
     after the jetty and the two notes on her old post.
+33. **Chapter 7 under the roots as built** (2026-12-24, S-067). All four scenes are all or nothing like I.6, the Lantern's too: its chest counts as open only with the scene's end, so a quit in the middle can neither lose the Lantern nor give it twice.
+    The Lantern's scene does not wait for a calm moment (nothing hurts Pip in a scene, and a chest that opened and gave nothing would be worse). In `ch7-wenna-bottom` Pip is put west of the heartwood, not south of it as the step had it: the knot shows its heart to
+    the door he comes in by (S-060), and from the south he saw its side; behind it stand the lift and the root with the spiral. Wenna's five lines are one box of four pages and one of one, story rule 8's limit. `ch7-keepsakes` plays however he comes home from there, by the lift or on foot, with a view of the shelf from inside the Hollow, because its
+    doorway hides the north wall from where the lift lets him out. A Pip who has found no keepsake yet hears "✿ The Nook has shelves for every keepsake you find" instead of being told that they found a home. The spark and the gold run along two real
+    roots, new in the dressing of r5 and r9 (the bible has the bud on a wall root; S-052's chest stands in the middle of the room, so the root comes down to it). The steps `lantern`, `rollo` and `wenna` move on with any event, not on `ITEM_GET` and `BOSS_DEFEATED`: those come before the flag
+    they wait for is set, and a player may quit between Sir Rollo's word and the end of his scene. Sir Rollo sits only until Pip leaves the dungeon, so his line from `jettyOpen` on could never be heard sitting; he says it, once, as he is first woken after it. The item-get is one page (`item.get.lantern.1`), as the scene has it.
+34. **Banners and the way to a step** (2026-12-24, S-067). A chapter's banner stands three seconds of the game's time and counts as shown when they are over; whatever cuts it short, it comes again. It waits for whatever else is going on, so after I.6 it comes when the
+    root door's scene is over. While a step lies in another realm that Pip can walk to, the objective line and the compass point at the way there (the root door, the stair, the lift): the step only asked for the first of them, and without the others the line went blank
+    in the Nook. `lantern` has no point inside the dungeon: finding it is the step.

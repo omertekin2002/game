@@ -226,10 +226,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 22 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, three `e2e` jobs (`smoke`, `opening`, `skyride`), `pwa`, `playthrough`, and 16 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 24 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, four `e2e` jobs (`smoke`, `opening`, `skyride`, `chapters`), `pwa`, `playthrough`, and 17 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` once more at `390x844` with
-`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, and `wenna` in two shards with `wenna-layout`, the latter once more on the same phone and
+`?noassets=all`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, and `wenna` in three shards with `wenna-layout`, the latter once more on the same phone and
 once on one held sideways); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
@@ -243,8 +243,8 @@ save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start 
 `test-results/chapters/<id>-end.json`; committed as `tests/fixtures/chapters/<id>-end.json`, `bun test`
 (`tests/chapters.test.js`) checks it equals the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
 collect and realm. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
-suite's too) and `ch7`, chapter 7 as far as it is built: the root door, the stair, the Lantern's chest, Nell, Mayor Ribbit, his speech on the beach and the sea chart (the
-`dungeons` and `wenna` suites play the same). CI runs neither; `node tests/chapter.mjs ch7` does.
+suite's too) and `ch7`, the whole of chapter 7: its banner, the Nook, the Lantern, Sir Rollo, the Heartwood, the root lift, Nell, Mayor Ribbit's speech and the sea chart. CI's `chapters` job runs
+both (`node tests/chapter.mjs --group act1`).
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 

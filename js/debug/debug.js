@@ -23,6 +23,7 @@ import { askCtx, askHint } from '../hints.js';
 import { rebuildWorldView } from '../world-view.js';
 import { REALMS } from '../realms/index.js';
 import { standable } from '../realms/place.js';
+import { MARGIN, TILE } from '../realms/dungeon-compile.js';
 import { ENEMY } from '../data.js';
 export { perfLocations };   // moved to js/perf/locations.js (pure) in S-018; the in-page suites import it from here
 
@@ -132,6 +133,7 @@ function spotRound(W, x, z, dist, front = 0) {
  *    npc:<id>      in front of the NPC's spot (W.npcSpots; a newcomer's in W.spots, js/content/folk.js), facing it
  *    arena:<id>    outside the guardian arena's entrance (W.arenas[id].outside, as G.debug.toBoss), facing its middle
  *    portal:<id>   the portal's `back` spawn (where Pip lands coming back through it)
+ *    tile:<col>,<row>  the middle of that tile of a dungeon's or a house's map (S-067)
  *    <reason id> / <thornvine id>  beside that W.reasons / W.thorns entry, facing it */
 export function anchorSpot(W, id, realm = null) {
   if (typeof id !== 'string' || !id) return null;
@@ -144,6 +146,8 @@ export function anchorSpot(W, id, realm = null) {
     const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot) : W.npcSpots && W.npcSpots[m[2]];
     return s ? spotRound(W, s.x, s.z, STAND.npc, s.rot ?? 0) : null;
   }
+  const q = /^tile:(\d+),(\d+)$/.exec(id);
+  if (q) { const x = q[1] * TILE + TILE / 2 + MARGIN - W.half, z = q[2] * TILE + TILE / 2 + MARGIN - W.half; return W.dungeon && W.walkable(x, z) ? { x, z, yaw: null } : null; }
   if (m && m[1] === 'arena') {
     const a = W.arenas && W.arenas[m[2]], o = a && a.outside;
     return o ? { x: o.x, z: o.z, yaw: yawOf(a.x - o.x, a.z - o.z) } : null;

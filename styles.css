@@ -796,7 +796,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ending .card { padding: 26px 44px; position: relative; }
 #ending .et { font-size: 38px; font-weight: 700; color: #e0608a; }
 #ending .es { font-size: 22px; margin-top: 6px; }
-#ending .ex { font-size: 15px; color: var(--muted); margin-top: 12px; }
+#ending .ex { font-size: 15px; color: var(--muted); margin-top: 12px; white-space: pre-line; line-height: 1.6; }
 
 /* shop: full-screen backdrop (35 % dim, no click reaches the world) */
 #shopwrap { background: rgba(42, 26, 18, 0.35); }

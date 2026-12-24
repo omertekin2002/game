@@ -155,6 +155,12 @@ export default {
   'home.nook.hollow': 'Shut tight, and so dark behind it. You will want a light first.',   // the Keepsake Hollow's door, until lanternGot
   'home.nook.plaque.home': 'Something kept awake, something carried up, something written down, something planted. That is how a home is kept.',   // Starseed Isle's fifth line (S-056b)
 
+  // chapter 7 in the Nook (S-067; story.md #ch7, js/content/scenes/under_roots.js): Wenna as he first comes in, and what the shelves say once he is back from the bottom
+  'home.scene.ch7nook.01': 'Your room\'s grown, little sprout. I had more space than I knew.',
+  'home.scene.ch7nook.02': 'There\'s a stair at the back. Mind the steps. I never did get round to steps.',
+  'home.toast.keepsakes': '✿ Your keepsakes found a home in the Nook',
+  'home.toast.keepsakes.none': '✿ The Nook has shelves for every keepsake you find',   // (for a Pip who has found none yet)
+
   // ---- Wenna, the Great Tree awake (S-065; story.md #wenna-lines, js/content/wenna.js): her lines at the pedestal
   'home.wenna.w1': 'Hello again, little Pip. I\'m still awake. I keep checking.',
   'home.wenna.w2': 'The door\'s on my north side. I hope it isn\'t too creaky. I\'ve never had a door before.',
@@ -205,6 +211,7 @@ export default {
   'home.handover.rollo.2': 'Forty years I\'ve rolled these tunnels flat. Nobody told me to stop, so I didn\'t.',
   'home.handover.rollo.3': 'You\'re telling me to stop? Oh, thank goodness. My knees. All fourteen of them.',
   'home.npc.rollo.after.1': 'Forty years of rolling, and all anybody had to say was \'stop\'. ...Nobody did, you know. Not once.',
+  'home.npc.rollo.after.2': 'I\'m rolling Digby\'s tunnels now. He asked nicely. Nobody\'s ever asked nicely.',   // from jettyOpen (S-067)
   'home.rollo.sulk': 'No. Not coming out.',
   'home.rollo.unsulk': 'Very well. Rolling on.',
   'home.rollo.hint.armour': 'His armour turns the sword aside. Wait until he lies dizzy, then {attack}!',

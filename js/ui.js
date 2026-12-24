@@ -32,6 +32,7 @@ import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-04
 import './hud/journal-lore.js';    // registers the journal's Lore tab (S-038a)
 import { equipped, item as itemDef, itemText } from './items.js';
 import { t as text } from './text/index.js';
+import { ACT_CARDS } from './content/cards.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 function el(tag, cls, html, parent) {
@@ -166,8 +167,7 @@ export class UI {
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
       <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
-    this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et">✿ Starseed Isle is blooming again! ✿</div><div class="es">Thanks for playing</div>
-      <div class="ex"></div></div>`);
+    this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et"></div><div class="es"></div><div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
     // the realm loading card (S-021: showRealmCard), over the fade: the boot card's backdrop and title font
     this.realmCardEl = el('div', '', `<div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div>`, R);
@@ -582,8 +582,8 @@ export class UI {
     if (this.fightOn !== fight) { this.fightOn = fight; this.objEl.classList.toggle('infight', fight); }
     const o = this.obj, pl = g.player.pos;
     // no-break spaces: the distance stays whole ("117 m"), on the line of its "·" (the portrait line wraps: a lone "m" did)
-    // a quest step with no target (S-036): its text alone, no distance
-    const far = o && Number.isFinite(o.x) && Number.isFinite(o.z);
+    // a quest step with no target (S-036): its text alone, no distance; nor one in another realm, whose way there is all the compass can point at (S-067: `way`)
+    const far = o && !o.way && Number.isFinite(o.x) && Number.isFinite(o.z);
     const txt = !o ? this.rest || '' : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
     if (txt !== this.objShown) {
       this.objShown = txt;
@@ -755,7 +755,7 @@ export class UI {
 
   // ---------------------------------------------------------------- banner / toast / prompt / floaters
   /** region chapter card in the notification slot (never together with the boss card) */
-  showBanner(title, sub) { return this.notices.showBanner(title, sub); }
+  showBanner(title, sub, o) { return this.notices.showBanner(title, sub, o); }
   /** gameplay toasts are pickup-feed lines now (top-left), never over the dialogue, boss bar or thumbs */
   toast(msg, life) { return this.feed.push(msg, { kind: /^✿/.test(msg) ? 'note' : 'warn', key: 't:' + msg, life }); }   // (life: s, S-060b; the feed's own without it)
   /** EV.HINT / anyone: a hint in the coach slot (queued, one at a time; the same id not again within a minute) */
@@ -1155,11 +1155,14 @@ export class UI {
     this.showOverlay(this.journalEl, true);
     uiSfx('uiOpen');
   }
-  openEnding() {
+  /** the end of an act: card `id` of js/content/cards.js on its painting (S-067) */
+  openEnding(id = 'act1') {
+    const C = ACT_CARDS[id], E = this.endingEl;
     this.menu = 'ending';
-    const a = $('.eart', this.endingEl), u = G.assets ? G.assets.url('ui', 'ending_art') : null;
-    if (u && !a.dataset.u) { a.dataset.u = u; const im = new Image(); im.onload = () => { a.style.backgroundImage = `url("${u}")`; this.endingEl.classList.add('art'); }; im.src = u; }
-    $('.ex', this.endingEl).textContent = deviceKind() === 'touch' ? 'The isle is yours to explore. Tap to continue.' : 'The isle is yours to explore. Press any button to continue.';
+    const a = $('.eart', E), u = G.assets ? G.assets.url('ui', C.art) : null;
+    if (u && a.dataset.u !== u) { a.dataset.u = u; const im = new Image(); im.onload = () => { a.style.backgroundImage = `url("${u}")`; E.classList.add('art'); }; im.src = u; }
+    $('.et', E).textContent = C.et; $('.es', E).textContent = C.es;
+    $('.ex', E).textContent = (C.ex ? C.ex + '\n' : '') + (deviceKind() === 'touch' ? 'Tap to continue.' : 'Press any button to continue.');
     this.showOverlay(this.endingEl, true); this.endingT = performance.now();
   }
   closeEnding() {

@@ -61,6 +61,9 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/tool-run.js` | the tool action and the item-get beat (S-035b, Game mixin `ToolMixin`): `TOOL_USE` / `registerTool(id, { use, hold?, release? })`; `useTool()` on a press of `tool` uses the context tool (`game.toolTarget.needs`, owned; S-048's gates fill it) else the equipped one, and emits `EV.TOOL { id }` (no tool or no handler: nothing happens); `toolFrame(input, dt)` runs `hold` while the button stays down and `release` once; `itemGetFor(id)` is the shipped item-get for any registered item (`builtFor(id)`: `ITEM_MODELS`, else a gift box; lines `item.get.<id>.1/.2`, else its name and description); `itemBeats(evs)` plays the `ITEM_BEAT`s `cond.apply` returns, one at a time (the scene runner and a Talk's effects call it) | §11, §15d |
 | `js/dialogue.js` | data-driven dialogue (S-032b, `docs/roadmap/bible/systems.md#dialogue`): `addDialogue` / `entriesFor`, `pick(npcId, S, ctx)` by the `PRI` bands (`once`, line `when`, `prepend` / `append`, the idle day rotation), `talkLines`, `afterTalk`, the `VARS` providers; `talkTo` (`js/interact.js`) uses it for an NPC whose def has `talk` (all six villagers since S-033b), falling back to `lines(S)` when no entry holds (pure; unit-tested in `tests/dialogue.test.js`, content lint rule 7f) | §15b |
 | `js/text/index.js`, `js/text/tokens.js`, `js/text/en/*.js` | text tables (S-032a): `t(id, vars)`, `addText`, `has`, `allText`, `loadText`; `KEY_TOKENS`, `TEXT_VARS`, `TEXT_PREFIXES`, `TEXT_ID`; the core tables `home`, `ui`, `quests`, `items`, `lore` (pure; unit-tested in `tests/text.test.js`, content lint rules 7a-7e) | §15a |
+| `js/content/cards.js` | the act cards (S-067, `docs/roadmap/bible/story.md#act-cards`): `ACT_CARDS`, what `ui.openEnding(id = 'act1')` shows | §15c |
+| `js/realms/route.js` | the way on foot from realm to realm (S-067): `nextRealm`, `wayTo` (pure; unit-tested in `tests/chapter7.test.js`) | §15e |
+| `js/dungeon-roots.js` | Wenna's light along a dungeon's roots (S-067): `RootLights` | §9b.8 |
 | `js/content/dialogue/<realm>.js`, `js/content/scenes/<realm>.js`, `js/content/quests/<realm>.js` | the content tables: dialogue entries, scene scripts and quests of a realm (home's today), registered by `dialogue.js`, `scenes.js` and `quests.js` at import | §15b, §15c, §15e |
 | `js/quests.js`, `js/quests-mod.js` | quests (S-036, `docs/roadmap/bible/systems.md#quests`): `addQuests`, `stepOf`, `advance`, `active`, `objective` / `hudObjective` / `questMarker`, `journalQuests`, `tracked` / `setTracked` (pure; unit-tested in `tests/quests.test.js`); module `quests` advances them on events and emits `EV.QUEST` | §15e |
 | `js/hints.js` | Ask the Tree (S-038b, `docs/roadmap/bible/systems.md#hints`): `askHint`, `askCtx`, `registerHintSource`, `HINT_VOICES`, `hintVoice` (pure; unit-tested in `tests/hints.test.js`) | §15f |
@@ -1152,6 +1155,8 @@ data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes
   `tools/normalize_glb.mjs` (feet at the origin, its middle over it), and **1** for a piece that hangs, hinges, joins its neighbour or lies flat:
   that GLB is exported in metres in the piece's frame. The kit reads no node of a GLB; `boss_rollo` (six nodes), `dimling` (`wick`) and
   `tool_lantern` (`bulb`) do, so those never go through the normaliser, which joins all meshes.
+- **Lit roots** (S-067, `dress.roots: [{ piece, ent }]`; `ROOTS` in `js/props-dungeon.js`, `RootLights` in `js/dungeon-roots.js`): a root placed at an entity and merged with the dressing (no draw call and no GLB slot of its own, because the light needs
+  its line), and over it a thin tube of the veins' material, hidden until `game.rootLight(piece, seconds)` lets a window of its draw range run from one end to the other with a spark at its head. `null` puts every light out.
 - **Dressings** (S-062, the data's `dress`): `wall_face` pieces lie a hair in front of a wall's own face (a round post is drawn in the set itself), and
   a plate among root walls keeps the kit's stone (`wallOf`); a set in `KIT_GLOW` shines
   where its painting is light (`toonMat` `glowLum`), one in `KIT_TINT` is tinted, because the warm lamps turn a brown painting
@@ -1210,12 +1215,12 @@ What differs:
   - `KEEPSAKE_SHELVES` (`js/content/nook.js`): `{ land, tile, ids, line }` × 11, in shelf order. `nook.js` turns each row into
     furniture `nook_shelf` with `land` and a Use record of kind `plaque` (in front of the shelf, `W.interact[].land`).
   - `js/shelves.js` is the rule, pure: `shelfState(S, shelf)` → `{ found, n, visited, lit, name }` and `plaqueOf(S, land)` → `{ verb,
-    line, frame }` or null for a blank plaque. `targeting.js` labels and `interact.js` speaks from `plaqueOf`. S-067 adds its
-    scene's flag to `shelfState`.
+    line, frame }` or null for a blank plaque. `targeting.js` labels and `interact.js` speaks from `plaqueOf`. S-067: nothing is `found`
+    before `keepsakesHome(S)` (scene `ch7-keepsakes`); a third argument overrides that, for the scene itself.
   - `js/shelves-mod.js` (module `shelves`, after `dungeon`) draws what changes, in the dungeon module's kit: `secretModel(id)`
     fitted to 0.3 m on the niche's sill, else the dotted ring; the plaques, one canvas of eleven strips whose vertex colours
     and `glow` light a strip over 0.6 s once Pip has stepped into the Hollow. It looks at the save four times a second and at
-    each session start, and sets `off` on a blank plaque's record. `SHELF` (`js/props-interior-home.js`) has the niches' and the
+    each session start, and sets `off` on a blank plaque's record. `game.keepsakes(on)` is a scene's hand on the shelves: false empties them, true lets the found ones pop in one after the other, null gives them back to the save. `SHELF` (`js/props-interior-home.js`) has the niches' and the
     plaque's places, for the model and the module both.
   - A land's keepsake step: its models in `SECRET_MODELS` (`js/props.js`) under the ids `<land>:k1`-`k4`. Its atlas step: the text
     `<short>.nook.plaque`. The name on the plaque is `REALMS[land].name`, shown once `realm:<land>.visited` holds.
@@ -2301,13 +2306,17 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
 (`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034).
 
 - **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, seen? }`. `start`
-  (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>` (of these only `enter:w:<anchor>` has a runtime: Pip steps within the scene's `r` m of it, 2 unless it says, on its floor; `walkIns()`, `sceneEntered`, asked every step). `cast` maps actor ids to anchors.
+  (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>` (`enter:w:<anchor>`: Pip steps within the scene's `r` m of it, 2 unless it says, on its floor; S-067: `enter:<realm>`, he is in it, just arrived or Continuing there, and `enter:room:<id>`, he is in that room of its dungeon; `walkIns()`, `sceneEntered`, asked every step). `cast` maps actor ids to anchors.
+  **`chest`** (S-067, with `start: 'event:CHEST_OPEN'` and `whole: true`): the id of the chest whose gift the scene gives. `openChest` asks `chestScene(c)` as the lid's beat ends and starts it at once, whatever
+  is about (nothing hurts Pip in a scene); `S.chests[id]` is set after the scene's opening save and gets into the stored save only with its end, so a quit in the middle leaves the chest shut. The chest's own reward is not given then.
+  Without a scene (played, or its `when` fails, as for a tester before `wennaAwake`) the chest gives what the data says. Should something else have the stage, the lid falls shut again.
   `after` holds effects applied when the scene ends. `seen` is an optional condition that also counts the scene as seen
   (the handovers' `handover:<id>` from saves before S-034).
 - **The seven step kinds** (`STEP_KINDS`): `shot` (a preset of `SHOT_PRESETS`: `two`, `over`, `look`, `wide`, `front` (S-061a: a thing by itself, 7 m before it), `crane`,
   `orbit`, `pov`, `hold`), `say`, `wait`, `flag`, `emit`, `fade` (`out`, `white`, `in`) and `pose`. Any step may carry
   `go: true` (start it and go on without waiting). A `flag` value `'next'` numbers by prefix (`calm:woods` → 1 + the
   `calm:*` already set). Anchors match `ANCHOR_RE` (`pip`, `npc:<id>`, `boss:<id>`, `w:<anchor>` with `w:landmark:<its id, or its model's name>`,
+  `w:dungeon.ents.<id>` (a thing of the dungeon's, its foot), `tile:<col>,<row>[,<m over its floor>]` (S-067: a place on a dungeon's or a house's map),
   `xyz:x,y,z`, `sky:isle_a` ... `sky:isle_f` and `sky:skyIsle`: 200 m from the camera toward that painted card, `Sky.cardAt`).
 - **Events**: everything else a scene does is an `emit`. `SCENE_EVENT_NAMES` lists the names the runtime handles
   (`SCENE_EVENTS`: `item`, `fx.dizzyStars`, `music`, `toast`, `spawn`, `despawn`, `face`, `quest`, `open`, S-066's below, and any `sfx.<id>`);
@@ -2326,7 +2335,7 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   dropped, puts Pip back where he stood with his view, and saves nothing. `replayable(def)` is `replay: true` and not on
   `NO_REPLAY`. `EV.SCENE_END { id, skipped, replay }` then `EV.CUTSCENE_END { type: 'scene', id }` end every run; a
   watched or skipped one (not a replay) also sets `scene:<id>` and saves.
-- **Whole** (S-066, `whole(def)`): a scene with `start: 'auto'`, or one that starts where Pip steps (`enter:`, S-068b), is all or nothing. `startScene` saves once before it, `game.save` does nothing while
+- **Whole** (S-066, `whole(def)`): a scene with `start: 'auto'`, one that starts where Pip steps (`enter:`, S-068b), or one that says `whole: true` (S-067) is all or nothing. `startScene` saves once before it, `game.save` does nothing while
   it runs (`cutscene.whole`: Save & Quit, `beforeunload`, a hidden tab), and its end saves. One that is cut off never happened: its `when` still
   holds and it starts again. Whatever a scene sets outside the save must go in `clearSceneParts(c)`, which every end runs (watched,
   skipped, `dropScenes` on a new session or a realm swap). A skip also runs its unrun `warp`s, because Pip is saved where he stands.
@@ -2351,6 +2360,9 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   place as it is now, after a replay to where he stood; every end does it too); `spawn` with a look record's id (`duck`) makes one of the folk (`js/npcs.js`, so `pose` works on it), with a guardian's model
   its body at the anchor's own height, `scale` times its size; both take `face`. while that body is up the guardian himself is not in his arena. `jetty.none`, `jetty.old` and `jetty.build` show Nell's Jetty as it was
   before she came home (I.6, watched again), before the speech, and as it is. A shot with `dur: 0` is a cut.
+- **S-067's events** (chapter 7 under the roots, `js/content/scenes/under_roots.js`): `fx.sparkDown` and `fx.rootGlow` let Wenna's light run along the dungeon's `spark_root` (1.2 s) and `spiral_root` (2.5 s;
+  `game.rootLight(piece, s)`, §9b.8); `shelves.show { on }` empties the Keepsake Hollow's shelves for the picture, then lets each keepsake found grow into its niche (`game.keepsakes`, §9b.9); `toast { t, tIf: [[cond, id]] }` says the first
+  that holds instead. `clearSceneParts` takes the light and the hand on the shelves back. In-page: `js/debug/tests/wenna-roots.js`; pure: `tests/chapter7.test.js`.
 - **`ch7-jetty`** (S-068b, story.md#ch7): the speech. Its marks are `W.jetty.stage`; the villagers are the real ones, put there and sent back in the dark.
 - **I.6** (`i6-wenna-wakes`) is story.md's block step for step (`tests/story-home.test.js` compares them). It waits for `bloomDusk` (module `story-home`).
 
@@ -2403,7 +2415,9 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   condition holds (`stepText`), as `hintIf: [[cond, [nudgeId, answerId]]]` does for the hint. Kinds (`KINDS`) `main`, `side`, `activity`, `errand`;
   `n` in its kind's `N_RANGE` (main 1-99, side 101-153, activities 201-212, errands 301-302). `obj` is the objective line
   (≤ 32 characters) and `short` the compass label (≤ 15). `target`: null, `{ npc }`, `{ spawn }`, `{ anchor }` (S-066: `W[anchor]`), `{ course }`
-  (S-158a: its start in `W.courses`), `[x, z]` or `{ realm }` (S-080). `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
+  (S-158a: its start in `W.courses`), `{ ent }` (S-067: a thing on a dungeon's map), `[x, z]` or `{ realm }` alone (somewhere in it: no point), each with an optional `realm`. While that is another realm than Pip's,
+  `stepPos` gives the way there: `wayTo(W, S, realm, pos)` (`js/realms/route.js`), the nearest open portal of this world toward it, through houses and dungeons one inside the other (home, the Nook, Under the Roots); an isle is
+  reached by no such way. The objective line, the compass and the journal's `Show on map` all use it, and a main quest counts as in reach when there is one. `on` is an `EV` key name, or omitted for any event. `addQuests(list)` registers them and fills
   `QUEST_IDS`. Pure; unit-tested in `tests/quests.test.js`.
 - **Adapters**: `adapter: 'act1'` or `'errand:<id>'` makes a read-only quest derived from v6 fields: not started while
   `start` fails, else the number of leading steps whose `done` holds, `'done'` when all do. Adapters never write
@@ -2418,6 +2432,9 @@ is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock
   Side story done: {title}" (side), the reward's item-get beats and a save. Data main quests whose `start` holds, and
   activities whose own `start` does (with the feed line "✿ New in the Field Notes: {title}"; not on an island without
   their place), start on each `EV.SAVE` and session start (`EV.QUEST { id, step: 0 }`).
+- **Chapter banners** (S-067, `chapterDue`, `CHAPTER_T`): the first time a main quest with n ≥ 7 is active the region card says "Chapter {n}" and its title for 3 s of the game's time, once nothing else is going on (no scene or one waiting, no box,
+  menu, fade, fight or other card). `seen:banner.<questId>` is set when the time is up, so one cut short (a scene, a realm swap, a quit, an enemy near) comes again. `ui.showBanner(title, sub, { held: true })` keeps a card up until
+  `notices.releaseBanner()`; a region's card that comes meanwhile waits for it.
 - **Objective order**: `objective(S, realm, ctx)`: (1) the active main quest whose step's target is in `realm`, or can
   be reached from it (`ctx.reachable`); `mq-act1` answers `{ legacy: true }` up to the bloom, so the HUD keeps its shipped Act I rules;
   (2) the quest whose `n` is the `track` flag; (3) null: today's rules in `hud/nav.js`. `hudObjective` turns it into the
@@ -2597,7 +2614,7 @@ suite `bosses-heavy` (50 fights, about 2 min on the GPU): `INPAGE_GPU=1 node tes
 (plates/sulks, rolls+pebbles)` and the HP either side lost by his state; `INPAGE_OPTS='{"seeds":30,"react":0.35,"tune":{"cool":[1.6,2.0],"n":4}}'` plays other
 seeds, a slower careful player or other numbers.
 
-The `wenna` suite (M09, `js/debug/tests/wenna.js`; two CI entries) is for the Interlude's second half. S-064's four tests: the six
+The `wenna` suite (M09, `js/debug/tests/wenna.js`; three CI entries) is for the Interlude's second half. S-064's four tests: the six
 isles at their bearings with each window's light read back from the picture at its painted spot, a card gone with its painting; the
 lights from dusk to dawn, before and after `wennaAwake`, per beacon, under a scene's `winT`, across a session and a realm; the mist on
 the two far isles and their stones; and all of it in the one sky-sprite call, the atlas cells 8 px apart. S-065's six: the pedestal by
@@ -2610,7 +2627,8 @@ again from the Lore tab by day, with Motion comfort, and refused in the Nook; an
 door (when she is there, walked up to, her reel and the tip of her rod, the Nook and back, an older session); her lines, her portrait, the chapter's
 step and a save that goes on at it; the village on the Lantern. S-068b's (`js/debug/tests/wenna-jetty.js`): the jetty by flag, walked on foot in both cameras, pushed at from every side, on the map, saved on, over the Nook and by its spawn, with the draw calls of three views and the deck as light far off as near;
 Ribbit's call; fifteen walks to the speech among the critters of the Shores, stopping on the way, and one crab that is just going for Pip; the speech watched beat by beat, skipped at seven moments and quit at three, watched again from the village; the chart by keys, pad and pointer; and "To be continued" with and without a land in reach.
-CI runs `wenna` in two shards. `wenna-layout` looks at her frame at the page's
+S-067's seven (`js/debug/tests/wenna-roots.js`) are chapter 7 beneath the Tree: the banner, its four scenes watched, skipped, cut off and watched again, the shelves, the goals from every
+realm, Sir Rollo's new line. CI runs `wenna` in three shards. `wenna-layout` looks at her frame at the page's
 viewport: the HUD audit, 4.5:1 for the line and the name, the ornament on screen, no glint with motion comfort; at I.6's wide shot, Pip and Shellby clear of the box; and at the sea chart: the audit, all of it on the screen, its names apart.
 
 The `dungeons` suite's S-056a tests play the root door and Pip's Nook on the `act1-bloomed` fixture: nothing drawn, offered
@@ -2634,7 +2652,7 @@ loading card; run them with `INPAGE_QUERY=noassets=all` too, where they check th
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3`; `wp8 wp9 act1`; `wp4`-`wp7`;
 `bosses`; `story species journal journal-layout`, with `journal-layout` once more at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'`; `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `wenna:1/2 wenna-layout` and `wenna:2/2`, with `wenna-layout` once more on the same phone and once at 667 × 375); heavy suites stay out of CI. A shard's tests are picked by
+`INPAGE_QUERY='noassets=all'`; `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `wenna:1/3 wenna-layout`, `wenna:2/3` and `wenna:3/3`, with `wenna-layout` once more on the same phone and once at 667 × 375); heavy suites stay out of CI. A shard's tests are picked by
 their measured times (`tests/lib/shards.mjs`, `tests/inpage-times.json`). Entries draw at half resolution (`TEST_DPR=0.5`) unless they set
 `dpr: 1`, as the `wpN` ones do. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker
@@ -2697,7 +2715,7 @@ flags in `js/content/flags.js`, and the lint checks every table against them:
 Each rule also has a planted-mistake test that must fail on the bad row and only there (`tests/fixtures/text/bad.js`
 for the text rules).
 
-Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI job `chapter`) are §18a.
+Chapter playthroughs from save fixtures (`tests/chapter.mjs`, CI job `E2E chapters`) are §18a.
 
 Loaded only by `G.debug.test.run / list` (a dynamic import that needs `?debug=1`), so normal play never pays for them.
 Run them from the browser console on `http://localhost:8080/?debug=1`:
@@ -2774,7 +2792,7 @@ The runner puts the `start` save (relative to `tests/fixtures/`) in `localStorag
 |---|---|
 | `talk { npc }` | stands in front of the NPC (`G.debug.standAt`), waits until it is the Use target, presses interact and reads every box |
 | `use { id }` | a portal id: a walk-in one warps Pip onto it, a `use` one is aimed at and Used, then the swap is waited out; otherwise an interactable (a shell, keepsake, reason or chest id, or `<kind>[:<n>]` for `sign`, `door`, `chest`, `well`, `pedestal`), aimed at, Used and read through |
-| `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, a reason or thornvine id |
+| `warpTo { anchor }` | `G.debug.warpTo`: a spawn, `npc:<id>`, `arena:<id>`, `portal:<id>`, `tile:<col>,<row>` of a dungeon's or a house's map, a reason or thornvine id |
 | `realm { id, spawn }` | `G.debug.realm` |
 | `killBoss { key }` | `G.debug.killBoss(key)`: the fight, the win and, for a first win, the handover skipped |
 | `flag { key, value }` | `G.debug.flags.set` |
@@ -2800,8 +2818,8 @@ on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters c
 `test-results/chapters/<prev>-end.json` into `tests/fixtures/chapters/<prev>-end.json` as well, so the chain holds;
 `tests/quests.test.js` lists every save fixture with its `mq-act1` step, so add it there too);
 (2) its spec `tests/fixtures/chapters/<id>.json`; (3) its id in `ORDER.json` in story order and in its act's group in
-`GROUPS.json`; (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's `chapter` job (one matrix
-entry per group, `Chapters (<group>)`) picks it up: a chapter never adds a CI job.
+`GROUPS.json`; (4) `node tests/chapter.mjs <id>` and `bun test tests/chapters.test.js`. CI's `E2E chapters` job runs group `act1`
+(S-067) and picks it up: a chapter never adds a CI job, the first chapter of another group adds a row.
 
 ## 19. Known limits
 

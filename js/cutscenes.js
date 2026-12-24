@@ -26,6 +26,8 @@
 // - S-068b, for the speech on the beach: a scene may start where Pip steps (enter:w:<anchor>, sceneEntered); `warp` puts a villager of the cast somewhere too, and `despawn` sends him
 //   back; `spawn` makes a body of a look record (js/content/looks.js: the ducks) or of a guardian, who is not in his arena meanwhile. jetty.none / jetty.old / jetty.build show Nell's
 //   Jetty as it was and as it is (js/jetty-mod.js). `shoo`: a scene the critters about do not keep waiting; they are sent home in its first dark (sceneShoo).
+// - S-067, for chapter 7 under the roots: a scene may start as Pip comes into a realm or a room (enter:<realm>, enter:room:<id>) or as a chest's lid is up (`chest`:
+//   chestScene, startChestScene; js/interact.js openChest), and names places by the tile of the realm's map (tile:<col>,<row>[,<m over the floor>]).
 import * as THREE from 'three';
 import { G, sfx, music, musicLayer } from './core.js';
 import { SEED_ORDER, SEEDS, BOSSES, progress } from './data.js';
@@ -44,6 +46,7 @@ import { STEP } from './clock.js';
 import { SceneFx, CARDS, skyDir } from './scene-fx.js';
 import { SKY_HOME } from './sky-home.js';
 import { walkableNear } from './realms/place.js';
+import { MARGIN, TILE } from './realms/dungeon-compile.js';
 import { apply, test } from './cond.js';
 import { wennaName } from './content/wenna.js';
 import { t } from './text/index.js';
@@ -492,7 +495,8 @@ export const SCENE_EVENTS = {
     if (Number.isFinite(step.layer)) musicLayer(step.layer);
     if (step.track) music(step.track);
   },
-  toast(game, step) { game.ui.toast(t(step.t)); },
+  /** `tIf` (S-067): [[condition, text id], …], what the first that holds says instead */
+  toast(game, step) { const alt = (step.tIf || []).find(([when]) => test(game.S, when)); game.ui.toast(t(alt ? alt[1] : step.t)); },
   /** a scene actor: makeModel(model) at the anchor (an empty marker when the model is missing), gone at the scene's end */
   spawn(game, step, c) {
     const id = step.actor, at = game.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
@@ -586,6 +590,12 @@ Object.assign(SCENE_EVENTS, {
   /** the root door swings open (js/world-mod.js rootDoorSet; the shot at it has shown it), and its light */
   'fx.rootDoorOpen'(game, step, c) { c.door = true; game.rootDoorSet({ show: true, open: 1 }); },
   light(game, step, c) { if (step.id !== 'rootDoor') throw new Error('scenes: no light ' + step.id); c.door = true; game.rootDoorSet({ light: step.on ? 1 : 0 }); },
+  // ---- S-067 (story.md #ch7)
+  /** Wenna's spark comes down the root behind the Lantern's chest, and her gold runs out along the one with the spiral (js/dungeon-roots.js) */
+  'fx.sparkDown'(game, step, c) { c.roots = true; if (game.rootLight) game.rootLight('spark_root', 1.2); },
+  'fx.rootGlow'(game, step, c) { c.roots = true; if (game.rootLight) game.rootLight('spiral_root', 2.5); },
+  /** the keepsakes in the Hollow (js/shelves-mod.js show): not there yet (`on: false`), then each into its niche */
+  'shelves.show'(game, step, c) { c.shelves = true; if (game.keepsakes) game.keepsakes(step.on !== false); },
 });
 const SAID = new Set();
 /** the handler of an emit name, or null */
@@ -634,7 +644,7 @@ export const SceneMixin = {
       if (hdef && !test(this.S, 'flag:handover:' + payload.id, ctx) && !sceneSeen(hdef, this.S) && test(this.S, hdef.when ?? null, ctx)) this.playScene(hdef.id);
     }
     for (const def of allScenes()) {
-      if (def.start !== start || def.id === hid) continue;
+      if (def.start !== start || def.id === hid || def.chest) continue;   // (a chest's: openChest starts it)
       if (start === 'event:BOSS_DEFEATED' && payload && payload.id) {
         const bosses = Object.values(def.cast || {}).filter((v) => v.startsWith('boss:'));
         if (bosses.length && !bosses.includes('boss:' + payload.id)) continue;
@@ -659,10 +669,14 @@ export const SceneMixin = {
     return true;
   },
   replayScene(id) { return this.playScene(id, { replay: true }); },
-  /** is Pip where an `enter:w:<anchor>` scene starts: within its `r` m, on its floor (a stair may pass over it)? */
+  /** is Pip where an `enter:` scene starts? enter:w:<anchor>: within its `r` m, on its floor (a stair may pass over it) · enter:room:<id>: in that room
+   *  of the dungeon · enter:<realm>: anywhere in it (S-067) */
   sceneEntered(def) {
-    if (def.realm !== ((this.world && this.world.realm) || 'home')) return false;
-    const at = this.sceneAnchor(null, def.start.slice(6), _v), p = this.player.pos;
+    const W = this.world, p = this.player.pos, where = def.start.slice(6);
+    if (def.realm !== ((W && W.realm) || 'home')) return false;
+    if (where.startsWith('room:')) { const R = W.dungeon && W.dungeon.rooms[W.roomAt(p.x, p.z)]; return !!R && R.id === where.slice(5); }
+    if (!where.startsWith('w:')) return true;
+    const at = this.sceneAnchor(null, where, _v);
     return !!at && len2(p.x - at.x, p.z - at.z) <= (def.r || ENTER.r) && Math.abs(p.y - at.y) < ENTER.dy;
   },
   /** is this where scene `def` can be watched again? Only in its own realm: whoever and whatever it shows is only there (the journal's Lore tab asks) */
@@ -670,6 +684,17 @@ export const SceneMixin = {
   /** could a replay start now, with the journal closed? (the runtime's replay gate is ctx.calm alone, and the open
    *  journal is a menu: it counts as closed here) */
   replayCalm() { return this.state === 'play' && !!this.S && this.sceneCtx({ ignoreMenu: 'journal' }).calm; },
+  /** the scene that gives what is in chest c (its `chest`, S-067), when it has not played and its `when` holds, else null */
+  chestScene(c) {
+    const S = this.S, ctx = { ...this.sceneCtx(), calm: true };
+    return allScenes().find((d) => d.chest === c.id && !test(S, 'flag:scene:' + d.id) && test(S, d.when ?? null, ctx)) || null;
+  },
+  /** it starts, now, whatever is about (nothing hurts Pip in a scene) → did it? */
+  startChestScene(def) {
+    if (this.cutscene || this.ui.dlg || this.trans || this.player.state === 'dizzy') return false;
+    this.startScene(def);
+    return true;
+  },
   /** each fixed step with no cutscene running: start the first queued scene that can start (a queued scene whose `when`
    *  stopped holding is dropped); every 0.5 s, queue the `auto` scenes not seen yet whose `when` holds */
   pumpScenes(dt) {
@@ -889,6 +914,11 @@ export const SceneMixin = {
     }
     if (kind === 'npc') { const n = this.npcs.find((x) => x.id === id); return n ? out.set(n.pos.x, n.pos.y + n.height * 0.8, n.pos.z) : null; }
     if (kind === 'actor') { const a = c && c.actors[id]; return a ? out.set(a.root.position.x, a.root.position.y + a.height * 0.6, a.root.position.z) : null; }
+    // a tile of the dungeon's or the house's map (as its data counts them), `h` m over its floor (S-067)
+    if (kind === 'tile') {
+      const [col, row, h = 0] = id.split(',').map(Number), x = col * TILE + TILE / 2 + MARGIN - W.half, z = row * TILE + TILE / 2 + MARGIN - W.half;
+      return W.dungeon ? out.set(x, W.hAt(x, z) + h, z) : null;
+    }
     if (kind === 'xyz') { const v = id.split(',').map(Number); return v.length === 3 && v.every(Number.isFinite) ? out.set(v[0], v[1], v[2]) : null; }
     if (kind === 'w') {
       const A = anchors(this);
@@ -1117,6 +1147,8 @@ export const SceneMixin = {
     if (c.sky) for (const k of isles('near4')) this.sky.setWin(k.key, null);
     if (c.door) this.rootDoorSet({ show: null, open: 0, light: 0, now: c.run.replay });   // (a replay puts Pip back where he stood, which may be before it)
     if (c.jetty && this.jetty) this.jetty.show(null);
+    if (c.roots && this.rootLight) this.rootLight(null);
+    if (c.shelves && this.keepsakes) this.keepsakes(null);
     for (const o of c.hid || []) o.visible = true;
     for (const n of [...(c.moved || new Map()).keys()]) this.sceneGoesBack(c, n);
     if (c.seed) { this.scene.remove(c.seed); c.seed = null; }
@@ -1212,7 +1244,7 @@ export const SceneMixin = {
   dropScenes() {
     const c = this.cutscene;
     if (c && c.type === 'scene') {
-      if (c.block && c.block.dlg && this.ui.dlg === c.block.dlg) this.ui.closeDialogue();   // (its open line)
+      if (c.block && c.block.kind === 'say' && (c.block.opened ? this.ui.dlg === c.block.dlg : this.ui.dlg)) this.ui.closeDialogue();   // (its open line, or the item-get its next line waits for)
       this.clearSceneParts(c);
       c.ended = true;
     }

@@ -200,6 +200,9 @@ function lintScenes(scenes) {
     const cast = s.cast || {}, anchorOk = (a) => typeof a === 'string' && (ANCHOR_RE.test(a) || Object.hasOwn(cast, a));
     if (typeof s.start !== 'string' || !START_RE.test(s.start)) bad('bad start ' + s.start);
     else if (s.start.startsWith('event:') && !EV[s.start.slice(6)]) bad('unknown event in start ' + s.start);
+    // S-067: enter: is a place of the scene's own realm: an anchor, a room of its map, or the realm itself. What a chest gives, its scene gives whole
+    else if (s.start.startsWith('enter:') && !/^enter:(w|room):/.test(s.start) && s.start !== 'enter:' + s.realm) bad('enter: names another realm than its own');
+    if (s.chest !== undefined && !(s.start === 'event:CHEST_OPEN' && s.whole === true && s.chest.startsWith(s.realm + ':'))) bad('a chest\'s scene starts on CHEST_OPEN, is whole, and is in the chest\'s realm');
     for (const x of lintCond(s.when ?? null)) bad('when ' + x);
     for (const x of lintCond(s.seen ?? null)) bad('seen ' + x);
     if (s.start === 'auto' && !atoms(s.when).includes('calm')) bad('an auto scene\'s when lacks calm');
@@ -227,6 +230,7 @@ function lintScenes(scenes) {
       } else { run = 0; who = null; }
       if (k === 'shot' && !SHOT_PRESETS.includes(st.shot)) bad(`${at}: unknown shot preset ${st.shot}`);
       if (k === 'emit' && !isSceneEvent(st.emit)) bad(`${at}: unknown event ${st.emit}`);
+      if (st.emit === 'toast') for (const [when, t] of [[null, st.t], ...(st.tIf || [])]) { if (!has(t)) bad(`${at}: unknown text id ${t}`); for (const x of lintCond(when)) bad(`${at}: tIf ${x}`); }
       if (k === 'fade' && !FADES.includes(st.fade)) bad(`${at}: unknown fade ${st.fade}`);
       if (k === 'wait' && !(typeof st.wait === 'number' && st.wait >= 0)) bad(`${at}: wait is not seconds`);
       if (k === 'pose' && !anchorOk(st.pose)) bad(`${at}: unknown actor ${st.pose}`);
@@ -516,7 +520,10 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
       ['lintTalkers', () => lintTalkers(npcs, [mem('a')]), ["b: talk is undefined, not 'home'", 'b: no port entry']],
       ['lintMemoryLines', () => lintMemoryLines(npcs.slice(0, 1), [mem('a', { priority: 40, prepend: false, when: null })], [1]), [
         't.a.mem1: a memory line is a prepend entry', 't.a.mem1: priority 40 outside the MEMORY band', 't.a.mem1: when lacks !flag:mem:a:1', 't.a.mem1: when lacks !flag:wennaAwake (Act I)']],
-      ['lintScenes', () => lintScenes([scene, { ...scene, id: 't.shoo', shoo: true, steps: [say] }]), ['t.five: step 4: more than 4 say steps in a row by hoot', 't.shoo: shoo is true, for a scene that begins with a fade out (the critters go in the dark)']],
+      ['lintScenes', () => lintScenes([scene, { ...scene, id: 't.shoo', shoo: true, steps: [say] },
+        { ...scene, id: 't.enter', start: 'enter:nook', steps: [{ emit: 'toast', t: 'ui.nope', tIf: [['flag:nope:t', 'ui.nope2']] }] }, { ...scene, id: 't.chest', start: 'event:CHEST_OPEN', chest: 'home:c1', steps: [say] }]), ['t.five: step 4: more than 4 say steps in a row by hoot', 't.shoo: shoo is true, for a scene that begins with a fade out (the critters go in the dark)',
+        't.enter: enter: names another realm than its own', 't.enter: step 0: unknown text id ui.nope', 't.enter: step 0: unknown text id ui.nope2', 't.enter: step 0: tIf flag:nope:t: unknown flag nope:t',
+        't.chest: a chest\'s scene starts on CHEST_OPEN, is whole, and is in the chest\'s realm']],
       ['handoverScene', () => lintScenes([handoverScene(dummy)]), ['handover-dummy: when boss:test:dummy: unknown boss test:dummy']],
       ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only',
         'mq-test: step b: textIf flag:nope:y: unknown flag nope:y', 'mq-test: step b: textIf: unknown text id qt.no', 'mq-test: step b: textIf has no obj, and the step\'s own would say something else', 'mq-test: step b: textIf obj is 77 characters, over 32']],
@@ -709,7 +716,7 @@ const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f
 describe('the content lint on the text tables (rules 7a-7e)', () => {
   test('7a-7e: every table in js/text/en passes', async () => {
     const tables = await textTables();
-    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'ui'].map((s) => `js/text/en/${s}.js`));
+    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
     expect(lintText(tables)).toEqual([]);
   });
   test('the core tables are loaded with js/text/index.js, and no source in js/text reads as a stray import to the Pages build', async () => {

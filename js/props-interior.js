@@ -655,6 +655,7 @@ export function layoutDungeon(W) {
     }
   });
   dress.curtains.forEach((q, i) => out.push({ piece: 'root_curtain', x: q.x, y: q.y, z: q.z, rot: hash(i * 31) * 6, id: 'curtain:' + i, room: q.room }));
+  for (const q of dress.roots || []) out.push({ piece: q.piece, x: q.x, y: q.y, z: q.z, rot: 0, dress: true });   // S-067
   // entities: doors (an arch and its leaf), the props on their tiles, torches and lanterns on the wall beside them
   for (const e of Object.values(c.ents)) {
     const t = e.t, x = e.x, z = e.z, y = e.y, room = c.rooms.find((r) => r.id === e.room);

@@ -726,6 +726,9 @@ async function main() {
     if (!GUARDIANS.every((id) => s.seeds[id] === 2)) fail(`not every Starseed is placed: ${JSON.stringify(s.seeds)}`);
     await framesUntil('the ending card', "G.ui.menu === 'ending'", 30);
     await waitFor('the ending card to show', () => window.G.ui.endingEl.classList.contains('show'));
+    // the end of an act, not of the game (S-067, js/content/cards.js)
+    const card = await page.evaluate(() => { const E = window.G.ui.endingEl, q = (c) => E.querySelector(c).textContent; return { et: q('.et'), es: q('.es'), ex: q('.ex') }; });
+    if (card.et !== '✿ Starseed Isle is blooming again! ✿' || card.es !== 'End of Act One · The Sneeze' || !card.ex.startsWith('But far across the water') || !card.ex.endsWith('Press any button to continue.')) fail(`the ending card reads ${JSON.stringify(card)}`);
     // the bloom watchers (S-006): the three Catchers stand at their plaza marks, facing the Tree; the real ones stay sat
     const watch = await page.evaluate(() => {
       const g = window.G.game, ws = g.watchers || [];

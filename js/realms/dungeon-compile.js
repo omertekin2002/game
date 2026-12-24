@@ -64,6 +64,7 @@
 //    - machine(c) is the solver's rules one move at a time; replay(c, steps) runs a list of solution steps through them.
 //  S-062: `dress`, what only the eye meets: { walls: { <room>: texture set } (its walls' faces wear another set), curtains:
 //    { <room>: [[col, row], …] } (roots hanging from its ceiling over those tiles of the room), drips: true (a drip a room) }.
+//    S-067: roots: [{ piece, ent }], a root Wenna's light runs along (js/props-dungeon.js ROOTS), placed at that entity.
 import { ENEMY } from '../data.js';
 import { abilityOf } from '../abilities.js';
 
@@ -353,7 +354,7 @@ export function compile(data) {
     waves[room] = list0.map((w) => ({ ...w, points: Array.isArray(w.at) ? w.at.map((p) => wavePoint(room, ri, w, p)).filter(Boolean)
       : Object.values(ents).filter((e) => e.room === room && e.glyph === (w.at || 'e')).map((e) => ({ x: e.x, z: e.z })) }));
   }
-  const D0 = data.dress || {}, dress = { walls: { ...D0.walls }, curtains: [], drips: D0.drips === true };
+  const D0 = data.dress || {}, dress = { walls: { ...D0.walls }, curtains: [], drips: D0.drips === true, ...(D0.roots ? { roots: [] } : {}) };
   for (const room of Object.keys(dress.walls)) if (!rooms.some((R) => R.id === room)) errs.push(`${id}: dress names unknown room ${room}`);
   for (const [room, spots] of Object.entries(D0.curtains || {})) {
     const ri = rooms.findIndex((R) => R.id === room), L = ri >= 0 && levels.find((l) => l.name === rooms[ri].level);
@@ -363,6 +364,11 @@ export function compile(data) {
       if (T.room[t] !== ri) errs.push(`${id}: dress curtain ${room} (${col},${r}) is not over that room's floor`);
       else dress.curtains.push({ room, x: wx(t), z: wz(t), y: L.base + Math.min(CEIL, rooms[ri].ceil) });   // (a higher ceiling is out of sight)
     }
+  }
+  for (const q of D0.roots || []) {
+    const e = ents[q.ent];
+    if (!e) errs.push(`${id}: dress root ${q.piece} names unknown entity ${q.ent}`);
+    else dress.roots.push({ piece: q.piece, room: e.room, x: e.x, y: e.y, z: e.z });
   }
   const entry = Object.values(ents).find((e) => e.glyph === '@');
   if (!entry) errs.push(`${id}: no entry '@'`);
