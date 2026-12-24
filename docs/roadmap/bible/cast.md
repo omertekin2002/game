@@ -24,7 +24,7 @@ What this file does **not** hold:
   [charter.md#reserved-markers](./charter.md#reserved-markers).
 
 Headings match the anchors that `INDEX.md` cites (`cast#home`, `cast#catchers`, `cast#nell`, `cast#young-cast`,
-...). Do not rename a heading without updating every link (S-001's docs test fails on a dead anchor).
+...). Do not rename a heading without updating every link (no test finds a dead anchor since the test clean-up of December 2026).
 
 ---
 

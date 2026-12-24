@@ -1047,7 +1047,7 @@ shut and then shuts himself off from it. `solve(c, { idle: true })` also plays t
 slower (about 5 s for `under_roots`, 944 states), so only `tests/dungeon-maps.test.js` asks for it, once for every dungeon.
 
 `machine(c)` gives the rules move by move and `replay(c, steps)` runs a list; the depth test (`tests/dungeon-depth.test.js`, bible
-`#depth-test`; its own row per dungeon in `LANDED`) counts beats in that replay.
+`#depth-test`; its own row per dungeon in `LANDED`, tests/lib/dungeon-depth.js) counts beats in that replay.
 
 It assumes the sword clears any wave (a ghost species needs the `lantern`, a lit room or a lamp), and that every `flag:`
 is set (a warning). It looks only at the targets of rules 1 and 2: **a key nobody can reach or needs, or a door that
@@ -2093,14 +2093,14 @@ What the game pays once and what there is to buy once, added up from the tables 
 ## 12c. The playtime model (`tools/hours.mjs`) — bible: `docs/roadmap/CANON.md` §11
 
 How long the game takes, counted from what is in it (S-078b). `node tools/hours.mjs` prints the game as built (hidden realms included), `--planned` the
-whole game, `--act II` or `--bucket side` the rows behind a number. The built half reads the game's own tables: quest steps and their `before` entries,
+whole game; `--act II` or `--bucket side` prints the whole game's rows behind a number, each `built` or with its step. The built half reads the game's own tables: quest steps and their `before` entries,
 scenes (their waits, and their lines at 12 characters a second), every dungeon's compiled map, `STATS`, the shipped errands. The other half is
 `PLANNED_HOURS`, a line per step still to come, taken from the bible.
 
-- **What a room counts.** Its walk; a beat for each crystal, plate, block, locked door, tide stone, crank and the like, and one for all the lanterns
-  that go to the same thing, all the mounds, all the clouds of a room; its waves; its boss. What a trigger works is none. Two kinds of thing (or a thing and
-  the room's wave) that feed one condition make the room compound: those two are one 6-minute beat, any other is 3. `compound: true` on a row of `rooms` says
-  it where the ids do not. The rooms a flip changes count once more, at a walk and a beat.
+- **What a room counts.** Its walk; a beat for each crystal, plate, block, locked door, mirror, tide stone, crank and the like, and one for all the lanterns
+  that go to the same thing, all the mounds, all the clouds of a room; its waves; its boss. What a trigger works is none, nor a receiver that a skylight
+  reaches by the mirrors. In a compound room the two that hang together are one 6-minute beat, any other is 3. Which rooms are compound the depth test says (`depth()`, once the dungeon has
+  its row in `LANDED`); before that, two kinds of thing (or a thing and the room's wave) that feed one condition, or `compound: true` on a row of `rooms`, which the bible's list wants where the ids do not show it. The rooms a flip changes count once more, at a walk and a beat.
 - **A step that builds something** takes its line out of `PLANNED_HOURS`, puts the ids into `BUILT_IN` with their milestone and their act or
   bucket (`null` for what a side story's minutes hold already, as Puddle's cave) and its own id into `NO_ROW`. What the data cannot say moves over by hand: how far a quest step is and what is to be
   worked out there (`WAYS`), a land's gated finds and the memories' minutes (`BY_HAND`). Until that is done the model stops with the id that is
@@ -2108,7 +2108,9 @@ scenes (their waits, and their lines at 12 characters a second), every dungeon's
 - **Then** `node tools/hours.mjs --json > docs/roadmap/hours.json`, `sh docs/roadmap/tools/build-step-index.sh`, and INDEX.md's overview over the
   README's (`docs/roadmap/README.md` §9). `tests/hours.test.js` and `tests/docs.test.js` fail while one of them is behind.
 - **The limits**: each act's main path within 20 % of CANON §11, the whole game at least 90 h; the plan's rooms, side stories and finds are compared with the bible's maps
-  and tables. `tools/vendored-three.mjs` lets a Node tool import the game's modules.
+  and tables: the rooms' beats with the maps' glyphs, §5A.2's compound rooms for built dungeons too. The Interlude is held to 1.5 h, not CANON's 1.25 (R42).
+- **Counted once.** What a tool opens on home has a row for each find, by the last word of its flag (`home/toolFinds:tern-stack`), built or planned; one whose prize is an acorn or a vista is in
+  `PRIZE_HAS_ROW` and counts its beat only. A Hollow's `:stage2` line goes when its data has the second stage. `tools/vendored-three.mjs` lets a Node tool import the game's modules.
 
 ## 13. Viewmodel (`js/view/viewmodel.js`, module `wp2-viewmodel`) — detail: [WP2](wp/WP2.md)
 
