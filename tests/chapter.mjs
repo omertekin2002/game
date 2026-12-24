@@ -12,7 +12,7 @@
 // tests/fixtures/chapters/<id>.json ({ id, start, realm, spawn, steps, expect }; tests/lib/chapters.mjs checks it), puts
 // its start save into localStorage before any page script runs (as tests/smoke.mjs does), boots ?debug=1&nolock=1&fixed=1,
 // Continues from the title (Enter), takes the manual clock without redraws, goes to `realm` / `spawn`, then runs the steps. With `new: true` there is no save:
-// Enter is New Game, and what it makes must be the start save. A spec with `runs` ([{ id, steps, expect }], S-069) is played once for each, in a fresh context.
+// Enter is New Game, and what it makes must be the start save, every field of it. A spec with `runs` ([{ id, steps, expect }], S-069) is played once for each, in a fresh context.
 //   talk { npc, boxes, says }  stand in front of the NPC (G.debug.standAt), wait until it is the Use target, press interact,
 //                           then confirm every dialogue box (interact presses) until none comes back; boxes: only so many. A dialogue of his that is open already goes on
 //                           (a new game's intro). says: the text id of the first box
@@ -36,14 +36,15 @@
 // lanterns; tests/lib/chapters.mjs compareExpect), one line per mismatch. Fails on any mismatch, failed step,
 // game.modErrs entry, page error, console error or failed request; on failure a screenshot and the step log land in
 // test-results/chapter-<id>.png / chapter-<id>.json. On success the end save is written to
-// test-results/chapters/<id>-end.json; where tests/fixtures/chapters/<id>-end.json is committed it must be the same on the chain's fields.
+// test-results/chapters/<id>-end.json; where tests/fixtures/chapters/<id>-end.json is committed it must be the same
+// in every field but where Pip stands and looks and the clocks (PLAY_FIELDS).
 // One browser per run (Machine invariant): the chapters of a group share it, each in a fresh context; ch0's child runs
 // only while this run has no browser open.
 import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { LAUNCH, SAVE_KEY, root, startServer } from './lib/browser.mjs';
-import { FIXTURES, NOT_YET, PLAYTHROUGH, chainDiff, compareExpect, endPath, groupChapters, loadEnd, loadSpec, loadStart, playsOf, shardOf, storyOrder } from './lib/chapters.mjs';
+import { FIXTURES, NOT_YET, PLAYTHROUGH, PLAY_FIELDS, compareExpect, endPath, groupChapters, loadEnd, loadSpec, loadStart, playsOf, saveDiff, shardOf, storyOrder } from './lib/chapters.mjs';
 
 const BOOT_TIMEOUT = Number(process.env.SMOKE_BOOT_TIMEOUT || 120_000);
 const STEP_TIMEOUT = Number(process.env.CHAPTER_STEP_TIMEOUT || 5 * 60_000);   // one step, wall clock
@@ -287,6 +288,8 @@ async function playChapter(browser, server, spec, record = false) {
     log(`${id}: booted to the title in ${ms} ms`);
     const cont = await page.evaluate(() => { const b = document.querySelector('[data-a="continue"]'); return !!b && b.style.display !== 'none'; });
     if (cont === !!spec.new) throw new Error(spec.new ? 'Continue is offered with no save' : `Continue is not offered for ${spec.start}`);
+    // what New Game makes, taken before its first frame marks the village visited and moves the clocks
+    if (spec.new) await page.evaluate(() => { const g = window.G.game, start = g.newGame; g.newGame = function () { start.call(this); window.newGameSave = JSON.stringify(this.S); }; });
     await page.locator('#game').focus();
     await page.keyboard.press('Enter');
     // ?fixed=1: the manual clock runs no frames on its own, so the title reads the press (and the session starts) in the
@@ -295,9 +298,9 @@ async function playChapter(browser, server, spec, record = false) {
     // the manual clock without redraws (only the frames run here, none drawn but the screenshot's), a fixed seed; then the
     // session's fade in, any swap into the saved realm and any greeting run out. A new game's intro and a scene that starts by itself are the steps' to play
     if (spec.new) {
-      const [fresh, made] = await page.evaluate(async () => { const g = window.G.game; return JSON.parse(JSON.stringify([(await import('/js/save.js')).freshState(g.homeSeed), g.S])); });
+      const [fresh, made] = await page.evaluate(async () => [JSON.parse(JSON.stringify((await import('/js/save.js')).freshState(window.G.game.homeSeed))), JSON.parse(window.newGameSave)]);
       if (record) await writeSave(FIXTURES + spec.start, fresh);
-      diff = chainDiff(made, record ? fresh : start);
+      diff = saveDiff(made, record ? fresh : start);
       if (diff.length || made.introDone) throw new Error(`New Game does not make ${spec.start}:\n  ${diff.join('\n  ') || 'the intro is done'}`);
     }
     const settled = await page.evaluate(async (STEP) => {
@@ -344,7 +347,7 @@ async function playChapter(browser, server, spec, record = false) {
     await mkdir(dir, { recursive: true });
     await writeSave(fileURLToPath(new URL(`${id}-end.json`, dir)), end.saved);
     // the next chapter starts from the committed end save (tests/chapters.test.js): this play must still come to it
-    diff = chained ? chainDiff(end.saved, chained).map((l) => l.replace('≠ start', '≠ committed')) : [];
+    diff = chained ? saveDiff(end.saved, chained, PLAY_FIELDS) : [];
     if (diff.length) throw new Error(`the end save is not the committed ${id}-end.json (if it is meant to change: node tests/chapter.mjs --record):\n  ${diff.join('\n  ')}`);
     saved = end.saved;
     log(`${id}: PASS in ${((Date.now() - t1) / 1000).toFixed(0)} s (${spec.steps.length} steps, expect holds); end save in test-results/chapters/${id}-end.json`);

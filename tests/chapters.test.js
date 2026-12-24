@@ -3,15 +3,15 @@
 // loads; GROUPS.json puts each in exactly one CI group; and for consecutive chapters, the first one's committed end save
 // (tests/fixtures/chapters/<id>-end.json, written by node tests/chapter.mjs --record) deep-equals the next one's
 // start save on flags, items, quests, seeds, collect and realm, so the chapters chain into one game, from New Game on (`story: false`, the
-// sandbox and the order runs of S-069, is no part of it and chains to nothing). The runner holds each play to the committed end save. Also the runner's `expect` comparison (tests/lib/chapters.mjs), which reads a planted wrong
+// sandbox and the order runs of S-069, is no part of it and chains to nothing). The runner holds each play to the whole committed end save (saveDiff). Also the runner's `expect` comparison (tests/lib/chapters.mjs), which reads a planted wrong
 // expect back as one readable line per mismatch. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CFG, SEED_ORDER } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
 import {
-  CHAIN_FIELDS, GROUPS, NOT_YET, PLAYTHROUGH, chainDiff, compareExpect, groupChapters, loadEnd, loadSpec, loadStart, playsOf, readGroups,
-  readOrder, same, shardOf, specProblems, storyOrder,
+  CHAIN_FIELDS, GROUPS, NOT_YET, PLAYTHROUGH, PLAY_FIELDS, chainDiff, compareExpect, groupChapters, loadEnd, loadSpec, loadStart, playsOf, readGroups,
+  readOrder, same, saveDiff, shardOf, specProblems, storyOrder,
 } from './lib/chapters.mjs';
 
 const order = readOrder(), groups = readGroups();
@@ -92,6 +92,17 @@ describe('the chain', () => {
     const s = { flags: { a: true }, items: {}, quests: {}, seeds: { woods: 1 }, realm: { id: 'home', spawn: null } };
     expect(chainDiff(s, structuredClone(s))).toEqual([]);
     expect(chainDiff(s, { ...structuredClone(s), seeds: { woods: 2 } })).toEqual(['seeds: end {"woods":1} ≠ start {"woods":2}']);
+  });
+  test('saveDiff, the runner\'s own check, holds a play to the whole save: only the place, the look and the clocks may differ', () => {
+    const end = loadEnd('ch2'), moved = { ...end, px: 1, pz: 2, facing: 3, pitch: 0.1, playTime: 99, tod: 0.9 };
+    expect(saveDiff(moved, end, PLAY_FIELDS)).toEqual([]);
+    expect(saveDiff(moved, end).map((l) => l.split(':')[0]).sort()).toEqual(PLAY_FIELDS.slice().sort());   // (New Game is held to those too)
+    // every other field of a save, changed or gone, and one the committed save has not got
+    const held = Object.keys(freshState(CFG.seed)).filter((f) => !PLAY_FIELDS.includes(f)), { bestiary, ...less } = end;
+    for (const f of held) expect(saveDiff({ ...end, [f]: 'x' }, end, PLAY_FIELDS).map((l) => l.split(':')[0])).toEqual([f]);
+    expect(saveDiff({ ...end, coins: 50 }, end, PLAY_FIELDS)).toEqual(['coins: played 50 ≠ committed 0']);
+    expect(saveDiff(less, end, PLAY_FIELDS)).toEqual(['bestiary: played undefined ≠ committed {"woods":1}']);
+    expect(saveDiff({ ...end, owed: 40 }, end, PLAY_FIELDS)).toEqual(['owed: played 40 ≠ committed undefined']);
   });
 });
 

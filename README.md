@@ -240,7 +240,7 @@ Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures
 save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start save, Continues, runs the steps (`talk`,
 `use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `card`, `see`, `assert`) through the real frame loop, and compares
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
-`test-results/chapters/<id>-end.json` and holds it to the committed `tests/fixtures/chapters/<id>-end.json`, which `bun test`
+`test-results/chapters/<id>-end.json` and holds it (all but Pip's place, his look and the clocks) to the committed `tests/fixtures/chapters/<id>-end.json`, which `bun test`
 (`tests/chapters.test.js`) checks against the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
 collect and realm. A change that is meant to move them writes the chain anew with `--record`. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
 suite's too), Act I as `ch1` (New Game and Shellby's intro), `ch2`-`ch4` (a Catcher each, in the order Woods, Frost, Sea), `ch5` (the bloom and its card) and

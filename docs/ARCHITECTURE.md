@@ -2810,10 +2810,11 @@ At the end the game saves and the saved state is compared with `expect` (`flags`
 `collect`, `realm`, `lanterns`; `compareExpect`), one line per mismatch. A run fails on a mismatch, a failed step, a
 `game.modErrs` entry, a page or console error or a failed request; on failure `test-results/chapter-<id>.png` and
 `.json` hold the screenshot and the step log. A passing run writes its end save to
-`test-results/chapters/<id>-end.json`, and fails if the committed end save differs from it on the chain's fields. One browser per run (the Machine invariant): a group's chapters share it, each in
+`test-results/chapters/<id>-end.json`, and fails if the committed end save differs from it in any field
+but `px`, `pz`, `facing`, `pitch`, `playTime` and `tod`, which vary from play to play (`saveDiff`, `PLAY_FIELDS`). One browser per run (the Machine invariant): a group's chapters share it, each in
 a fresh context.
 
-More fields of a spec (S-069): `new: true` (ch1): no save, Enter is New Game, and what that makes must be the start save (`freshState`). `runs: [{ id, steps, expect }]` in place of `steps` and
+More fields of a spec (S-069): `new: true` (ch1): no save, Enter is New Game, and what that makes must be the start save (`freshState`) in every field. `runs: [{ id, steps, expect }]` in place of `steps` and
 `expect`: several plays from the one start save, each in a fresh context (`act1-orders`: Frost → Sea → Woods and Sea → Woods → Frost, so that with ch2-ch4 each Catcher is once the first,
 the second and the third; after the n-th Starseed `calm:<id>` is n, Shellby tells `inst:n`, that seed's own bough blossoms and the music is at layer n). `story: false`: no part of the chain. `startWith`: what
 the start save has instead of the end save it is a copy of (ch6: 18:30). A scene that starts by itself as the session begins, and a new game's intro, are left to the steps.
@@ -2823,7 +2824,7 @@ starting with `sandbox` and `act1-orders`, which are no part of the story and ch
 `act2a`, `act2b`, `act3`, `finale`, `post`); every spec is well formed and its start save loads; and for consecutive
 chapters the first one's committed end save (`tests/fixtures/chapters/<id>-end.json`) equals the next one's start save
 on `flags`, `items`, `quests`, `seeds`, `collect` and `realm`, so the chapters chain into one game, from New Game on. Each start save is that end save whole, but for its `startWith`.
-Whatever moves what a chapter leaves in the save (a new flag, a save version) fails a play or the chain: `node tests/chapter.mjs --record` writes every end and start save anew, and their diff is what to review.
+Whatever moves what a chapter leaves in the save (a new flag, a reward, a save version) fails a play or the chain (not yet what the last chapter leaves: its end save is committed once a chapter follows it): `node tests/chapter.mjs --record` writes every end and start save anew, and their diff is what to review.
 
 **To add a chapter**: (1) its spec `tests/fixtures/chapters/<id>.json`; (2) its id in `ORDER.json` in story order and in its act's group in
 `GROUPS.json`; (3) its start save in `tests/fixtures/saves/`: any save under that name, then `node tests/chapter.mjs --record` puts the previous chapter's end there and beside the specs

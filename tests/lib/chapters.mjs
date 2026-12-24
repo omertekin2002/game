@@ -23,6 +23,8 @@ export const NOT_YET = {
 /** the `expect` keys and the save fields the chain compares (`lanterns` is derived, so it is not chained) */
 export const EXPECT_KEYS = ['flags', 'items', 'quests', 'seeds', 'collect', 'realm', 'lanterns'];
 export const CHAIN_FIELDS = ['flags', 'items', 'quests', 'seeds', 'collect', 'realm'];
+/** the save fields that may differ from one play of a chapter to the next (where Pip stands and looks, the clocks): the runner holds a play to every other one */
+export const PLAY_FIELDS = ['px', 'pz', 'facing', 'pitch', 'playTime', 'tod'];
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -140,4 +142,10 @@ export function compareExpect(expect, got) {
 /** the chain check between chapter a's end save and chapter b's start save → one line per field that differs */
 export function chainDiff(end, start) {
   return CHAIN_FIELDS.filter((f) => !same(end[f], start[f])).map((f) => `${f}: end ${show(end[f])} ≠ start ${show(start[f])}`);
+}
+
+/** what the game made (`played`) against the whole committed save, every field either of them has but `except` → one line per field that differs */
+export function saveDiff(played, committed, except = []) {
+  const fields = [...new Set([...Object.keys(committed), ...Object.keys(played)])].filter((f) => !except.includes(f));
+  return fields.filter((f) => !same(played[f], committed[f])).map((f) => `${f}: played ${show(played[f])} ≠ committed ${show(committed[f])}`);
 }
