@@ -6,6 +6,7 @@ import { treeRound, treePine, treePalm } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
 import { LOG_NICHE, gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
 import { landKeepsake } from './content/keepsakes.js';
+import { KEEP_MODELS, lamplighterTrim } from './props-finds.js';
 import * as DUSKWICK from './realms/props/duskwick.js';
 import { MODELS as DUSKWICK_LANDMARKS } from './realms/props/duskwick-landmarks.js';
 import { TAU, hash2 } from './util.js';
@@ -257,7 +258,7 @@ function secretPouch() {
   for (const [x, z] of [[0.16, 0.08], [0.12, 0.15], [0.2, 0.02]]) b.sphere(0.022, 0xf5c040, { x, y: 0.015, z, sy: 0.7, ws: 6, hs: 4, outline: false, glow: 0.8 });   // spilled golden seeds
   return { main: b.build() };
 }
-const SECRET_MODELS = { acorn: secretAcorn, stone: secretStone, bottle: secretBottle, pouch: secretPouch };
+const SECRET_MODELS = { acorn: secretAcorn, stone: secretStone, bottle: secretBottle, pouch: secretPouch, ...KEEP_MODELS };
 /** a keepsake's model parts ({ main, lid? }), cached; null for an unknown id. Another land's (S-082b, js/content/keepsakes.js) has a
  *  builder of its own here under its id, or its row's `model` names one of these */
 export function secretModel(id) {
@@ -1380,24 +1381,37 @@ export function bridgeGeo(br) {
 // height of the brass trim above it, and heart scale identical in both paths.
 export const CHEST = { hinge: [0, 0.56, -0.35], lidHeight: 0.289, heartScale: 1.15 };
 
+/** the Lamplighters' chest (S-086a): the shipped one, painted or built, with brass corners and a spiral lock plate */
+export function lamplighterChestParts() {
+  const body = new GB(), lid = new GB();
+  if (!addPaintedPart(body, 'coin') || !addPaintedPart(lid, 'coinLid')) {
+    body.parts.length = body.ol.length = lid.parts.length = lid.ol.length = 0;
+    chestInto(body, lid, false);
+  }
+  lamplighterTrim(body, lid);
+  return { body: body.build(), lid: lid.build() };
+}
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';
   const base = paintedPart(name), top = paintedPart(name + 'Lid');
   if (base && top) return { body: base, lid: top };
+  const body = new GB(), lid = new GB();
+  chestInto(body, lid, heart);
+  return { body: body.build(), lid: lid.build() };
+}
+/** the code-built chest into two builders */
+function chestInto(body, lid, heart) {
   const wood = heart ? 0xa8603a : 0x9a6034, gold = 0xf5c040;
-  const body = new GB();
   body.rbox(1.0, 0.55, 0.7, wood, { y: 0.29, radius: 0.06 });
   for (const x of [-0.42, 0.42]) body.box(0.1, 0.57, 0.74, gold, { x, y: 0.29 });
   body.box(1.04, 0.08, 0.74, 0x7a4828, { y: 0.06 });
   body.rbox(0.22, 0.26, 0.06, gold, { y: 0.45, z: 0.36, radius: 0.03 });
   body.sphere(0.04, 0x5a3a24, { y: 0.45, z: 0.4, ws: 6, hs: 4, outline: false });
   if (heart) body.shape(heartShape(0.2), 0.04, 0xff5a7a, { y: 0.24, z: 0.37, glow: 0.25, outline: false });
-  const lid = new GB();
   // Rotate the cylinder onto its side. Local X sets the height above the hinge.
   lid.add(new THREE.CylinderGeometry(0.36, 0.36, 1.0, 14, 1, false, 0, Math.PI), wood, { z: 0.35, rz: Math.PI / 2, sx: (CHEST.lidHeight - 0.018) / 0.36 });
   for (const x of [-0.42, 0.42]) lid.add(new THREE.CylinderGeometry(0.375, 0.375, 0.1, 14, 1, false, 0, Math.PI), gold, { x, z: 0.35, rz: Math.PI / 2, sx: CHEST.lidHeight / 0.375 });
   lid.rbox(0.18, 0.14, 0.06, gold, { y: 0.02, z: 0.71, radius: 0.02 });
-  return { body: body.build(), lid: lid.build() };
 }
 
 // ---------------------------------------------------------------- WP9 region landmarks (art §4.5 / §4.7, RULINGS)

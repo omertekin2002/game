@@ -85,6 +85,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/realms/manager.js`, `js/realms/place.js`, `js/realms/dress.js` | the realm swap (S-021, `docs/roadmap/bible/systems.md#realm-swap`): `RealmManager` (`game.realms`, `G.realms`): `enter(id, spawnId, how)` and its refusals, the resident parent, `afterSession`, `homeNow`, `last`; `place.js` (pure, `tests/realm-swap.test.js`): `savedRealm`, `bootRealm`, `realmSave`; `dress.js` (pure; the world worker loads it, so it reads no conditions): `standable`, `walkableNear`, `dressKit` (9a.10) | §9a |
 | `js/portals.js`, `js/portals-mod.js`, `js/content/portals.js` | portals (S-026, `docs/roadmap/bible/systems.md#portals`): `portalState(p, S, ctx)` → `hidden` / `locked` / `open`, `portalDest`, the debug force and `showHidden` (pure; unit-tested in `tests/portals.test.js`); module `portals` (the walk-in check each fixed step and first sight each frame, both in `RealmManager`; `G.debug.portals`); `HOME_PORTALS`, the home portal table `placePortals` places (content lint in `tests/content.test.js`) | §9.2, §9a |
 | `js/travel.js`, `js/travel-mod.js`, `js/hud/bench-card.js` | the Lamplighter benches and fast travel (S-080, `docs/roadmap/bible/systems.md#benches`, `#travel`): `benchKey`, `foundBenches`, `travelMenu`, `travelBlock` / `canTravel`, `wakeBench` (pure; `tests/travel.test.js`); module `travel` (`game.travel`: sit, get up, travel); the seated card | §9a.9 |
+| `js/realms/isle-finds.js`, `js/realms/duskwick/finds.js`, `js/props-finds.js`, `js/finds-mod.js` | a land's finds (S-086a, `docs/roadmap/bible/atlas-isles.md#duskwick-finds`): the passes that place benches, chests, keepsakes, Hollow doors, the root-gate and the tool gates (`isleFinds`, `PASSES`; pure); Duskwick's table of them; the Lamplighters' chest, the gates' stand-ins, the rock of `W.rocks`, Duskwick's keepsakes as models; module `finds` (what earth and rock keep until a tool opens them, `game.keptBy`, `G.debug.prizes`). `tests/isle-finds.test.js` | §9a.11 |
 | `js/props-kit.js`, `js/kit-mod.js`, `js/content/benches.js` | the Lamplighter kit (S-082a, `docs/roadmap/bible/atlas-isles.md#shared`): the bench, beacon and jetty lamp models as prop types, the drawn Spiral's canvas (its line is `js/spiral.js`'s; `tests/props-kit.test.js`); module `kit` (`game.kit`: the benches' Spirals, the beacons' glass, glow and light, `bindSpiral`); home's five benches as data (`HOME_BENCHES`) | §9a.10 |
 | `js/content/keepsakes.js` | the keepsakes of the lands other than home (S-082b): `KEEPSAKES`, `landKeepsake`, `keepsakeRealm`; pure, and what fills `SECRET_IDS` (`tests/secrets.test.js`) | §12 |
 | `js/chart.js`, `js/hud/chart-card.js` | the sea chart (S-080; the files S-068b names): `CHART_NODES`, `chartView`, `chartKnown`, `chartHere`, `landProgress` (pure; `tests/chart.test.js`); `ChartCard`, the canvas view the map card's World tab shows | §9a.9, §15 |
@@ -248,7 +249,7 @@ The registry, in call order: `wp1-feel` (`view/feel.js`), `wp2-viewmodel` (`view
 `portals` (`portals-mod.js`), `lights` (`lights-mod.js`, S-042 light sources), `bestiary` (`bestiary-mod.js`, S-046:
 the Bestiary's records, §15f), `abilities` (`abilities-mod.js`, S-048 movement hooks), `gates` (`gates-mod.js`, S-048
 gate objects, §9c), `dungeon` (`dungeon-mod.js`, S-050, §9b), `shelves` (`shelves-mod.js`, S-056b, §9b.9), `lantern` (`tools/lantern.js`, S-057, §15d),
-`sled` (`sled/sled.js`, S-158a, §15g), `travel` (`travel-mod.js`, S-080, §9a.9), `kit` (`kit-mod.js`, S-082a, §9a.10), `starkin` (`starkin.js`, S-090, §15c),
+`sled` (`sled/sled.js`, S-158a, §15g), `travel` (`travel-mod.js`, S-080, §9a.9), `kit` (`kit-mod.js`, S-082a, §9a.10), `starkin` (`starkin.js`, S-090, §15c), `finds` (`finds-mod.js`, S-086a, §9a.11),
 `collect` (`collect-mod.js`, S-072, §10.9), `vistas` (`vistas-mod.js`, S-076, §10.10),
 `letters` (`letters-mod.js`, S-075a, §15h), `lighthouse` (`lighthouse-mod.js`, S-075b, §9b.9: after `dungeon`,
 whose kit it draws with), `hollow` (`hollow-mod.js`, S-073, §9b.11: after `dungeon` and `collect`).
@@ -589,6 +590,7 @@ look and sound (9a.7, S-027 / S-028); its saves, conditions, bundles and chapter
 | `W.ruins`, `W.rootGates`, a portal's `piece`, a `star_door` in `W.gates` | the rest of the kit (S-082b, 9a.10). Unset, or without them, where there are none |
 | `W.curios` | things to Look at or Read (S-082b, 9a.10): `[{ id, prop, verb: 'Look' \| 'Read', label, lines: [id, id?], x, z, y?, rot?, s?, h?, aim?, off? }]` |
 | `W.secrets` | the land's keepsakes: home's from `placeSecrets`, another land's `[{ id: '<realm>:k<n>', x, z, y?, rot? }]` from its finds pass, with a row in `js/content/keepsakes.js` (S-082b, §12) |
+| `W.chests`, `W.rocks` | a land's chests, `{ id: '<realm>:c<n>', x, y, z, rot, kind: 'coins', amount, look: 'lamplighter', solid, gate?, under? }`, and the rock round its finds, `{ id, kind: 'bank' \| 'alcove' \| 'heap', tone, x, y, z, rot, solid, gate? }` (S-086a, 9a.11) |
 | `W.regions` | the realm's own region table (S-027), rows shaped like `data.js` `REGIONS` (`id`, `name`, `sub`, `music`, `ambient`, `enemies`, `max`, and `town: true` for a town, where no enemy comes or walks, S-089); `W.reg` holds indices into it. Home's is `REGIONS` itself (`decorateHome`, by reference); a `RealmWorld` takes its recipe's static `REGIONS` (the sandbox: one `sandbox` region), else one region named after the realm, and `fillRegions()` fills `reg` (default 0). Every "region Pip is in" lookup reads it (`game.regions`, `atmo` fog, `spawn`, `ambient`, the minimap labels, the region card, debug); `REGION` (home's index enum) and `completion.js` stay home-only. Region visits: home `S.visited[index]` as shipped, elsewhere `S.visited['<realm>:<regionId>']` (`game.visitKey`) |
 | `W.palette` | the realm's look (S-027, `js/realms/palettes.js`, `art-audio.md#palettes`): `PALETTES[R.palette]`. Home's is the shipped values themselves (`TUNE.atmo.fog`, `sky-home.js` `KEYS` / `CLOUD` / `WATER`, the 7 splat keys), so home is unchanged. Consumers: `atmo.js` fog per region (`fogOf`: the palette's row, else `TUNE.atmo.fog`'s), `Sky.onWorld` (sky rows from `skyFrom(KEYS, palette.sky)`, cloud tints from `cloudFrom`, the far sea, `skyFixed`), `terrain.js` (the 7 layer keys and the cliff, each falling back to home's slot texture while its art is missing; the water colours) |
 | `W.genMs`, `W.genT` | generation time and its per-stage laps (home: one lap per pass, `postReach` included; a `RealmWorld`: `terrain`, `regions`, `places`, `reach`, `splat`, `post`) |
@@ -947,7 +949,7 @@ in the kit's palette (`KIT`).
   | `W.curios` | see 9a.1 | a thing that answers Use with a line or two and no more: `prop` any prop type (drawn and made solid here; a pillar takes `h`), or null for what stands there already. One of several solids (the arch) is aimed at the first of them (`at`, from `dressKit`). Each is a point of interest for the coverage rule |
   | `W.rootGates` | `{ id, x, z, home, door?, open? }` | `home`: home's compass bearing from that land; the 12 m arch lies along it. Its door is in one end and looks outward: `door: 'home'` or `'away'`, or left out, the end that looks the way the land's spawn `rootgate` faces, where Pip comes out (`rootGateDoor`: away on Duskwick, toward home on Pinewhistle, Archwater and Threemills). Solid at both ends, walked under between, by creatures too; the earth before a sealed door is solid until `setOpen(true)` |
   | `W.portals` | a portal with `piece: 'kit_hollow_door'` | the door stands at the portal and faces its `facing`; it is offered from that side only |
-  | `W.gates` | `{ id, type: 'star_door', x, z, rot }` | shut: S-208 opens them. Its line, "The stars on it are asleep.", is said by day only (`noBy`), while none of its stars shines (`STARLIGHT`, `js/gates.js`, for both) |
+  | `W.gates` | `{ id, type: 'star_door', x, z, rot }` (other types: 9a.11) | shut: S-208 opens them. Its line, "The stars on it are asleep.", is said by day only (`noBy`), while none of its stars shines (`STARLIGHT`, `js/gates.js`, for both) |
 - **What lights up** is module `kit` (`game.kit`): eight instanced meshes made once for the session, repacked each frame with
   what can be seen, so a realm swap builds and compiles nothing.
   - A bench's Spiral (`inlayGeo`, a card on each face of its pierced slab) is dull gold until `S.travel` has the bench, then
@@ -968,6 +970,28 @@ in the kit's palette (`KIT`).
   - `game.kit.niche(id).setRead(on, animate)`: the page goes and the Spiral, lit at 0.6 while it waits, turns dull.
   - A Hollow door's lamp reads the save itself: lit while `S.collect.hollow[<the realm its portal leads to>]` is true (save v9).
   - The star door's moon and stars come on with the night and twinkle, each star in its own time.
+
+**9a.11 A land's finds** (S-086a; bible `atlas-isles.md#passes`, `#conventions`). What there is to find is no part of a recipe: its `postPasses(o)` calls
+`isleFinds(this, <table>, o)` once the land is done. Duskwick's table is `duskwickFinds(LAGOON)` (`js/realms/duskwick/finds.js`).
+- **The passes** (`PASSES`): benches, chests, keepsakes, Hollow doors, root-gate, gates, each on its own stream `RNG(seed × 71 + c)`, each seeing the solids of those before it. A row's
+  place is one of the five good 1 m cells nearest its anchor within `r`; none good throws, naming the find. `generateRealm(id, { placeIsleChests: false })` leaves one out.
+  Heights, props and the walk and reach grids stay as they were (but for a bush where the root-gate stands), so a land's print is its recipe's alone:
+  `tools/realm-print.mjs` generates it with `{ postPasses: false }`.
+- **Rows** (the table's own comments have every field). Chest `where`: `cave` (a dark zone), `wet` (under water), `top` (a stack nobody climbs), `mound` (under soft earth), `heap` (inside a heap of rock), or the
+  open; `faces`: what its lock looks at. Keepsake `behind`: round the back of its landmark. Hollow `bank`: `dune` or `riser`, which rock it is set in.
+  The root-gate stands level with the ground before its door, and the land's spawn `rootgate` moves to 2.7 m before that; its line is a curio with no prop at the door.
+- **Gates.** A chest's `gate` names the `W.gates` record that keeps it; the record's type says which tool (§9c). Nine on Duskwick, ids `tide-1`, `hook-1`, `dig-1`, `dig-2`, `thorn-1`, `star-1`, `gap-1`, `dark-1`,
+  `dark-2`. `stand`: what stands there until the gate's own look is built (a coral heap for the thornglass): no cue sounds then. `pole`: a leaf-flag at the far side of a leap.
+- **Looks** (`js/props-finds.js`, drawn by `Scenery.buildFinds`, a group each): `GATE_MODELS` by gate type; `rockModel(kind, tone)`, whose solids are `ROCK_SOLID` (`js/world-const.js`: keep the two together;
+  `level` parts stop only who is at their height, not who walks on the terrace above). `lamplighterChestParts` is the shipped chest, painted or built, with `lamplighterTrim` on it.
+- **Module `finds`.** Behind soft earth and thornglass the save decides, each step: gate open or not → mound or heap shown and solid, chest under earth hidden and not solid, or the reverse. So a tool's step only has to
+  call `game.openGate(g)` and play its motion. `game.keptBy(chest)` → the gate that keeps it from whoever stands before it, or null: targeting offers none under earth or rock, and `Look · Something in the
+  dark` for one in a dark zone without the Lantern. In a dark zone (`js/dark.js`) the Lantern raises itself by day too, at full strength.
+- **Prizes.** `prizeIn(chest id)` (`js/content/prizes.js`) → that chest gives its item with `prizeLines(p)` instead of gems (`openChest`). The 24 are items already (`PRIZE_ITEMS`, `PRIZE_TEXT`); kind `sticker` shows in the
+  corner of its land's map card (`stickerOf`, `js/hud/nav.js`; painting `ui` `sticker_<land>`, else drawn). `G.debug.prizes()` lists them.
+- **Proof.** `graphFromLand(W)` (§9c.3) with `walkFaults` holds the table against the ground.
+- **To give a land its finds**: a table like Duskwick's; the `postPasses` line; keepsakes in `js/content/keepsakes.js` (`land(realm, short, 4)`), their texts and models (`KEEP_MODELS`); bench names in `REALMS`; `node tools/realm-stats.mjs`;
+  `tools/hours.mjs`; a test like `tests/isle-finds.test.js`.
 
 ## 9b. Dungeons and interiors (`js/realms/dungeon-compile.js`, `recipes/dungeon.js`, `recipes/interior.js`, `dungeons/*.js`, `interiors/*.js`; `js/dungeon-mod.js`, `js/dungeon-puzzle.js`, `js/props-interior.js`) — bible: `docs/roadmap/bible/dungeons.md#format`, `atlas-home.md#interiors`
 
@@ -1561,7 +1585,7 @@ sound and its radius).
 
 A gate in the world is a record in `W.gates`: `{ id, type, x, z, rot, flag? }`. Open is a save flag, for good: the
 record's own `flag`, else `gate:<realm>:<id>` (`gateKey`). Today's records are home's four thornvine rings
-(`thornGates`, with their shipped flags) and the `sandbox_gates` gap.
+(`thornGates`, with their shipped flags), the `sandbox_gates` gap and Duskwick's nine (9a.11).
 
 Module `gates` runs them: `game.openGate(g)` sets the flag, calls **`GATE_OPEN[type](game, g)`** (what opening does in
 the world) and saves; false when it was open. Once the need holds, Use opens a gate with a `verb`, and the tool button
@@ -1593,7 +1617,11 @@ each tool opens. It fails nothing until S-108.
 `graphFromContent(W)` builds the shipped game's graph from the home world (`generateWorld(7151)`): one node `home`, the
 steps of `mq-act1` as main items, the guardians, the Shiny Sword, every chest, and each thornvine gate with the pouch in
 it. It passes, and reports `sword2` → 4 finds on home. A quest step it has no model for throws (`graphFromContent: no
-model for mq-act1 step …`): add it to `ACT1_DONE`. A new land adds its nodes, edges and items here. `bun test
+model for mq-act1 step …`): add it to `ACT1_DONE`. A new land adds its nodes, edges and items here.
+
+`graphFromLand(W)` (S-086a) builds an isle's, from the World as it is played (`attachPost` first): every chest, keepsake, bench and the root-gate as a find
+whose need is its gate's tool, each with `walk`: can Pip stand by it with no tool at all. `walkFaults(graph)` lists where the ground and the gates disagree (`… is
+reached without ability:hook`, `… cannot be walked to`). `bun test
 tests/progress-graph.test.js` runs it with four fixture graphs (`tests/fixtures/graphs/`: one passes, one fails each
 rule).
 
@@ -2266,7 +2294,7 @@ What the game pays once and what there is to buy once, added up from the tables 
 - **Anything the plan does not have** goes into `PLANNED` and the bible's table: the test compares the two, and fails when more of a kind is
   built than planned. The drops count the hours `tools/hours.mjs` models
   for the game as built (§12c), so nothing has to be moved on.
-- **A prize chest** (`CHEST_PRIZES`) pays no gems: its land's `chestGems` has it at 0 or not at all.
+- **A prize chest** (`CHEST_PRIZES`) pays no gems: its land's `chestGems` does not have it.
 
 ## 12c. The playtime model (`tools/hours.mjs`) — bible: `docs/roadmap/CANON.md` §11
 
@@ -2698,7 +2726,7 @@ Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
   `toolFrame` runs `hold` while the button stays down and `release` once.
 - **The Glowbud Lantern** (S-057, module `lantern`, `js/tools/lantern.js`): `game.lantern` `{ raised, auto, pulse, on, r }`.
   The tool press toggles `raised`; `autoRaise` raises it when the dark begins and lowers it when it ends (`darkHere`: a dark
-  dungeon room, `game.darkRoom`; a `cavern` realm; `tod:night`), only while it is the equipped tool, and a press in between
+  dungeon room, `game.darkRoom`; a land's dark zone, `js/dark.js`; a `cavern` realm; `tod:night`), only while it is the equipped tool, and a press in between
   wins. `on` (raised, or `pulse` s left of a Kindle) is what everything asks. Nothing of it is saved.
   Its light is a reserved pool light 1.1 m over his left hand (`LANTERN`: colour, power, decay, reach 6 m, 9 m with item `bright_wick`) and the light source
   `lantern`. `lightK` scales the power by how dark it is: full in interiors, caverns and at night, `LANTERN.day` (0.12) of it
@@ -2928,6 +2956,7 @@ Namespaces added by modules:
 | `G.debug.dungeon` | `info()`, `fall()`, `roomDark(v)` (S-050); S-052: `state()` → `{ id, save (a copy of S.dungeons[id]), chests (its opened `S.chests['<id>:<ent>']`), doors, plates, keys (live: open, down, shown) }`, `press(entId, on)` (force a plate; null: the rule), `open(entId)` (a door opened, or a hidden bridge raised, for good), `give('key' \| 'bigKey')`, `warp(roomId)`; S-052b: `waves()` → `{ live: { room: { wave, waves, alive, queued, poofs } }, cleared: [room], sealed: [entId] }` (this visit's waves, R5); S-053: `state()` adds `blocks` (`{ id: [col, row] }`) and `switches` (on), `push(entId, 'N' \| 'E' \| 'S' \| 'W')` → did it move, `hit(entId)` → on, or null while it cools down; S-057: `state()` adds `lanterns` (lit), `kindle(entId)` (Use on a lantern or glowbud door from anywhere) → did it light or open, null when there is none to kindle; S-060: `state()` adds `bridges` (how far each hidden one has risen, 0-1); S-060b: `state()` adds `hatches` (open), `bars` (is the boss door's second bar down) and `flip`, `kindle` and `open` take a hatch, `stair(entId)` (Use on a stair from anywhere) → does it take him, and `solve(id, { from, to, steps, step })` (`js/debug/dungeon-solve.js`): the solution from `from` (`'annex'`: the first stair) by the game's rules, compared with the solver after every step → Promise of `{ ok, n, bad: { n, step, why } }` (module `dungeon`) |
 | `G.debug.lantern(on)` | S-057: presses the Lantern up (true) or down (false) → `{ raised, on, auto, pulse, r, k, light, source, held }` |
 | `G.debug.ability` | `ability(id, on = true)` sets or clears a stored ability → whether the save has it (a derived one is only read); `ability()` → the ids it has (S-048, §9c) |
+| `G.debug.prizes` | `prizes()` → every row of `CHEST_PRIZES` with `opened` and `owned` (S-086a, module `finds`) |
 | `G.debug.gates` | `gates()` → `[{ id, type, x, z, flag, open, need }]` of the active realm (S-048, §9c) |
 | `G.debug.portals` | `list()` → `[{ id, how, x, z, to, needs, back, state, forced }]` of the active realm's portals; `force(id, to?)`, `unforce(id?)`, `showHidden(on)` (S-026, module `portals`, §9a.6) |
 | `G.debug.quest` | `list()` → `[{ id, n, step, done }]`; `set(id, step)` a data quest's step (an integer, `'done'`, or null to clear) → the step, or `false` for an unknown or adapter quest; `advance(ev)` → the `QUEST` results of an event (an `EV` key name or `{ type, ... }`) (S-036, module `quests`, §15e) |
@@ -2973,7 +3002,8 @@ frame's pixels, the colours of the shapes that are drawn, near and far, no shade
 what the sword cuts, each hot pool by its way in, the paths through the grove and along the north coast; and a stand-in model in one of the land's GLB slots is what the scene draws. S-084b's climb the Tower's stair to the ledge and come down, in both cameras (no
 camera under the boards, no prompt through a floor, the ropes against a walk, a roll and hops, and against a hop to the side on the way down at a run and a sprint), quit up there and Continue on the same floor, walk into the Chimneys and the Cupboard's lid from every side, knock at its door, count the lanterns that burn and the light they give, look for
 the mast and the Tower from the jetty, and stand under the rock lids in third person. S-089's tests of the two creatures (`duskwickSpecies`) run on Ember Sands as well as in the sandbox, with the
-live spawner from six places of the land, and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in; no creature comes
+live spawner from six places of the land, and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in. S-086a's (`findsTests`, `js/debug/tests/duskwick-finds.js`) walk from the nearest path to every bench, open chest,
+keepsake and the root-gate and use them, in both cameras by turns, open the two chests in the dark, try the others from every place near them, open the gates of earth and rock in the save, and look at the prizes. No creature comes
 by itself in any other test (`enter` stops the spawner). `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting

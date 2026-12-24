@@ -407,7 +407,7 @@ night Wickhaven's lanterns are half lit and the moths are drowsy; the Tower's wi
 | Recipe | `lagoon` (`js/realms/recipes/lagoon.js`) |
 | Palette · music | `duskwick` · `duskwick` (dusk marimba) |
 | Unlock | chart sailing from Nell's Jetty after `lanternGot` (ch7); realm `hidden: true` until S-091 sets `ch8` |
-| Spawns | `jetty` (−8, 128) facing 0°; `tower` (124, −104) facing 225° (dungeon 5 exit); `rootgate` (52, −104) facing 157°; `vault` (146, −134) facing 200° (Hundred Lamps exit) |
+| Spawns | `jetty` (−8, 128) facing 0°; `tower` (124, −104) facing 225° (dungeon 5 exit); `rootgate` before the root-gate's door (about (50.8, −100.6)) facing 157°; `vault` (146, −134) facing 200° (Hundred Lamps exit) |
 | Tide | two-state from S-122: `tide:duskwick` (default high); one tide stone at the lagoon mouth |
 | Steps | S-083 recipe · S-084 props · S-085 art · S-086 finds · S-087 perf · S-088 people · S-089 enemies · S-090 Lamp Thief glimpse · S-091 ch8 · S-092 Kinako · S-093 Hollows · S-133 Dash and Lagoon Lights · S-162-S-165 Tower · S-167/S-168 side stories · S-297-S-299 Hundred Lamps |
 
@@ -533,10 +533,10 @@ Hooks).
 
 | id | Anchor | Prompt | Line 1 | Line 2 |
 |---|---|---|---|---|
-| `duskwick:keep-wick` | seaward (NE) side of the Tower base, between tower and cliff rim (131, −130) r 4 | `Look · Something waxy` | "A stub of very old candle-wick, coiled in a crack at the foot of the Tower. It smells faintly of honey." | "Wound round it is a paper band, inked small: 'Lamp one, night one. Lit from the first seed. Pass it on.'" |
+| `duskwick:keep-wick` | seaward (NE) side of the Tower base, between tower and cliff rim (131, −130) r 4 | `Look · Something waxy` | "A stub of very old candle-wick, coiled in a crack at the foot of the Tower. It smells faintly of honey." | "Wrapped round it is a paper band, inked small: 'Lamp one, night one. Lit from the first seed. Pass it on.'" |
 | `duskwick:keep-lantern` | north side of the Wick Mast's foot, under the bottom ladder rung (−8, 82) r 2, on deck | `Look · Something papery` | "A tiny paper lantern, folded from a page of sums, tucked under the bottom rung of the mast." | "Inside, in big careful letters: 'WICK, AGE 12. I WILL BE A LAMPLIGHTER. I WILL.'" |
 | `duskwick:keep-pebble` | seaward side between the stacks, on sand dry at high water (−156, −15) r 4 | `Look · Something warm` | "A smooth black pebble, still warm, wedged between the stacks where the steam comes up." | "Painted on it in gold: a little tree, a wavy line, and an arrow pointing north-north-west. Somebody was marking the way home." |
-| `duskwick:keep-hook` | east (seaward) side of the Old Fan's foot (142, 44) r 4 | `Look · Something brass` | "A brass lamp hook, the kind the Lamplighters hung their lamps on, grown right into the coral." | "There are dozens of empty hooks along these steps. Long ago, somebody took every lamp down at once, all in one night." |
+| `duskwick:keep-hook` | east (seaward) side of the Old Fan's foot (138.5, 41.5) r 2 | `Look · Something brass` | "A brass lamp hook, the kind the Lamplighters hung their lamps on, grown right into the coral." | "There are dozens of empty hooks along these steps. Long ago, somebody took every lamp down at once, all in one night." |
 
 **Fifth line** (shown on Duskwick's shelf in the Keepsake Hollow once all four are found): "A wick, a paper lantern,
 a warm pebble and an empty hook. Duskwick used to light the way for everyone. It still remembers how."
@@ -559,7 +559,7 @@ benches and 1 root-gate stub. Chests hold 30 gems each.
 |---|---|---|---|---|
 | `chest-1` | Ember Sands · the Black Cove behind the Chimneys | (−138, −34) r 10 | none | always |
 | `chest-2` | Ember Sands · the dark chamber at the end of the Sizzle Sands Tube | (−86, −58) r 5 | Lantern (dark zone) | always |
-| `chest-3` | Coral Steps · inside the Coral Cupboard sea cave | (168, 96) r 4 | Lantern (dark zone) | always |
+| `chest-3` | Coral Steps · inside the Coral Cupboard sea cave | `W.sites.coralCupboard`, about (148, 102), r 4 | Lantern (dark zone) | always |
 | `chest-4` | Tower Head · centre of the Candle Knoll ruin ring | (20, −32) r 6 | none | always |
 | `chest-5` | Wickhaven · lagoon flats under the west decks | (−46, 112) r 6 | Tide Bell: ring the Mouth Rocks tide stone (low tide) | `ability:tide` (the chest is visible through the water from the boardwalk from ch8) |
 | `chest-6` | Tower Head · top of Gull Stack | (160, −98) r 3 | Thistle Hook: hookbloom on Gull Stack, hooked from the plateau rim at (148, −100) | always (hookbloom visible) |
@@ -2458,3 +2458,16 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - The stair's ropes hold a hop on the way down: to Pip's body they are 2 m high along the flights and on the landings, though drawn, and seen by the camera, at 0.92 m. The ledge, the sill and the walkway keep 0.92 m, for
       Chest-7's glide.
     - Save & Quit up on the stair or the ledge, or under a boardwalk, keeps the height of his feet (`py`, an optional save field; no new save version), so Continue finds him on that floor. An older save there puts him on the ground.
+36. **Duskwick's finds, as built** (2026-12-24, S-086a; R8, R29, R32 and R39 of the M09-M12 step file apply):
+    - `keep-hook` moved from (142, 44) to (138.5, 41.5) r 2: the first lies 3 m under the Old Fan's terrace, at the foot of the riser. `keep-wick`'s second line says "Wrapped round it", not "Wound round it": the gentle-words lint
+      reads "wound" as the other word.
+    - The root-gate wants level ground before its door, both ends in the earth and room to walk through under it. Of the 6 m round (52, −112), a hillside, only the west has that: it stands at (47.5, −108.5). The recipe's spawn `rootgate` (52, −104)
+      would be beside the root's end, so it moves with the gate, to 2.7 m before its door. One bush there makes way: the only thing of the recipe's that a find removes.
+    - The Hollow doors bring the bank they are set in: black dune rock for `hollow-1` (no dune there is as high as a door), the terrace's own for `hollow-2`. The star door's alcove is a shell of reef rock against the lowest riser.
+    - A find keeps 1.3 m from every pool, hot or tidal: chest-9's mound had come to lie in one.
+    - chest-7's leap, the two dark mouths and the thornglass are gate records like the others (`gap-1`, `dark-1`, `dark-2`, `thorn-1`), so the solver reads one list: nine gates. Until S-233 a heap of coral stands for the thornglass: `Look · A heap of coral` "Old coral,
+      grown shut like a fist. There is something in the middle, and it catches the light." It opens on the thornglass's flag.
+    - Without the Lantern a chest in a dark zone offers `Look · Something in the dark` and says the dark mouth's line, so the game keeps what the solver says. The Lantern raises itself in a dark zone by day too.
+    - A chest on the lagoon's bed can be made out from the Long House's deck, not from farther off: the water over it glimmers now and then, as the mounds of soft earth twinkle.
+    - Prize furnishings are listed under Keepsakes in the Field Notes until the Nook can show them (S-302a). The sticker's painting was not made: it is drawn, in the land's colours with the first letter of what it shows.
+    - Twenty instanced types: the Lamplighters' single pieces (beacon, jetty lamp, ring, arch, root-gate with its earth, star door) are counted with the one-off landmarks. The gates' stand-ins and the rock are single groups.

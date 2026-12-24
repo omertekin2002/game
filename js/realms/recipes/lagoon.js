@@ -16,6 +16,8 @@ import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../props/duskwic
 import { lampAt, lampsOn, poleTip, poleTop, polesAlong } from '../lamp-strings.js';
 import { TOWER_DOOR } from '../duskwick/tower.js';
 import { darkAt } from '../../dark.js';
+import { duskwickFinds } from '../duskwick/finds.js';
+import { isleFinds } from '../isle-finds.js';
 
 const D2R = Math.PI / 180;
 /** compass bearing (degrees) → the engine's facing (rad, 0 south, π north) */
@@ -543,8 +545,8 @@ export class LagoonWorld extends RealmWorld {
       shell: { type: 'shell', deco: true, s: [0.8, 1.3], ok: (q) => q.slope < 0.45 && q.h < 1.7 && q.shore > 0.5 && q.shore < 9 && green(q) < 0.4 },
     };
     this.freeGround = scatterTable(this, R, { kinds, table: SCATTER, free });
-    // every instanced type drawn here, the kit's and the lanterns with them (≤ 24 a land; the four landmarks that stand but once are not instanced types)
-    this.scatterTypes = [...new Set([...this.props, ...this.deco].map((p) => p.type).filter((t) => !ONCE.includes(t)).concat(this.ruins.map((r) => r.kind), this.beacons.map((b) => (b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon')), 'duskwick_moth_lantern'))].sort();
+    // every instanced type drawn here, the lanterns with them (≤ 24 a land; what there is but one of, ONCE and ONE_OF, is no instanced type; the finds' two are added in postPasses)
+    this.scatterTypes = [...new Set([...this.props, ...this.deco].map((p) => p.type).filter((t) => !ONCE.includes(t)).concat('duskwick_moth_lantern'))].sort();
   }
   // ------------------------------------------------------------------ the landmarks (S-084b)
   /** the Tower's outer stair, its walkway and the window ledge, as high decks: they lie over each other and over the ground before the door */
@@ -791,6 +793,13 @@ export class LagoonWorld extends RealmWorld {
     for (const [x, z, r] of TOWN.moths) out.push({ kind: 'moth', x, y: DECK_H + 1.9, z, r, w: 0.42 });
     for (const [x, z] of L.glows) out.push({ kind: 'glow', x, y: 0.08, z, r: 2.4 });
   }
+  /** what there is to find (S-086a): its table js/realms/duskwick/finds.js, on streams of their own. Nothing above moves for it */
+  postPasses(o) {
+    isleFinds(this, duskwickFinds(LAGOON), o);
+    if (this.waystones && this.waystones.length) this.scatterTypes = [...this.scatterTypes, 'kit_bench'];
+    if (this.portals.some((p) => p.piece)) this.scatterTypes = [...this.scatterTypes, 'kit_hollow_door'];
+    this.scatterTypes.sort();
+  }
   /** slot 4 is coral rubble here, not snow: it sounds and dusts like sand. Bare basalt is the floor of whole places (the Tube, the pools' terraces, the
    *  headland): stone. In a hot pool his feet splash, though it is too shallow to slow him (wading) */
   surfaceAt(x, z, y) {
@@ -807,6 +816,9 @@ export class LagoonWorld extends RealmWorld {
 
 /** the landmarks of which there is one */
 export const ONCE = ['duskwick_tower', 'duskwick_wick_mast', 'duskwick_old_fan', 'duskwick_long_house'];
+/** the Lamplighters' pieces of which there is one: the beacon, the jetty's lamp, the ring, the arch, the root-gate with its earth, the star door. Like ONCE they are no
+ *  instanced types, so they are not among the 24 a land may have */
+export const ONE_OF = ['kit_beacon', 'kit_jetty_lamp', 'kit_ruin_ring', 'kit_ruin_arch', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];
 /** the houses' own shades of wood and thatch */
 const HOUSE_TINTS = [[1, 1, 1], [1.05, 0.97, 0.9], [0.95, 0.98, 1.0]];
 /** the tries of a palm of the Coco Grove, on its own spot first: [m out from the ring, rad round it] */

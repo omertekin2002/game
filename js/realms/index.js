@@ -6,6 +6,7 @@ import { RECIPES, REGISTRY } from './world-realm.js';
 import { PALETTES } from './palettes.js';
 import { REGIONS } from '../data.js';
 import { BEDS as DUSKWICK_BEDS, TRACKS as DUSKWICK_TRACKS } from './duskwick.js';
+import { BENCH_NAMES } from './duskwick/finds.js';
 import { HOME_BENCHES } from '../content/benches.js';
 import { dressKit } from './dress.js';
 import './recipes/sandbox.js';
@@ -167,7 +168,7 @@ export const REALMS = {
   duskwick: {
     id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon',
     palette: 'duskwick', music: 'duskwick', hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty',
-    tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: 5, rootgate: true,
+    tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: BENCH_NAMES, rootgate: true,
     bollard: { x: -6, z: 140 },
     tracks: DUSKWICK_TRACKS, beds: DUSKWICK_BEDS, lit: 'flag:beacon:duskwick',
     views: bearings([

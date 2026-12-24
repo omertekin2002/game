@@ -12,7 +12,10 @@ import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { seedBuilt, heartContainerBuilt } from './models.js';
 import { rand, pick, len2, LAYER, setLayer } from './util.js';
 import { EV } from './events.js';
-import { thornCut } from './gates.js';
+import { GATES, thornCut } from './gates.js';
+import { prizeIn, prizeLines } from './content/prizes.js';
+import { builtFor, iconKey } from './tool-run.js';
+import { give, item } from './items.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
@@ -220,7 +223,7 @@ export const InteractMixin = {
       case 'well': sfx('splash'); this.ui.say(o.lines, {}); break;
       case 'harp':
       case 'gardenbell': this.cloudbell.use(o); break;
-      case 'chest': this.openChest(o.chest); break;
+      case 'chest': { const kept = o.chest.gate && this.keptBy ? this.keptBy(o.chest) : null; if (kept) { sfx('talk'); this.ui.say([text(GATES[kept.type].no)], {}); } else this.openChest(o.chest); break; }   // (S-086a: too dark to see, js/finds-mod.js)
       case 'lever':                                 // a dungeon's reset lever (S-053), locked door / boss door (S-052, js/dungeon-mod.js)
       case 'lock':
       case 'stair':                                 // a stair to another level of the dungeon, or its shut hatch, or its flip's prop (S-060b)
@@ -503,7 +506,9 @@ export const InteractMixin = {
       this.player.frozen = false;
       if (this.state !== 'play' || this.leaving) return;
       S.chests[c.id] = true;
-      if (c.reward) c.reward(this);   // a dungeon's story chest: the map, the Chime Stone, the Root Key, a `$` item (S-052)
+      const prize = c.reward ? null : prizeIn(c.id);
+      if (prize) this.givePrize(prize);   // S-086a: one of a land's three prize chests
+      else if (c.reward) c.reward(this);   // a dungeon's story chest: the map, the Chime Stone, the Root Key, a `$` item (S-052)
       else if (c.kind === 'heart') {
         sfx('fanfare');
         S.maxHp = Math.min(CFG.maxHp, S.maxHp + 2);
@@ -519,6 +524,12 @@ export const InteractMixin = {
       if (this.quests) this.quests.step({ type: 'CHEST_OPEN', chest: c });
       this.save(true);
     }, () => { c._opening = false; this.player.frozen = false; });
+  },
+  /** a prize chest's one thing (js/content/prizes.js): Pip's, with its item-get in its own words */
+  givePrize(p) {
+    give(this.S, p.item, 1);
+    sfx('fanfare');
+    this.itemGet(builtFor(p.item), iconKey(item(p.item).icon) || p.item, prizeLines(p));
   },
   usePedestal() {
     const S = this.S;

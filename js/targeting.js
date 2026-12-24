@@ -138,6 +138,8 @@ export const TargetingMixin = {
     for (const it of this.world.interact || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
+      const kept = it.kind === 'chest' && it.chest.gate && this.keptBy ? this.keptBy(it.chest) : null;
+      if (kept && kept.type !== 'dark_mouth') continue;   // S-086a: under soft earth, inside a heap of rock
       if (it.off) continue;   // a dungeon door already open (S-052), a blank plaque (S-056b)
       const a = A[it.kind] || [0.8, 0.5];
       let port = it.kind === 'door' && S && S.flags[doorSeen(it.n)] ? doorPortal(it, S, this.talkCtx()) : null;
@@ -317,7 +319,7 @@ export const TargetingMixin = {
         if (this.rayAngle(c, _o, _d) < this.rayAngle(p, _o, _d) + hold * D2R) { c.ang = p.ang; c.dist = p.dist; pick = c; }
       }
     }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || (cur.kind === 'chest' && cur.o.chest.gate)) this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -354,6 +356,7 @@ export const TargetingMixin = {
       const D = this.S && this.S.dungeons && this.S.dungeons[this.world.realm], has = t.kind === 'bigdoor' ? !!(D && D.bigKey === true) && !o.barred : !!(D && D.keys > 0);
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];
     }
+    else if (t.kind === 'chest' && o.chest.gate && this.keptBy && this.keptBy(o.chest)) { t.verb = 'Look'; t.name = text('ui.find.dark'); }   // S-086a, a chest in a dark zone without the Lantern: 'Look · Something in the dark'
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
     else if (t.kind === 'vista') { t.verb = 'Sketch'; t.name = text(vista(o.id).text); }   // 'Sketch · The Isle from the Bridge' (S-076)
     else if (t.kind === 'hootsboard') { t.verb = 'Read'; t.name = text('ui.vista.board'); }   // 'Read · Hoot's Board'

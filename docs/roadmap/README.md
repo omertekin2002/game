@@ -327,17 +327,17 @@ those. The table is copied from INDEX.md's overview: copy it again when that cha
 | [M08](INDEX.md#m08) | Interlude | The Interlude I: Pip's Nook and Under the Roots | S-056a - S-063 | 67-77 | 11 | [M05-M08](steps/M05-M08.md) | +1.3 h | 5.1 | 0 h visible (+3 h built, shipped in M09) |
 | [M09](INDEX.md#m09) | Interlude | The Interlude II: Wenna wakes (Act I's turn ships) | S-064 - S-070 | 78-85 | 8 | [M09-M12](steps/M09-M12.md) | +0.4 h | 5.5 | +3 h (Interlude 2.0 h + home finds) |
 | [M10](INDEX.md#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 86-96 | 11 | [M09-M12](steps/M09-M12.md) | +0.7 h | 6.2 | +1 h |
-| [M11](INDEX.md#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | +1.7 h | 7.9 | 0 h visible |
-| [M12](INDEX.md#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +1.3 h | 9.2 | +2 h |
+| [M11](INDEX.md#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | +1.6 h | 7.8 | 0 h visible |
+| [M12](INDEX.md#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +1.4 h | 9.2 | +2 h |
 | [M13](INDEX.md#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 118-141 | 24 | [M13-M14](steps/M13-M14.md) | +5.6 h | 14.8 | +5 h |
 | [M14](INDEX.md#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 142-149 | 8 | [M13-M14](steps/M13-M14.md) | +3.2 h | 18.0 | +3 h |
-| [M15](INDEX.md#m15) | II | Archwater and the midpoint | S-117 - S-130 | 150-171 | 22 | [M15-M17](steps/M15-M17.md) | +5.6 h | 23.5 | +4.5 h |
-| [M16](INDEX.md#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 172-180 | 9 | [M15-M17](steps/M15-M17.md) | +4.0 h | 27.5 | +3.5 h |
+| [M15](INDEX.md#m15) | II | Archwater and the midpoint | S-117 - S-130 | 150-171 | 22 | [M15-M17](steps/M15-M17.md) | +5.6 h | 23.6 | +4.5 h |
+| [M16](INDEX.md#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 172-180 | 9 | [M15-M17](steps/M15-M17.md) | +4.0 h | 27.6 | +3.5 h |
 | [M17](INDEX.md#m17) | II | Threemills; the Tower unlocks | S-138 - S-151 | 181-200 | 20 | [M15-M17](steps/M15-M17.md) | +5.8 h | 33.3 | +4.5 h |
 | [M18](INDEX.md#m18) | II | Threemills side stories and Village Works | S-152a - S-159 | 201-211 | 11 | [M18-M20](steps/M18-M20.md) | +2.9 h | 36.3 | +3.5 h |
 | [M19](INDEX.md#m19) | II | The Lamplighters' Tower and the end of Act II | S-160 - S-166 | 212-223 | 12 | [M18-M20](steps/M18-M20.md) | +2.4 h | 38.7 | +4 h |
 | [M20](INDEX.md#m20) | II | Act II aftercare: Duskwick stories, old beacons, Wenna and the Catchers | S-167a - S-173 | 224-232 | 9 | [M18-M20](steps/M18-M20.md) | +2.3 h | 41.0 | +2.5 h |
-| [M21](INDEX.md#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 233-249 | 17 | [M21-M23](steps/M21-M23.md) | +5.0 h | 46.0 | 0 h visible (+3.5 h shipped with chapter 13) |
+| [M21](INDEX.md#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 233-249 | 17 | [M21-M23](steps/M21-M23.md) | +5.0 h | 46.1 | 0 h visible (+3.5 h shipped with chapter 13) |
 | [M22](INDEX.md#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 250-262 | 13 | [M21-M23](steps/M21-M23.md) | +3.1 h | 49.1 | +6 h |
 | [M23](INDEX.md#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 263-273 | 11 | [M21-M23](steps/M21-M23.md) | +2.8 h | 52.0 | +2 h |
 | [M24](INDEX.md#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 274-286 | 13 | [M24-M26](steps/M24-M26.md) | +5.0 h | 57.0 | +5 h |

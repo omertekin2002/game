@@ -25,6 +25,7 @@
 //   Save & Quit      S-084b: up on the stair and on the ledge, and under a boardwalk (S-083): Continue finds him on the floor he was on
 //   its creatures    S-089: the tests of js/debug/tests/duskwick-species.js on Ember Sands' own ground, and the live spawner from six places of the land
 //   the Lamp Thief   S-090: the tests of js/debug/tests/duskwick-thief.js at the real Tower: the knock, and the glimpse from the top of the fourth flight
+//   its finds        S-086a: the tests of js/debug/tests/duskwick-finds.js: on foot to every one, the dark ones, those for later tools, the prizes
 //   solid as drawn   S-084b: from every side of the Chimneys and of the lid over the Cupboard he stops before the rock that is drawn
 // The realm's budgets, leaks from home and fog are the `realm` suite's, as every realm's.
 import { Assets } from '../../assets.js';
@@ -33,7 +34,7 @@ import { EV } from '../../events.js';
 import { combat as TC } from '../../tune.js';
 import { fogOf } from '../../realms/palettes.js';
 import { REALMS } from '../../realms/index.js';
-import { LAGOON, ONCE, TOWN, sightlines } from '../../realms/recipes/lagoon.js';
+import { LAGOON, ONCE, ONE_OF, TOWN, sightlines } from '../../realms/recipes/lagoon.js';
 import { DUSK, RIM, SOLID } from '../../realms/props/duskwick.js';
 import { installPropModels } from '../../props.js';
 import { DRAWN_KEYS } from '../../realms/air-cards.js';
@@ -44,6 +45,7 @@ import { mapColours } from '../../layer-tint.js';
 import { SAVE_KEY, progress } from '../../data.js';
 import { duskwickSpecies, spawnRules } from './duskwick-species.js';
 import { thiefTests } from './duskwick-thief.js';
+import { findsTests } from './duskwick-finds.js';
 import { stubHurt } from './wp5.js';
 
 const ID = 'duskwick', D2R = Math.PI / 180;
@@ -516,7 +518,7 @@ export default function register(suite) {
       const { game, D } = t, W = await enter(t);
       if (!W) return;
       const sc = game.scenery, gl = game.renderer.getContext(), M = window.ASSET_MANIFEST.billboards, layer = (type) => sc.layers.find((L) => L.type === type);
-      t.eq(sc.layers.map((L) => L.type).sort().join(' '), W.scatterTypes.filter((q) => q !== 'duskwick_moth_lantern').concat(ONCE).sort().join(' '), 'a layer for each of its instanced types (the lanterns are a mesh of their own) and each landmark that stands but once');
+      t.eq(sc.layers.map((L) => L.type).sort().join(' '), W.scatterTypes.filter((q) => q !== 'duskwick_moth_lantern').concat(ONCE, ONE_OF).sort().join(' '), 'a layer for each of its instanced types (the lanterns are a mesh of their own) and each landmark and piece of the kit that stands but once');
       // the shipped palms, rocks and bushes, in the colours of what is drawn, near and (the palm's proxy) far off
       const mean = (g, keep = () => true) => { const c = g.attributes.color, a = [0, 0, 0]; let n = 0; for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)]; if (keep(v)) { v.forEach((q, k) => { a[k] += q; }); n++; } } return n ? a.map((q) => q / n) : [9, 9, 9]; };
       const like = (a, hex, tol) => new t.THREE.Color(hex).toArray().every((v, k) => Math.abs(v - a[k]) < tol), bark = (v) => v[0] > v[1] * 1.2, seenIn = {};
@@ -948,5 +950,6 @@ export default function register(suite) {
         door: W.interact.find((o) => o.kind === 'door'), at: [120, -118, 135 * D2R], open: [96, -104, 0], away: [84, -80], off() {},
       };
     }),
-  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
+    ...findsTests({ enter, put, walk, settle }),
+  ], { desc: 'Duskwick (S-083): the jetty, every region on foot with its card, the stilt town and its rails, the way under its boardwalks, the ramps, the caves, the Vault Stair, its colours in shared files, no leaks; its paintings, its sound and its cards (S-085); what grows there (S-084a); the Tower and its stair, the lanterns, the landmarks (S-084b); its finds (S-086a)', prepare: { view: 'fp', god: true, freeze: true, time: 12 } });
 }

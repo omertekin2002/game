@@ -13,7 +13,7 @@ import { distToSeg } from '../js/util.js';
 import { CHIMNEY, COLUMNS, FAN_CARDS, LONG, MAST, MODELS as BIG, VAULT_DOOR, mothLantern, vaultDoor } from '../js/realms/props/duskwick-landmarks.js';
 import { TOWER, TOWER_POSTS, around, towerDecks, towerR } from '../js/realms/props/duskwick-tower.js';
 import { DIM, lampsOn, onCord, poleTip } from '../js/realms/lamp-strings.js';
-import { ONCE } from '../js/realms/recipes/lagoon.js';
+import { ONCE, ONE_OF } from '../js/realms/recipes/lagoon.js';
 import { HIGH_ROOM, LOW_ROOM } from '../js/world-collide.js';
 import { attachPost } from '../js/world-post.js';
 import { portalState } from '../js/portals.js';
@@ -76,7 +76,7 @@ function flood(walk, x, z, keep = () => true) {
 describe('the registry', () => {
   test('a hidden overworld on the lagoon recipe, the chart\'s from chapter 7 on, with a town dock and no resident parent', () => {
     expect(R).toMatchObject({ id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon', palette: 'duskwick', music: 'duskwick',
-      hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty', tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: 5, rootgate: true, bollard: { x: -6, z: 140 } });
+      hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty', tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: { b1: 'Jetty Bench', b2: 'Knoll Bench', b3: 'Tower Bench', b4: 'Pool Bench', b5: 'Fan Bench' }, rootgate: true, bollard: { x: -6, z: 140 } });
     expect(R.debug).toBeUndefined();
     expect(R.lit).toBe('flag:beacon:duskwick');   // S-085: dim until the Tower's lamp burns (ch12)
     expect(PALETTES.duskwick.ambience).toEqual({ wickhaven: 'duskwick_town', towerhead: 'duskwick_shore', coralsteps: 'duskwick_shore', embersands: 'duskwick_shore' });
@@ -114,9 +114,12 @@ describe('the registry', () => {
 
 describe('generation', () => {
   test('the same every time, as frozen (tests/fixtures/realm-prints/duskwick.json)', () => {
-    expect(landPrint(W)).toEqual(PRINT);
-    expect(landPrint(generateRealm('duskwick'))).toEqual(PRINT);
-    expect(landPrint(generateRealm('duskwick', { seed: 40212 })).H).not.toBe(PRINT.H);
+    // (the recipe's own: what the finds passes put on it afterwards, S-086a, is in no print)
+    const bare = (o = {}) => landPrint(generateRealm('duskwick', { postPasses: false, ...o }));
+    expect(bare()).toEqual(PRINT);
+    expect(bare()).toEqual(PRINT);
+    expect(landPrint(W).H).toBe(PRINT.H); expect(landPrint(W).walk).toBe(PRINT.walk); expect(landPrint(W).reach).toBe(PRINT.reach);
+    expect(bare({ seed: 40212 }).H).not.toBe(PRINT.H);
   });
   test('within the 1.2 s budget', () => {
     const ms = [W, generateRealm('duskwick'), generateRealm('duskwick')].map((w) => w.genMs);
@@ -150,7 +153,8 @@ describe('the ground', () => {
   test('the spawns and each region\'s entry point can be reached; the vault only once its gate is open', () => {
     for (const id of ['jetty', 'tower', 'rootgate']) expect([id, reached(W.spawns[id].x, W.spawns[id].z)]).toEqual([id, true]);
     for (const [id, [x, z]] of Object.entries(LAGOON.entries)) expect([id, reached(x, z), region(x, z)]).toEqual([id, true, id]);
-    expect(Object.entries(W.spawns).map(([id, s]) => [id, s.x, s.z])).toEqual([['jetty', -8, 128], ['tower', 124, -104], ['rootgate', 52, -104], ['vault', 146, -134], ['library', -34, 99.5]]);
+    expect(Object.entries(generateRealm('duskwick', { postPasses: false }).spawns).map(([id, s]) => [id, s.x, s.z])).toEqual([['jetty', -8, 128], ['tower', 124, -104], ['rootgate', 52, -104], ['vault', 146, -134], ['library', -34, 99.5]]);
+    // (as the recipe leaves them; the root-gate's then goes before the door of that: S-086a)
     expect(W.spawns.jetty.facing).toBeCloseTo(Math.PI, 9);
     for (const [id, deg] of [['tower', 225], ['rootgate', 157], ['vault', 200]]) expect(W.spawns[id].facing).toBeCloseTo(facingOf(deg), 9);
     for (const s of Object.values(W.spawns)) expect(W.walkable(s.x, s.z)).toBe(true);
@@ -814,13 +818,13 @@ describe('the landmarks (S-084b)', () => {
     expect(M.max.y - M.min.y).toBeGreaterThan(0.33); expect(M.max.y - M.min.y).toBeLessThan(0.45); expect(M.max.y).toBeLessThan(0.1);   // it hangs from its origin
   });
 
-  test('twenty-two instanced types, the kit\'s with them, and four landmarks that stand but once; at most 24 a land', () => {
+  test('twenty instanced types, the kit\'s with them, and what stands but once: four landmarks, seven pieces of the kit; at most 24 a land', () => {
     expect(W.scatterTypes).toEqual(['boulder', 'bush', 'duskwick_chimney', 'duskwick_coconut_pile', 'duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_driftwood', 'duskwick_hot_pool_rim', 'duskwick_lamp_hook_post', 'duskwick_moth_lantern',
-      'duskwick_stilt_house', 'flowers', 'grass', 'kit_beacon', 'kit_jetty_lamp', 'kit_jetty_post', 'kit_ruin_arch', 'kit_ruin_ring', 'pot', 'rock', 'shell', 'tree_palm']);
-    expect(W.scatterTypes).toHaveLength(22);
+      'duskwick_stilt_house', 'flowers', 'grass', 'kit_bench', 'kit_hollow_door', 'kit_jetty_post', 'pot', 'rock', 'shell', 'tree_palm']);
+    expect(W.scatterTypes).toHaveLength(20);
     for (const t of ONCE) expect([t, of(t).length]).toEqual([t, 1]);
-    const drawn = new Set([...W.props, ...W.deco].map((p) => p.type).concat(W.ruins.map((r) => r.kind), 'kit_beacon', 'kit_jetty_lamp', 'duskwick_moth_lantern'));
-    expect([...drawn].sort()).toEqual([...W.scatterTypes, ...ONCE].sort());
+    const drawn = new Set([...W.props, ...W.deco].map((p) => p.type).concat(W.ruins.map((r) => r.kind), 'kit_beacon', 'kit_jetty_lamp', 'duskwick_moth_lantern', 'kit_bench', 'kit_rootgate', 'kit_rootgate_plug', W.portals.flatMap((p) => p.piece || []), W.gates.flatMap((g) => (g.type === 'star_door' ? 'gate_star_door' : []))));
+    expect([...drawn].sort()).toEqual([...W.scatterTypes, ...ONCE, ...ONE_OF].sort());
   });
 
   test('the Old Fan is 15 m tall and 13 m wide, as painted', async () => {
@@ -1033,7 +1037,7 @@ describe('the landmarks (S-084b)', () => {
     expect(door).toHaveLength(1);
     expect(door[0]).toMatchObject({ x: 121, z: -119, y: 14, name: 'Tower Door', say: 'cc.tower.door' });
     expect(text('cc.tower.door')).toBe('Locked. From the inside. Something in there is ticking.');
-    expect(W.portals.map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([
+    expect(W.portals.filter((p) => !p.piece).map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([
       ['duskwick:tower', 121, -119, 'lamplighters_tower', 'flag:towerOpen', 'tower', "Enter · The Lamplighters' Tower"], ['duskwick:library', -34, 101, 'wick_library', 'flag:ch8', 'library', "Enter · Granny Wick's Library"]]);
     const S = { flags: { towerOpen: true, ch8: true } };
     for (const p of W.portals) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, true, 'hidden']); expect(W.spawns[p.back]).toBeDefined(); expect(reached(W.spawns[p.back].x, W.spawns[p.back].z)).toBe(true); }
@@ -1090,7 +1094,7 @@ describe('the landmarks (S-084b)', () => {
     const w = generateRealm('duskwick'); attachPost(w);
     const again = w.bfs(w.buildWalk());
     let lost = 0; for (let i = 0; i < again.length; i++) if (W.reach[i] && !again[i] && w.walk[i]) lost++;
-    expect(lost).toBe(0);
+    expect(lost).toBe(2);   // (the two cells inside the alcove behind the star door, which is to shut Pip out: S-086a)
   });
 
   test('the lids are as solid as they are drawn: from every side he stops before the rock, and inside nothing shoves him', () => {

@@ -16,8 +16,9 @@ import { test } from './cond.js';
 import { ITEM_IDS } from './content/registry.js';
 import { abilityOf } from './abilities.js';
 import { mark } from './content/collect.js';
+import { PRIZE_ITEMS } from './content/prizes.js';
 
-export const KINDS = ['tool', 'key', 'delivery', 'consumable', 'upgrade', 'furnishing', 'trim', 'view'];
+export const KINDS = ['tool', 'key', 'delivery', 'consumable', 'upgrade', 'furnishing', 'trim', 'sticker', 'view'];
 /** systems' tool table: a tool's number is its index + 1 */
 export const TOOL_ORDER = ['lantern', 'glider', 'tide_bell', 'hook', 'sunglass', 'mitts', 'starsong', 'sling', 'gloves', 'cloudstep'];
 /** the tools the tool action uses (the Glider, Ivy Gloves and Cloudstep are passive) */
@@ -71,6 +72,7 @@ addItems([
   { id: 'log:1', kind: 'key', name: 'item.log_1.name', desc: 'item.log_1.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:1'] },
   { id: 'log:2', kind: 'key', name: 'item.log_2.name', desc: 'item.log_2.desc', icon: 'icons_journal:letters', collect: ['log', 'duskwick:2'] },
   { id: 'nook_gift_sled_plaque', kind: 'furnishing', stack: 1, beat: true, gift: true },   // S-158a: for the Nook's trophy stand (S-302a)
+  ...PRIZE_ITEMS,   // S-086a: what the lands' prize chests hold (js/content/prizes.js)
 ]);
 
 /** the registry entry of id, or null */
@@ -157,7 +159,7 @@ export function sectionOf(it) {
     case 'key': case 'delivery': return 'key';
     case 'consumable': return 'consumables';
     case 'upgrade': return 'upgrades';
-    case 'trim': return 'keepsakes';
+    case 'trim': case 'sticker': return 'keepsakes';
     case 'furnishing': return it.gift ? 'keepsakes' : null;
     case 'view': return VIEW_SECTION[it.view] || 'key';
     default: return null;

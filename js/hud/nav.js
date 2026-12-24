@@ -14,6 +14,9 @@ import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
 import { mapModel, MAP_DOOR_PLAIN, MAP_ROOM, MAP_WALL, solvedHollow } from '../dungeon-puzzle.js';
 import { drawSpiral } from '../spiral.js';
+import { has as hasItem } from '../items.js';
+import { CHEST_PRIZES } from '../content/prizes.js';
+import { PALETTES } from '../realms/palettes.js';
 
 const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -481,6 +484,8 @@ export class MapCard {
       if (!drawIcon(x, 'icon_chest', ch.x * s, ch.z * s, 16)) { x.fillStyle = '#c8873a'; x.fillRect(ch.x * s - 4, ch.z * s - 3, 8, 6); }
       x.restore();
     }
+    const st = (this.sticker = stickerOf(c.S, c.W.realm));   // (tests: which)
+    if (st) drawSticker(x, st, -w / 2 + 0.085 * w, w / 2 - 0.085 * w, 0.065 * w);
     for (const d of gold) drawSpiral(x, d.x * s, d.z * s, 10, [[6, '#4a2c1a'], [2.6, '#ffcf4a']], 40);
   }
   /** S-052b: a dungeon's rooms (mapModel), each tile a 2 m square: cream floors, brown walls, the doors, the Chime
@@ -539,6 +544,29 @@ export class MapCard {
       x.strokeStyle = '#fff6e2'; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cz, 10, 0, TAU); x.stroke();
     }
   }
+}
+/** the sticker of `land` in Hoot's Field Notes, once Pip has found it (S-086a; js/content/prizes.js) → { key, name, swatch } or null */
+export function stickerOf(S, land) {
+  const p = CHEST_PRIZES.find((q) => q.item === 'sticker_' + land);
+  return p && hasItem(S, p.item) ? { key: p.item, name: p.name, swatch: (PALETTES[land] && PALETTES[land].swatch) || ['#5b4a7a', '#ffd98a'] } : null;
+}
+/** it, stuck on a little askew: its painting, else a round one in the land's colours with the first letter of what it shows */
+function drawSticker(x, st, cx, cy, r) {
+  const im = iconImg(st.key);
+  x.save(); x.translate(cx, cy); x.rotate(-0.14);
+  x.shadowColor = 'rgba(60,36,20,0.45)'; x.shadowBlur = r * 0.12; x.shadowOffsetY = r * 0.06;
+  if (im) x.drawImage(im, -r, -r, 2 * r, 2 * r);
+  else {
+    x.beginPath();
+    for (let i = 0; i <= 96; i++) { const a = (i / 96) * TAU, q = r * (0.95 + 0.05 * Math.cos(a * 16)); if (i) x.lineTo(Math.cos(a) * q, Math.sin(a) * q); else x.moveTo(q, 0); }
+    x.fillStyle = '#fffaf0'; x.fill();
+    x.shadowColor = 'transparent';
+    x.fillStyle = st.swatch[0]; x.beginPath(); x.arc(0, 0, r * 0.8, 0, TAU); x.fill();
+    x.strokeStyle = st.swatch[1]; x.lineWidth = Math.max(1, r * 0.05); x.beginPath(); x.arc(0, 0, r * 0.7, 0, TAU); x.stroke();
+    x.fillStyle = st.swatch[1]; x.font = `700 ${Math.round(r * 0.95)}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(st.name[0], 0, r * 0.05);
+  }
+  x.restore();
 }
 /** the colours of a dungeon's pairs of stairs on the map card (S-060b) */
 export const STAIRS = ['#d98a3a', '#4fa595', '#b678b0', '#7f93c9'];

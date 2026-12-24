@@ -19,5 +19,15 @@ export const PIECE_SOLID = {
   kit_rootgate: { parts: [{ z: 4.5, r: 1.5, h: 2.7 }, { z: -4.95, r: 1.3, h: 1.9 }, { z: -0.2, hx: 0.72, hz: 3.1, h: 2.8, over: 1.2 }, { z: 5.5, r: 1.05, h: 0.95, cover: true }] },
   sign: { hx: 0.5, hz: 0.1, h: 1.3 }, pot: { r: 0.3, h: 0.57 },
 };
+/** S-086a, a land's finds (js/realms/isle-finds.js): the chests' box (world-collide.js CHEST_FIT and the closed lid's top); what stands for the gates of the tools to
+ *  come; the rock round a Hollow door (its bank, behind it), round a star door (the alcove it shuts, which goes back from it) and round a chest (a heap), as js/props-finds.js draws them. `level`: solid at its own height only, for
+ *  who walks on the terrace over it */
+export const CHEST_SOLID = { parts: [{ z: 0.03, hx: 0.52, hz: 0.41, h: 0.849 }] };
+export const GATE_SOLID = { tide_stone: { r: 0.42, h: 1.6 }, hookbloom: { r: 0.3, h: 4.6 }, soft_earth: { r: 0.72, h: 0.42 } };
+export const ROCK_SOLID = {
+  bank: { parts: [{ z: -1.6, r: 1.45, h: 3, level: true }, { x: -1.75, z: -0.75, r: 0.85, h: 1.7, level: true }, { x: 1.75, z: -0.75, r: 0.85, h: 1.7, level: true }] },
+  alcove: { parts: [{ x: -1.65, z: -0.95, hx: 0.65, hz: 1.2, h: 3.3, level: true }, { x: 1.65, z: -0.95, hx: 0.65, hz: 1.2, h: 3.3, level: true }, { z: -2.55, hx: 2.2, hz: 0.55, h: 3.3, level: true }, { z: -0.95, hx: 1, hz: 1.2, h: 3.7, over: 2.8 }] },
+  heap: { r: 2.3, h: 1.9 },
+};
 /** Pip arrives, and stands up, this far (m) in front of a bench */
 export const BENCH_FRONT = 1.2;

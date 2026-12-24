@@ -103,7 +103,7 @@ export default {
       else if (play && !met && T.no && T.by !== 'sword' && !(T.noBy === 'day' && dark > STARLIGHT[0]) && !st.said && edge <= SAY_R) { st.said = true; g.ui.feed.push(txt(T.no), { kind: 'note', key: 'gate:' + gate.id }); }
       // the first-person cue, once per approach
       const c = T.cue;
-      if (c && !c.every) {
+      if (c && !c.every && !gate.stand) {   // (`stand`: something else stands there until the gate's step, js/realms/isle-finds.js)
         if (d > c.r + 1) st.cued = false;
         else if (play && fp && !st.cued && d <= c.r && (!c.night || night)) { st.cued = true; sfx(c.sfx, { x: gate.x, y: p.y, z: gate.z }); }
       }

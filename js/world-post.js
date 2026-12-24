@@ -4,9 +4,9 @@
 // `solid: { parts: [{ x?, z?, … }] }` (S-082b), in their own record instead;
 // attachPost(W) turns them into colliders after the world is generated (main.js, the world worker, RealmManager.swap: any
 // realm, S-082a). Tests and the prints never call it.
-export const POST_LISTS = ['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'];   // (the Board is one record, not a list)
+export const POST_LISTS = ['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks'];   // (the Board is one record, not a list)
 /** the collider kind (world-collide.js COLLIDER_H) of a list, or of a post-pass item kind; anything else is a 'post' (the scarf rock) */
-const LIST_KIND = { vistas: 'easel', hootsBoard: 'noticeboard', waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin' };
+const LIST_KIND = { vistas: 'easel', hootsBoard: 'noticeboard', waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin', chests: 'chest', rocks: 'ruin' };
 const POST_KIND = { thornvine: 'thornvine', sled: 'sledpost', sledboard: 'sledpost' };
 
 /** the solids of a post-pass item, in the world: circles { x, z, r } and boxes { shape: 'obb', x, z, hx, hz, rot, r }, each with
@@ -28,14 +28,15 @@ export function solidShapesOf(it) {
 /** which of W.deco nobody sees: (d) => is it on the village's paving, or under a piece of the Lamplighter kit that stands on the ground?
  *  Scenery draws none of them, and combat.js buildCuttables leaves them out too: no sword cuts, and no gem comes from, what is not there */
 export function decoCovered(W) {
-  const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
+  const stones = ['waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks'].flatMap((k) => (W[k] || []).flatMap(solidShapesOf)).filter((c) => !c.s.over).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.12 }));
   return (d) => !!W.village?.paved(d.x, d.z, 0.12) || stones.some((q) => (d.x - q.x) ** 2 + (d.z - q.z) ** 2 < q.r * q.r);
 }
 
 /** append a collider for every post-pass item with `solid`: a circle, or a box turned by the item's `facing` (or `rot`). An
  *  item with `solid.h` gets that height above the highest ground under its edge (a ring on a slope is as tall on its uphill
  *  side), a box above its own y, where its model stands; without h its kind's height. A part with `over` starts that high above
- *  the item's y and is walked under (a ceiling); one that is a `cover` goes when the piece is opened (js/kit-mod.js). A gate
+ *  the item's y and is walked under (a ceiling); one that is a `cover` goes when the piece is opened (js/kit-mod.js); a `level` one stops
+ *  only who is at its own height. A gate
  *  that opens sets the collider's `active` to false (combat.js thornvine), a course's is active once its activity is
  *  open (js/sled/sled.js). Returns the colliders added. Calling it twice
  *  adds nothing more */
@@ -48,6 +49,7 @@ export function attachPost(W) {
     if (s.body === false) c.body = false;
     if (s.cover) c.cover = true;   // (module kit takes it away and puts it back with what it stands for)
     if (s.over > 0) Object.assign(c, { over: true, bare: false, part: { y0: s.over }, y0: it.y + s.over, y1: it.y + s.h });   // (bare: grass grows under it, js/perf/grass.js; part: buildWalk leaves it open)
+    else if (s.level) Object.assign(c, { level: true, y0: it.y - 0.6, y1: it.y + s.h });   // (set in a cliff: nothing to whoever is up on it)
     else if (s.h > 0) {
       let lo = W.ground(c.x, c.z), hi = lo;
       const cs = Math.cos(c.rot || 0), sn = Math.sin(c.rot || 0);

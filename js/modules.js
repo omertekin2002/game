@@ -37,8 +37,9 @@ import collect from './collect-mod.js';       // S-072 W.pickups: the heart peta
 import vistas from './vistas-mod.js';         // S-076 Hoot's vista posts and his Board: sketching a view, the sheet they show
 import letters from './letters-mod.js';       // S-075a the Bottle Chain and the Lamp Logs in the world: cues, opening one, G.debug.collect
 import lighthouse from './lighthouse-mod.js'; // S-075b inside Pinch's Lighthouse: the bottle shelf's bottles, the great lamp
+import finds from './finds-mod.js';           // S-086a a land's finds: what soft earth and rock keep until a tool opens them, the prizes, G.debug.prizes
 import hollow from './hollow-mod.js';         // S-073 the Hollows: their doors in the fairy rings, the prize on its pedestal
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, travel, kit, starkin, collect, vistas, letters, lighthouse, hollow];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, travel, kit, starkin, collect, vistas, letters, lighthouse, finds, hollow];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

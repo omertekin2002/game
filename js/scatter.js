@@ -28,7 +28,8 @@ import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
-import { propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { gateModel, rockModel } from './props-finds.js';
+import { propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
@@ -304,6 +305,7 @@ export class Scenery {
     this.secrets = new Map();        // the landmark keepsakes (W.secrets): shown until found (an opened bottle stays)
     this.reasons = new Map();        // the Catchers' reasons by their arenas (W.reasons, S-004): always shown
     this.thorns = new Map();         // the thornvine rings and their gem pouches (W.thorns, S-013): a cut ring withers away
+    this.finds = new Map();          // what stands for a land's gates and the rock round its finds (W.gates, W.rocks, S-086a): id → group
     this.kit = new Map();            // the Lamplighter benches and beacons (W.waystones, W.beacons, S-082a): id → its instanced item
     this.cullOff = false;            // G.debug.perf.cull(false): everything packed, full models only (base for A/B)
     this.packs = 0; this.packMs = 0; // stats
@@ -340,7 +342,7 @@ export class Scenery {
     for (const L of this.layers) for (const p of L.items) if (p._inst && p._inst.L === L) p._inst = null;
     this.root.clear();
     this.meshes.length = 0; this.layers.length = 0;
-    for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns, this.kit]) m.clear();
+    for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns, this.finds, this.kit]) m.clear();
     this.greatTree = this.boughs = this.rings = this.spring = this.vaultGate = this.towerGlass = null;
     this._base = null; this._v = null;
     this.disposed = true;
@@ -364,6 +366,7 @@ export class Scenery {
     this.buildLanterns();
     this.buildPlushies();
     this.buildSecrets();
+    this.buildFinds();
     this.buildReasons();
     this.buildRings();
     this.buildSpring();
@@ -1053,10 +1056,10 @@ export class Scenery {
   buildChests() {
     const solid = mats().solid;
     // cached for the session (props.js chestParts is pure) and welded for drawing: never own() them
-    const part = (heart) => cached('chest' + heart, () => { const P = chestParts(heart); return { body: weldBuilt(P.body), lid: weldBuilt(P.lid) }; });
-    const parts = { coins: part(false), heart: part(true) };
+    const part = (key, make) => cached(key, () => { const P = make(); return { body: weldBuilt(P.body), lid: weldBuilt(P.lid) }; });
+    const parts = { coins: part('chestfalse', () => chestParts(false)), heart: part('chesttrue', () => chestParts(true)) };
     for (const c of this.W.chests) {
-      const p = parts[c.kind];
+      const p = c.look === 'lamplighter' ? part('chestlamplighter', lamplighterChestParts) : parts[c.kind];
       const g = new THREE.Group();
       g.position.set(c.x, c.y, c.z);
       g.rotation.y = c.rot;
@@ -1190,6 +1193,28 @@ export class Scenery {
       this.secrets.set(it.id, { group: g, lid, data: it, found: false, shown: true });
     }
   }
+  /** S-086a: what stands for the gates of tools to come (js/props-finds.js), the leaf-flag at the far side of a leap (`pole`) and the rock of W.rocks, a group
+   *  each. Which of them stand, and whether a buried chest is to be seen: js/finds-mod.js (setFind, setChestShown) */
+  buildFinds() {
+    const solid = mats().solid, put = (id, key, make, q, dist) => {
+      const model = make();
+      if (!model) return;
+      const g = meshWithOutline(cached('find ' + key, () => weldBuilt(model)), solid.m, solid.ol, { receive: true });   // (cached for the session, as the chests': never own() them)
+      g.name = 'find_' + id;
+      g.position.set(q.x, q.y, q.z); g.rotation.y = q.rot;
+      g.userData.cull = { dist };
+      this.root.add(g);
+      this.finds.set(id, { group: g });
+    };
+    for (const q of this.W.gates || []) {
+      if (!q.stand) put(q.id, q.type, () => gateModel(q.type), q, q.type === 'hookbloom' ? 260 : 110);
+      if (q.pole) put(q.id + ':pole', 'pole', () => propModel('leaf_flag'), q.pole, 160);
+    }
+    for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => rockModel(r.kind, r.tone), r, 200);
+  }
+  /** show / hide one of buildFinds' groups. (group.visible also reads false while the distance culler hides it) */
+  setFind(id, on) { const f = this.finds.get(id); if (f) f.group.visible = !!on; }
+  setChestShown(id, on) { const c = this.chests.get(id); if (c) c.group.visible = !!on; }
   /** the Catchers' reasons (W.reasons, world.js placeReasons, S-004): one group per placed item, code-built (props.js),
    *  culled beyond 90 m. The fairy rings are data only here (S-011 draws their glow). The tally is a decal quad on the
    *  lighthouse door (the reason_tally webp, else the tallyCanvas fallback); the cradle's hollow wears decal_snow_cradle

@@ -8,9 +8,13 @@
 //   model: a builder of js/props.js SECRET_MODELS other than the id's own; keep: stays in the world once found, opened.
 import { SECRET_IDS } from './registry.js';
 
+/** a land's `n` keepsakes: text ids <short>.keep.k<n>.name / .label / .1 / .2 */
+const land = (realm, short, n) => Array.from({ length: n }, (_, i) => { const t = `${short}.keep.k${i + 1}`; return { id: `${realm}:k${i + 1}`, name: t + '.name', verb: 'Look', label: t + '.label', gems: 25, lines: [t + '.1', t + '.2'] }; });
+
 export const KEEPSAKES = [
   // the sandbox's, to test with: a debug realm, so no player ever counts it
   { id: 'sandbox:k1', name: 'ui.sandbox.keep.name', verb: 'Look', label: 'ui.sandbox.keep.label', gems: 25, lines: ['ui.sandbox.keep.1', 'ui.sandbox.keep.2'], model: 'pouch' },
+  ...land('duskwick', 'cc', 4),   // S-086a: round the backs of its four landmarks
 ];
 for (const k of KEEPSAKES) SECRET_IDS.add(k.id);
 

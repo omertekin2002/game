@@ -184,6 +184,7 @@ export default {
   'ui.sandbox.curio.label': 'An empty lamp-stand',
   'ui.sandbox.curio.1': 'A lamp-stand with nothing on its hook. This one was only ever put here to be looked at.',
   'ui.sandbox.curio.2': 'It seems pleased that somebody did.',
+  'ui.find.dark': 'Something in the dark',   // S-086a: a chest in a dark zone, without the Lantern
   'ui.sandbox.keep.name': 'Practice pouch',
   'ui.sandbox.keep.label': 'Something tucked away',
   'ui.sandbox.keep.1': 'A little pouch, tucked behind the pillar. The label says: "For practice."',
