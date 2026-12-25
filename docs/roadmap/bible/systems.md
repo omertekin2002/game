@@ -1222,7 +1222,7 @@ for the whole game.
 | The Whistling Pine | pinewhistle, Whistlehollow's last room | `whistlehollow:mossmantle` | `beacon:pinewhistle` | the pine sings (wind-flute layer joins the land's music; knot-holes glow in turn) | `a` (N-NW) | an Acornet squirrel |
 | The Great Arch | archwater, the Undertow Grotto's last room (opens onto the Moon Pool) | `undertow_grotto:gloop` | `beacon:archwater` | the tide turns: `tide:archwater` → 1 over 2.5 s; the Raft floats | `b` (E-SE) | a rafter otter |
 | Tumble Hill | threemills, the Granary Vaults' last room (the granary sun-lamp) | `granary_vaults:honksworth` | `beacon:threemills` | the three mills' sails turn; wheat sways gold | `d` (W-SW) | a Haybury mouse |
-| The Lamplighters' Tower | duskwick, the Tower's lamp room | `lamplighters_tower:wickwork` | `beacon:duskwick` | the great lamp's beam sweeps; Wicklings wake (drowsy idles stop) | `c` (S-SE) | Flick |
+| The Lamplighters' Tower | duskwick, the Tower's lamp room | `lamplighters_tower:wickwork` | `beacon:duskwick` | the great lamp's beam sweeps; the Wicklings, awake since the Lamp Round, dance of an evening | `c` (S-SE) | Flick |
 
 **Kindling flow** (`[E] Kindle · Beacon`, needs the Lantern lit and the Warden calmed):
 

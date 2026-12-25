@@ -409,7 +409,7 @@ speaker. Full voices are in `cast.md`; this table only reserves the markers.
 | "...eventually." at the end of a promise; fish as units of time ("Back in two mackerels.") | Nell Pelliwick | S-068a (her door's old note is LOCKED; content lint 7e) |
 | "Hm. Hm." (she pinches out her candle and lights it again) | Granny Wick | S-088 (content lint 7e) |
 | "Can I light it?" | Flick | S-088 (content lint 7e) |
-| "...mmh..." (a yawn; drowsy until the Tower burns) | The Wicklings | S-088 (content lint 7e) |
+| "...mmh..." (a yawn; drowsy until a stilt lamp of theirs burns, S-091b) | The Wicklings | S-088 (content lint 7e) |
 
 New characters get one marker each (see [verbal tics](#tics)) and add it here in the same PR.
 

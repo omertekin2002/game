@@ -15,6 +15,7 @@ import { JETTY_LAMP } from '../js/props-kit.js';
 import { QUESTS, advance, hudObjective, stepNow, stepText, stepVars } from '../js/quests.js';
 import { generateRealm } from '../js/realms/index.js';
 import { LAMPS, LONG_DOOR, awake, lampFlag } from '../js/realms/duskwick/stories.js';
+import { RATES } from '../tools/hours.mjs';
 import { LONG, longHouseDoor } from '../js/realms/props/duskwick-landmarks.js';
 import { SceneRun, canStart, getScene, sceneSeen, whole } from '../js/scenes.js';
 import { freshState, loadSave } from '../js/save.js';
@@ -88,7 +89,7 @@ describe('the round', () => {
   const order = [3, 8, 1, 6, 2, 7, 5, 4];
   test('each lamp counts once, for good, in any order; the journal and the line count along, and point at the nearest that is cold', () => {
     const s = S(), Q = QUESTS['mq-ch8'].steps[1], cold = () => marks.filter((m) => !s.flags[lampFlag(m.n)]);
-    expect([Q.id, stepNow(s, Q).id, stepNow(s, Q).minutes]).toEqual(['meet', 'lampround', 20]);
+    expect([Q.id, stepNow(s, Q).id, stepNow(s, Q).minutes]).toEqual(['meet', 'lampround', 8]);
     for (const [i, n] of [...order, 0].entries()) {
       const from = { x: -8, z: 128 }, to = nextLamp(cold(), from.x, from.z), now = stepNow(s, Q);
       expect(hudObjective(s, 'duskwick', { W: { ...W, lampNext: to }, npcs: [] })).toMatchObject(to ? { text: `Relight the stilt lamps (${i}/8)`, short: 'Stilt lamp', x: to.x, z: to.z } : { text: 'Relight the stilt lamps (8/8)' });
@@ -107,6 +108,13 @@ describe('the round', () => {
   test('the next lamp: the nearest, held on to until another is 2 m nearer, so that the compass does not flicker half way', () => {
     const a = { x: 0, z: 0 }, b = { x: 10, z: 0 };
     expect([nextLamp([a, b], 4, 0), nextLamp([a, b], 5.5, 0, a), nextLamp([a, b], 6.5, 0, a), nextLamp([b], 0, 0, a), nextLamp([], 0, 0, a)]).toEqual([a, a, b, b, null]);
+  });
+  test('its minutes are what it takes at the model\'s own rates: from lamp to lamp as Flick leads, her two lines and a word with each of the five who wake in the town', () => {
+    let at = W.spawns.jetty, left = [...marks], way = 0; const order = [];
+    while (left.length) { const l = nextLamp(left, at.x, at.z); way += Math.hypot(l.x - at.x, l.z - at.z); order.push(l.n); left = left.filter((q) => q !== l); at = l; }
+    expect(order).toEqual(EIGHT);
+    const talks = 2 + new Set(LAMPS.flatMap((l) => l.wakes)).size;
+    expect(Math.abs(QUESTS['mq-ch8'].steps[1].before[0].minutes - (way / RATES.pace / 60 + talks * RATES.talk))).toBeLessThan(0.5);
   });
   test('it is on from his arrival until its scene has played', () => {
     expect([roundOn(S(0)), roundOn(S(1)), roundOn(S(1, EIGHT)), roundOn(S(1, EIGHT, { 'cc.lampRound': true })), roundOn(S(2)), roundOn(S('done')), roundOn(null)]).toEqual([false, true, true, false, false, false, false]);
@@ -131,22 +139,31 @@ describe('the round', () => {
 
 describe('who wakes, and what they say', () => {
   const say = (id, s) => talkLines(id, s, at);
-  test('each lamp wakes the two moths whose places are nearest to it, the bather far off the last one; Granny Wick and Flick are not among them', () => {
+  test('each lamp wakes the two moths whose places are nearest to it, but the first, which leaves Taper to the second; so in the order of the walk five of the eight wake somebody new, whom the look goes to; the bather far off wakes with the last', () => {
     const near = (m) => Object.entries(W.npcSpots).filter(([id]) => /^wickling_/.test(id)).sort((a, b) => Math.hypot(a[1].x - m.x, a[1].z - m.z) - Math.hypot(b[1].x - m.x, b[1].z - m.z)).slice(0, 2).map(([id]) => id.slice(9));
-    for (const [i, m] of marks.entries()) expect([m.id, [...LAMPS[i].wakes].sort()]).toEqual([m.id, near(m).sort()]);
+    for (const [i, m] of marks.entries()) expect([m.id, [...LAMPS[i].wakes].sort()]).toEqual([m.id, i ? near(m).sort() : [near(m)[0]]]);
+    const known = new Set(), fresh = LAMPS.map((l) => { const n = l.wakes.filter((id) => !known.has(id)); l.wakes.forEach((id) => known.add(id)); return n.join(); });
+    expect(fresh).toEqual(['dimmity', 'taper', '1', '', 'mallow', '', '2', '']);
+    for (const [i, id] of fresh.entries()) if (id) expect(LAMPS[i].wakes[0]).toBe(id);
     const up = (s) => ['taper', 'mallow', 'dimmity', '1', '2', '3'].filter((id) => cond(s, awake(id)));
-    expect([up(S()), up(S(1, [1])), up(S(1, [5, 7])), up(S(1, EIGHT)), up(S(1, EIGHT, { 'cc.lampRound': true }))]).toEqual([[], ['taper', 'dimmity'], ['taper', 'mallow', 'dimmity', '2'], ['taper', 'mallow', 'dimmity', '1', '2'], ['taper', 'mallow', 'dimmity', '1', '2', '3']]);
+    expect([up(S()), up(S(1, [1])), up(S(1, [2])), up(S(1, [5, 7])), up(S(1, EIGHT)), up(S(1, EIGHT, { 'cc.lampRound': true }))]).toEqual([[], ['dimmity'], ['taper', 'dimmity'], ['taper', 'mallow', 'dimmity', '2'], ['taper', 'mallow', 'dimmity', '1', '2'], ['taper', 'mallow', 'dimmity', '1', '2', '3']]);
   });
   test('awake they have other lines, no yawn in them; Dimmity\'s word on the glimpse still comes when she has heard of it', () => {
     for (const id of ['taper', 'mallow', 'dimmity', '1', '2', '3']) {
       const [before] = say('wickling_' + id, S()), [after] = say('wickling_' + id, S(1, EIGHT, { 'cc.lampRound': true }));
       expect([id, before.startsWith('...mmh...'), after.includes('mmh')]).toEqual([id, true, false]);
     }
-    expect(say('wickling_dimmity', S(4, [], { 'cc.lampRound': true, thiefSeen: true }))).toEqual([t('cc.npc.dimmity.after')]);
+    // told of the glimpse asleep (he was up there before he lit a lamp) she yawns through it, awake she does not
+    expect(say('wickling_dimmity', S(1, [], { thiefSeen: true }))).toEqual([t('cc.npc.dimmity.after')]);
+    for (const s of [S(4, [], { 'cc.lampRound': true, thiefSeen: true }), S(1, [1], { thiefSeen: true })]) expect(say('wickling_dimmity', s)).toEqual([t('cc.npc.dimmity.told')]);
+    expect(t('cc.npc.dimmity.told')).not.toContain('mmh');
   });
-  test('Flick: the step\'s two lines while the round is on, the second from the fourth lamp on, said over everything else; then where to go; her old hello to whoever comes later', () => {
+  test('Flick: the step\'s two lines while the round is on, "Halfway!" once, at the fourth lamp or the fifth, and a word of cheer after it, said over everything else; then where to go; her old hello to whoever comes later', () => {
     const p = (s) => pick('flick', s, at).main;
     expect([p(S()).priority, say('flick', S()), say('flick', S(1, [1, 2, 3])), say('flick', S(1, [1, 2, 3, 4]))]).toEqual([90, [t('cc.npc.flick.lamps')], [t('cc.npc.flick.lamps')], [t('cc.npc.flick.half')]]);
+    const half = (n, seen = {}) => say('flick', S(1, EIGHT.slice(0, n), seen))[0] === t('cc.npc.flick.half');
+    expect([3, 4, 5, 6, 7, 8].map((n) => half(n))).toEqual([false, true, true, false, false, false]);
+    for (const [n, seen] of [[4, true], [5, true], [6, false], [7, false], [7, true]]) expect([n, say('flick', S(1, EIGHT.slice(0, n), seen ? { 'seen:cc.flick.half': true } : {}))]).toEqual([n, [t('cc.npc.flick.more')]]);
     for (const k of ['cc.npc.flick.lamps', 'cc.npc.flick.half']) expect(spec).toContain(t(k));
     const over = (more) => S(1, EIGHT, { 'cc.lampRound': true, ...more });
     expect([say('flick', over({ 'met:flick': true })), say('flick', over()), say('flick', over({ 'met:wick': true }))]).toEqual([[t('cc.npc.flick.lit')], [t('cc.npc.flick.hello')], [t('cc.npc.flick.idle.1')]]);

@@ -67,7 +67,7 @@ export default {
   'qt.mq-ch8.meet': 'Find out why Wickhaven is so sleepy.',
   'qt.mq-ch8.meet.obj': 'Find out why the town is sleepy',
   'qt.mq-ch8.meet.short': 'The Long House',
-  'ht.mq-ch8.meet.n': 'The moths all point the same way when they yawn.',
+  'ht.mq-ch8.meet.n': 'One round door in the town stands open now.',
   'ht.mq-ch8.meet.a': 'Granny Wick lives in the Long House at the south-west corner of Wick Square. She stands at its door by day.',
   // what is to be done before `meet`: the Lamp Round (S-091b)
   'qt.ch8.lamps': 'Relight Wickhaven\'s stilt lamps ({n}/8).',

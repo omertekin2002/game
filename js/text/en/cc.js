@@ -16,6 +16,7 @@ export default {
   'cc.scene.lampround.1': 'Is that a flame I smell? Come in, little one, come in. Mind the step; it\'s older than I am.',
   'cc.npc.flick.lamps': 'Oh! A visitor with a light! Could you... the lamps, I mean. We can\'t wake up without them. Nobody\'s had a flame since the night the Tower went out.',
   'cc.npc.flick.half': 'Halfway! I can feel my wings again. Mostly the left one.',
+  'cc.npc.flick.more': 'Both wings now! BOTH! Keep going, keep going!',
   'cc.npc.flick.lit': 'All eight! You lit ALL EIGHT! Great-Granny will want to see you. She wants to see everybody. She can\'t see very well.',
   // chapter 8 (S-091): Granny Wick at her door, and what she makes of what he saw
   'cc.scene.granny.title': 'The Last Lamplighter',
@@ -43,6 +44,7 @@ export default {
   'cc.npc.taper.awake': 'Oh! That\'s a lit lamp. I SELL oil for those. I\'d nearly forgotten what it was for.',
   'cc.npc.mallow.awake': 'Look at that, I can see my own feet. And the punt! I left it somewhere in the middle of a yawn.',
   'cc.npc.dimmity.awake': 'I\'m awake! Did you hear? Somebody is going round lighting all the lamps! ...Oh. It\'s you. I\'ll tell everyone anyway.',
+  'cc.npc.dimmity.told': 'A light went straight UP off the Tower? I KNEW it. ...Knew what? Something! I\'m telling everyone.',
   'cc.npc.wickling.awake.1': 'Is it lamp time? It IS lamp time!',
   'cc.npc.wickling.awake.2': 'The lamps! I can see the lamps! I can see YOU!',
   'cc.npc.wickling.awake.3': 'I have slept so long that I\'m tired. ...No. No, I\'m not!',

@@ -172,7 +172,7 @@ first ships the character. Shipped markers are listed there already.
 | Rook | "Called it!" |
 | Granny Wick | "Hm. Hm." while she pinches out and relights a candle |
 | Flick | "Can I light it?" |
-| The Wicklings | yawns: "...mmh..." (drowsy until the Tower is lit, then "Bright, bright!") |
+| The Wicklings | yawns: "...mmh..." (drowsy until a stilt lamp of theirs burns, S-091b; once the Tower is lit "Bright, bright!") |
 | The Wickwork Moth | "Tik. Tik." before a line; recites rules by number ("Rule the first: keep the lamp.") until rewound |
 | Elder Nutmeg | "For safekeeping!" |
 | Professor Pinfeather | "Tok." before a correction |
@@ -1003,10 +1003,11 @@ Wicklings are moon-moth folk; all use the `moth` rig (S-088) and realm tag `dusk
   in `#2b2238` / `#3fa79a`. Drowsy state: eyes half-closed, wings drooping 20°.
 - **Members:** **Taper** (0.8 m, lamp-oil seller, owns ss-15), **Mallow** (0.75 m, poles the stilt-town punt; owns Lagoon
   Lights), **Dimmity** (0.7 m, gossip; knows every rumour and tells Pip where the Thief was seen).
-- **Voice:** drowsy until the Tower is lit. Tic: yawns ("...mmh..."); after `beacon:duskwick`, "Bright, bright!"
+- **Voice:** drowsy until a stilt lamp of theirs burns (`cc.lamp<n>`, or `cc.lampRound`: the Lamp Round, S-091b), and as long
+  they yawn ("...mmh..."); awake, no yawn. After `beacon:duskwick`, "Bright, bright!"
 - **Sound cue:** soft moth hum in Wickhaven; dusty glints when a wing moves.
 - **Spots:** Wickhaven decks (`duskwick.wickhaven_*` from the atlas); Wickhaven is a town: no enemies ever.
-- **Schedule:** drowsy idle on decks 08-20; after `beacon:duskwick` they light lanterns at 19:00 and dance on the
+- **Schedule:** on the decks 08-20, drowsy until the Lamp Round, awake from then on; after `beacon:duskwick` they light lanterns at 19:00 and dance on the
   lagoon decks 20-22.
 - **Owns:** Taper: [ss-15 Moth to a Flame](./side-content.md#ss-15); Mallow:
   [act-lagoon-lights Lagoon Lights](./side-content.md#act-lagoon-lights).
@@ -2022,3 +2023,6 @@ CANON leaves these open; this file decides them. A later owner decision override
 40. **Where and how he sells** (2026-12-25, S-092). (20, 108) is over the water, 0.3 m beside the planks: he stands at (18.95, 108.3), on them, and Pip can go by to the pier's end. The prompt is `Shop · Kinako` from the first time on, as Miso's
     is: Use, his lines, then the counter. He is in `W.spots`, not in `W.npcSpots`, for he comes and goes: `DOCKS` (`js/content/bazaar.js`) has one condition for him and his boat, where the daily round of M13 goes, and he is no proof that
     Duskwick has something in every 40 m. Two lines were not in any table: what he says of a sold Swift Fluff ("Swift Fluff!! Hand-picked from the fluffiest dandelion!!") and quick-draw, from S-304's texts.
+41. **The Wicklings wake with the stilt lamps** (2026-12-25, S-091b), not with the Tower: each by the first lamp of hers that burns (`awake(id)`, `js/realms/duskwick/stories.js`), all by `cc.lampRound`. What is left for `beacon:duskwick` to change (S-165):
+    "Bright, bright!" and their next lines, over the awake ones (priority 20 to 22), and the evenings: lanterns at 19:00, dancing 20-22. No drowsy idle is left to stop. Dimmity, awake, has the glimpse's news without a yawn ("A light went
+    straight UP off the Tower? I KNEW it. ...Knew what? Something! I'm telling everyone."); her old line is for a Pip who was up the stair before he lit a lamp.

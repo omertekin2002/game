@@ -4,6 +4,7 @@
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { LAMP, burnAt } from '../../lamp-round.js';
+import { EYES } from '../../lamps-mod.js';
 import { LAMPS, lampFlag } from '../../realms/duskwick/stories.js';
 import { t as text } from '../../text/index.js';
 import { shapeDist } from '../../world-collide.js';
@@ -44,17 +45,31 @@ export function lampTests({ enter, put }) {
   /** the scene to its end, read in passing; each(i): a frame of it */
   const play = (t, each = () => {}) => { const { game, ui, D } = t; let i = 0; const lines = []; for (; i < 3000 && (on(game) || ui.dlg); i++) { if (ui.dlg) { if (lines.at(-1) !== said(t)) lines.push(said(t)); if (i % 20 === 0) D.press('interact', 0); } t.frames(1); each(i); } return [i, lines]; };
 
+  /** the picture as it is against the picture after off(), which on() undoes: share: of its pixels changed; more: by how much [red, green, blue] were brighter there (0-255) */
+  const against = (t, off, on) => {
+    const { game } = t, gl = game.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = () => { game.renderer.render(game.scene, game.camera); const b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+    t.frames(1, { draw: true }); const a = px(); off(); const b = px(); on();
+    let n = 0; const more = [0, 0, 0]; for (let i = 0; i < a.length; i += 4) { const d = [0, 1, 2].map((k) => a[i + k] - b[i + k]); if (Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) > 12) { n++; d.forEach((v, k) => (more[k] += v)); } }
+    return { share: +(n / (w * h)).toFixed(4), more: more.map((v) => Math.round(v / Math.max(1, n))) };
+  };
+  /** what the journal says of the step */
+  const page = (t) => { const { ui } = t; ui.openJournal('quests', 'play'); t.frames(1); ui.journal.select(ui.journal.rows.findIndex((r) => r.quest && r.quest.id === 'mq-ch8')); t.frames(1); const out = ui.journal.detEl.textContent; ui.closeMenu(true); t.frames(2); return out; };
+
   return [
     ['the Lamp Round (S-091b): with the Lantern down a lamp says what it wants, with it up Use kindles it, each of the eight, in both cameras: its glass, its glow, the light on the planks, a note higher each time, the count; for good, and saved', async (t) => visit(t, async (W, L, npc) => {
       const { game, ui, D } = t, S = game.S, B = (l) => game.kit.beacon(l.n === 1 ? 'duskwick:jetty-lamp' : l.id);
       t.eq(L.list.map((l) => l.n).join(), '1,2,3,4,5,6,7,8', 'eight'); t.frames(2); t.ok(L.list.every((l) => B(l).lit === 0 && !W.lamps.includes(l.lamp)), 'all cold, the jetty\'s too at dusk');
+      t.ok(page(t).includes('Relight Wickhaven\'s stilt lamps (0/8).'), 'the journal says so', page(t).slice(0, 200)); t.ok(!page(t).includes(text('qt.mq-ch8.meet')), 'in place of the step\'s own words');
+      const posts = [], M = new t.THREE.Matrix4();
       for (const [i, l] of L.list.entries()) {
         const mode = i % 2 ? 'tp' : 'fp', name = `lamp ${l.n}, ${mode}: `;
         D.setView(mode, { instant: true }); game.lantern.raised = false;
         if (!t.ok(at(t, W, l), name + 'a place before it')) continue;
         t.eq(game.target && game.target.label, 'Look · Lamp', name + 'the Lantern is down');
+        // its post is in the picture: one of the drawn ones
+        t.frames(1, { draw: true }); game.scene.traverse((o) => { if (!o.isInstancedMesh || o.userData.scatter !== 'kit_jetty_lamp' || !o.visible || !o.layers.test(game.camera.layers)) return; for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, M); if (Math.hypot(M.elements[12] - l.x, M.elements[14] - l.z) < 0.05 && !posts.includes(l.n)) posts.push(l.n); } });
         if (i < 2) { await t.wait(130); t.press('interact'); t.frames(3); t.eq(said(t), 'The lamp wants a flame.', name + 'what it wants'); if (!i) { const C = ui.coach; t.ok([C.hint, ...C.hints].some((h) => h && h.k === 'lamp') || C.seen.has('lamp'), name + 'and a hint names the key', C.hints.map((h) => h.k)); } t.dlgDone(); t.frames(3); t.ok(!S.flags[lampFlag(l.n)], name + 'and stays cold'); }
-        t.press('tool'); t.frames(4); t.eq(game.target && game.target.label, 'Kindle · Lamp', name + 'the Lantern is up'); await t.wait(130);
+        t.press('tool'); t.frames(4); t.eq(game.target && game.target.label, 'Kindle · Lamp', name + 'the Lantern is up'); t.ok(![ui.coach.hint, ...ui.coach.hints].some((h) => h && h.k === 'lamp'), name + 'and the hint, which would put it down again, is gone'); await t.wait(130);
         const heard = await hearing(t, () => { t.press('interact'); t.frames(3); });
         t.ok(heard.includes('lampNote' + (i + 1)) && heard.includes('lantern_pop'), name + 'its note', heard);
         t.eq([S.flags[lampFlag(l.n)], S.flags['cc.lamps'], store.get(SAVE_KEY).flags['cc.lamps']].join(), `true,${i + 1},${i + 1}`, name + 'counted, and saved');
@@ -66,15 +81,47 @@ export function lampTests({ enter, put }) {
         t.eq(ui.objText.textContent.split('\u00a0·')[0], `Relight the stilt lamps (${i + 1}/8)`, name + 'the line');
         const near = L.list.filter((q) => !q.lit).sort((a, b) => len(a, game.player.pos) - len(b, game.player.pos))[0]; t.ok(ui.obj && Math.abs(ui.obj.x - near.x) < 0.01 && Math.abs(ui.obj.z - near.z) < 0.01, name + 'the compass at the nearest dark one', [ui.obj, near.id]);
       }
-      t.eq(LAMPS.filter((l) => S.flags[lampFlag(l.n)]).length, 8, 'all eight'); 
+      t.eq(posts.join(), '1,2,3,4,5,6,7,8', 'eight posts drawn'); t.eq(LAMPS.filter((l) => S.flags[lampFlag(l.n)]).length, 8, 'all eight');
       let k = 0; for (; k < 400 && !on(game); k++) t.frames(1); t.ok(on(game), 'and the scene begins by itself', k);
+    })],
+    ['the Lamp Round: what a lit lamp gives by night (S-091b): light on the planks about it, a glass whose glow is amber, a light of its own colour and reach', async (t) => visit(t, async (W, L) => {
+      const { game, D } = t, l = L.list[1]; D.setView('fp', { instant: true }); game.lantern.raised = false; at(t, W, l); const p = game.player.pos, G2 = game.kit.glows;
+      D.aimAt(l.x + (p.x - l.x) * 0.45, l.y, l.z + (p.z - l.z) * 0.45); t.frames(60);
+      const pool = against(t, () => { L.pools.mesh.visible = false; }, () => { L.pools.mesh.visible = true; }); t.note('pool', pool);
+      t.ok(pool.share > 0.1 && pool.more[0] > 12 && pool.more[0] + pool.more[1] > pool.more[2] * 2.2, 'the planks are lit, and warmly', pool);
+      const own = game.sky.lampLights.find((q) => q.intensity > 0.3 && Math.hypot(q.position.x - l.x, q.position.z - l.z) < 1); t.eq(own && [own.color.getHex(), own.distance].join(), [LAMP.color, LAMP.reach].join(), 'its light'); t.eq(own && own.decay, l.lamp.decay, 'and how it falls off');
+      D.aimAt(l.x, l.y + 2.6, l.z); t.frames(4); const glow = against(t, () => { G2.visible = false; }, () => { G2.visible = true; }); t.note('glow', glow);
+      t.ok(glow.share > 0.01 && glow.more[0] > glow.more[2] * 3, 'its glow is amber', glow);
+    }, { lit: [2], hour: 22 })],
+    ['the Lamp Round: where the player sees it (S-091b): the flame, then the first moth who still sleeps, near enough to make out, and she wakes in the picture; his look is his own again after it, as level as it was; not while he walks or looks about, nor with motion comfort: then she waits until he sees her', async (t) => visit(t, async (W, L, npc, start) => {
+      const { game, D } = t, V = game.view, p = game.player.pos, set = game.settings, was = { reduceMotion: set.get('reduceMotion'), dialogueLookAt: set.get('dialogueLookAt') }, M = (id) => npc('wickling_' + id);
+      /** lamp n alone is lit, from before it with a level look; each(i) a frame */
+      const kindle = (n, mode, each = () => {}) => { start(LAMPS.map((l) => l.n).filter((k) => k < n)); game.ui.notices.hideBanner(); const l = L.list[n - 1]; D.setView(mode, { instant: true }); if (!t.ok(at(t, W, l), n + ': a place')) return null; game.lantern.raised = true; D.look(V.yaw, 0); t.frames(3); const f0 = V.fovV; game.kindle(l.use); const o = { up: 0, seen: 0, of: 0, tall: 0, first: null, f0 }, q = M(LAMPS[n - 1].wakes[0]); for (let i = 0; i < 300; i++) { each(i); t.frames(1); o.up = Math.max(o.up, V.pitch); if (q.wakeT > 0 && q.wakeT < 1.9) { o.first ??= i; o.of++; const s = V.worldToScreen({ x: q.pos.x, y: q.pos.y + q.height / 2, z: q.pos.z }, {}); o.seen += +(s.onScreen && !s.behind); const a = V.worldToScreen({ x: q.pos.x, y: q.pos.y, z: q.pos.z }, {}).ndcY, b = V.worldToScreen({ x: q.pos.x, y: q.pos.y + q.height, z: q.pos.z }, {}).ndcY; o.tall = Math.max(o.tall, (b - a) / 2); } } return o; };
+      try {
+        for (const [n, mode] of [[1, 'fp'], [2, 'tp'], [3, 'fp'], [5, 'tp'], [7, 'fp'], [7, 'tp']]) {
+          const r = kindle(n, mode), name = `lamp ${n}, ${mode}: `; if (!r) continue;
+          t.ok(r.of > 100 && r.seen === r.of && r.first > 50, name + 'she wakes after the flame, in the picture from first to last', r); t.ok(r.tall > 0.08, name + 'and not as a speck', r.tall);
+          if (mode === 'fp') t.ok(r.up > 0.4, name + 'he looked up at the flame', r.up);
+          t.ok(Math.abs(V.pitch) < 0.09 && !V.assist && !L.eyes && Math.abs(V.fovV - r.f0) < 0.01, name + 'his look is his own, and level', [V.pitch, !!V.assist, V.fovV, r.f0]);
+        }
+        // he walks on: the look comes down again and nobody has it
+        let r = kindle(3, 'fp', (i) => { if (i === 20) D.move(0, -1); if (i === 60) D.move(0, 0); }); t.ok(!L.eyes && Math.abs(V.pitch) < 0.05, 'he walks: down again', V.pitch);
+        // he looks about himself: where he looks it stays
+        r = kindle(3, 'fp', (i) => { if (i > 15 && i < 40) D.lookDelta(40, 0); }); t.ok(!L.eyes && !V.assist && M('1').drowse === 1, 'he looks away: she sleeps on', [M('1').drowse, r.first]);
+        D.lookAt(M('1').pos.x, M('1').pos.y + 0.5, M('1').pos.z); t.frames(60); t.ok(M('1').wakeT < 2 || M('1').drowse === 0, 'until he sees her', M('1').drowse);
+        for (const k of ['reduceMotion', 'dialogueLookAt']) {
+          set.set('reduceMotion', k === 'reduceMotion'); set.set('dialogueLookAt', k !== 'dialogueLookAt'); let still = true, y0 = null; r = kindle(5, 'fp', () => { y0 ??= V.yaw; still &&= Math.abs(V.pitch) < 0.001 && Math.abs(V.yaw - y0) < 0.001; }); t.ok(still, k + ': the look keeps still'); t.eq(M('mallow').drowse, 1, k + ': she waits');
+          t.frames(Math.ceil((EYES.limit + 1) * 60) - 300); t.eq(M('mallow').drowse, 0, k + ': but not for ever');
+        }
+      } finally { D.move(0, 0); for (const k in was) set.set(k, was[k]); }
     })],
     ['the Lamp Round: the two moths by a lamp wake as it catches: heads up, a stretch, a hop and a word of their own; the others sleep on, and after a Continue they are as they were (S-091b)', async (t) => visit(t, async (W, L, npc) => {
       const { game, D } = t, S = game.S, ids = ['taper', 'mallow', 'dimmity', '1', '2', '3'], state = () => ids.map((id) => (npc('wickling_' + id).drowse > 0.5 ? 'z' : 'A')).join(''), l = L.list[4], T = npc('wickling_mallow');   // (the north walk's lamp: Taper and Mallow)
       t.frames(3); t.eq(state(), 'zzzzzz', 'all asleep'); D.setView('fp', { instant: true }); game.lantern.raised = true; at(t, W, l); await t.wait(130);
-      const wing = () => npc('wickling_taper').nodes.armL.scale.x, rest = wing(); t.press('interact'); let top = 0, hop = 0, lids = 0;
-      const heard = await hearing(t, () => { for (let i = 0; i < 190; i++) { t.frames(1, { draw: i % 4 === 0 }); const n = npc('wickling_taper'); top = Math.max(top, wing()); hop = Math.max(hop, n.hop); lids += +(!n.nodes.lids.visible); } });
-      t.eq(state(), 'AAzzzz', 'the two by it are awake'); t.ok(rest === 1 && top > 1.45 && wing() === 1, 'she stretched her wings, and folded them', [rest, top, wing()]); t.ok(hop > 0.1, 'and hopped', hop); t.ok(lids > 20, 'her eyes are open'); t.ok(heard.filter((k) => k === 'hello').length >= 2 && heard.includes('wingBuzz'), 'both said so', heard);
+      const wing = () => T.nodes.armL.scale.x, rest = wing(); t.press('interact'); let top = 0, hop = 0, lids = 0;
+      const heard = await hearing(t, () => { for (let i = 0; i < 300; i++) { t.frames(1, { draw: i % 4 === 0 }); const n = T; top = Math.max(top, wing()); hop = Math.max(hop, n.hop); lids += +(!n.nodes.lids.visible); } });
+      t.eq(state(), 'zAzzzz', 'the first of the two by it is awake; the other, behind him, waits for his eyes'); t.ok(rest === 1 && top > 1.45 && wing() === 1, 'she stretched her wings, and folded them', [rest, top, wing()]); t.ok(hop > 0.1, 'and hopped', hop); t.ok(lids > 20, 'her eyes are open'); t.ok(heard.includes('hello') && heard.includes('wingBuzz'), 'and she said so', heard);
+      const B = npc('wickling_taper').pos; D.lookAt(B.x, B.y + 0.5, B.z); t.frames(130); t.eq(state(), 'AAzzzz', 'he looks to her: the two by it are awake');
       D.standAt('wickling_taper'); t.frames(6); await t.wait(130); t.press('interact'); t.frames(4); t.eq(said(t), text('cc.npc.taper.awake'), 'she has something else to say'); t.dlgDone(); t.frames(3);
       t.eq(T.wakeT, Infinity, 'and it is over'); D.loadSave(structuredClone(store.get(SAVE_KEY))); for (let k = 0; k < 20000 && (game.realms.busy || game.trans); k++) { if (!game.trans || game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); } t.frames(4);
       t.eq([state(), S === game.S, L.list.map((q) => +q.lit).join('')].join(), 'AAzzzz,false,00001000', 'Continue: the same two, the same lamp');
@@ -88,26 +135,30 @@ export function lampTests({ enter, put }) {
       t.ok(gaps.every(([d, a]) => a && d > 1 && d < 5), 'ahead of him all the way', gaps.filter(([d, a]) => !a || d <= 1 || d >= 5).slice(0, 3)); t.ok(p.z < 117, 'and he gets along', p.z); t.ok(!game.dynamicColliders(game.player).some((c) => Math.hypot(c.x - F.pos.x, c.z - F.pos.z) < 0.01), 'no body in his way'); t.ok(!t.ui.dlg, 'she says it once');
       at(t, W, L.next); t.frames(100); t.ok(len(F.pos, L.next) < 1.2 && F.pos.y > 3, 'by the lamp she waits beside its glass', [len(F.pos, L.next), F.pos.y]);
       game.lantern.raised = true; t.frames(2); for (const l of L.list.slice(0, 4)) game.kindle(l.use); t.eq(S.flags['cc.lamps'], 4, 'four'); for (i = 0; i < 700 && !t.ui.dlg; i++) t.frames(1); t.eq(said(t), text('cc.npc.flick.half'), 'half way: she says so', i); t.dlgDone(); t.frames(200); t.ok(!t.ui.dlg, 'once');
+      start([1, 2, 3, 4, 5, 6]); delete S.flags['seen:cc.flick.half']; at(t, W, L.list[6]); t.frames(300); t.ok(!t.ui.dlg && len(F.pos, p) < 4.4, 'at the seventh lamp it is not half way any more', [said(t), len(F.pos, p)]);
       start([1, 2, 3, 4, 5, 6, 7, 8]); S.flags['cc.lampRound'] = true; t.frames(1); for (i = 0; i < 900 && F.flight; i++) t.frames(1); t.ok(!F.flight && len(F.pos, F.home) < 0.3 && Math.abs(F.pos.y - W.ground(F.pos.x, F.pos.z)) < 0.02, 'home, on her feet', [i, F.pos.toArray()]);
       D.standAt('flick'); t.frames(6); await t.wait(130); t.press('interact'); t.frames(4); t.eq(said(t), text('cc.npc.flick.lit'), 'and where he is wanted'); t.dlgDone();
     })],
     ['the Lamp Round: its scene: the eight burn up one after the other, every moth opens her wings, the round door swings open and Granny Wick is before it; then she has her first word (S-091b)', async (t) => visit(t, async (W, L, npc, start) => {
       const { game, ui, D } = t, S = game.S, wick = npc('wick'), moths = game.npcs.filter((n) => /^wickling_/.test(n.id) && n.id !== 'wickling_3'), inside = W.spots.find((q) => q.id === 'duskwick:spot-wick-inside');
-      D.setView('fp', { instant: true }); put(t, -8, 76, -8, 90); t.near(len(wick.pos, inside), 0, 0.05, 'she is indoors'); t.eq([L.doorK, L.use.off].join(), '0,false', 'the door is shut');
+      D.setView('fp', { instant: true }); put(t, -8, 76, -8, 90); t.near(len(wick.pos, inside), 0, 0.05, 'she is indoors'); t.eq([L.doorK, L.use.off, L.solids.some((c) => c.active)].join(), '0,false,false', 'the door is shut');
       put(t, -33, 99.6, -34, 101.4); t.D.aimAt(-34, 2.8, 101.4); t.frames(6); t.eq(game.target && game.target.label, 'Knock · Long House', 'a knock');
       start([1, 2, 3, 4, 5, 6, 7, 8]);   // (the eighth only now: the scene is asked for twice a second, and could begin before the knock was looked at)
       let i = 0; for (; i < 200 && !on(game); i++) t.frames(1); t.ok(on(game), 'it begins', i);
-      const flash = new Map(), wide = new Map(); let open = 0, shutAtFirst = null, out = null, high = 0, seen = 0;
+      const flash = new Map(), wide = new Map(); let open = 0, shutAtFirst = null, out = null, high = 0, seen = 0, air = 0; const fog = game.sky.fogFar;
       const heard = await hearing(t, () => { const [n, lines] = play(t, (k) => {
         if (k % 3 === 0) t.frames(0, { draw: true });
         for (const l of L.list) if (!flash.has(l.n) && L.pulseT < 9 && l.drive.glow > 1.35) flash.set(l.n, L.pulseT);
         for (const m of moths) if (!wide.has(m.id) && m.spreadT > 0.2 && m.spreadT < 1) wide.set(m.id, true);
-        if (shutAtFirst === null && L.doorSet === false) shutAtFirst = L.doorK; high = Math.max(high, game.camera.position.y); open = Math.max(open, L.doorK); if (ui.dlg) seen = L.doorK;
+        if (shutAtFirst === null && L.doorSet === false) shutAtFirst = L.doorK; high = Math.max(high, game.camera.position.y); if (game.camera.position.y > 15) air = Math.max(air, game.sky.fogFar); open = Math.max(open, L.doorK); if (ui.dlg) seen = L.doorK;
       }); t.ok(n > 800 && n < 1500, 'about 18 s', n / 60); t.eq(lines.join(), text('cc.scene.lampround.1'), 'her line'); });
       t.eq([...flash.keys()].join(), '1,2,3,4,5,6,7,8', 'in the order of the walk'); t.ok([...flash.values()].every((v, k, a) => !k || v > a[k - 1] + 0.15), 'one after the other', [...flash.values()]);
-      t.eq(wide.size, moths.length, 'all of them on the decks'); t.ok(high > 15, 'over the square', high); t.eq([shutAtFirst, open, seen].join(), '0,1,1', 'shut, then open as she speaks'); t.ok(heard.includes('doorOld') && ['lampNote1', 'lampNote8'].every((k) => heard.includes(k)), 'heard', heard.filter((k) => /lamp|door/.test(k)));
+      t.eq(wide.size, moths.length, 'all of them on the decks'); t.ok(high > 15, 'over the square', high); t.note('fog', [fog, air]); t.ok(air > fog * 1.3, 'and the air clears up there', [fog, air]); t.eq([shutAtFirst, open, seen].join(), '0,1,1', 'shut, then open as she speaks'); t.ok(heard.includes('doorOld') && ['lampNote1', 'lampNote8'].every((k) => heard.includes(k)), 'heard', heard.filter((k) => /lamp|door/.test(k)));
       t.eq([S.flags['cc.lampRound'], S.flags[SEEN], store.get(SAVE_KEY).flags['cc.lampRound']].join(), 'true,true,true', 'done, and saved'); t.near(len(wick.pos, W.npcSpots.wick), 0, 0.05, 'she stands before her door', wick.pos.toArray());
-      t.frames(40); t.eq([L.doorK, L.use.off, game.player.state, game.view.mode].join(), '1,true,normal,fp', 'it stays open, and he is free'); t.eq(ui.objText.textContent.split('\u00a0·')[0], text('qt.mq-ch8.meet.obj'), 'the step is itself again');
+      t.frames(40); t.eq([L.doorK, L.use.off, game.player.state, game.view.mode].join(), '1,true,normal,fp', 'it stays open, and he is free'); t.eq(ui.objText.textContent.split('\u00a0·')[0], text('qt.mq-ch8.meet.obj'), 'the step is itself again'); t.ok(page(t).includes(text('qt.mq-ch8.meet')) && !page(t).includes('stilt lamps ('), 'in the journal too');
+      // the leaf stands in the way now, for him and the camera, and so does the corner behind it; the way in is free
+      t.eq(L.solids.map((c) => c.active).join(), 'true,true', 'solid'); D.setView('tp', { instant: true }); let into = 0; for (const [x, z] of [[-31.7, 99.7], [-32.4, 99.6], [-31, 99.6]]) { put(t, x, z, x, z + 4); D.move(0, 1); for (let k = 0; k < 120; k++) { t.frames(1); for (const c of L.solids) if (shapeDist(c, game.player.pos.x, game.player.pos.z) < 0) into++; } D.move(0, 0); }
+      t.eq(into, 0, 'he stops before it'); put(t, -34, 99.9 - 1.2, -34, 101); wick.pos.x += 3; D.move(0, 1); t.frames(60); D.move(0, 0); t.ok(game.player.pos.z > 100.3, 'the way in is free', game.player.pos.z); wick.resetHome(); D.setView('fp', { instant: true });
       put(t, wick.pos.x + Math.sin(wick.facing) * 1.6, wick.pos.z + Math.cos(wick.facing) * 1.6, wick.pos.x, wick.pos.z); D.aimAt(wick.pos.x, wick.pos.y + 0.7, wick.pos.z); t.frames(4); await t.wait(130); t.press('interact'); t.frames(1); t.eq(game.cutscene && game.cutscene.id, 'ch8-granny', 'and she has her first word');
     }, { lit: [1, 2, 3, 4, 5, 6, 7] })],
     ['the Lamp Round: the scene skipped at any moment leaves the save of the watched one; cut off by quitting it comes again; watched again it changes nothing (S-091b)', async (t) => visit(t, async (W, L, npc, start) => {
@@ -118,6 +169,8 @@ export function lampTests({ enter, put }) {
         t.eq(core(game.S), want, k + ': the save of the watched one'); t.eq(core(store.get(SAVE_KEY)), want, k + ': stored'); t.eq(getComputedStyle(ui.fadeEl).opacity, '0', k + ': the picture is clear'); t.frames(110);
         t.eq([L.doorK, len(npc('wick').pos, W.npcSpots.wick) < 0.05].join(), '1,true', k + ': the door is open, she is before it');
       }
+      // with motion comfort the view over the square stands still from the first
+      const calm = game.settings.get('reduceMotion'); game.settings.set('reduceMotion', true); try { start(); put0(); t.ok(begin(), 'motion comfort: it begins'); const c = game.camera.position; let last = null, moved = 0, up = 0; play(t, () => { if (c.y > 11) { if (last !== null) moved = Math.max(moved, Math.abs(c.y - last)); last = c.y; up++; } }); t.ok(up > 200 && moved < 0.002, 'motion comfort: no crane', [up, moved]); t.frames(5); t.eq(core(game.S), want, 'and the same save'); } finally { game.settings.set('reduceMotion', calm); }
       start(); put0(); game.save(true); t.ok(begin(), 'again'); t.frames(500); window.dispatchEvent(new Event('beforeunload')); const cut = structuredClone(store.get(SAVE_KEY)); t.eq([cut.flags['cc.lampRound'], cut.flags['cc.lamps']].join(), ',8', 'cut off: nothing of it is saved');
       ui.closeDialogue(); D.loadSave(cut); for (let k = 0; k < 20000 && (game.realms.busy || game.trans); k++) { if (!game.trans || game.trans.phase !== 'hold') t.frames(1); else await t.wait(0); }
       t.clearEnemies(); game.spawnT = 1e9; D.setTime(18.6); D.freezeTime(true); t.ok(begin(), 'Continue: it comes again'); play(t); t.frames(5); t.eq(game.S.flags['cc.lampRound'], true, 'and ends');

@@ -559,7 +559,7 @@ Quest `mq-ch8` "Duskwick", steps `arrive`, `meet`, `door`, `stair`, `report`; do
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
 | 0 | arrived in Duskwick | Sail to Duskwick. | Nell knows the way. | Press {interact} at the mooring post on the jetty, then pick Duskwick on the chart. |
-| 1 | talked to Granny Wick | Find out why Wickhaven is so sleepy. | The moths all point the same way when they yawn. | Granny Wick lives in the Long House at the south-west corner of Wick Square. She stands at its door by day. |
+| 1 | talked to Granny Wick | Find out why Wickhaven is so sleepy. | One round door in the town stands open now. | Granny Wick lives in the Long House at the south-west corner of Wick Square. She stands at its door by day. |
 | 2 | tried the Tower door | Visit the Lamplighters' Tower. | It's the tallest thing on the isle. | Walk north-east to Tower Head and try the door. |
 | 3 | `thiefSeen` | Climb the Tower's outside stair. | The door won't open, but the stair goes up. | Follow the wooden stair that zig-zags up the Tower's west side. |
 | 4 | `ch8` | Tell Granny Wick what you saw. | Someone old will want to hear this. | Go back to Granny Wick in Wickhaven. |
@@ -645,7 +645,7 @@ stream east of Acornet Hollow. Walk up to the knots on the jammed log and press 
 the exact pair to its quest data.
 
 <a id="set-pieces"></a>
-**Main-path set pieces (one per land, 15-25 minutes, no fail state).** The people steps are single interactions, so
+**Main-path set pieces (one per land, 15-25 minutes, no fail state; the first as built takes about 8: decision 40).** The people steps are single interactions, so
 each land also has one set piece on its main path, outside its dungeon. Each is a `before` sub-objective of an existing
 quest step (S-091b adds the field), so no saved step index ever shifts.
 
@@ -1798,7 +1798,7 @@ radial gradient in the listed colours.
 39. **The Lamp Round as built** (2026-12-25, S-091b; #set-pieces). *Order*: free, as the step says; the compass and Flick
     both point at the nearest lamp that is dark. *Flick* calls to him by herself when he has come and when four burn, and has
     a word more once all eight do ("All eight! You lit ALL EIGHT!"), with her old hello's end, so that he knows where to go. Her
-    old hello is for whoever comes later. *Each lamp wakes the two moths whose places are nearest*; the bather in the hot
+    old hello is for whoever comes later. *Each lamp wakes the two moths whose places are nearest* (the first only one: decision 40); the bather in the hot
     pool, 100 m off, wakes with the last. Awake they have new lines, no yawn in them (`cc.npc.*.awake`); the bible's lines
     after `beacon:duskwick` go over them when that chapter comes. *Granny Wick* sleeps in the Long House until the scene, at
     any hour: her door is shut, and nobody can talk to her before it. *The scene* shows two moths near by after the view over
@@ -1807,3 +1807,8 @@ radial gradient in the listed colours.
     lit lamp burns low instead of going out. *Tune*: each kindling plays the next step of the scale of B flat on Duskwick's
     marimba, whichever lamp it is, and the evening plays all eight. The nudge and the answer are the step's; the compass label
     is "Stilt lamp" (a label has 15 characters), the line "Relight the stilt lamps (3/8)".
+40. **The Lamp Round after its reviews** (2026-12-25, S-091b). *Seen waking*: the nearest moth is 10-24 m off and mostly behind Pip, so she waits for his eyes. Once the flame has caught, the look goes on to the first moth who still sleeps, the picture draws in on her until
+    she can be made out, and only then does she wake. It lets go as soon as he walks or looks about himself; with Motion comfort, or with "Look at whoever is talking" off, there is none of it. A moth who is not looked at wakes when she comes into the picture, after 9 s in any case. The first lamp leaves Taper to the
+    second, so that lamps 1, 2, 3, 5 and 7 wake somebody new in the order Flick leads; there are five moths in the town, and at the other three one who is awake is glad. *Flick* says "Halfway!" at the fourth lamp or the fifth, once; from then on "Both wings now! BOTH! Keep going, keep going!". *The open door* is solid, with the corner behind it. *The nudge* of
+    `meet` can be read only after the round, when nobody yawns any more: it is now "One round door in the town stands open now." *Its length*: 160 m, eight lamps and about 18 s of scene, a minute and a half without a stop; with Flick's two lines and a word with each of the five who wake, 8 minutes at the playtime model's own rates. `minutes` says 8, not
+    the 20 of the plan, and the hours model with it (Act II 0.2 h less). The 15-25 minutes are not there. Whether the round gets more to do at each lamp is the owner's to decide.

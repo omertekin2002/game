@@ -2,18 +2,21 @@
 // W.storyMarks (js/realms/isle-finds.js placeIsleStories); every other land and home have none, and then this does nothing.
 //  - A lamp is cold until Pip kindles it (`Kindle · Lamp`, his Lantern up; with it down the lamp only says what it wants), and then burns for good: S.flags `cc.lamp<n>`, their number `cc.lamps`. The
 //    flame takes over LAMP.take s, a note of a rising tune sounds (one higher with every lamp, whichever it is), the two moths that belong to it wake, and it is saved.
+//    They wait for his eyes (EYES): each wakes as soon as she is in the picture, or EYES.limit s later. In first person his look goes up to the flame, then in both cameras on to the first of the two, and stays
+//    with her while she stretches; not while he walks, nor once he looks about himself, nor with Motion comfort on or `Look at whoever is talking` off: then the moths just wait.
 //    By day a lit lamp burns low; from LAMP.eve o'clock on it burns up, one after the other from the jetty on, until LAMP.morn. Glass and glow are module kit's (Beacon.drive: no draw call more
 //    for all eight than for one), their light on the planks the sky's lamps' (W.lamps: its pool of four goes to the nearest).
 //  - W.lampNext: the nearest lamp that is still cold, what the quest's step points at (js/content/quests/duskwick.js `before`) and where Flick flies: while the round is on she keeps LEAD.ahead m ahead of Pip
 //    on the straight line to it, and hovers beside it once he is there. She calls to him when he has come, and again when half of them burn (her lines: js/content/dialogue/duskwick.js).
 //  - All eight: the scene ch8-lampround (js/content/scenes/duskwick.js) starts by itself and sets cc.lampRound. Until then Granny Wick sleeps in the Long House (js/content/folk.js PLACES), and its door answers a knock;
-//    from then on it stands open.
+//    from then on it stands open, and is solid (its leaf, and the corner behind it).
 //  - A save that is past Granny Wick already (settle) has the town lit, without a word.
 //  game.stiltLamps: { list, next, pulse(), spread(at), door(on | null) } (the scene's hands on it: js/cutscenes.js). G.debug.duskwick: lightAll() → Promise: Pip put before each cold lamp in turn, and a
 //  real Use; unlightAll(): all cold again, the quest back at Granny Wick; lamps().
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
 import { test } from './cond.js';
+import { hintDone } from './entities.js';
 import { EV } from './events.js';
 import { JETTY_LAMP } from './props-kit.js';
 import { ALL, LAMP, PAST, ROUND, burnAt, flag, lampsLit, lightLamp, nextLamp, roundOn, settle } from './lamp-round.js';
@@ -21,27 +24,34 @@ import { LAMPS, LONG_DOOR, awake, lampFlag } from './realms/duskwick/stories.js'
 import { longHouseDoor } from './realms/props/duskwick-landmarks.js';
 import { U, meshWithOutline, sharedOutline, toonMat } from './toon.js';
 import { t } from './text/index.js';
-import { clamp, len2, smoothstep } from './util.js';
+import { clamp, len2, smoothstep, wrapAngle } from './util.js';
 import { shapeDist } from './world-collide.js';
 
 /** Flick: how far ahead of Pip she keeps, how high over the planks she flies there and beside a lamp, how near a lamp he is then; from how far off she comes to him, how near she calls, and how long after what */
 export const LEAD = { ahead: 3, high: 0.55, perch: 2.05, by: 4, side: 0.85, town: 62, call: 4.4, wait: [1.1, 2.2] };
+/** whoever wakes waits to be seen: how near she is to Pip then (m) and how far from the middle of the picture (of its half), for `seen` s; or `limit` s (the second of the two `next` s after the first). His look:
+ *  at the flame from the start, on to her after `at` s, there in `turn` s, until she is `stay` s into her waking (`most`: or that long); given up, it sinks to where it was in `back` s.
+ *  The picture draws in on her so far that she fills `big` of its height, to `fov` degrees at most: over the decks she is a few pixels tall */
+export const EYES = { far: 32, x: 0.85, y: 0.85, seen: 0.15, limit: 9, next: 0.35, up: 0.45, at: 0.95, turn: 0.65, stay: 1.7, most: 3, give: 0.2, back: 0.4, big: 0.11, fov: 20 };
+const SIGHT = { terrain: true, water: false, decks: false, top: 'body', clear: 0, ignore: (c) => ['rail', 'ruin', 'beacon', 'bench'].includes(c.kind) };   // (ropes, posts and a bench hide nobody)
 /** the round of light on the planks: how wide (m), and the squares it is laid in */
 const POOL = { r: 3.6, cell: 0.24 };
-/** the door swings over `t` s to `open` rad */
-const DOOR = { t: 1.35, open: 2.86 };
+/** the door swings over `t` s to `open` rad; nobody gets into the corner behind it, `behind` m deep */
+const DOOR = { t: 1.35, open: 2.86, behind: 1.4 };
 /** who is awake by which lamps: { a Wickling's id: the condition } */
 const AWAKE = Object.fromEntries(['taper', 'mallow', 'dimmity', '1', '2', '3'].map((id) => ['wickling_' + id, awake(id)]));
-const _p = { x: 0, z: 0 };
+const _p = { x: 0, z: 0 }, _at = { x: 0, y: 0, z: 0 }, _scr = {}, _v = new THREE.Vector3();
 
 export default {
   name: 'stiltLamps',
   attach(game) {
     this.game = game;
     game.stiltLamps = this;
-    this.list = []; this.next = null; this.use = null; this.leaf = null; this.group = null; this.pools = null;
+    this.list = []; this.next = null; this.use = null; this.leaf = null; this.group = null; this.pools = null; this.solids = [];
+    this.waiting = []; this.eyes = null; this.hinted = false; this.near = 0; this.on = null;
+    game.view.addPoseMod((M, V, alpha, dt) => this.drawIn(M, V, dt));
     this.awake = new WeakMap();   // each Wickling as she was last told to be: a new World builds them drowsy
-    game.events.on(EV.INTERACT, (p) => { if (p && p.target && p.target.lamp && p.target.wont) game.ui.hint('lamp', t('cc.lamp.hint')); });
+    game.events.on(EV.INTERACT, (p) => { if (p && p.target && p.target.lamp && p.target.wont) { this.hinted = true; game.ui.hint('lamp', t('cc.lamp.hint')); } });
     game.events.on(EV.SCENE_END, (p) => { if (p && p.id === 'ch8-lampround' && !p.replay) { game.syncFolk(true); this.sync(); } });
     if (game.registerDebug) game.registerDebug('duskwick', { lightAll: () => this.lightAll(), unlightAll: () => this.unlightAll(), lamps: () => this.list.map((l) => ({ n: l.n, lit: l.lit, k: +l.k.toFixed(3), level: +l.level.toFixed(3), glow: +l.drive.glow.toFixed(3) })) });
     this.onWorld(game.world);
@@ -62,19 +72,19 @@ export default {
     this.next = null; this.pulseT = Infinity; this.since = 0; this.doorSet = null; this.t = 0; this.called = {};
     this.use = this.list.length ? (W.interact || []).find((q) => q.kind === 'door' && q.house === 'Long') || null : null;
     this.house = this.list.length ? (W.props || []).find((p) => p.type === 'duskwick_long_house') : null;
-    if (this.house) this.buildDoor(this.house);
+    if (this.house) this.buildDoor(W, this.house);
     if (this.list.length) this.buildPools(W);
     // what Flick keeps clear of: the mast and the Long House
     this.round = this.house ? [[...((q) => [q.x, q.z])((W.props || []).find((p) => p.type === 'duskwick_wick_mast') || { x: 1e4, z: 1e4 }), 1.9], [this.house.x, this.house.z - 2, 6], [this.house.x, this.house.z + 3, 6]] : [];
     this.sync();
   },
-  onSession() { this.called = {}; this.next = null; this.pulseT = Infinity; this.doorSet = null; this.sync(); },
+  onSession() { this.called = {}; this.eyes = null; this.near = 0; this.next = null; this.pulseT = Infinity; this.doorSet = null; this.sync(); },
   onTitle() { this.sync(); },
   free() {
     if (this.pools) { const q = this.pools.mesh; q.removeFromParent(); q.geometry.dispose(); q.material.dispose(); this.pools = null; }
     if (this.group) { this.group.removeFromParent(); for (const o of this.own) o.dispose(); this.group = null; this.leaf = null; }
     for (const l of this.list) if (l.use) l.use.light = null;
-    this.list = [];
+    this.list = []; this.solids = []; this.waiting = []; this.eyes = null;
   },
   /** the round of light each lamp throws on the planks about it, and on them only (the real lights go to the four nearest): small squares of deck, one mesh for all eight */
   buildPools(W) {
@@ -103,7 +113,7 @@ export default {
     this.game.scene.add(mesh);
   },
   /** the way into the Long House: what is seen of its room, and its round door on its hinge */
-  buildDoor(h) {
+  buildDoor(W, h) {
     const m = longHouseDoor(), mat = toonMat({ occ: true, glow: true, nightGlow: true, glowBase: 0.35 }), g = (this.group = new THREE.Group());
     this.own = [mat, m.room.geo, m.room.ol, m.leaf.geo, m.leaf.ol].filter(Boolean);
     this.room = meshWithOutline(m.room, mat, null, { cast: false, receive: true });
@@ -114,10 +124,16 @@ export default {
     g.traverse((o) => { o.userData.warm = true; });
     g.userData.cull = { dist: 90, fade: 0 };
     this.game.scene.add(g);
+    // open, it is in the way: the leaf for him and the camera, the corner behind it for him alone (there the leaf would be all that is seen). They live on the World, once
+    const [hx, hy, hz] = m.hinge, R = -hx, rot = (h.rot || 0) - DOOR.open, c = Math.cos(h.rot || 0), s = Math.sin(h.rot || 0), x0 = h.x + hx * c + hz * s, z0 = h.z - hx * s + hz * c;
+    const box = (id, back, half, cam) => W.addDynamicCollider({ kind: 'longdoor', id, shape: 'obb', x: x0 + R * Math.cos(rot) + back * Math.sin(rot), z: z0 - R * Math.sin(rot) + back * Math.cos(rot), hx: R, hz: half, rot, r: Math.hypot(R, half),
+      y0: h.y - 0.1, y1: h.y + hy + R, camTop: cam ? h.y + hy + R : h.y, rEye: Math.hypot(R, half), fixed: true });
+    this.solids = W._longDoor || (W._longDoor = [box('leaf', 0, 0.09, true), box('behind', DOOR.behind / 2, DOOR.behind / 2, false)]);
     this.swing(0);
   },
   swing(k) {
     this.doorK = k;
+    for (const c of this.solids) c.active = k > 0.5;
     if (!this.group) return;
     this.room.visible = this.leaf.visible = k > 0;   // (shut, the house's own painted one is there)
     this.leaf.rotation.y = -DOOR.open * smoothstep(0, 1, k);
@@ -126,12 +142,13 @@ export default {
   sync() {
     const S = this.game.state === 'title' ? null : this.game.S;
     settle(S);
+    this.waiting = [];
+    for (const n of this.game.npcs) if (AWAKE[n.id]) { const on = !!S && test(S, AWAKE[n.id]); this.awake.set(n, on); n.setDrowsy(!on); }   // (whoever was just waking, too)
     for (const l of this.list) { l.lit = flag(S, lampFlag(l.n)); l.k = l.lit ? 1 : 0; l.flare = 0; l.eve = null; this.shine(l); }
     this.swing(this.doorOpen() ? 1 : 0);
-    this.wakeAll(S);
     this.offer(S);
   },
-  /** the Wicklings as the save has them, told once each time it changes: whoever was woken in the picture (NPC.wake) is left to it */
+  /** the Wicklings as the save has them, told once each time it changes: whoever wakes in the picture (NPC.wake), or waits to, is left to it */
   wakeAll(S) {
     for (const n of this.game.npcs) {
       const when = AWAKE[n.id];
@@ -145,6 +162,7 @@ export default {
   /** what Use offers: a lamp that burns nothing, a cold one what it wants while the Lantern is down; the Long House's door a knock while it is shut */
   offer(S) {
     const L = this.game.lantern, up = !!(L && L.on);
+    if (up && this.hinted) { this.hinted = false; hintDone('lamp'); }   // (the key is a toggle: pressed again it would put the Lantern down)
     for (const l of this.list) if (l.use) { l.use.off = l.lit; l.use.wont = up ? null : l.use.no; }
     if (this.use) this.use.off = flag(S, ROUND);
     const cold = this.list.filter((l) => !l.lit), p = this.game.player ? this.game.player.pos : null, W = this.game.world;
@@ -163,11 +181,11 @@ export default {
     // the light goes over from his Lantern in a little arc
     for (let i = 0, m = calm ? 4 : 10; i < m; i++) g.later(i * 0.035, () => { const k = i / (m - 1); g.fx.sparkle(p.x + (at.x - p.x) * k, p.y + 1 + (at.y - p.y - 1) * k + 0.5 * Math.sin(k * Math.PI), p.z + (at.z - p.z) * k, 0xffd98a, 1, 0.06); });
     sfx('lampNote', { n, ...at });
-    // he looks up at it: over his head it is out of the picture (first person)
-    if (g.view.mode === 'fp') g.view.faceTo(l.x, l.y + 2.1, l.z, { dur: 0.45, hold: 0.5, give: 0.2 });
-    // the two that belong to it, the nearer first
-    const near = l.wakes.map((id) => g.npcs.find((q) => q.id === 'wickling_' + id)).filter(Boolean).sort((a, b) => len2(a.pos.x - l.x, a.pos.z - l.z) - len2(b.pos.x - l.x, b.pos.z - l.z));
-    near.forEach((q, i) => { this.awake.set(q, true); q.wake(0.55 + 0.4 * i); });
+    // the two that belong to it, whoever still sleeps first; whoever was still waiting to be seen waits no longer
+    this.rouse();
+    const two = l.wakes.map((id) => g.npcs.find((q) => q.id === 'wickling_' + id)).filter(Boolean).sort((a, b) => (b.drowse > 0.5) - (a.drowse > 0.5));
+    two.forEach((q, i) => { this.awake.set(q, true); this.waiting.push({ n: q, t: -EYES.next * i, seen: 0 }); });
+    this.watch(l, two[0] || null);
     const F = g.npcs.find((q) => q.id === 'flick');
     if (F && F.flight) { F.bounce(3.4); F.spread(0.15); }
     g.ui.selfFloater(t('cc.lamp.lit', { n }), '#ffe2a0');
@@ -175,6 +193,62 @@ export default {
     this.offer(S);
     g.save(true);
     return true;
+  },
+  /** everybody who waits to be seen wakes now */
+  rouse() { this.waiting.splice(0).forEach((w, i) => w.n.wake(EYES.next * i)); },
+  /** lamp l has caught: his look goes up to it (over his head it is out of the picture in first person), then to moth q */
+  watch(l, q) {
+    const g = this.game, V = g.view, s = g.settings;
+    this.eyes = null;
+    if (s.get('dialogueLookAt') === false || s.get('reduceMotion')) return;
+    const E = (this.eyes = { q, t: 0, on: 'flame', a: null, yaw: V.yaw, pitch: V.pitch });
+    if (V.mode === 'fp') { V.faceTo(l.x, l.y + 2.1, l.z, { dur: EYES.up, hold: Infinity, give: EYES.give }); E.a = V.assist; }
+  },
+  /** each step: where his look is, and who has been seen */
+  look(dt) {
+    const g = this.game, V = g.view, E = this.eyes;
+    if (E) {
+      const q = E.q, own = E.a ? V.assist !== E.a : Math.abs(wrapAngle(V.yaw - E.yaw)) + Math.abs(V.pitch - E.pitch) > 0.06;   // (he looks about himself, or somebody else has the look)
+      E.t += dt;
+      if (own || g.cutscene || !g.playing) { if (E.a && V.assist === E.a) V.assist = null; this.eyes = null; }
+      else if (g.input.axis().l > 0.2 || (E.on === 'flame' && E.t >= EYES.at && !q)) this.letGo();
+      else if (E.on === 'flame' && E.t >= EYES.at) { V.faceTo(q.pos.x, q.pos.y + q.height * 0.7, q.pos.z, { dur: EYES.turn, hold: Infinity, give: EYES.give }); E.a = V.assist; E.on = 'her'; E.t = 0; }
+      else if (E.on === 'her' && (E.t >= EYES.turn + EYES.most || (E.t > EYES.turn && !this.waiting.some((w) => w.n === q) && !(q.wakeT < EYES.stay)))) this.letGo();
+    }
+    if (!this.waiting.length || (this.eyes && this.eyes.on === 'flame')) return;
+    this.waiting = this.waiting.filter((w) => {
+      w.t += dt;
+      w.seen = w.t > 0 && this.sees(w.n) ? w.seen + dt : 0;
+      if (w.seen < EYES.seen && w.t < EYES.limit && !g.cutscene) return true;
+      w.n.wake(0);
+      return false;
+    });
+  },
+  /** the look is his again: where it is, but no higher than he had it before (first person: the flame is far up) */
+  letGo() {
+    const V = this.game.view, E = this.eyes;
+    this.eyes = null;
+    if (E.a && V.assist === E.a) V.assist = null;
+    if (V.mode !== 'fp' || V.pitch - E.pitch < 0.05) return;
+    const e = V.simEye(_v), d = 1000;
+    V.faceTo(e.x + Math.sin(V.yaw) * d, e.y + Math.tan(E.pitch) * d, e.z + Math.cos(V.yaw) * d, { dur: EYES.back, max: 1.5, give: Infinity });   // (whichever way he turns meanwhile)
+  },
+  /** each frame: the field of view while his look is with her (EYES.big), and back */
+  drawIn(M, V, dt) {
+    const E = this.eyes, on = !!E && E.on === 'her';
+    if (on) this.on = E.q;
+    if (!on && !this.near) return;
+    this.near = clamp(this.near + (on ? dt / EYES.turn : -dt / EYES.back), 0, 1);
+    const q = this.on, c = this.game.camera.position, base = V.baseFov(), want = Math.max(EYES.fov, (2 * Math.atan(q.height / (2 * EYES.big * Math.max(1, len2(q.pos.x - c.x, q.pos.z - c.z)))) * 180) / Math.PI);
+    if (want < base) M.fov += (want - base) * smoothstep(0, 1, this.near);
+  },
+  /** is n in the picture, near enough to be told from her far shape, and nothing big before her? */
+  sees(n) {
+    const g = this.game, p = g.player.pos, c = g.camera.position;
+    if (len2(n.pos.x - p.x, n.pos.z - p.z) > EYES.far) return false;
+    _at.x = n.pos.x; _at.y = n.pos.y + n.height * 0.7; _at.z = n.pos.z;
+    const s = g.view.worldToScreen(_at, _scr);
+    return !s.behind && Math.abs(s.ndcX) < EYES.x && Math.abs(s.ndcY) < EYES.y && g.world.probeSegment(c, _at, 0.02, SIGHT) > 0.97;
   },
   // ------------------------------------------------------------------ the scene's hands (js/cutscenes.js)
   /** all of them burn up once, in the order of the walk */
@@ -217,6 +291,8 @@ export default {
     }
     const to = this.doorOpen() ? 1 : 0;
     if (this.doorK !== to) this.swing(clamp(this.doorK + (to ? dt : -dt) / DOOR.t, 0, 1));
+    for (const c of this.solids) c.active = this.doorK > 0.5;   // (a rehash of the colliders switches them all on)
+    this.look(dt);
     this.guide(S, p);
   },
   /** lamp l as it burns now: its glass and glow (module kit), its light (the sky's); pt: s into its own swell in the scene */
@@ -252,10 +328,10 @@ export default {
     }
     this.call(S, F, p);
   },
-  /** she has something to say: when he has come, and when half of them burn. Once each, in a quiet moment, when she is by him */
+  /** she has something to say: when he has come, and when half of them burn (not at the sixth any more). Once each, in a quiet moment, when she is by him */
   call(S, F, p) {
-    const g = this.game, what = !flag(S, 'met:flick') ? 0 : lampsLit(S) >= ALL / 2 && !flag(S, 'seen:cc.flick.half') ? 1 : -1;
-    if (what < 0 || this.called[what] || this.since < LEAD.wait[what] || len2(F.pos.x - p.x, F.pos.z - p.z) > LEAD.call) return;
+    const g = this.game, what = !flag(S, 'met:flick') ? 0 : [ALL / 2, ALL / 2 + 1].includes(lampsLit(S)) && !flag(S, 'seen:cc.flick.half') ? 1 : -1;
+    if (what < 0 || this.called[what] || this.eyes || this.since < LEAD.wait[what] || len2(F.pos.x - p.x, F.pos.z - p.z) > LEAD.call) return;
     const N = g.ui.notices;
     if (!g.playing || g.player.state !== 'normal' || (N && N.bannerUp) || !g.sceneCtx().calm || g.sceneQueue.length) return;
     this.called[what] = true;
@@ -287,7 +363,7 @@ export default {
     if (!S) return false;
     for (const k of [ROUND, 'cc.lamps', 'scene:ch8-lampround', 'seen:cc.flick.half', ...LAMPS.map((l) => lampFlag(l.n))]) delete S.flags[k];
     if (test(S, PAST)) { S.quests['mq-ch8'] = 1; for (const k of ['scene:ch8-granny', 'met:wick', 'ch8']) delete S.flags[k]; }
-    this.called = {}; this.doorSet = null; this.awake = new WeakMap(); for (const n of this.game.npcs) if (AWAKE[n.id]) n.setDrowsy(true);
+    this.called = {}; this.doorSet = null; this.waiting = []; this.eyes = null; this.awake = new WeakMap(); for (const n of this.game.npcs) if (AWAKE[n.id]) n.setDrowsy(true);
     this.sync(); this.game.syncFolk(true); this.game.ui.markersDirty = true;
     return true;
   },
