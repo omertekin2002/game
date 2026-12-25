@@ -229,7 +229,7 @@ export const CAGE = { tip: 2.25, open: 0.6 };
 function reliquaryRoot() {
   const o = parts(), b = o.prop, C = 0x6f5a44, E = 0x8a5a3c;
   limb(b, [[0, 0, -0.02], [0, 0.34, 0.2], [0, 0.72, 0.1], [0, 0.97, -0.19]], 0.085, 0.05, 0, { tseg: 3, rs: 3, colorFn: (x, y) => mix(E, C, Math.min(1, y)), glowFn: () => 0.14 });
-  b.octa(0.085, 0xffe9a8, { y: 0.95, z: -0.2, sy: 1.3, glow: 0.5, ...plain });
+  b.octa(0.085, 0x5c4210, { y: 0.95, z: -0.2, sy: 1.3, glow: 2.4, ...plain });   // (a dark colour that glows: gold in any light. 0xffe9a8 itself comes out white beside the prize's light and the Lantern)
   return o;
 }
 function pageStone(P) {

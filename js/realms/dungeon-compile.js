@@ -83,6 +83,8 @@
 //    - a wave's `when` (one for the room, on any of its rows): it begins once that holds with Pip in the room, not as he walks in, and until then it holds no
 //      block still (waveWhen). `lamp: true`: its ghosts are solid in lamplight only, though the room is not dark.
 //    - a live bridge may also wait for lanterns, and with `stays: 'across'` it is up for good once Pip has been over it: e.beyond, the tiles he only gets to by it.
+//    - `first: { 'r1:l': [[1, 9], [9, 9]] }`: these tiles of that letter have the numbers 1, 2 … whatever the reading order says, the room's others go on from there. A map
+//      that players know keeps its ids, and so what their saves have of it, when a letter is put in before the old ones.
 //    - a sign `?` with `log: n` is that Lamp Log, with `trace: '<id>'` one of Mote's lamps (js/realms/recipes/dungeon.js things()).
 import { ENEMY } from '../data.js';
 import { abilityOf } from '../abilities.js';
@@ -288,7 +290,8 @@ export function compile(data) {
   for (const reg of regions) if (reg.room == null) errs.push(`${id}: tiles at ${at(reg.tiles[0])} belong to no room`);
   if (errs.length) throw fail(errs);
   // entities (rule 5): <room>:<glyph><n> in reading order per room; a door belongs to the room above, else left
-  const ents = {}, count = {};
+  // (S-093b: but for the tiles `first` names)
+  const ents = {}, count = {}, first = Object.entries(data.first || {}).flatMap(([k, L]) => { count[k] = L.length; return L.map(([col, row], i) => ({ k, col, row, n: i + 1, met: false })); });
   for (const L of levels) for (let r = 0; r < L.h; r++) for (let col = 0; col < L.w; col++) {
     const t = (r + L.az + 4) * TW + col + L.ax + 4, g = glyph(t);
     if (T.lv[t] !== L.i || '# '.includes(g) || terrain.includes(g)) continue;
@@ -298,12 +301,15 @@ export function compile(data) {
       ri = up >= 0 && down >= 0 ? up : left >= 0 && right >= 0 ? left : [up, left, down, right].find((x) => x >= 0) ?? -1;
       if (ri < 0) { errs.push(`${id}: ${T.cls[t] === WALL ? 'window' : 'door'} ${at(t)} joins no room`); continue; }
     }
-    const room = rooms[ri].id, k = room + ':' + g, eid = `${room}:${g}${(count[k] = (count[k] || 0) + 1)}`;
+    const room = rooms[ri].id, k = room + ':' + g, own = first.find((q) => q.k === k && q.col === col && q.row === r);
+    if (own) own.met = true;
+    const eid = `${k}${own ? own.n : (count[k] = (count[k] || 0) + 1)}`;
     ents[eid] = { id: eid, glyph: g, kind: kindOf(g) || legend[g]?.kind || legend[g], col, row: r, x: wx(t), z: wz(t), y: T.y[t], room, level: L.name,
       t, ...(data.chests || {})[eid], ...ents0[eid] };
     if (ents[eid].off) { ents[eid].x += ents[eid].off[0]; ents[eid].z += ents[eid].off[1]; }   // (S-077: a thing beside its tile's middle, m)
     if (!kindOf(g)) warnings.push(`${id}: ${eid} glyph '${g}' has no solver rule; treated as ${T.cls[t] === DOOR ? 'a closed door' : 'floor'}`);
   }
+  for (const q of first) if (!q.met) errs.push(`${id}: first ${q.k} (${q.col},${q.row}) is no such tile`);
   // hidden bridges (S-060): `=` tiles that are a pit until the entity's condition has held
   const sunk = new Map();   // (its tiles → what they are while it is down)
   for (const [eid, v] of Object.entries(ents0)) {

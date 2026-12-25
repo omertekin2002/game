@@ -82,6 +82,8 @@ Rules of the format:
    (left to right, top to bottom), starting at 1. Example: the second `l` read in room r7 is `r7:l2`. A door in a
    shared wall belongs to the room **above it** (horizontal walls) or **left of it** (vertical walls). Tables in this
    file also give each special tile's composite `(col,row)`, which is authoritative if a count ever disagrees.
+   The data's `first: { '<room>:<glyph>': [[col, row], …] }` gives those tiles the numbers 1, 2 …, and the others go on from
+   there: a map players know keeps its ids, and so their saves, when a letter comes in before the old ones (H02).
 6. **Rooms are found by flood fill.** Every non-wall, non-door, non-space tile belongs to exactly one room; a room is a
    4-connected region bounded by `#`, door glyphs and spaces. The compiler fails if a `box` does not match its region.
 7. **Space** (` `) is void outside the dungeon: no floor, no collider, never walkable, never drawn.
@@ -249,7 +251,7 @@ All sizes in metres; tris are the code model's budget. Colours default to the du
 | `sign_int` | small hanging wooden sign 0.8 × 0.5 on two ropes | wood | 30 | `?` |
 | `pedestal_root` | root-wrapped stone stump 0.8 m, holds `+` `*` `k` | root texture, glow | 80 | - |
 | `stair_warp` | ring of six small glowing pebbles round the stairs mouth | glow | 30 | `^` hint |
-| `reliquary` | one of the four curved roots of the cage over a Hollow's prize, 1.0 m, a gold bud at its tip; four stand round a `pedestal_root` (S-093b; slot `int_reliquary`) | bark `#6f5a44` `#8a5a3c`, bud `#ffe9a8` (glow) | 30, the cage 104 | `+` `*` with a `reliquary` |
+| `reliquary` | one of the four curved roots of the cage over a Hollow's prize, 1.0 m, a gold bud at its tip; four stand round a `pedestal_root` (S-093b; slot `int_reliquary`) | bark `#6f5a44` `#8a5a3c`, bud gold (code `#5c4210`, glow 2.4) | 30, the cage 104 | `+` `*` with a `reliquary` |
 | `page_stone`, `jar_stone` | a standing stone a page is pinned to, 1.5 m; a flat one 0.42 m high for a jam jar (S-093b) | stone, moss | 120, 90 | `?` in a Reading Nook |
 
 **ART BRIEF (shared kit, owner batch 02):** silhouette: chunky, rounded, slightly squashed shapes, no sharp corners;
@@ -3900,7 +3902,7 @@ Hint (stage 2): "There is a square plate past the bridge." / "Over the bridge, p
 
 Exit `X` (5, 10). Dark; lanterns (1,9), (9,9) light the room (optional). Push block (3,6) east ×4, then south ×2 onto hold plate (7,8): the bridge rises (live, while held). Reset lever (9,5).
 
-**Stage 2:** reliquary over the petal; new wall-lanterns `l` (1,1) and (9,1) on the petal side; kindle both (the bridge is live, so the block stays on the plate while Pip is across); condition: both of them, `lit:[l1,l2]` (rule 5 counts in reading order: the two by the way in are l3 and l4 now).
+**Stage 2:** reliquary over the petal; new wall-lanterns `l` (1,1) and (9,1) on the petal side; kindle both (the bridge is live, so the block stays on the plate while Pip is across); condition: both of them, `lit:[l3,l4]` (the two by the way in stay l1 and l2: rule 5's `first`).
 Hint: "The square plate wants the stone." / "Push the block four times east and twice south onto the square plate; walk the bridge to the petal."
 Hint (stage 2): "Two more lanterns, right beside the petal." / "Leave the block on its plate, cross the bridge and kindle both lanterns there; the roots let go of the petal."
 
@@ -4711,4 +4713,7 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     - *H03's Lamp Log is number 10*, not 5: lore.md's numbers go with the lands (R7 of steps/M09-M12.md), Log 5 "Three Seeds" is Pinewhistle's. The log hangs on a standing stone, a sheet with two brass pins and the Spiral over it, with the three notes of any Lamp Log.
     - *The Reading Nook* is lit by its two torches, with one of the village's rugs on the sand. The note's jar stands on a flat stone, since a `?` fills its tile. Its page is among the notes signed M in the Lore tab, with the land's name; Hoot writes nothing beside it.
     - *A shut reliquary says what it waits for* (`Look · Root cage`), as doors do (decision 58).
-    - *A save made half-way in H02 before this step* with the two lanterns by the entrance lit finds the two by the petal lit instead: the numbers moved with the map. It opens the cage for him; nothing is lost.
+    - *A save made half-way in H02 before this step* keeps what it has: the two lanterns by the entrance are l1 and l2 as before (`first`, rule 5), the two by the petal l3 and l4, though they come first in the map. Else a player who had lit both by the entrance would have found the cage open.
+    - *The buds* are to be `#ffe9a8`. In that colour they were drawn white between the prize's light and the Lantern (251, 247, 241 from in front of the cage). They are a dark gold with a strong glow of its own instead (`#5c4210`, glow 2.4), which stays gold in any light:
+      about (240, 176, 103) from a step away, the bridges' knobs being (232, 200, 112), and (255, 229, 136) with his nose on the pedestal and every lamp lit.
+    - *What a shut cage says* holds at any time while it is shut: it names what the cage waits for, never how much of it is still to do.

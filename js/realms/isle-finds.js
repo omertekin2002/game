@@ -425,7 +425,7 @@ function placeIsleFill(W, F, R) {
 }
 
 /** the passes in the order they run: [name (spelt out: the Pages build shortens a function's own), its number c in the stream (atlas-isles.md#passes), itself]. S-086b's come after S-086a's, whatever
- *  their number: an acorn lies under the root-gate, a log behind the star door, and nothing that stood already has to move for them */
+ *  their number: an acorn lies under the root-gate, a log behind the star door (until S-093b), and nothing that stood already has to move for them */
 export const PASSES = [['placeIsleBenches', 1, placeIsleBenches], ['placeIsleChests', 3, placeIsleChests], ['placeIsleKeepsakes', 5, placeIsleKeepsakes],
   ['placeIsleHollowDoors', 15, placeIsleHollowDoors], ['placeIsleRootGate', 17, placeIsleRootGate], ['placeIsleGates', 23, placeIsleGates],
   ['placeIsleAcorns', 7, placeIsleAcorns], ['placeIsleVistas', 9, placeIsleVistas], ['placeIsleBottle', 11, placeIsleBottle], ['placeIsleLogs', 13, placeIsleLogs], ['placeIsleSites', 19, placeIsleSites], ['placeIsleCurios', 21, placeIsleCurios], ['placeIsleFill', 29, placeIsleFill]];

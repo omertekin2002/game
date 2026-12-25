@@ -18,7 +18,7 @@ import { completionV2 } from '../../completion.js';
 import { navMarkers } from '../../hud/nav.js';
 import { LOW_H } from '../../realms/dungeon-compile.js';
 import { t as text } from '../../text/index.js';
-import { at, go, kindle, push, beat, luma, across, swat, caged } from './hollows.js';
+import { at, go, kindle, push, beat, luma, across, swat, caged, roots, unfolds, cageVein } from './hollows.js';
 
 const ID = 'duskwick', H = [ID, 'hollow_duskwick_1', 'hollow_duskwick_2'], NORTH = Math.PI, SOUTH = 0;
 const label = (game) => (game.target ? game.target.label : null);
@@ -191,7 +191,10 @@ export function duskHollowTests({ enter, put, settle }) {
       // the crystal: its root is a hop up, no walk
       t.ok(go(t, 6.6, 2, 0.3), 'to the root'); D.look(Math.PI / 2, 0); D.move(0, 1); t.frames(50); t.ok(p.y < 0.1, 'walked at: he stays down', p.y);
       await t.wait(130); t.hold('jump'); t.frames(14); t.release('jump'); t.frames(40); D.move(0, 0); t.frames(10); t.ok(p.y > 0.5, 'a hop: he is up', p.y);
-      t.ok(go(t, 8.2, 1.4, 0.35), 'to the crystal'); const s1 = V.dungeon.ents['r1:s1']; D.look(Math.atan2(s1.x - p.x, s1.z - p.z), 0); t.frames(3); t.press('attack'); t.frames(30);
+      t.ok(go(t, 8.2, 1.4, 0.35), 'to the crystal'); const s1 = V.dungeon.ents['r1:s1']; D.look(Math.atan2(s1.x - p.x, s1.z - p.z), 0); t.frames(3);
+      const line = () => cageVein(t, 'r1:s1', 'r1:*1'), shut = roots(t); t.ok((line() || {}).seen === false, 'nothing runs to the cage yet', line());
+      t.press('attack'); until(t, () => ds().switches['r1:s1'] === true, 30); unfolds(t, 'r1:*1', shut);
+      const v = line(); t.ok(v && v.seen && v.whole && v.gap < 0.6, 'a gold vein from the crystal to its foot', v);
       t.ok(ds().switches['r1:s1'] === true && until(t, () => ds().cages['r1:*1'] === 1, 90) >= 0, 'struck: the cage opens', [ds().switches, ds().cages]);
       t.ok(go(t, 6.5, 2.2, 0.4) && go(t, 5, 2.3), 'down again, to the pedestal');
       const coins = S.coins, off = game.events.on(EV.COLLECT, (q) => ev.push(q));

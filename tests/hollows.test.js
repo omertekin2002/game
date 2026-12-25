@@ -4,8 +4,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LOW_H, canPush, compile, solve, replay, waveWhen } from '../js/realms/dungeon-compile.js';
-import { blockHeld, bridgeUp, cageOpen, dstate, mapModel, mark, openCage, query, restOf, saveBlock, setRest, solvedHollow, toggle } from '../js/dungeon-puzzle.js';
+import { LOW_H, canPush, compile, doorOpen, solve, replay, waveWhen } from '../js/realms/dungeon-compile.js';
+import { blockHeld, bridgeUp, cageOpen, dstate, mapModel, mark, openCage, query, restOf, saveBlock, setRest, solvedHollow, stoneRaises, toggle } from '../js/dungeon-puzzle.js';
 import { dungeonHint } from '../js/dungeon-hints.js';
 import { DUNGEON_DATA, wallMount } from '../js/realms/recipes/dungeon.js';
 import { STATS } from '../js/realms/stats.js';
@@ -171,10 +171,25 @@ describe('the second stage (S-093b)', () => {
     expect(at2(c1, 'r1:b1', 'r1:P1', 'r1:+1')).toEqual([[3, 2], [7, 2], [5, 1]]);
     expect(c1.ents['r1:+1'].reliquary.when).toEqual(['plate:r1:P1']);
     expect(H1.solution.filter(([a]) => a === 'push')).toEqual(Array(4).fill(['push', 'r1:b1', 'E']));
-    expect(at2(c2, 'r1:l1', 'r1:l2', 'r1:l3', 'r1:l4')).toEqual([[1, 1], [9, 1], [1, 9], [9, 9]]);
-    expect(c2.ents['r1:+1'].reliquary.when).toEqual(['lit:[r1:l1,r1:l2]']);
+    expect(at2(c2, 'r1:l1', 'r1:l2', 'r1:l3', 'r1:l4')).toEqual([[1, 9], [9, 9], [1, 1], [9, 1]]);   // (l1 and l2 where they were before the cage: `first`)
+    expect(c2.ents['r1:+1'].reliquary.when).toEqual(['lit:[r1:l3,r1:l4]']);
     expect(solve(compile(remap(H1, (s) => s.replace('r', '.')))).errors.join()).toContain('(no reset lever in r1)');
-    expect(solve(compile({ ...H2, needsOnEntry: [], solution: null })).errors).toEqual(['hollow_home_2: r1:+1 (5,1) unreachable; needs its reliquary opened (lit:[r1:l1,r1:l2])']);
+    expect(solve(compile({ ...H2, needsOnEntry: [], solution: null })).errors).toEqual(['hollow_home_2: r1:+1 (5,1) unreachable; needs its reliquary opened (lit:[r1:l3,r1:l4])']);
+  });
+  test('a save from before the Moonring\'s cage, both lanterns by the way in lit and the stone on its plate: the bridge stands, the cage is shut, and the two by the petal open it', () => {
+    const id = 'hollow_home_2', c = compile(H2), S = normalize({ ...freshState(7151), dungeons: { [id]: { lit: { 'r1:l1': true, 'r1:l2': true }, blocks: { 'r1:b1': [7, 8] } } } }, 7151), D = () => dstate(S, id);
+    const opens = () => doorOpen(c.ents['r1:+1'].reliquary.when, query(D(), S, {}, null));
+    expect([stoneRaises(c, c.ents['r1:bridge'], D()), opens(), cageOpen(D())]).toEqual([true, false, false]);
+    expect(['r1:l1', 'r1:l2'].map((l) => c.ents[l].row)).toEqual([9, 9]);
+    mark(S, id, 'lit', 'r1:l3'); expect(opens()).toBe(false);
+    mark(S, id, 'lit', 'r1:l4'); expect(opens()).toBe(true);
+  });
+  test('`first`: tiles that keep their numbers, the room\'s others counted on from there in reading order; one that is not that letter is refused', () => {
+    const cells = (first) => { const c = compile({ ...H2, first, entities: { ...H2.entities, 'r1:+1': {} }, solution: null }); return ['r1:l1', 'r1:l2', 'r1:l3', 'r1:l4'].map((l) => `${c.ents[l].id} ${c.ents[l].col},${c.ents[l].row}`).join(' | '); };
+    expect(cells(undefined)).toBe('r1:l1 1,1 | r1:l2 9,1 | r1:l3 1,9 | r1:l4 9,9');
+    expect(cells({ 'r1:l': [[9, 9]] })).toBe('r1:l1 9,9 | r1:l2 1,1 | r1:l3 9,1 | r1:l4 1,9');
+    expect(() => compile({ ...H2, first: { 'r1:l': [[1, 9], [2, 9]] } })).toThrow('hollow_home_2: first r1:l (2,9) is no such tile');
+    expect(() => compile({ ...H2, first: { 'r1:t': [[1, 9]] } })).toThrow('first r1:t (1,9) is no such tile');
   });
   test('the Coral Shelf\'s: the wave waits for the bridge and holds the stones only from then on; its lights want a lamp though the room is lit; the crystal is a hop up; on a new visit all of it waits again', () => {
     const H4 = DUNGEON_DATA.hollow_duskwick_2, c = compile(H4), six = H4.solution.slice(0, 6), g = c.tiles, s = c.ents['r1:s1'];
@@ -245,6 +260,8 @@ describe('the second stage (S-093b)', () => {
     mark(D, H3, 'lit', 'r2:l2'); expect(hint()).toEqual([]);   // (nothing is left to find out)
     for (const [, d] of HOLLOWS) for (const h of d.hints) for (const k of ['n', 'a']) expect([h.id, has(`ht.${h.id}.${k}`)]).toEqual([h.id, true]);
     for (const [, d] of HOLLOWS) for (const e of Object.values(d.entities)) if (e.reliquary) expect([e.reliquary.say, has(e.reliquary.say)]).toEqual([e.reliquary.say, true]);
+    // what a shut cage says is one text for every state it is shut in: how many are left to do, or that a thing is still unlit, may be over by then
+    for (const [, d] of HOLLOWS) for (const e of Object.values(d.entities)) if (e.reliquary) expect(text(e.reliquary.say).replace(/^Four roots, [^.]*\./, '')).not.toMatch(/\b(one|two|three|four|both|unlit|dark|still|yet|left|more)\b/i);
   });
   test('the note is the bible\'s, never says his name, and is a page of the Field Notes under its own flag', () => {
     const n = HOLLOW_NOTES[0], S = freshState(7151), s = text(n.text), bible = readFileSync(join(ROOT, 'docs/roadmap/bible/dungeons.md'), 'utf8');

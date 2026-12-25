@@ -20,6 +20,7 @@ import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 import { shapeDist } from '../../world-collide.js';
 import { navMarkers } from '../../hud/nav.js';
 import { t as text } from '../../text/index.js';
+import { CAGE } from '../../props-dungeon.js';
 
 const H1 = 'hollow_home_1', H2 = 'hollow_home_2', NORTH = Math.PI, SOUTH = 0;
 const mod = (game, name) => game.modules.find((m) => m && m.name === name);
@@ -110,6 +111,45 @@ export function caged(t, col = 5) {
   const got = !!game.ui.dlg || !D.hollow.state().prize.waits, prompt = label(game);
   t.press('interact'); t.frames(2);
   return { got, prompt, said: (beat(t) || [])[0] };
+}
+/** the reliquary's four roots as they are drawn → [[how far each is tipped (rad), its size]] */
+export function roots(t) {
+  return Object.values(mod(t.game, 'dungeon').view.kit.slots).flat().filter((q) => q.piece === 'reliquary').map((q) => {
+    const m = q.mesh.instanceMatrix.array, i = q.i * 16, s = Math.hypot(m[i + 4], m[i + 5], m[i + 6]);   // (its own up)
+    return [Math.acos(Math.max(-1, Math.min(1, m[i + 5] / s))), s];
+  });
+}
+/** the reliquary's buds as they are drawn now → [r, g, b, over how many points of a picture 320 wide]: they are where the middle of the picture (his hands sway beside it) changes as their colour does */
+function budColour(t) {
+  const w = 320, h = 180, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  c.width = w; c.height = h;
+  const { color, glow } = Object.values(mod(t.game, 'dungeon').view.kit.slots).flat().find((q) => q.piece === 'reliquary').mesh.geometry.attributes, was = color.array.slice(), top = Math.max(...glow.array);
+  const draw = () => { color.needsUpdate = true; t.frames(1, { draw: true }); x.drawImage(t.game.renderer.domElement, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+  const paint = (r, g, b) => { for (let i = 0; i < glow.count; i++) if (glow.getX(i) === top) color.setXYZ(i, r, g, b); return draw(); };
+  const red = paint(0.2, 0, 0), blue = paint(0, 0, 0.2); color.array.set(was);
+  const d = draw(), sum = [0, 0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) if (Math.abs(((i / 4) % w) / w - 0.5) < 0.12 && red[i] - blue[i] > 60 && blue[i + 2] - red[i + 2] > 60) { for (let k = 0; k < 3; k++) sum[k] += d[i + k]; sum[3]++; }
+  return sum.map((v, k) => (k < 3 ? Math.round(v / Math.max(1, sum[3])) : v));
+}
+/** the shut cage has begun to open: frame by frame until it is → true if its roots were seen half-way at its half, and it took its second and no jump. (Its roots shut at `from`, before) */
+export function unfolds(t, id, from) {
+  const k = () => t.D.dungeon.state().cages[id], k0 = k(), near = (list, a, s, e) => list.length === 4 && list.every((q) => Math.abs(q[0] - a) < e && Math.abs(q[1] - s) < e);
+  let half = null, n = 0;
+  for (; n < 90 && k() < 1; n++) { t.frames(1); if (!half && k() >= 0.5) half = [k(), roots(t)]; }
+  t.frames(2);
+  const open = roots(t), note = { k0, frames: n, from, half, open };
+  t.ok(near(from, 0, 1, 0.001), 'its roots stood shut', note);
+  t.ok(k0 < 0.4 && Math.abs(n - (1 - k0) * 60) <= 3, 'it takes a second to open', note);
+  t.ok(half && near(half[1], CAGE.tip / 2, (1 + CAGE.open) / 2, 0.12), 'half-way at its half', note);
+  return t.ok(near(open, CAGE.tip, CAGE.open, 0.001), 'and folded back like a flower', note);
+}
+/** the gold vein on the floor from entity `from` to the reliquary `id`: → { seen, whole, gap: m from the prize's middle to its near end } or null (there is none) */
+export function cageVein(t, from, id) {
+  const v = mod(t.game, 'dungeon').view.veins.find((q) => q.id === id && q.sw && q.sw.e.id === from), e = t.game.world.dungeon.ents[id];
+  if (!v) return null;
+  const y = v.mesh.geometry.attributes.position; let gap = 1e9;
+  for (let i = 0; i < y.count; i++) gap = Math.min(gap, Math.hypot(y.getX(i) - e.x, y.getZ(i) - e.z));
+  return { seen: v.mesh.visible && !!v.mesh.parent, whole: v.mesh.geometry.drawRange.count >= v.n, gap };
 }
 /** through the item-get's box → its lines */
 export function beat(t) { const { game } = t; until(t, () => !!game.ui.dlg, 60); const l = game.ui.dlg ? game.ui.dlg.lines.map(String) : null; t.dlgDone(); t.frames(4); return l; }
@@ -357,14 +397,21 @@ export const hollowTests = [
       // across, on his feet, to the pedestal
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'over the bridge'); t.ok(Math.abs(p.y) < 0.05, 'dry-shod', p.y);
       // the second stage (S-093b): the petal is in its cage; the stone goes onto the square plate
-      const cage = () => ds().cages['r1:+1'], roots = () => mod(game, 'dungeon').view.kit.slots['r1:+1'].filter((q) => q.piece === 'reliquary');
+      const cage = () => ds().cages['r1:+1'], shut = roots(t);
       for (const m of ['fp', 'tp']) { D.setView(m, { instant: true }); const c = caged(t); t.ok(!c.got && c.prompt === 'Look · Root cage' && c.said === text('dg.hollow.cage.home_1'), m + ': shut, it keeps the petal, and says what it wants', c); }
       D.setView('fp', { instant: true });
-      t.eq([cage(), roots().length, D.hint(undefined, 1).text].join(), '0,4,There is a square plate past the bridge.', 'four roots, and Ask the Tree speaks of the plate');
+      // its buds are gold, not white, beside the petal's light and with the Lantern up
+      D.look(NORTH, 0.35); t.frames(3); const bud = budColour(t), [r, g, b, n0] = bud;
+      t.ok(game.lantern.on && n0 > 20 && r > 200 && g < r && b < g * 0.75, 'its buds are gold', bud);
+      t.eq([cage(), shut.length, D.hint(undefined, 1).text].join(), '0,4,There is a square plate past the bridge.', 'four roots, and Ask the Tree speaks of the plate');
       t.ok(!push(t, 1, 0, 1), 'the stone keeps still while the shy lights are about', ds().blocks);
       t.eq(swat(t), 0, 'both swung at in the Lantern\'s light');
       const heard = [], A = t.G.audio, play = A.sfx; A.sfx = function (n, ...r) { heard.push(n); return play.call(this, n, ...r); };
+      const line = () => cageVein(t, 'r1:P1', 'r1:+1');
+      t.ok((line() || {}).seen === false, 'nothing runs to the cage yet', line());
       try { t.ok(push(t, 1, 0, 4) && ds().blocks['r1:b1'].join() === '7,2', 'the stone, four steps east', ds().blocks); } finally { A.sfx = play; }
+      unfolds(t, 'r1:+1', shut);
+      const v = line(); t.ok(v && v.seen && v.whole && v.gap < 0.6, 'a gold vein from the plate to its foot, and it stays', v);
       const m = until(t, () => cage() === 1, 90);
       t.ok(m >= 0 && heard.filter((n) => n === 'chime_up').length === 1, `on the plate: the cage opens, heard once (${m} frames more)`, heard);
       t.eq(JSON.stringify(store.get(SAVE_KEY).dungeons[H1].state), '{"stage":2}', 'and is saved so');
@@ -406,6 +453,7 @@ export const hollowTests = [
       // back in: it rests
       await enter(t, 0); t.frames(90);
       t.ok(game.enemies.length === 0 && Object.values(ds().lanterns).every(Boolean) && ds().bridges['r1:bridge'] === 1 && ds().cages['r1:+1'] === 1 && ds().blocks['r1:b1'].join() === '7,2' && !D.hollow.state().prize.waits, 'solved: lit, the bridge up, the cage open, the stone on its plate, nobody about, nothing to take', [ds(), game.enemies.length]);
+      t.ok(roots(t).every((q) => Math.abs(q[0] - CAGE.tip) < 0.001), 'its roots lie back from the first', roots(t));
       t.ok(!S().dungeons[H1], 'and still nothing of it in the save');
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'Pip may walk over all the same');
       t.eq(Object.keys(S().collect.petal).length, 1, 'one petal, once');
@@ -452,10 +500,14 @@ export const hollowTests = [
       const c = caged(t);
       t.ok(!c.got && c.prompt === 'Look · Root cage' && c.said === text('dg.hollow.cage.home_2'), 'the petal is in its cage', c);
       t.eq(D.hint(undefined, 1).text, 'Two more lanterns, right beside the petal.', 'Ask the Tree');
-      t.ok(go(t, 1.5, 1.4, 0.4) && kindle(t, 'r1:l1'), 'the one on the left'); t.frames(70);
+      t.ok(go(t, 1.5, 1.4, 0.4) && kindle(t, 'r1:l3'), 'the one on the left'); t.frames(70);
       t.eq(ds().cages['r1:+1'], 0, 'is not enough');
-      t.ok(go(t, 5, 2) && go(t, 8.5, 1.4, 0.4) && kindle(t, 'r1:l2'), 'the one on the right');
+      const lines = () => ['r1:l3', 'r1:l4'].map((id) => (cageVein(t, id, 'r1:+1') || {}).seen).join(), shut = roots(t);
+      t.eq(lines(), 'true,false', 'a gold vein from this one to the cage');
+      t.ok(go(t, 5, 2) && go(t, 8.5, 1.4, 0.4) && kindle(t, 'r1:l4'), 'the one on the right');
+      unfolds(t, 'r1:+1', shut);
       t.ok(until(t, () => ds().cages['r1:+1'] === 1, 90) >= 0 && k() === 1, 'the cage opens; the bridge stands', [ds().cages, k()]);
+      t.eq(lines(), 'true,true', 'from both');
       t.ok(go(t, 5, 2.3), 'to the petal');
       D.look(NORTH, 0); D.move(0, 1); until(t, () => !!game.ui.dlg, 90); D.move(0, 0);
       beat(t);
@@ -521,7 +573,7 @@ export const hollowTests = [
     } finally { D.dungeon.press('r1:P1', null); await done(t); }
   }],
 
-  ['Hollows: left half-way: two lanterns lit, a Continue is at the entrance with both and without the bridge; dizzy keeps them; the stone on its plate brings the bridge back at once', async (t) => {
+  ['Hollows: left half-way: two lanterns lit, a Continue is at the entrance with both and without the bridge; dizzy keeps them; the stone on its plate brings the bridge back at once; a save from before the cage finds it shut', async (t) => {
     const { game, D } = t, p = game.player.pos;
     await start(t);
     const quit = async () => {
@@ -559,6 +611,11 @@ export const hollowTests = [
       t.ok(entrance() && D.dungeon.state().blocks['r1:b1'].join() === '7,8' && D.dungeon.state().bridges['r1:bridge'] === 1, 'Continue: there still, and the bridge with it', D.dungeon.state().blocks);
       await D.realm('home'); await enter(t, 1);
       t.eq(D.dungeon.state().bridges['r1:bridge'], 1, 'and after a walk outside');
+      // a save from before there was a cage: the stone on its plate, both lanterns there were (by the way in) lit, the petal not taken
+      await D.realm('home'); game.S.dungeons[H2] = { lit: { 'r1:l1': true, 'r1:l2': true }, blocks: { 'r1:b1': [7, 8] } };
+      const W = await enter(t, 1); t.frames(90);
+      const s = D.dungeon.state(), by = (row) => Object.keys(s.lanterns).filter((id) => W.dungeon.ents[id].row === row).map((id) => s.lanterns[id]).join();
+      t.eq([by(9), by(1), s.bridges['r1:bridge'], s.cages['r1:+1']].join(' '), 'true,true false,false 1 0', 'an old save: the two by the way in burn, the two by the petal do not, and its cage is shut');
     } finally { await done(t); }
   }],
 

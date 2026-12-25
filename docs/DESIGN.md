@@ -901,7 +901,7 @@ The rest of what there is to find there (S-086b). Six **Sleeping Acorns** lie ab
 of flowers on a house's deck, on a terrace, under the great root's arch and by the half arch. Within 10 m one hears a soft snore every four seconds and sees a golden "z" of cloud drift up. Nothing wakes them
 yet: that is the Sunglass's (Act II's end). Two of Hoot's easels: **The Last Light** on the Tower's balcony, over the whole isle as far as the town (up there the haze clears), and **Steam and Stacks** on a dune before the Three Chimneys. Oona's
 letter, the first of the Bottle Chain, lies on the west beach. Three pages of the Lamplighters' Book: "The Firstlight" in the wall of the Tower, behind its stair; "The Spiral" in a bit of old wall between
-the hot pools; "Wickhaven" behind the star door, where nobody gets to it before the Starsong. And small things to look at, for no reward: empty lamp-stands along the Old Shore Walk, a chalk moth, piles
+the hot pools; "Wickhaven" pinned to a stone in the Ember-Sand Hollow's Reading Nook (above; the alcove behind the star door is empty until S-208 puts something there). And small things to look at, for no reward: empty lamp-stands along the Old Shore Walk, a chalk moth, piles
 of counted coconuts, a kite stuck in a palm, signs, tide pools, driftwood, a stack of stones. They stand so that no 40 × 40 m of the isle is without something to find, to see or to walk to.
 
 **Prize chests** (S-086a). In each land of Acts II and III three chests hold one thing found nowhere else instead of gems: a furnishing for the Nook, a trim for Pip's hood and a sticker for Hoot's Field Notes. Pip
@@ -986,7 +986,7 @@ Settings are stored per device, separate from the save, and survive a new game.
 A dungeon room or a house has budgets of its own: ≤ 120 draw calls and ≤ 150 k triangles in any view, no shadow pass, 120 m of far plane, and at
 most 150 ms to generate. Under the Roots draws at most 87 calls and 86 k triangles in its four fixed views, 104 and 89 k once Pip has his Lantern and has lit the lamps, 89 and 88 k with Sir Rollo busy in his hall; the
 Nook at most 51 and 80 k (M08 and M09, both cameras). On the island the evening village after chapter 7 is the fullest view: 201 main-pass calls in third person, from the plaza due north, one over the target. One view beats it at night: from Hoot's easel by the Peaks bridge, over the
-village, the way he asks Pip to look, 207 (first person) and 206, seven over the target and well under the hard cap (252 of 350 in all; M10). At noon it is 193. The Hollows, Duskwick's too, draw at most 49 calls and 57 k
+village, the way he asks Pip to look, 207 (first person) and 206, seven over the target and well under the hard cap (252 of 350 in all; M10). At noon it is 193. The Hollows, Duskwick's too, draw at most 52 calls and 59 k
 triangles, the lighthouse 47 and 68 k, Puddle's Grotto 57 and 71 k.
 
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution

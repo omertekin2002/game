@@ -26,12 +26,13 @@ export default {
       '#####X#####',
     ] },
   },
+  first: { 'r1:l': [[1, 9], [9, 9]] },   // l1 and l2 are the two by the way in, as before there was a cage: a save from then has them lit, not the two by the petal
   rooms: [{ id: 'r1', name: 'The Moonring Hollow', level: 'L1', box: [0, 0, 11, 11], dark: true }],
   entities: {
     'r1:bridge': { kind: 'bridge', when: 'plate:r1:P1', live: true, tiles: [[5, 4], [5, 3]] },
-    'r1:+1': { reliquary: { when: ['lit:[r1:l1,r1:l2]'], say: 'dg.hollow.cage.home_2' } },
+    'r1:+1': { reliquary: { when: ['lit:[r1:l3,r1:l4]'], say: 'dg.hollow.cage.home_2' } },
   },
   hints: [{ id: 'hollow_home_2', until: ['r1:bridge'] }, { id: 'hollow_home_2.2', after: ['r1:bridge'] }],
   solution: [['push', 'r1:b1', 'E'], ['push', 'r1:b1', 'E'], ['push', 'r1:b1', 'E'], ['push', 'r1:b1', 'E'], ['push', 'r1:b1', 'S'], ['push', 'r1:b1', 'S'],
-    ['kindle', 'r1:l1'], ['kindle', 'r1:l2'], ['take', 'r1:+1'], ['goto', 'r1:X1']],
+    ['kindle', 'r1:l3'], ['kindle', 'r1:l4'], ['take', 'r1:+1'], ['goto', 'r1:X1']],
 };

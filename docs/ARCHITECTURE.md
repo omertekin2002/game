@@ -1135,7 +1135,8 @@ size/2**.
 **Entity ids** are `<room>:<glyph><n>`, n counting that glyph in that room in reading order from 1: the second torch of
 r4 is `r4:t2`. A door belongs to the room **above** it, or **left** of it in a wall that runs north-south; an outer door
 to the only room it touches. Moving a tile can renumber its glyph, and a shipped dungeon's ids are in saves, so only
-append to one.
+append to one, or name the old tiles in `first`: `{ 'r1:l': [[1, 9], [9, 9]] }` numbers these two 1 and 2 and the room's
+other lanterns from 3 (S-093b, `hollow_home_2`).
 
 **9b.2 The tiles.** `floor` is walked on, `solid` is used from a tile beside it, `door` stands in a wall. The last
 column is what the game does with it today: a letter whose step has not shipped is compiled, drawn and solved, but does
