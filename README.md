@@ -339,6 +339,8 @@ puts it out. Along its shore stand one of each other piece of the kit, a curio t
 root-gate, `.read(true)` takes the page from the log niche. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
 its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it. `G.debug.chart.open('sandbox')` (or `'duskwick'`) opens a hidden land on the sea chart for this
 page, so that **Sail · the Dandelion** at the end of the jetty goes there; `await G.debug.chart.sail('sandbox')` sails at once, and the bollard on the other side leads home.
+What only the first voyage to a land in a page costs is made ready while Pip walks up the jetty and under the chart (S-087b): that voyage is 0.8 s of work under its card, later ones 0.6, of the 1.5 s allowed. `G.debug.chart.ahead()` shows how far it is and its
+longest slice.
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
 doors and the prize. Duskwick's two are behind its round Spiral doors, at `G.debug.realm('duskwick', 'hollow_1')` and `'hollow_2'`, or straight in with `G.debug.realm('hollow_duskwick_1')` and `'hollow_duskwick_2'`.

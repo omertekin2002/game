@@ -628,7 +628,7 @@ Milestones are listed by id; the # range shows where each sits in the filing ord
 
 **Entry.** M11 closed.
 
-**Exit criteria (what the player can do).** Pip sails to Duskwick, meets Granny Wick and the drowsy Wicklings, gets the Chart and Lamp Log 1, glimpses the Lamp Thief on the tower stair, and meets Kinako's Floating Bazaar. Pinewhistle, Archwater and Threemills show as fog banks until their lands ship.
+**Exit criteria (what the player can do).** Pip sails to Duskwick (0.8 s of work the first time in a page, S-087b, of the 1.5 allowed), meets Granny Wick and the drowsy Wicklings, gets the Chart and Lamp Log 1, glimpses the Lamp Thief on the tower stair, and meets Kinako's Floating Bazaar. Pinewhistle, Archwater and Threemills show as fog banks until their lands ship.
 
 **Play added.** +1.2 h modelled; budget +2 h · **Steps** S-087b - S-094 (11)
 
