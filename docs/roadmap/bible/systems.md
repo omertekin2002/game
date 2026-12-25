@@ -522,7 +522,7 @@ game code to decide what is unlocked.
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
-| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`); the page itself shows by its own condition | any |
+| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`; S-090b: or a note of `js/content/mote-notes.js`); the page itself shows by its own condition | any |
 
 **Nothing earned is taken back** (tone rule 7): there is no effect that clears a story, `gate:` or `seen:` flag, takes a
 tool, a key item that was a reward, a collectible or gems outside a purchase. The content lint fails an effect that

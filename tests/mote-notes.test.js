@@ -12,7 +12,7 @@ import { freshState, normalize } from '../js/save.js';
 import { CFG } from '../js/data.js';
 import { SCRAP_GLASS, scrapLampModel } from '../js/props.js';
 import { dressTrace, isTrace, standable } from '../js/realms/dress.js';
-import { generateRealm } from '../js/realms/index.js';
+import { generateRealm, RECIPES } from '../js/realms/index.js';
 import { attachPost, decoCovered } from '../js/world-post.js';
 import { poiAnchors } from '../js/realms/coverage.js';
 import { spiralPoints } from '../js/spiral.js';
@@ -98,6 +98,16 @@ describe('in the world', () => {
     }
     const hung = dressTrace(W, { id: TOWER, x: 1, y: 30.2, z: 2, rot: 1.5, scorch: false });
     expect([hung.lamp, hung.solid, hung.rot]).toEqual([{ x: 1, y: 30.2, z: 2 }, undefined, 1.5]);
+  });
+  test('generateRealm makes a land\'s bare row whole, and another story mark is left as it was', () => {
+    const P = RECIPES.lagoon.prototype, was = P.postPasses, other = { id: 'duskwick:lamp-3', x: 30, z: -31 };
+    let W;
+    P.postPasses = function () { this.storyMarks = [{ id: 'duskwick:mote-trace', x: 23, z: -30 }, { ...other }]; };   // (as an isle's placeIsleStories will: S-106a, S-127a, S-148a)
+    try { W = generateRealm('duskwick'); } finally { P.postPasses = was; }
+    const [r, o] = W.storyMarks;
+    expect([r.kind, r.y, +Math.hypot(r.lamp.x - 23, r.lamp.z + 30).toFixed(6), Number.isFinite(r.rot), r.solid]).toEqual(['mote-trace', W.ground(23, -30), TRACE.lamp, true, { r: TRACE.r + 0.05, h: 0.05, body: false }]);
+    expect(o).toEqual(other);
+    expect(attachPost(W).filter((c) => /^duskwick:(mote-trace|lamp-3)$/.test(c.post)).map((c) => [c.post, c.body])).toEqual([['duskwick:mote-trace', false]]);
   });
   test('its solid stops nobody and only keeps the grass off; a story mark is a point of interest', () => {
     const W = generateRealm('duskwick'), at = [23, -30], n = W.colliders.length;

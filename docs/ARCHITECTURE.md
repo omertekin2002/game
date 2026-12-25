@@ -2768,7 +2768,8 @@ The module is pure (no Three.js, DOM or storage), so `bun test` covers it (`test
 - **Ids** match `TEXT_ID` (a lowercase first segment, then 1-6 dot-separated segments). The first segment is one of
   `TEXT_PREFIXES`: a realm short (`REALM_SHORTS`: `home`, `cc`, `pw`, ... `mg`; a realm's lines are
   `<short>.<npc>.<topic>.<n>`), `qt` (quest titles and steps), `ht` (hints), `qj` (journal entries), `ui`, `dg` (what is
-  said in a dungeon: `dg.<its short>.*`, and the lines all share), `hoot` (margin notes), `lore`, `side`, `item`, `best` (bestiary).
+  said in a dungeon: `dg.<its short>.*`, and the lines all share), `hoot` (margin notes), `lore`, `side`, `item`, `best` (bestiary), `mote` (what Mote
+  leaves behind, S-090b).
 - **Variables** (`TEXT_VARS`: `n`, `total`, `left`, `lit`, `title`, `name`, `gems`, `boss`): `t(id, vars)` fills each
   `{name}` that `vars` has as its own key. **Key tokens** (`KEY_TOKENS`: `{interact}`, `{tool}`, `{journal}`,
   `{tabPrev}` ...) stay in the text for `fmtKeys` (§15) to turn into the device's glyph at display time. A new
@@ -3253,7 +3254,7 @@ the mast and the Tower from the jetty, and stand under the rock lids in third pe
 live spawner from six places of the land; both creatures at the Tower's foot let him be up on its stair; and S-090's of the Lamp Thief (`thiefTests`) at the real Tower as well as round its stand-in. S-086a's (`findsTests`, `js/debug/tests/duskwick-finds.js`) walk from the nearest path to every bench, open chest,
 keepsake and the root-gate and use them, in both cameras by turns, open the two chests in the dark, try the others from every place near them, open the gates of earth and rock in the save, and look at the prizes. S-093's (`duskHollowTests`, `js/debug/tests/duskwick-hollows.js`; alone: `INPAGE_OPTS='{"only":"S-093"}'`)
 play both Hollows from door to door (alone: `"only":"hollows_duskwick"`), the Wax Cellar and the Reading Nook included, look at the lamps and the gold Spirals after them, Continue inside, walk, hop and roll at a low wall and a lantern's post, push stones at the roots, and measure the light. S-090b's (`traceTests`, `js/debug/tests/duskwick-traces.js`; alone: `"only":"mote-trace"`) put one of Mote's traces on Candle Knoll,
-read its notes as beacons are lit, look them up in the Lore tab, and count its pixels and draws. No creature comes
+read its notes as beacons are lit, look them up in the Lore tab, and count its pixels and draws; one lists it in `W.storyMarks` as a land does, and looks between lamp and spiral. No creature comes
 by itself in any other test (`enter` stops the spawner). `INPAGE_QUERY='noassets=all'` runs it all on the stand-ins.
 
 The `travel` suite (S-080, S-082a, S-082b, `js/debug/tests/travel.js`; its own CI entry) plays home's five benches, and the sandbox's with real inputs: sitting

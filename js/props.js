@@ -323,12 +323,12 @@ export const SCRAP_GLASS = 0.45;
 export function scrapLampModel(note = true) { const k = 'scrapLamp' + (note ? 1 : 0); return cache[k] || (cache[k] = scrapLamp(note)); }
 /** decal_scorch_spiral: three turns of soot in the ground, ember at their edge, soft as soot is; it fills the canvas but for a small margin */
 export function scorchCanvas(size = 256) {
-  const layer = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; }, m = size / 2, P = spiralPoints(size * 0.485, 260, 3);
-  /** dabs of `col` along it, `w` wide, uneven, thinning toward both ends */
+  const layer = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; }, m = size / 2, P = spiralPoints(size * 0.485, 780, 3);
+  /** dabs of `col` along it, `w` wide, uneven, thinning toward both ends (so close together that they run into one stroke where it is thinnest and the turn widest) */
   const dabs = (w, col) => {
     const c = layer(), x = c.getContext('2d');
     P.forEach(([a, b], i) => {
-      const k = i / (P.length - 1), r = w * (0.82 + 0.36 * hash2(i >> 2, 7, 90)) * Math.min(1, 0.45 + k * 5, 0.35 + (1 - k) * 14), g = x.createRadialGradient(m + a, m + b, 0, m + a, m + b, r);
+      const k = i / (P.length - 1), r = w * (0.82 + 0.36 * hash2((i / 12) | 0, 7, 90)) * Math.min(1, 0.45 + k * 5, 0.35 + (1 - k) * 14), g = x.createRadialGradient(m + a, m + b, 0, m + a, m + b, r);
       g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(0.55, `rgba(${col},0.85)`); g.addColorStop(1, `rgba(${col},0)`);
       x.fillStyle = g; x.beginPath(); x.arc(m + a, m + b, r, 0, TAU); x.fill();
     });

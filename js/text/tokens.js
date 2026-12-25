@@ -13,7 +13,8 @@ export const TEXT_VARS = ['n', 'total', 'left', 'lit', 'title', 'name', 'gems', 
 export const REALM_SHORTS = ['home', 'cc', 'pw', 'aw', 'tm', 'rd', 'gw', 'ke', 'sg', 'dh', 'sm', 'cr', 'rm', 'mm', 'nt', 'mg'];
 
 /** the first segment every text id starts with: a realm short, or qt (quest titles and steps), ht (hints), qj (journal
- *  entries), ui, dg (the dungeons' own lines: dg.<dungeon short>.*, S-060b), hoot (margin notes), lore, side, item, best (bestiary) */
+ *  entries), ui, dg (the dungeons' own lines: dg.<dungeon short>.*, S-060b), hoot (margin notes), lore, side, item, best (bestiary),
+ *  mote (what Mote leaves behind, S-090b) */
 export const TEXT_PREFIXES = [...REALM_SHORTS, 'qt', 'ht', 'qj', 'ui', 'dg', 'hoot', 'lore', 'side', 'item', 'best', 'mote'];
 
 /** a text id: a lowercase first segment, then 1-6 dot-separated segments */

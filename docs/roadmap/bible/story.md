@@ -1795,3 +1795,5 @@ radial gradient in the listed colours.
     long ago." A note stays in the jar while its turn lasts, read or not: with no beacon lit every lamp has note 1, with one lit (note 1 read) note 2; from the second beacon on only what is unread, else the empty jar, whose prompt is
     `Look · A jam jar`. Note 3 is no isle's: it belongs to `tower:mote-trace` alone. The Lore tab heads them "Notes signed M", and "Mote" from `moteNamed` on; the rows are "A note signed M" either way, told apart by a small "Note 1", "Note 2".
     While a note waits the lip of the jar glints, small and cool, so that nobody takes the emptied lamp for a lit one. The paper is read in the letter frame, whole, with his "— M" at its end.
+    Two things of the step do not hold (2026-12-25). The lamp is not drawn with the props instancer: its glass is see-through, so it is one draw of its own, and the scorch one more, only where a trace stands and no farther off than 45 m and 80 m. And there is no flag called `beacons` to set:
+    the count is that of the `beacon:<isle>` flags, so the notes are tried out with `G.debug.flags.set('beacon:pinewhistle', 1)`, then `'beacon:archwater'`.

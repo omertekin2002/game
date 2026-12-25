@@ -2,12 +2,17 @@
 // one yet (S-106a, S-127a and S-148a bring a row each): a test puts one by the beacon ring on Candle Knoll and takes it away again. Which note when, for every save, and the words: tests/mote-notes.test.js.
 //   mote-trace    in both cameras: `Read · A note` by a real Use → note 1, saved while its box is still up, a word in the feed after it, not twice; with a beacon lit note 2; then the empty jar, whose
 //                 paper is gone; the spiral's own line; the Lore tab's two notes with Hoot's margins, under "Mote" once he is named; and all of it after a Continue
-//   its look      lamp and scorch each on the picture, one draw each, nothing compiled by the paper's going, no light, no shadow; the wick cold at night; the glint while a note waits; he walks straight through; none left behind; a GLB in its slot
+//   a land's row  { id, x, z } in W.storyMarks and no more, as the isles list theirs (what generateRealm makes of it: tests/mote-notes.test.js): lamp, scorch, note; and whose prompt it is with the look between lamp and spiral
+//   its look      lamp and scorch each on the picture, one draw each, nothing compiled by the paper's going, no light, no shadow; the wick cold at night; the scorch one unbroken stroke; the glint while a note waits; he walks straight through; none left behind; a GLB in its slot
+import * as THREE from 'three';
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
 import { t as text } from '../../text/index.js';
 import { GLINT } from '../../mote-traces.js';
+import { scorchCanvas } from '../../props.js';
+import { spiralPoints } from '../../spiral.js';
 import { sharedOutline } from '../../toon.js';
+import { TUNE } from '../../tune.js';
 import { filled } from './glb-slots.js';
 
 const AT = [24.6, -31], ID = 'duskwick:mote-trace', D2R = Math.PI / 180;
@@ -88,6 +93,36 @@ export function traceTests({ enter, settle }) {
       t.eq(JSON.stringify([...game.modErrs]), '[]', 'no module error');
     })],
 
+    ['mote-trace, a land\'s own row (S-090b): { id, x, z } in W.storyMarks is lamp, scorch and note; with the look between them the lamp answers, the spiral only when it is clearly meant', run(async (t, W) => {
+      const { game, D } = t, M = game.moteTraces, view = game.view;
+      D.mote.untrace(); const was = W.storyMarks;
+      try {
+        const r = { id: ID, x: AT[0], z: AT[1] };
+        W.storyMarks = [{ id: 'duskwick:lamp-3', x: AT[0] + 9, z: AT[1] }, r]; M.onWorld(W);
+        t.eq(`${M.items.length} ${M.spots.map((s) => s.kind)} ${M.root.children.length}`, '1 scraplamp,scorch 2', 'one trace of the land\'s own, lamp and scorch; the other story mark is not his');
+        t.eq(lamp(t, r), 'Read · A note', 'its prompt'); t.eq(await use(t), text('mote.note.1') + ' / letter', 'and the first note in it'); t.dlgDone(); t.frames(4);
+        // the look between the two, `by` degrees nearer to the spiral's point than to the lamp's
+        const [lampAt, spiralAt] = M.spots.map((s) => new THREE.Vector3(s.x, s.y + TUNE.combat.aimPts[s.kind][0], s.z)), o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3();
+        const eye = () => o.copy(view.bodyOut ? game.camera.position : view.eye), off = (p) => q.copy(p).sub(o).normalize().angleTo(d) / D2R;
+        const between = (by) => {
+          for (let i = 0; i < 6; i++) {
+            eye(); const a = lampAt.clone().sub(o).normalize(), b = spiralAt.clone().sub(o).normalize(), A = a.angleTo(b), k = (A - by * D2R) / 2;   // (k from the spiral, along the arc to the lamp)
+            const p = b.multiplyScalar(Math.sin(A - k) / Math.sin(A)).addScaledVector(a, Math.sin(k) / Math.sin(A)).multiplyScalar(o.distanceTo(spiralAt)).add(o); D.aimAt(p.x, p.y, p.z); t.frames(4);
+          }
+          game._tgt = null; t.frames(3); eye(); d.set(Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), Math.cos(view.yaw) * Math.cos(view.pitch));
+          t.near(off(lampAt) - off(spiralAt), by, 0.4, `${view.mode}: the look is ${by}° nearer to the spiral`);
+          return label(game);
+        };
+        const a = r.rot + Math.PI / 2, L = TUNE.combat.lampDeg;
+        for (const mode of ['fp', 'tp']) {
+          D.setView(mode, { instant: true }); D.teleport(r.x + Math.sin(a) * 1.2, r.z + Math.cos(a) * 1.2, a + Math.PI, 0); t.frames(12);
+          t.eq(between(L - 1.5), 'Read · A note', mode + ': a little nearer to the spiral, the lamp answers');
+          t.eq(between(L + 3), 'Look · A toasted spiral', mode + ': clearly at the spiral, that does');
+        }
+      } finally { W.storyMarks = was; M.onWorld(W); }
+      t.eq(`${M.items.length} ${M.spots.length} ${M.root.children.length}`, '0 0 0', 'and gone with its row');
+    })],
+
     ['mote-trace, its look (S-090b): lamp and scorch on the picture in one draw each, nothing compiled as the paper goes, no light and no shadow, cold by night; it glints while a note waits; he walks through it', run(async (t, W, r) => {
       const { game, D } = t, M = game.moteTraces, it = M.items[0], gl = game.renderer.getContext(), info = game.renderer.info;
       t.eq(M.items.length + ' ' + M.root.children.length, '1 2', 'one trace, two meshes');
@@ -110,8 +145,13 @@ export function traceTests({ enter, settle }) {
           t.ok(rows[mode].scorch.up < -4, mode + ': the scorch is darker than the ground', rows[mode].scorch.up);
         }
         D.setView('fp', { instant: true }); D.setTime(23); lamp(t, r, 100 * D2R); t.frames(3, { draw: true });
-        const night = seen(it.lamp); rows.night = night;
-        t.ok(night.up < 60, 'by night the lamp gives no light of its own', night);
+        // the wick is cold: the picture is the one with its glow at nothing, and a lit one would show (his light is gone from it)
+        const K = M.mat.userData.glowK.value, cold = shot(it.lamp, true).px; t.eq(`${K.x} ${K.y}`, '0 0', 'by night the lamp gives no light of its own');
+        K.set(1, 0); const lit = shot(it.lamp, true).px; K.set(0, 0); const more = []; for (let i = 0; i < lit.length; i += 4) if (lit[i] !== cold[i]) more.push(lit[i] - cold[i]);
+        rows.night = { px: more.length, most: Math.max(0, ...more) }; t.ok(more.length > 3 && rows.night.most > 8, 'a lit wick would show', rows.night);
+        // the scorch is one stroke from the middle to its outer end, not a row of dabs
+        const sc = scorchCanvas(), px = sc.getContext('2d').getImageData(0, 0, sc.width, sc.height).data, line = spiralPoints(sc.width * 0.485, 3000, 3).map(([x, y]) => px[(Math.round(sc.height / 2 + y) * sc.width + Math.round(sc.width / 2 + x)) * 4 + 3]);
+        t.ok(Math.min(...line) > 0.8 * Math.max(...line), 'the soot runs on unbroken to the end', { least: Math.min(...line), most: Math.max(...line), at: line.indexOf(Math.min(...line)) / 3000 });
         t.note('seen', rows); D.setTime(12);
         // the paper goes: another geometry, the same material and program
         const progs = () => info.programs.map((p) => p.cacheKey).sort().join(), P0 = progs(), full = it.lamp.geometry;
