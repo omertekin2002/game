@@ -1090,10 +1090,10 @@ in the kit's palette (`KIT`).
   | 5 | **Finds** (S-086a, b): the table of anchors for `isleFinds`, last after every solid thing (9a.11). It throws when the ground under an anchor has moved | `js/realms/<land>/finds.js`, `js/content/*` | `graphFromLand`, `tests/realm-coverage.test.js`, `tools/realm-stats.mjs`, `tools/hours.mjs` |
   | 6 | **Its jetty** (`addBerth`, 9a.9) and its chart row | the recipe's `postPasses`, `js/chart.js` | `tests/sail.test.js` |
   | 7 | **Creatures** (S-089, §10.7) and people (`W.npcSpots`), who count for the coverage | `js/realms/<land>/enemies.js`, `js/content/folk.js` | the `species` tests |
-  | 8 | **Measure** (S-087): `await G.debug.perf.views('<land>', { tod })` by day and night, `genMs`, the way there and back (`G.debug.chart.sail`), the build's sizes | `docs/roadmap/progress.md` | the budgets below |
+  | 8 | **Measure** (S-087): `await G.debug.perf.views('<land>', { tod })` by day and night, over a grid of places too (`{ views }`: the fullest view is seldom one of the four), `genMs`, the way there and back (`G.debug.chart.sail`), the build's sizes | `docs/roadmap/progress.md` | the budgets below |
 
-  *What Duskwick costs*, for the next land to compare (1920 × 1080, `progress.md` has all of it): at most 133 main-pass calls, 166 in all and 0.44 M triangles of 200 / 300 / 1.3 M; generated in about 0.65 s of 1.2 (the finds 0.2 of it); 22 of 24 instanced types; bundle 1.90 of
-  2.5 MB, 1.05 of it the ground. The way there by sea takes 1.3-1.5 s of work under a card that stays four; the first time in a page about a second more, for its shaders.
+  *What Duskwick costs*, for the next land to compare (1920 × 1080, `progress.md` has all of it): at most 109 main-pass calls, 134 in all and 0.45 M triangles of 200 / 300 / 1.3 M; generated in about 0.65 s of 1.2 (the finds 0.2 of it); 22 of 24 instanced types; bundle 1.90 of
+  2.5 MB, 1.05 of it the ground. The way there by sea takes 1.3-1.5 s of work under a card that stays four; the first time in a page about a second more, for its shaders and models: over the 1.5 s of a swap between lands, and S-087b's to mend before players can sail.
 
   *The passes after the recipe* (`isleFinds`, S-086a, b), each on `new RNG(seed × 71 + c)`; none is in the land's print. New ones for later steps take the `seed × 73 + c` family: the table and its next free number are in `atlas-isles.md#passes`.
 
@@ -2590,7 +2590,13 @@ needs no code change.
   window cards, bunting) are tagged `Infinity` and culled by `wp9-world`'s own `spanCull` instead.
 - Ink past its fade (S-087, `cullInk`): the line of a single mesh fades to nothing over its material's `far` band (characters 70-85 m, big things 90-130 m, props 40-55 m), and past it the whole draw was thrown away pixel by pixel. While the nearest
   point of its hull lies deeper than the band's end + 1 m the mesh waits on layer 29, which no camera but the warm-up's has: the picture is the same to the last bit (`wp7`). It finds new lines with the object scan (every 2 s, and with a new world), and asks
-  nothing of an owner; one that sets the layer meanwhile gets it back. Instanced hulls fade by each instance's distance and are their owners' to cull. A villager's small parts (under 0.32 m: arms, a pouch, a rod) lose their line at 45 m (`TUNE.actors.npcInk`).
+  nothing of an owner; one that sets the layer meanwhile gets it back. Instanced hulls fade by each instance's distance and are their owners' to cull.
+- Fewer, larger pieces (S-087), for what stands still or stands far off:
+  - **Ground**: four terrain chunks (a 2 × 2 square of 90 m) have a `block`, one mesh with the vertices of their coarse lists. While none of them is at LOD 0 it is drawn in their place (`js/terrain.js` `blockOf`, `updateLod`): the same triangles, or the finer of the
+    two coarse lists where they differ. 21-27 draws become 9-14 in the village. A dungeon has none: its floor is made of the chunks.
+  - **Buildings**: the five cottages and the shop are one shape in world coordinates (`buildBuildings`, group `buildings`), two draws for twelve. One that is to change or go away by itself has to come out of it.
+  - **Somebody far off** (`js/still.js`): past `TUNE.actors.still` (30 m from the camera; near again within 27) a villager built in parts, and a finch at her stall, is his `still`: his parts at rest merged by material, two or three draws for eight to fourteen. It turns, sways, hops and is
+    tinted as he is; his arms and his look wait. In a scene pose or a talk he is always himself. `stillOf(rig, key)` makes one for any rig (null where it saves nothing: the villagers that are one model), `stillFor(still, rig, d²)` picks. Whoever adds a part to a rig later adds it before `stillOf`.
 - Lights: point and spot lights are visible only at night (`sky.night ≥ 0.02`, with hysteresis) unless they carry
   `userData.alwaysOn`; both light sets are compiled at boot. The whole pool also stays on while `sky.lightHeld` (S-057):
   `sky.reserveLight(id)` lends one of the four lamp lights (the farthest slot; the lamps share the rest),

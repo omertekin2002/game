@@ -441,7 +441,7 @@ All numbers are targets the recipe step tests (prints, reachability, `genMs ≤ 
    m wide, risers ≥ 2.6 m (cliff slope); three ramp cuts 3 m wide on every riser at bearings 85°, 120°, 160°. The
    lowest shelf (the **Reef Shelf**) sits at h 0.4-1.0 with 22 tide-pool decals. **The Coral Cupboard:** a sea cave
    4 m deep in the 3 m riser at (168, 96).
-7. **Paths** (2.4 m, `duskwick_path` layer): **P1** north shore head (−8, 30) → (40, −20) → saddle (66, −72) →
+7. **Paths** (2.4 m, `duskwick_redearth` layer): **P1** north shore head (−8, 30) → (40, −20) → saddle (66, −72) →
    Tower door (121, −119); **P2** north shore head → (−64, 28) → hot pools (−112, −46) → (−140, −14); **P3** east
    shore head (68, 88) → (64, 36) → top terrace (120, 30) → ramps → Reef Shelf (160, 90); **P4** spur from P1 at
    (40, −20) to the knoll summit (18, −28); **P5 the Old Shore Walk**, a faint path (half-strength splat, 1.8 m)
@@ -484,10 +484,10 @@ Region weights blend over 12 m (`W.regions` order below = region index).
 
 | # | id | Card (name · subtitle) | Entry point (sightline source) | Music layer · ambience | Enemies `[[id, weight]]` · max |
 |---|---|---|---|---|---|
-| 0 | `wickhaven` | **Wickhaven** · "Stilts, moths and lamplight" | jetty spawn (−8, 128) | town · `lagoon` (lapping, wing rustle, wind chimes) | `[]` · 0 (safe zone) |
-| 1 | `towerhead` | **Tower Head** · "The last light" | P1 at (44, −40) | high · `cliffwind` (wind, gulls, far surf) | `[['sizzle_beetle', 2], ['coco_clonk', 2]]` · 5 (R10, reconciled S-087) |
-| 2 | `coralsteps` | **Coral Steps** · "Mind the coral" | P3 at (64, 36) | bright · `reef` (surf on coral, clicks, drips) | `[['coco_clonk', 3], ['sizzle_beetle', 2]]` · 5 (R10) |
-| 3 | `embersands` | **Ember Sands** · "Black sand, warm toes" | P2 at (−64, 28) | warm · `hotpools` (bubbling, hiss, palms) | `[['sizzle_beetle', 4], ['coco_clonk', 2]]` · 6 (R10) |
+| 0 | `wickhaven` | **Wickhaven** · "Stilts, moths and lamplight" | jetty spawn (−8, 128) | town · `duskwick_town` (lapping, moths, now and then a chime; R11, reconciled S-087) | `[]` · 0 (safe zone) |
+| 1 | `towerhead` | **Tower Head** · "The last light" | P1 at (44, −40) | high · `duskwick_shore` (surf, wind, gulls, crickets, a bubble now and then; R11) | `[['sizzle_beetle', 2], ['coco_clonk', 2]]` · 5 (R10, reconciled S-087) |
+| 2 | `coralsteps` | **Coral Steps** · "Mind the coral" | P3 at (64, 36) | bright · `duskwick_shore` (R11) | `[['coco_clonk', 3], ['sizzle_beetle', 2]]` · 5 (R10) |
+| 3 | `embersands` | **Ember Sands** · "Black sand, warm toes" | P2 at (−64, 28) | warm · `duskwick_shore` (R11) | `[['sizzle_beetle', 4], ['coco_clonk', 2]]` · 6 (R10) |
 | - | dark zones | Sizzle Sands Tube, the Coral Cupboard | - | - | `[['dimling', 1]]` · 3 (only while dark; `./creatures.md#enemy-dimling`) |
 
 <a id="duskwick-landmarks"></a>
@@ -738,7 +738,10 @@ beam), audible within 220 m from ch12.
 
 ### Duskwick: palette (`W.palette.duskwick`)
 
-| Slot | Day | Dusk | Night |
+**As shipped: the `duskwick` rows of [art-audio.md#palettes](./art-audio.md#palettes) and the tiles of [art-audio.md#duskwick](./art-audio.md#duskwick)** (`js/realms/palettes.js`; R11, reconciled S-087). The table is this atlas's first
+sketch and nothing reads it: where the two differ, art-audio's is the colour in the game (its day sky is `#6fb3e8` over `#ffe6c2`). Kept for the glow and for the moods it names.
+
+| Slot (first sketch, superseded) | Day | Dusk | Night |
 |---|---|---|---|
 | Sky top · horizon | `#6fb3d6` · `#f6dcb0` | `#2b2238` · `#ff8f7a` | `#141228` · `#2b2238` |
 | Fog colour · near/far (m) | `#cfe3e0` · 90/270 | `#d9a08a` · 80/260 | `#2b2238` · 60/240 |
@@ -746,11 +749,9 @@ beam), audible within 220 m from ch12.
 | Water shallow · deep · lagoon tint | `#3fa79a` · `#1f5f6e` · `#5cc6b4` | | |
 | Window and lamp glow | `#f2b45a` | | |
 
-Terrain layer slots (7; textures and prompts in `./art-audio.md#duskwick`): grass → `duskwick_grass` (sun-dried
-palm grass), forest → `duskwick_leaf` (palm litter), meadow → `duskwick_bloom` (coral-pink flower turf), sand →
-`duskwick_goldsand`, snow → `duskwick_blacksand` (black sand with gold flecks; footstep sound remapped to `sand`),
-dirt → `duskwick_path`, rock → `duskwick_basalt`. Fallback: home layers tinted by the four CANON hexes
-`#2b2238 #f2b45a #ff8f7a #3fa79a`.
+Terrain layer slots (7 and the cliff; textures and prompts in `./art-audio.md#duskwick`, which owns the keys: R11, reconciled S-087): grass → `duskwick_palmgrass`, forest → `duskwick_jungle`, meadow →
+`duskwick_blossom`, sand → `duskwick_goldsand` (black and gold together), snow → `duskwick_coral` (pale coral rubble; `cliffSnow: false`), dirt → `duskwick_redearth`, rock → `duskwick_basalt`, cliff → `duskwick_cliff`.
+Fallback: home's layers in the palette's `tint`, each the mean colour of its painting.
 
 <a id="duskwick-music"></a>
 
@@ -761,8 +762,8 @@ loop; the motif rises four notes and holds the fifth "like a lamp being lifted".
 marimba alone, and the fourth bar of every phrase drops its final note (the missing light). **Restored** (`act2done`):
 the dropped note returns, soft bells double the melody, a shaker and a warm pad enter. Region layers: Wickhaven adds
 wind chimes; Tower Head drops to marimba and low pad; Coral Steps adds a pizzicato counter-line; Ember Sands adds a
-slow hand-drum. Ambience beds: `lagoon` (lapping, paper-wing rustle, chimes), `cliffwind`, `reef`, `hotpools`
-(bubbling, hiss, palm creak). Night: crickets, and from ch12 the Tower chime.
+slow hand-drum. Ambience beds: `duskwick_town` in Wickhaven and `duskwick_shore` in the other three regions (R11, reconciled
+S-087; the four beds first named here, one a region, were not made). Night: crickets, and from ch12 the Tower chime.
 
 <a id="duskwick-kit"></a>
 
@@ -782,17 +783,17 @@ Prefix every image prompt with `./art-audio.md#style`. Manifest keys carry `real
 
 **`duskwick_tower`: the Lamplighters' Tower (exterior).** Silhouette: a tall round stacked-stone tower tapering
 gently, one round window two-thirds up, a glass lamp room and a cone cap with a spiral finial; an outer stair of
-straight wooden flights wraps its lower half. Size: 28 m tall, base 9 m, top 6 m. Palette: stone `#d9cdb4` with
+six straight wooden flights zig-zags up its **west face** on two lines to a window ledge 6 m over the fourth flight's top, h 14 to 32 (R40, reconciled S-087: [the Tower](#duskwick-landmarks); it does not wrap the tower). Size: 28 m tall, base 9 m, top 6 m. Palette: stone `#d9cdb4` with
 `#a89a80` mortar shadows, moss `#7f9a5a` at the base, slate cap `#4a4458`, brass `#b08a45`, lamp `#ffd27a`, stair
 wood `#9b7b56`. Materials: toon stone, toon slate, emissive glass (lamp room, window), ink hull. Poly budget: ≤ 7,000
 tris (LOD proxy ≤ 600 at > 120 m). Pose/animation: static; lamp beam (additive cone, 60 m) sweeps 360° every 12 s when
 lit. Fallback: stacked cylinders with a cone cap, a ring of emissive glass, the stair as boxes. Image prompt
 (turnaround reference, 1536 × 1024, opaque): "a tall round lighthouse-like tower of pale stacked stones on a grassy
 headland, one round window two-thirds up, a glass lamp room at the top with an old brass lamp inside, a slate cone
-roof topped by a small brass spiral, a wooden outside stair of straight flights wrapping the lower half, soft moss at
+roof topped by a small brass spiral, a wooden outside stair of six straight flights zig-zagging up one side only, soft moss at
 the base, warm evening light; front, side and back views". 3D prompt: "stylised stone tower 28 m tall, tapering round
 body of stacked stones, one round window, glass lamp room with brass frame, slate cone cap with spiral finial, outer
-wooden stair flights wrapping the lower half, hand-painted toon texture, origin at base centre".
+wooden stair of six flights zig-zagging up one side only, hand-painted toon texture, origin at base centre".
 
 <a id="brief-duskwick-wick-mast"></a>
 
@@ -2341,7 +2342,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
 7. **Lamp Log default numbers** (lore.md numbers them differently and wins, as this says: Duskwick 1, 2, 4, 9, 10; R7, reconciled S-087): Duskwick 1-5 (1 given in ch8, 2 given at the first-beacon beat, 3-5 placed),
    Pinewhistle 6-7, Archwater 8-9, Threemills 10-11. `./lore.md#lamp-logs` owns the texts; if lore.md numbers the
    logs differently, the placement ids here (`<realm>:log-n`) are renumbered to match in the same PR.
-8. **Bottle Chain letter defaults** (1 = oldest, 12 = the shipped bottle): Duskwick 3, Pinewhistle 5, Archwater 7,
+8. **Bottle Chain letter defaults** (1 = oldest, 12 = the shipped bottle; lore.md numbers them differently and wins, as this says: Duskwick's is Bottle 1, key `duskwick:1`; R7, reconciled S-087): Duskwick 3, Pinewhistle 5, Archwater 7,
    Threemills 9. `./atlas-far.md` places the other seven; if the two files collide, `./lore.md#bottles` settles it.
 9. **Benches**: Threemills has 6, the other isles 5.
 10. **The local quest chains** (4 steps each, one per region) and their physical props: Pinewhistle's jammed wheel,

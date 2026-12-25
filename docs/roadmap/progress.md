@@ -15,33 +15,50 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 - Realms: shipped as M10 left them. New and **still hidden: `duskwick`** (`hidden: true`, S-091 opens it), beside sandbox, sandbox_gates, sandbox_dungeon, sandbox_dark, sandbox_cottage (`debug: true`). **Release check** on the sixteen committed saves and the end saves of ch5 to ch7: the chart shows home and Duskwick in
   fog on every one, and nothing but fog with the Lamplighter's Chart in hand and every story flag set; the only act card is `act1`. What a player gets of M11 is home's five benches, the map's two tabs and travel between benches
 - Machine: hardware WebGL (`INPAGE_GPU=1`, AMD Radeon RENOIR through ANGLE), 1920 × 1080, dynamic resolution off. The GPU times ran with no other browser, but other agents' tests loaded the CPU, with which the iGPU shares its power: a single sweep moved the same view by up to 5 ms, so home's are each view's best of three
-- **Duskwick** (budget 200 main, 300 total, 1.3 M triangles, both cameras; `G.debug.perf.views`), at noon; at 22:00 the same main pass (±1) and up to 8 more in all:
+- **Duskwick** (budget 200 main, 300 total, 1.3 M triangles, both cameras; `G.debug.perf.views`), at noon; at 22:00 the same main pass and up to 6 more in all. The calls are after the review's fixes (133 / 166 before them); the GPU times are the first run's, in a calmer hour than the second (4.6-7.6 median, 8.7 worst p90):
 
   | View | FP main / total, tris main / total | TP | GPU median / p90, FP · TP |
   |---|---|---|---|
-  | 0 the jetty, over the town | 125 / 160, 0.28 M / 0.38 M | 133 / 163, 0.31 / 0.41 | 5.4 / 5.6 · 6.2 / 6.6 ms |
-  | 1 the Tower from the saddle | 75 / 96, 0.13 / 0.15 | 86 / 104, 0.15 / 0.17 | 4.2 / 4.6 · 4.3 / 4.4 |
-  | 2 across the lagoon from the west | 128 / 154, 0.33 / 0.41 | 133 / 155, 0.35 / 0.43 | 6.0 / 9.4 · 6.1 / 8.3 |
-  | 3 the isle from the Tower's ledge | 131 / 150, 0.31 / 0.35 | 132 / 147, 0.30 / 0.35 | 4.4 / 4.5 · 4.9 / 5.0 |
+  | 0 the jetty, over the town | 90 / 125, 0.28 M / 0.38 M | 100 / 130, 0.32 / 0.42 | 5.4 / 5.6 · 6.2 / 6.6 ms |
+  | 1 the Tower from the saddle | 70 / 91, 0.14 / 0.16 | 80 / 98, 0.15 / 0.17 | 4.2 / 4.6 · 4.3 / 4.4 |
+  | 2 across the lagoon from the west | 102 / 128, 0.33 / 0.41 | 109 / 131, 0.36 / 0.44 | 6.0 / 9.4 · 6.1 / 8.3 |
+  | 3 the isle from the Tower's ledge | 93 / 112, 0.32 / 0.36 | 92 / 107, 0.31 / 0.35 | 4.4 / 4.5 · 4.9 / 5.0 |
 
   22 of 24 instanced types. Coverage: 73 land cells, 53 pass by a find, 14 by a view, 2 by a path, 4 (5.5 %, limit 12) by a filled curio; 91 points of interest on 84,860 m² (68 wanted)
-- **Home**: the WP7 sweep (`wp7-sweep`, 72 views, noon): main calls at most 181 / 177 (FP `peaks-W`, TP `village-N`), total 224, 1.12 M triangles in all and 0.95 M in the main pass; GPU median view 5.2 / 5.5 ms, worst 7.9 (`woods-S`), worst 90th percentile 8.4; 60-61 fps in all.
-  **The village after chapter 7 at 22:00 was over the target and is not any more**: from the plaza due north 194 / 249 in TP (204 / 260 before), from Hoot's first easel by the Peaks bridge 188 / 234 (FP) and 190 / 230 (TP) (208 / 255 and 209 / 250). Nothing was moved or left out (charter #budgets-over steps 1 and 2): ink lines that
-  have faded out by their distance are not drawn, a chest at rest is one shape, and a villager's arms have no line past 45 m. Test: `collect`, "after chapter 7, at ten in the evening"
-- The other realms (worst view, main calls FP / TP, triangles): cloudbell 70 / 80, 0.44 M · under_roots 99 / 104, 89 k · nook 47 / 59, 83 k · hollow_home_1 36 / 44, 56 k · hollow_home_2 35 / 43, 55 k · lighthouse 31 / 47, 68 k · puddles_grotto 43 / 52, 70 k · sandbox 74 / 85, 0.13 M
+- **Home**: the WP7 sweep (`wp7-sweep`, 72 views, noon, best of three, before the review's fixes): main calls at most 181 / 177 (FP `peaks-W`, TP `village-N`), GPU median view 5.2 / 5.5 ms, worst 7.9 (`woods-S`), worst 90th percentile 8.4; 60-61 fps in all. After them, on a busier machine, best of four: 5.5 / 5.9, worst 8.8, p90 9.4, 60 fps.
+  Eight of its heaviest views taken in turns on both builds, five times each: level (`woods-S` 8.0 before, 8.2 after; whichever build ran first after a pause was the slower one)
+- **The village after chapter 7 was over the target in many views, and is not any more.** The step first measured and mended two views (the plaza due north, Hoot's first easel) and called them the fullest; its review found 80 of 2,512 views over 200 by 22:00, up to **219 / 278**, and up to 206 by noon, from the north side back over
+  the village: (24, -11) and (16, -11) to the south-west, (8, -35) and (0, -27) to the south. Now (charter #budgets-over steps 1 and 2: cull, merge; nothing moved or left out): **at most 188 / 242**, 185 / 228 by noon; on a grid in third person at 22:00, 8 ways each, 192 places every 8 m round the plaza and 183 every 16 m over the whole
+  island, **none over 191 / 242**. Far ground is drawn up to four chunks at a time (-10 to -14), the cottages and the shop are one shape (-10), a villager in parts or a finch past 30 m is one still shape (-5 to -12), ink past its fade is not drawn, a chest at rest is one shape. Triangles: at most 1.27 M in all (+0.03), from the Woods east.
+  Tests: `collect`, the five fullest views; `wp7`, each of the pieces against the picture it replaces
+- The other realms, four views in both cameras (worst main calls FP / TP; triangles; worst GPU median / 90th percentile; `genMs`, the median of five in the page):
+
+  | Realm | Calls | Triangles | GPU | genMs |
+  |---|---|---|---|---|
+  | cloudbell | 70 / 80 | 0.44 M | 5.4 / 8.9 ms | 3.6 |
+  | under_roots | 99 / 104 | 89 k | 2.9 / 3.0 | 5.5 |
+  | nook | 47 / 59 | 83 k | 3.6 / 3.8 | 1.0 |
+  | hollow_home_1 | 36 / 44 | 56 k | 2.9 / 3.1 | 0.8 |
+  | hollow_home_2 | 35 / 43 | 55 k | 3.6 / 4.0 | 0.8 |
+  | lighthouse | 31 / 47 | 68 k | 4.1 / 4.3 | 1.1 |
+  | puddles_grotto | 43 / 52 | 70 k | 3.7 / 3.8 | 1.1 |
+
 - **genMs** (limit 1,200): duskwick 584-770 in the page, median 657 of five; home 458-568, median 520; in Bun, busier, 665 the median
-- **Swaps** (limit 1,500 between lands): by the *Dandelion* home → duskwick 1,356 and 1,372 ms of work, home again 1,265 and 1,448, under a card that stays 4.0 s; **the first voyage in a page 2,284 and 1,644**, for the shaders of a new land (the card hides it). Without the boat 1,300-1,460 and 1,158-1,312. home → sandbox 127-159, back 34-45.
+- **Swaps** (limit 1,500 between lands): by the *Dandelion* home → duskwick 1,356 and 1,372 ms of work, home again 1,265 and 1,448, under a card that stays 4.0 s; **the first voyage in a page 2,284 and 1,644, over the limit**, for the shaders and models of a new land (3,801 on a busy machine, the card then 4.5 s). Not mended here: it is **step S-087b**, which S-094 waits for, so before players can sail. Nothing tested these times before the review: `duskwick` 'there and back' now holds a warm page's voyage, `travel` the sandbox's. Without the boat 1,300-1,460 and 1,158-1,312. home → sandbox 127-159, back 34-45.
   **Back from the lighthouse 36-49 ms, 65-88 before** (limit 100): the arenas' vine walls and the sled run keep the shapes they are built from; 22 and 7 ms of it
 - **Precache: core 28.1 MB (218 files; the charter's 30)**, 33.4 MB before this step (M10 32.0). Left out of the first download, 5.2 MB in 22 files, all of which still ship: the in-page tests' code (1.29 MB), the eight first ground tiles (2.89: spares since the ktx2 set), two older title paintings (0.95), three faces of Mote that
   nothing shows before S-128 (0.09). Moved: the Nook's two window paintings into `under_roots`. No picture was encoded again. The build warns from 30 MB on and fails at 40, as before. Bundles: duskwick 1.90 MB, under_roots 0.65, sandbox 0.29 (limit 2.5)
 - Save: v9, unchanged; the end of chapter 7 is 1.95 KB compact, the largest fixture (`v8-ch7`, much found) 2.65 KB
 - Economy (`tests/economy.test.js`): shipped 1,155 gems and 117 of drops for 610 of things to buy, 208.5 %, Duskwick's chests included
 - Tests, local, on this step's tree: `bun test` 1,577 pass (127-174 s); the Pages build; pwa; smoke, with and without art; the playthrough, the opening, the sky ride; on the GPU `duskwick` 49, `travel` 33, `travel-layout` at both sizes, `realm` 42, `collect` 62 at 1920 × 1080 and 62 at 390 × 844, `dungeons` 67, `wenna` 35,
-  `act1 act-home wp8 wp9 wp5 story` 122, `bosses species tools` 61, `story species journal journal-layout` 68, the core suites with `wp1`-`wp4`, `wp6` 215 (a run of `journal` straight after `wp6` in one page fails one handover test, before this step too; CI never does that); all ten chapters (69 s); `wp7-sweep` three times. Not run: the other heavy suites, `journal-layout` and `wenna-layout` at CI's phone sizes
+  `act1 act-home wp8 wp9 wp5 story` 122, `bosses species tools` 61, `story species journal journal-layout` 68, the core suites with `wp1`-`wp4`, `wp6` 215 (a run of `journal` straight after `wp6` in one page fails one handover test, before this step too; CI never does that); all ten chapters (69 s); `wp7-sweep` three times. Not run then: the other heavy suites, `journal-layout` and `wenna-layout` at CI's phone sizes
+- Tests after the review's fixes (2026-12-25): `bun test` 1,577; every in-page suite of CI on the GPU: the core suites with `wp1`-`wp3` 125, `wp8 wp9 act1` 53, `wp4`-`wp7` 150, `story species journal journal-layout` 68, `realm` 42, `duskwick` 49, `travel` 33, `wenna` and `wenna-layout` 40, `act-home` 16, `dungeons` 67, `bosses tools` 38, `collect` 62 at both sizes, the
+  layout suites at CI's phone sizes; in software WebGL `duskwick:1/3` (16) and the new tests; smoke with and without art, sky ride, opening, playthrough, pwa, all ten chapters. Heavy: `wp7-hitch` passes; HUD CPU 0.2-0.3 ms (limit 0.3); **the viewmodel's pass 0.35 / 0.36 ms at rest / swinging against 0.3**, twice, with other agents on the machine:
+  nothing of this step touches it, and it had not been measured since M01, so it is to be measured again on a calm machine
 - CI: 31 jobs (5 `e2e`, 23 `inpage`): `duskwick-1` to `-3` and `travel` are new and **have never run on GitHub**
 - Art: no brief batch scheduled (the next is S-094's); M11's pictures are S-080's to S-086b's (`docs/art/prompts.md`), this step made none
 - Notes: R7-R13, R17, R20, R29, R32, R36, R39 and R40 are folded into the bible ("reconciled S-087"). ARCHITECTURE 9a.12 "How to build a land" with the table of an isle's passes; DESIGN §9d "Travel" and §14's new column. Names: Duskwick's sites and benches have their glossary rows; the 140 new texts were read, none changed.
-  **Owner decisions**: none new; CANON's defaults for the names still hold (M10's note). Known gaps: the first voyage's 2.3 s; the evening village has six draw calls left, so whoever adds a person or a thing to the plaza (Kinako at home, a festival) has to take something out; nobody has played M11 by hand with touch or a pad;
+  **Owner decisions**: none new; CANON's defaults for the names still hold (M10's note). Known gaps: the first voyage's 2.3 s (S-087b); the evening village has some ten draw calls left in its fullest views, so whoever adds a person or a thing there (Kinako at home, a festival) measures the grid again; nobody has played M11 by hand with touch or a pad;
   running `realm` in one page after `wenna` and `wp7` reads 25 geometries more than its baseline, on the code before this step too (CI gives `realm` pages of its own)
 
 ## 2026-12-24 · M10 Collections, hearts and the Completion page (S-071 - S-079)

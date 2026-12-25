@@ -986,16 +986,19 @@ export default function register(suite) {
       } finally { VISTAS.length = had; if (F) F.done(); if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
     }],
 
-    ['S-087: after chapter 7, at ten in the evening, the two fullest views of the village stay within 200 main-pass draw calls in both cameras', async (t) => {
+    ['S-087: after chapter 7, at ten in the evening, the fullest views of the village stay within 200 main-pass draw calls in both cameras', async (t) => {
       const { game, D } = t;
       (await ch7(t)).tod = 22 / 24;
       game.syncFolk(true);   // (Nell goes home from her jetty at six: she stands in both pictures)
-      const v = game.world.vistas.find((o) => o.id === 'home:v1'), P = REALMS.home.views[0], N = Math.PI, W = -Math.PI / 2;
-      const rows = await D.perf.views('home', { views: [{ x: P.x, z: P.z, yaw: N, pitch: 0 }, { x: v.x, z: v.z + 1, yaw: W, pitch: 0 }], tod: 22 });
-      t.note('rows', rows);
+      // the places are the fullest of a grid over the island, 8 ways each: past the village's north side, back over it to the south (219 of 200 before the ground, the houses and who stands far off were
+      // drawn in fewer pieces). A step that changes the village measures the grid again: other views may have become the fullest
+      const v = game.world.vistas.find((o) => o.id === 'home:v1'), P = REALMS.home.views[0], q = Math.PI / 4;
+      const from = [['the north-east side, back past the Tree', 24, -11, -1], ['the Peaks path, south', 8, -35, 0], ['behind the Tree, south', 0, -27, 0], ['the plaza, north', P.x, P.z, 4], ['the easel by the Peaks bridge, west', v.x, v.z + 1, -2]];
+      const rows = await D.perf.views('home', { views: from.map(([, x, z, k]) => ({ x, z, yaw: k * q, pitch: 0 })), tod: 22, frames: 1 });
+      t.note('rows', rows.map((r) => [from[r.view][0], r.cam, r.mainCalls, r.totalCalls].join(' ')));
       const nell = game.npcs.find((n) => n.id === 'nell'), door = game.world.spots.find((q) => q.id === 'home:spot-nell-door');
       t.ok(!!nell && Math.hypot(nell.pos.x - door.x, nell.pos.z - door.z) < 1, 'Nell is by her door', nell && nell.pos);
-      for (const r of rows) t.ok(r.mainCalls > 100 && r.mainCalls <= 200 && r.totalCalls <= 300, `${r.view ? 'from the easel by the Peaks bridge, west' : 'from the plaza, north'}, ${r.cam}: ${r.mainCalls} / ${r.totalCalls} ≤ 200 / 300`, r);
+      for (const r of rows) t.ok(r.mainCalls > 100 && r.mainCalls <= 200 && r.totalCalls <= 300, `from ${from[r.view][0]}, ${r.cam}: ${r.mainCalls} / ${r.totalCalls} ≤ 200 / 300`, r);
     }],
     ['off the Peaks bridge a player comes to the back of the first easel: the line sends him round to its card, and there says what it is for', async (t) => {
       const { game, D } = t, { coach } = game.ui, W = game.world, S = await fresh(t), o = post(game, 'home:v1'), b = W.bridges.find((q) => q.id === 'peaks'), P = game.player.pos;

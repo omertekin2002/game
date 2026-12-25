@@ -18,6 +18,7 @@ import { NPC_LOOKS } from './content/looks.js';
 import { moveCircle, penetration } from './phys.js';
 import { dampAngle, wrapAngle, rand, len2, TAU, angDiff, clamp, damp } from './util.js';
 import { actors as TA, world as TW } from './tune.js';
+import { stillFor, stillOf } from './still.js';
 
 const _box = new THREE.Box3();
 // catch-up hop: distances behind Pip and turns off straight behind (rad) tried, in order
@@ -31,9 +32,6 @@ function mvOpts(n, pl) {
   if (pl) { _pipC.x = pl.pos.x; _pipC.z = pl.pos.z; _pipC.r = pl.r; _mv.extra = _pipX; } else _mv.extra = null;
   return _mv;
 }
-
-/** the radius of a part's shape (m; the villagers' rigs are built in metres) */
-const partR = (g) => { if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius; };
 
 export class NPC {
   constructor(def, spot) {
@@ -76,11 +74,10 @@ export class NPC {
       this.nodes = r.nodes;
       this.mats = r.mats;
       this.painted = !!r.painted;
+      this.parts = r.root;
+      this.afar = stillOf(r.root, 'npc:' + def.id);   // S-087: what he is from afar, in one piece (or null)
     }
     if (!glb && !look) this.root.scale.setScalar(def.id === 'shellby' ? 1.1 : 1.05);   // (a look record's rig has its height built in)
-    // S-087: the lines round his small parts (arms, a pouch, a rod's tip) end before the rest of him does (js/perf/perf.js culls them)
-    const [inkFar, inkR] = TA.npcInk;
-    this.root.traverse((o) => { if (o.isMesh && o.material.userData.px > 0 && partR(o.geometry) < inkR) o.userData.cull = { dist: inkFar }; });
     G.scene.add(this.root);
     // model height (once): hurtbox top and the face point the crosshair aims at
     this.root.position.copy(this.pos);
@@ -325,6 +322,10 @@ export class NPC {
       n.body.rotation.z = walking ? Math.sin(ph) * 0.08 : Math.sin(time * 1.2 + this.ph) * 0.03;
       n.body.position.y = walking ? Math.abs(Math.sin(ph)) * 0.04 : 0;
       n.body.scale.y = 1 + Math.sin(time * 2.4 + this.ph) * 0.02;
+    }
+    if (this.afar && stillFor(this.afar, this.parts, (p.x - C.x) ** 2 + (p.z - C.z) ** 2, !this.scenePose && !this.talking)) {
+      if (n.body) { this.afar.rotation.z = n.body.rotation.z; this.afar.position.y = n.body.position.y; this.afar.scale.y = n.body.scale.y; }
+      return;
     }
     // eye contact: the head turns toward Pip (and tilts a little while listening)
     if (n.head) n.head.rotation.set(this.scenePose === 'lookUp' ? -0.35 : this.talking ? Math.sin(time * 8) * 0.06 : 0, this.lookYaw * this.look, this.talking ? Math.sin(time * 3) * 0.08 : Math.sin(time * 0.9 + this.ph) * 0.05 + wave * 0.12);

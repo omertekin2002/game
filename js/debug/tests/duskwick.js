@@ -34,7 +34,7 @@ import { store } from '../../core.js';
 import { EV } from '../../events.js';
 import { combat as TC } from '../../tune.js';
 import { fogOf } from '../../realms/palettes.js';
-import { REALMS } from '../../realms/index.js';
+import { REALMS, generateRealm } from '../../realms/index.js';
 import { LAGOON, ONCE, ONE_OF, TOWN, sightlines } from '../../realms/recipes/lagoon.js';
 import { DUSK, RIM, SOLID } from '../../realms/props/duskwick.js';
 import { installPropModels } from '../../props.js';
@@ -839,7 +839,16 @@ export default function register(suite) {
       const fresh = own();
       t.ok(fresh.length >= 4 && fresh.length <= 12, `${fresh.length} material programs home has not (at most 12 a land: S-084b)`, fresh);
       t.note('programs', fresh);
-      t.note('mem', { a, b }); t.note('swaps', { first, second: game.realms.last });
+      t.note('mem', { a, b }); 
+      // the way there, in a page that knows its shaders: 1.5 s of work on the development laptop (charter.md#budgets); where the processor is the GPU, all but the warm-up, which is seconds of drawing there. A slower or a busy machine gets as much more as home's World, whose making never changes,
+      // takes longer there than the laptop's 0.5 s. One of up to four has to do it: other work comes and goes
+      const soft = /swiftshader|llvmpipe|software/i.test(gl.getParameter((gl.getExtension('WEBGL_debug_renderer_info') || {}).UNMASKED_RENDERER_WEBGL || gl.RENDERER)), swaps = [];
+      const yard = () => { const t0 = performance.now(); generateRealm('home', { seed: 7151 }); return performance.now() - t0; };
+      const judge = () => { const { ms, genMs, warmMs } = game.realms.last, home = yard(), most = 1500 * Math.max(1, home / 500); swaps.push({ ms, genMs, warmMs, home: +home.toFixed(0), most: +most.toFixed(0) }); return ms - (soft ? warmMs : 0) <= most; };
+      let good = judge();
+      while (!good && swaps.length < 4) { await D.realm('home'); if (!(await enter(t))) return; good = judge(); }
+      t.note('swaps', { soft, first, swaps });
+      t.ok(good, 'from home to Duskwick within its time', swaps);
       t.ok(Math.abs(a.geometries - b.geometries) <= 2, `geometries ${b.geometries} vs ${a.geometries}`);
       t.ok(Math.abs(a.textures - b.textures) <= 2, `textures ${b.textures} vs ${a.textures}`);
       t.eq(b.children, a.children, 'as many scene children');

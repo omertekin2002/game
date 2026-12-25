@@ -872,14 +872,14 @@ the CANON §5.3 compass points as degrees; if `./atlas-home.md#sky` gives exact 
 | `sky_isle` (shipped) | Driftholm, NE | shipped | shipped | `F-none` |
 | `sky_mote_star` (S-286) | Mote's new star above the Tree (epilogue onward) | 128² webp alpha ≤ 8 KB | `card`: "a single small bright star with soft four-point rays, lilac-white." | white-key, additive | `F-canvas` |
 
-**Night windows.** (The points are the ones measured on the paintings: `./atlas-home.md#sky`, not the ones below; R33, reconciled S-070.) Each card lists window points as `(u, v)` in card space; at night (`sky.night ≥ 0.5`) a
-`horizon_night_windows` cell is drawn at each point when the isle's flag says lit, in the same sprite batch. Points:
+**Night windows.** (The points are the ones measured on the paintings: `./atlas-home.md#sky`, not the ones below; R33, reconciled S-070. Every point gets the one shared glow `horizon_window`; the cells named below were not made: R17, reconciled S-087.) Each card lists window points as `(u, v)` in card space; at night (`sky.night ≥ 0.5`) the
+glow is drawn at each point when the isle's flag says lit, in the same sprite batch. Points:
 a (Pinewhistle) `[(0.52, 0.38)]` cell 4 (the singing pine's beacon); b (Archwater) `[(0.47, 0.55)]` cell 4;
 c (Duskwick) `[(0.69, 0.30)]` cell 3 (the tower), `[(0.30, 0.70), (0.42, 0.72)]` cell 2 (Wickhaven);
 d (Threemills) `[(0.35, 0.60), (0.62, 0.58)]` cell 1; e (Kettle) `[(0.55, 0.40)]` cell 1 (Forgefall);
 f (Saltglass) `[(0.50, 0.28)]` cell 1 (the Academy). Flags per isle are in `./atlas-home.md#sky`. Before I.6 all
 windows are lit (they go out during the I.6 scene); after I.6 each lights when its beacon or stone beat fires.
-**Fog:** cards e and f are drawn at 25 % with `horizon_fogbank` over them until `act2done`.
+**Fog:** cards e and f are drawn deep in haze, 0.95 of the way to the fog's colour, until `act2done` (`./atlas-home.md#sky`; no `horizon_fogbank`: R17, reconciled S-087).
 
 <a id="hood-trims"></a>
 

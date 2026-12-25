@@ -42,8 +42,9 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
-come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-32 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+come from `node tools/make-app-icons.mjs`). After one online visit, the home
+island is stored in the browser (about 28 MB), so the game loads without a network, `?seed=` and the other URL flags included.
+The art of a land or a cave of its own is stored once the game has seen the way there. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch

@@ -681,14 +681,45 @@ function chunkIndex(s) {
 // the three LOD index lists, shared by every chunk of every terrain build (the chunk layout never changes); kept for the
 // session (≈ 33 KB), never freed with a terrain (dispose() detaches them first)
 let lodIdx = null;
-function lodIndices() {
+export function lodIndices() {
   return lodIdx || (lodIdx = [1, 2, 4].map((s) => new THREE.BufferAttribute(new Uint16Array(chunkIndex(s)), 1)));
 }
 
-/** the terrain chunks of W in one group added to `scene` → { group, material, chunks, updateLod(camera, snap), dispose() }.
+/** S-087: far ground is drawn four chunks at a time. A block is the 2 × 2 chunks of one square (what of them is built), with the vertices the two coarse lists use and no others; while all of
+ *  its chunks are at LOD 1 or 2 it stands for them: one draw for up to four, the same triangles where all four are at one LOD, the finer ones where they differ */
+let blockLists = null;
+/** → { keep: the chunk vertices the LOD 1 list uses (LOD 2's are among them), index: { [chunks in the block]: [LOD 1's list, LOD 2's] } }; shared and kept like the LOD lists */
+function blockIndices() {
+  if (blockLists) return blockLists;
+  const [, a, b] = lodIndices(), keep = [...new Set(a.array)].sort((p, q) => p - q), at = new Map(keep.map((v, i) => [v, i])), index = {};
+  for (let k = 2; k <= 4; k++) index[k] = [a, b].map((l) => {
+    const out = new Uint16Array(l.count * k);
+    for (let c = 0; c < k; c++) for (let i = 0; i < l.count; i++) out[c * l.count + i] = at.get(l.array[i]) + c * keep.length;
+    return new THREE.BufferAttribute(out, 1);
+  });
+  return (blockLists = { keep, index });
+}
+/** the block over `chunks` (2 to 4 of a terrain's) → { mesh, chunks, on, lod } */
+function blockOf(chunks, mat) {
+  const { keep, index } = blockIndices(), g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'splatA', 'splatB']) {
+    const size = chunks[0].mesh.geometry.attributes[name].itemSize, out = new Float32Array(chunks.length * keep.length * size);
+    chunks.forEach((c, k) => { const from = c.mesh.geometry.attributes[name].array; keep.forEach((v, i) => { for (let q = 0; q < size; q++) out[(k * keep.length + i) * size + q] = from[v * size + q]; }); });
+    g.setAttribute(name, new THREE.BufferAttribute(out, size));
+  }
+  g.setIndex(index[chunks.length][0]);
+  g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.visible = false;   // (as the chunks are, below)
+  mesh.matrixAutoUpdate = false;
+  return { mesh, chunks, on: false, lod: 1 };
+}
+
+/** the terrain chunks of W in one group added to `scene` → { group, material, chunks, blocks, updateLod(camera, snap), dispose() }.
  *  chunks: per chunk { mesh, box, center, radius, lod }; updateLod (wp8-atmo, each frame after the camera) picks each chunk's
- *  index list by its distance (TERRAIN_LOD; snap: no hysteresis), every chunk at LOD 0 until then. dispose() (S-019) removes
- *  the group and frees what this build made: every chunk geometry, the terrain material, its splat array (tLayers) and its
+ *  index list by its distance (TERRAIN_LOD; snap: no hysteresis), every chunk at LOD 0 until then, and shows a block in
+ *  its chunks' place where it can (blockOf; none in a dungeon, whose floor js/dungeon-mod.js makes of the chunks). dispose() (S-019) removes
+ *  the group and frees what this build made: every chunk and block geometry, the terrain material, its splat array (tLayers) and its
  *  texture listener. The textures the material samples otherwise are shared (Assets' splat art, the boot noise and
  *  grain) and stay, as do the LOD lists */
 export function buildTerrain(W, scene) {
@@ -738,13 +769,15 @@ export function buildTerrain(W, scene) {
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
       group.add(mesh);
-      chunks.push({ mesh, box: g.boundingBox, center: g.boundingSphere.center, radius: g.boundingSphere.radius, lod: 0 });
+      chunks.push({ mesh, box: g.boundingBox, center: g.boundingSphere.center, radius: g.boundingSphere.radius, lod: 0, at: (ci / TCH >> 1) + ',' + (cj / TCH >> 1) });
     }
   }
+  const blocks = W.dungeon ? [] : [...new Set(chunks.map((c) => c.at))].map((at) => chunks.filter((c) => c.at === at)).filter((l) => l.length > 1).map((l) => blockOf(l, mat));
+  for (const b of blocks) group.add(b.mesh);
   group.userData.chunks = chunks.length;
   scene.add(group);
   return {
-    group, material: mat, chunks,
+    group, material: mat, chunks, blocks,
     /** each chunk's LOD for the camera `cam` (an Object3D or a Vector3); snap: by the bands alone (a teleport, a cut).
      *  lodOff (G.debug.atmo.features({ terrainLod: false })): every chunk at full resolution. → triangles drawn if all shown */
     updateLod(cam, snap = false) {
@@ -759,6 +792,12 @@ export function buildTerrain(W, scene) {
         }
         if (L !== c.lod) { c.lod = L; c.mesh.geometry.setIndex(LOD[L]); }
         tris += LOD[L].count / 3;
+      }
+      for (const b of blocks) {
+        const lod = Math.min(...b.chunks.map((c) => c.lod)), on = lod > 0;
+        if (on !== b.on) { b.on = b.mesh.visible = on; for (const c of b.chunks) c.mesh.visible = !on; }
+        if (on && lod !== b.lod) { b.lod = lod; b.mesh.geometry.setIndex(blockIndices().index[b.chunks.length][lod - 1]); }
+        if (on) for (const c of b.chunks) tris += (LOD[lod].count - LOD[c.lod].count) / 3;
       }
       return tris;
     },

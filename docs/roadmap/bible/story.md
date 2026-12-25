@@ -561,7 +561,7 @@ Quest `mq-ch8` "Duskwick", steps `arrive`, `meet`, `door`, `stair`, `report`; do
 | 0 | arrived in Duskwick | Sail to Duskwick. | Nell knows the way. | Talk to Nell at the jetty and pick Duskwick on the chart. |
 | 1 | talked to Granny Wick | Find out why Wickhaven is so sleepy. | The moths all point the same way when they yawn. | Granny Wick lives at the top of the stilt town in Wickhaven, under the biggest lamp. |
 | 2 | tried the Tower door | Visit the Lamplighters' Tower. | It's the tallest thing on the isle. | Walk north-east to Tower Head and try the door. |
-| 3 | `thiefSeen` | Climb the Tower's outside stair. | The door won't open, but the stair goes up. | Follow the stone stair that winds round the outside of the Tower. |
+| 3 | `thiefSeen` | Climb the Tower's outside stair. | The door won't open, but the stair goes up. | Follow the wooden stair that zig-zags up the Tower's west side. (R40, reconciled S-087) |
 | 4 | `ch8` | Tell Granny Wick what you saw. | Someone old will want to hear this. | Go back to Granny Wick in Wickhaven. |
 
 **Arrival (step 0).** The chart sailing card (4-6 s, [systems.md#travel](./systems.md#travel)), then Duskwick's jetty.

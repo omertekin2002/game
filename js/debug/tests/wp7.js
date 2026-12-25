@@ -3,8 +3,10 @@
 // The context t and the prepare options are documented at the top of js/debug/tests.js and in docs/ARCHITECTURE.md.
 import * as THREE from 'three';
 import { perfLocations, shadowCounter } from '../debug.js';
-import { toonMat, sharedOutline, outlineGeometry, punchHull, setBufferSize, U } from '../../toon.js';
-import { perf as TP } from '../../tune.js';
+import { meshWithOutline, toonMat, sharedOutline, outlineGeometry, punchHull, setBufferSize, U } from '../../toon.js';
+import { actors as TA, perf as TP } from '../../tune.js';
+import { houseA, houseB, shopModel } from '../../props.js';
+import { lodIndices } from '../../terrain.js';
 import { dprFor } from '../../perf/perf.js';
 import { SHAPE } from '../../fx.js';
 
@@ -232,6 +234,61 @@ export default function register(suite) {
         t.eq(seen.join(), '011,011,100', 'falling shut: two parts, then one again');
         t.ok(ch.lid.rotation.x > -1e-6, 'and shut', ch.lid.rotation.x);
       } finally { sc.setChestOpen(id, !!was, true); }
+    }],
+    ['S-087: far ground is drawn up to four chunks at a time, near ground a chunk at a time, and the picture is the same to the last bit', (t) => {
+      const { game } = t, T = game.terrain, cam = game.camera, lists = lodIndices();
+      t.frames(2, { draw: true });
+      // from high over the village, out over the island: from the ground most of what is far lies behind the trees
+      const at = cam.position.clone(), turn = cam.quaternion.clone();
+      cam.position.set(0, 45, 20); cam.lookAt(-90, 0, 90); cam.updateMatrixWorld(true); T.updateLod(cam, true);
+      const on = T.blocks.filter((b) => b.on), inside = new Set(T.blocks.flatMap((b) => b.chunks));
+      t.note('ground', { chunks: T.chunks.length, blocks: T.blocks.length, on: on.length, whole: on.reduce((n, b) => n + b.chunks.length, 0) });
+      t.ok(on.length >= 5 && on.length < T.blocks.length, 'some blocks stand for their chunks here, some do not', on.length);
+      t.ok(T.blocks.every((b) => b.on === b.chunks.every((c) => c.lod > 0) && b.mesh.visible === b.on && b.chunks.every((c) => c.mesh.visible !== b.on)), 'a block stands there when none of its chunks is near, and then instead of them');
+      t.eq(inside.size, T.blocks.reduce((n, b) => n + b.chunks.length, 0), 'no chunk is in two blocks'); t.ok(T.chunks.every((c) => inside.has(c) || c.mesh.visible), 'and one in none is always there');
+      const shot = () => { game.renderer.render(game.scene, cam); return readCanvas(game); }, same = (p, q) => { for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false; return true; };
+      const a = shot(), was = on.map((b) => b.chunks.map((c) => c.mesh.geometry.index));
+      let b, none;
+      try {
+        for (const q of on) q.mesh.visible = false;
+        none = shot();
+        for (const q of on) for (const c of q.chunks) { c.mesh.geometry.setIndex(lists[q.lod]); c.mesh.visible = true; }
+        b = shot();
+      } finally { on.forEach((q, i) => { q.mesh.visible = true; q.chunks.forEach((c, k) => { c.mesh.geometry.setIndex(was[i][k]); c.mesh.visible = false; }); }); cam.position.copy(at); cam.quaternion.copy(turn); cam.updateMatrixWorld(true); }
+      t.ok(pxDiff(a, none, 30).share > 0.05, 'the blocks are in this picture', pxDiff(a, none, 30)); t.ok(same(a, b), 'chunk by chunk it is the same picture', pxDiff(a, b, 0));
+    }, { prepare: { pose: 'village', view: 'tp' } }],
+    ['S-087: the cottages and the shop are one shape with one line, each where it stood', (t) => {
+      const { game, W } = t, all = game.scenery.root.children.filter((o) => o.name === 'buildings'), g = all[0], [m, ol] = g ? g.children : [];
+      t.ok(all.length === 1 && g.children.length === 2 && W.houses.length === 5 && !!W.shop, 'two draws for six buildings', all.length);
+      const each = new THREE.Group(), made = [];
+      for (const h of [...W.houses, { ...W.shop, type: 'shop' }]) { const b = (h.type === 'house_a' ? houseA : h.type === 'shop' ? shopModel : houseB)(), o = meshWithOutline(b, m.material, ol.material, { receive: true }); o.position.set(h.x, h.y - 0.05, h.z); o.rotation.y = h.rot; each.add(o); made.push(b.geo, b.ol); }
+      const shot = () => { game.renderer.render(game.scene, game.camera); return readCanvas(game); };
+      t.frames(2, { draw: true });
+      const a = shot(); let none, b;
+      try { g.visible = false; none = shot(); game.scene.add(each); b = shot(); } finally { g.visible = true; game.scene.remove(each); for (const q of made) q.dispose(); }
+      const d = pxDiff(a, b, 30), gone = pxDiff(a, none, 30); t.note('share of the picture', { apart: d, gone });
+      t.ok(gone.share > 0.008 && d.share < 0.0005, 'one by one they make the same picture', [d, gone]);
+    }, { prepare: { pose: 'village', view: 'tp' } }],
+    ['S-087: a villager or a finch far from the camera is one still shape with one line, and himself again near it, in a scene or in a talk', (t) => {
+      const { game } = t, cam = game.camera, at = cam.position.clone(), who = game.npcs.filter((n) => n.afar), n = who[0], [near, far] = TA.still, mid = (near + far) / 2;
+      t.note('stills', who.map((q) => q.id)); t.ok(who.length >= 2, 'the villagers in parts have one', game.npcs.map((q) => q.id));
+      const parts = (o) => { let k = 0, tris = 0; o.traverse((q) => { if (q.isMesh) { k++; tris += (q.geometry.index || q.geometry.attributes.position).count / 3; } }); return [k, tris]; };
+      const look = (d) => { cam.position.set(n.pos.x + d, n.pos.y + 1, n.pos.z); n.render(1, 5); return `${+n.afar.visible}${+n.parts.visible}`; };
+      const pose = n.scenePose;
+      try {
+        for (const q of who) { const [k, tris] = parts(q.parts), [s, st] = parts(q.afar); t.ok(k >= 5 && s <= 3 && st === tris, `${q.id}: ${s} draws for ${k}, the same triangles`, [tris, st]); }
+        t.eq([near - 5, mid, far + 1, mid, near - 1].map(look).join(), '01,01,10,10,01', 'himself, still himself, the still, still the still, himself');
+        n.root.updateMatrixWorld(true); look(near - 5); n.root.updateMatrixWorld(true);
+        const box = (o) => new THREE.Box3().setFromObject(o, true), a = box(n.parts); look(far + 1); n.root.updateMatrixWorld(true); const b = box(n.afar);
+        t.ok(a.min.distanceTo(b.min) < 0.15 && a.max.distanceTo(b.max) < 0.15, 'as large, in the same place', [a, b]);
+        n.scenePose = 'wave'; t.eq(look(far + 10), '01', 'in a scene he is himself however far the camera is'); n.scenePose = pose;
+        n.talking = true; t.eq(look(far + 10), '01', 'and in a talk'); n.talking = false;
+        for (const bird of Object.values(game.market.birds)) {
+          const [rig, still] = bird.root.children, seen = (d) => { bird.seen(d * d); return `${+still.visible}${+rig.visible}`; };
+          t.ok(parts(rig)[0] >= 7 && parts(still)[0] === 2 && parts(rig)[1] === parts(still)[1], bird.root.name + ': two draws', [parts(rig), parts(still)]);
+          t.eq([near - 1, far + 1, near - 1].map(seen).join(), '01,10,01', bird.root.name + ': by the camera\'s distance');
+        }
+      } finally { n.scenePose = pose; n.talking = false; cam.position.copy(at); t.frames(1); }
     }],
     ['C10: the warm-up\'s draw (drawSet) puts back what an object\'s owner said of it, also of one the culler is hiding, and draws it once meanwhile', (t) => {
       const { game } = t, P = mod(game), p = game.player.pos, holder = new THREE.Group(), geo = new THREE.BoxGeometry(0.4, 0.4, 0.4), mat = toonMat({});

@@ -791,23 +791,19 @@ export class Scenery {
     out.fullTris = tris;
     return out;
   }
+  /** S-087: the cottages and the shop stand still and share one material: one shape, one draw and one ink line for all of them, not two each (and one shadow) */
   buildBuildings() {
-    const W = this.W;
-    const big = mats().big;
-    // the models are cached for the session (pure functions of props.js) and welded for drawing: never own() them
-    const A = cached('houseA', () => weldBuilt(houseA())), B = cached('houseB', () => weldBuilt(houseB())), S = W.shop ? cached('shop', () => weldBuilt(shopModel())) : null;
-    for (const h of W.houses || []) {
-      const g = meshWithOutline(h.type === 'house_a' ? A : B, big.m, big.ol, { receive: true });
-      g.position.set(h.x, h.y - 0.05, h.z);
-      g.rotation.y = h.rot;
-      this.root.add(g);
-    }
-    if (W.shop) {
-      const g = meshWithOutline(S, big.m, big.ol, { receive: true });
-      g.position.set(W.shop.x, W.shop.y - 0.05, W.shop.z);
-      g.rotation.y = W.shop.rot;
-      this.root.add(g);
-    }
+    const W = this.W, big = mats().big;
+    // the models are cached for the session (pure functions of props.js) and welded for drawing: never own() them (each building is a copy, in its place)
+    const model = { house_a: () => cached('houseA', () => weldBuilt(houseA())), house_b: () => cached('houseB', () => weldBuilt(houseB())), shop: () => cached('shop', () => weldBuilt(shopModel())) };
+    const all = (W.houses || []).map((h) => [model[h.type === 'house_a' ? 'house_a' : 'house_b'](), h]);
+    if (W.shop) all.push([model.shop(), W.shop]);
+    if (!all.length) return;
+    const put = (k) => mergeGeometries(all.map(([m, at]) => m[k].clone().rotateY(at.rot).translate(at.x, at.y - 0.05, at.z)), false);
+    const g = meshWithOutline(this.ownBuilt({ geo: put('geo'), ol: put('ol') }), big.m, big.ol, { receive: true });
+    g.name = 'buildings';
+    g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance
+    this.root.add(g);
   }
   buildGreatTree() {
     const W = this.W;

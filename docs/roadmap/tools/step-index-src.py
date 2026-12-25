@@ -380,6 +380,9 @@ ms('Duskwick and chapter 8: Act II opens',
    'Pip sails to Duskwick, meets Granny Wick and the drowsy Wicklings, gets the Chart and Lamp Log 1, glimpses the Lamp Thief on the tower stair, and meets Kinako\'s Floating Bazaar. Pinewhistle, Archwater and Threemills show as fog banks until their lands ship.',
    '+2 h',
    [
+    s('firstsail', 'perf: the first voyage to a land finds its shaders ready',
+      'Perf checkpoint 2 left one budget unmet: the first voyage to Duskwick in a page is 2.28 s of work against 1.5 (shader programs, models made once a session). Warm them at the jetty in slices; a `travel` test holds the first voyage; before the release that opens Duskwick.',
+      'perf2 sailing', 'M', '-', 'charter#budgets; systems#realm-swap', id='S-087b'),
     s('wicks', 'feat: Wickhaven\'s people: Granny Wick, Flick and the drowsy Wicklings',
       'Code-built moth NPCs (shared rig, 3 recolours) with ART BRIEFs; generated portraits for Granny Wick and Flick; dialogue tables keyed to `ch8`, beacons count; drowsy idle; Wickhaven has no enemies.',
       'ccFinds F13', 'M', '-', 'cast#granny-wick; cast#flick; atlas-isles#duskwick'),
@@ -406,7 +409,7 @@ ms('Duskwick and chapter 8: Act II opens',
       'hollows ccFinds', 'M', '-', 'dungeons#hollows'),
     s('closeM12', 'chore: close M12: Act II opening documented, brief batch 04',
       'DESIGN Act II overview; briefs/batch-04.md (Wicklings, Granny Wick, Flick, Kinako, bazaar boat, Mote, Tower, Sizzle Beetle, Coco Clonk); progress.md.',
-      'ch8 lampround traces kinako ccHollows ccEnemies', 'S', '-', 'charter#close-out'),
+      'ch8 lampround traces kinako ccHollows ccEnemies firstsail', 'S', '-', 'charter#close-out'),
    ])
 
 ms('Pinewhistle: the first isle (land template)',

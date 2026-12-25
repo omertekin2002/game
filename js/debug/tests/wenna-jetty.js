@@ -175,7 +175,8 @@ export const jettyTests = (H) => [
     // one that is just going for him, a bubble in the air
     const J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } }), S = game.S; t.clearEnemies(); D.freezeAI(true); D.god(true);
     const e = spawnAt(game, 'crab', J.x + 4, J.z - 14), idle = spawnAt(game, 'crab', J.x - 5, J.z - 12); e.token = true; e.state = e.ai.attack.states[0]; t.ok(e.attacking && !idle.attacking, 'a crab in the middle of its attack, and one that is not');
-    t.ok(stepIn(t, J, 90) < 0, 'not while it goes for him'); D.standAt('ribbit'); t.frames(3); t.eq(game.target && game.target.label, 'Talk · Mayor Ribbit', 'Pip gets to talk to him');
+    t.ok(stepIn(t, J, 90) < 0, 'not while it goes for him'); npc(t, 'ribbit').resetHome();   // (where he paces to is chance, and behind the bench one cannot talk to him)
+    D.standAt('ribbit'); t.frames(3); t.eq(game.target && game.target.label, 'Talk · Mayor Ribbit', 'Pip gets to talk to him');
     t.press('interact'); t.frames(2); t.eq(ui.dlg && ui.dlg.lines.at(-1), text('home.npc.ribbit.jetty.wait'), 'he says what he is waiting for'); t.dlgDone(); t.frames(2); t.eq(S.errands.ribbit || 0, 0, 'and nothing of his parade'); t.ok(!playing(t), 'still not');
     game.spawnProjectile('bubble', J.x, 1.5, J.z - 9, 0, 0.01, { life: 60 }); e.token = false; e.state = 'idle'; t.frames(2); t.ok(playing(t), 'then at once, whoever else is about'); t.eq(game.enemies.length, 2, 'in the picture as it fades');
     run(t, () => !!ui.dlg); t.eq(game.enemies.length + game.projectiles.filter((p) => p.alive).length, 0, 'the crabs and the bubble are gone when it comes back'); D.scene.skip(); D.freezeAI(false); D.freezeTime(false);
