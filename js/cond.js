@@ -15,7 +15,7 @@
 //    One leading `!` negates any atom (S-032b): parse sets `neg` and test inverts it. `!!x` is an unknown atom.
 //  setQuestStep(fn): the `quest:` atoms read a quest's step through fn(S, id) (S-036: js/quests.js stepOf, so an adapter
 //    quest's derived step counts; quests.js imports this module, so it hands the hook in rather than being imported).
-import { REGIONS, SEED_ORDER, errands, progress, rematch, setCondTest, shop } from './data.js';
+import { REGIONS, SEED_ORDER, errands, progress, rematch, secrets, setCondTest, shop } from './data.js';
 import { COLLECT, TRAVEL_KEY, isCollect } from './save.js';
 import { addHeart, count as collected, givePetal, mark } from './content/collect.js';
 import { matchFlag } from './content/flags.js';
@@ -68,6 +68,7 @@ export function todBand(h) {
 const COUNTS = {
   seeds: seedsPlaced, seedsHome, beacons, stones, lanterns, act,
   secrets: (S) => Object.values(obj(S.secrets)).filter((v) => v === true).length,
+  secretsHome: (S) => secrets.count(S),   // S-082b: home's four alone, for whoever speaks of this isle
   sword: (S) => S.swordLevel || 1,
   gems: (S) => S.coins || 0,
   // S-032b: the shipped helpers (js/data.js), read the same way the tracker and the shop read them
@@ -155,6 +156,7 @@ const EFFECTS = [
   [/^travel:(.+)$/, (m) => (TRAVEL_KEY.test(m[1]) ? { kind: 'travel', key: m[1] } : null)],
   [/^scene:([A-Za-z0-9_.-]+)$/, (m) => ({ kind: 'scene', id: m[1] })],
   [/^toast:([A-Za-z0-9_.:-]+)$/, (m) => ({ kind: 'toast', id: m[1] })],
+  [/^journal:([a-z0-9_-]+)$/, (m) => ({ kind: 'journal', id: m[1] })],   // S-090: a page of the Field Notes is new (it shows by its own `when`: js/content/friends.js)
 ];
 
 /** an effect string → its parsed form { effect, kind, ... }; throws `cond: unknown effect <effect>` */
@@ -305,6 +307,7 @@ export function apply(S, effects, ctx = {}) {
       }
       case 'scene': ev({ ev: 'scene', id: p.id }); break;
       case 'toast': ev({ ev: 'toast', id: p.id }); break;
+      case 'journal': ev({ ev: 'journal', id: p.id }); break;
     }
   }
   return out;

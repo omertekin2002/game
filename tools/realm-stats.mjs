@@ -34,8 +34,8 @@ const LISTS = {
 };
 /** a dungeon's treasure chests, `c` on its map (dungeons.md R9: the map, the keys, the tool and the heart are its story's) */
 const dungeonChests = (W) => (W.dungeon ? Object.values(W.dungeon.ents).filter((e) => e.glyph === 'c') : []);
-/** the gems in World W's chests, by the same ids (a heart chest has none) */
-const gemsIn = (W, id) => [...W.chests.filter((c) => c.kind === 'coins').map((c) => [c.id, c.amount]), ...(W.thorns || []).map((t) => [t.id, t.cache.gems]),
+/** the gems in World W's chests, by the same ids (a heart chest and a prize chest have none) */
+const gemsIn = (W, id) => [...W.chests.filter((c) => c.kind === 'coins' && c.amount > 0).map((c) => [c.id, c.amount]), ...(W.thorns || []).map((t) => [t.id, t.cache.gems]),
   ...dungeonChests(W).map((e) => [id + ':' + e.id, e.gems ?? 40])];
 
 /** every land's lists, from freshly generated realms → STATS */

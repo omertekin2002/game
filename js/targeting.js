@@ -36,7 +36,7 @@ import { clamp, angDiff, yawOf, dir3 } from './util.js';
 import { hudFields } from './combat.js';
 import { MOUSE_K } from './view/view.js';
 import { thornCut, GATES } from './gates.js';
-import { t as text, has as hasText } from './text/index.js';
+import { t as text, has as hasText, txt } from './text/index.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { plaqueOf } from './shelves.js';
 import { pick as pickDialogue } from './dialogue.js';
@@ -46,8 +46,8 @@ import { SKETCH } from './content/vistas.js';
 import { has as hasFound } from './content/collect.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', mooring: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read' };
-const NAME = { sign: 'Sign', mooring: 'Mooring post', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door' };
+const VERB = { sign: 'Read', mooring: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bench: 'Sit', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read' };
+const NAME = { sign: 'Sign', mooring: 'Mooring post', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door', bench: 'Bench' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
 const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door'] };
@@ -57,9 +57,10 @@ const LETTER_LISTS = ['bottles', 'logs'];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
 /** signs are read (from the viewer's side), chests opened and Lamp Logs read (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward. A record may say where its front is
- *  (`front`, a bearing; from Pip's side and the viewer's both): a Hollow door's hood is blank bark on its other sides (S-073) */
+ *  (`front`, a bearing; from Pip's side and the viewer's both): a Hollow door's hood is blank bark on its other sides (S-073).
+ *  A door that stands free (a portal's `piece`, the Lamplighters' Hollow door) is entered by its face, from Pip's side: its back is blank stone (S-082b) */
 function frontOk(c, x, z) {
-  const r = c.o.front != null ? c.o.front : c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : null;
+  const r = c.o.front != null ? c.o.front : c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : c.kind === 'curio' && c.o.prop === 'sign' ? c.o.rot : c.kind === 'portal' && c.o.piece ? c.o.facing ?? null : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
@@ -129,7 +130,7 @@ export const TargetingMixin = {
     // aim point: aimCheck), but not while a sketch is being drawn or shown. His Board in the plaza: Read
     if (S && this.vistas && !this.vistas.card) {
       for (const o of this.world.vistas || []) {
-        if (vista(o.id) && inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
+        if (vista(o.id) && Math.abs(o.y - pl.pos.y) <= TC.reachY && inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
       }
       const b = this.world.hootsBoard;
       if (b && Math.abs(b.x - pl.pos.x) < 5 && Math.abs(b.z - pl.pos.z) < 5) { const a = A.hootsboard; cand(out, b, 'hootsboard', b.x, b.y + a[0], b.z, a[1], TC.boardRange, b.x, b.y, b.z, 2.5); }
@@ -149,6 +150,8 @@ export const TargetingMixin = {
     for (const it of this.world.interact || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
       if (it.kind === 'chest' && (S.chests[it.chest.id] || it.chest._opening)) continue;   // open, or in its lid beat
+      const kept = it.kind === 'chest' && it.chest.gate && this.keptBy ? this.keptBy(it.chest) : null;
+      if (kept && kept.type !== 'dark_mouth') continue;   // S-086a: under soft earth, inside a heap of rock
       if (it.off) continue;   // a dungeon door already open (S-052), a blank plaque (S-056b)
       const a = A[it.kind] || [0.8, 0.5];
       let port = it.kind === 'door' && S && S.flags[doorSeen(it.n)] ? doorPortal(it, S, this.talkCtx()) : null;
@@ -194,7 +197,15 @@ export const TargetingMixin = {
         cand(out, sh, e.item, sh.x, sh.y + a[0], sh.z, a[1], TC[e.item + 'Range'] || 1.6, sh.x, sh.y, sh.z, 0.8);
       }
     }
-    // the landmark keepsakes not found yet (W.secrets, data.js SECRETS): read with Use, before and after the bloom
+    // S-082b: a curio (W.curios: { id, kind: 'curio', prop, verb, label, lines, x, y, z, rot }): a thing to look at or read, for its line
+    // alone. Aimed at its own height (`aim`, else its prop's), within reach of its edge; one of several solids (the ruined arch: its
+    // middle is thin air) at the first of them (`at`, js/realms/dress.js dressKit)
+    if (S) for (const it of this.world.curios || []) {
+      if (it.off || Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5) continue;
+      const a = A['curio:' + it.prop] || A.curio, c = it.at || it, q = it.at ? it.at.r : it.solid && it.solid.body !== false ? it.solid.r || it.solid.hz || 0 : 0;
+      cand(out, it, 'curio', c.x, it.y + (it.aim ?? a[0] * (it.s ?? 1)), c.z, a[1], TC.curioRange + q, c.x, it.y, c.z, a[2] ?? a[0] + 0.55);
+    }
+    // the keepsakes not found yet (W.secrets, data.js SECRETS and content/keepsakes.js): read with Use, before and after the bloom
     if (S) for (const it of this.world.secrets || []) {
       if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || secrets.got(S, it.id)) continue;
       const a = A.secret || [0.25, 0.5];
@@ -202,7 +213,7 @@ export const TargetingMixin = {
     }
     // a bottle of the Bottle Chain and a Lamp Log in its niche (W.bottles, W.logs; S-075a, js/letters-mod.js) until found
     if (S) for (const list of LETTER_LISTS) for (const it of this.world[list] || []) {
-      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || hasFound(S, it.kind, it.key)) continue;
+      if (Math.abs(it.x - pl.pos.x) > 5 || Math.abs(it.z - pl.pos.z) > 5 || hasFound(S, it.kind, it.key) || (it.gate && this.letterShut(it))) continue;
       const a = A[it.kind], y = it.kind === 'bottle' ? Math.max(it.y, 0) : it.y;   // (afloat: at the water's surface)
       cand(out, it, it.kind, it.x, y + a[0], it.z, a[1], TC.secretRange, it.x, y, it.z, 0.8);
     }
@@ -245,8 +256,8 @@ export const TargetingMixin = {
       return _ac;
     }
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
-    if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0)) return null;
-    const own = c.kind === 'chest' || c.kind === 'log';
+    if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0) || Math.abs(c.y - pl.pos.y) > TC.reachY) return null;
+    const own = c.kind === 'chest' || c.kind === 'log' || c.kind === 'portal' && c.o.front == null;
     if ((own || c.o.front != null) && !frontOk(c, pl.pos.x, pl.pos.z) || !own && !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
@@ -313,7 +324,7 @@ export const TargetingMixin = {
       let bd = Infinity;
       for (const c of list) {
         const dx = c.px - pl.pos.x, dz = c.pz - pl.pos.z, d = Math.sqrt(dx * dx + dz * dz), surf = d - c.R;
-        if (surf > TC.tpNear || d > c.range + TC.rangeAdd || Math.abs(angDiff(pl.facing, yawOf(dx, dz))) > TC.tpNearDeg * D2R || !frontOk(c, pl.pos.x, pl.pos.z)) continue;
+        if (surf > TC.tpNear || d > c.range + TC.rangeAdd || Math.abs(c.y - pl.pos.y) > TC.reachY || Math.abs(angDiff(pl.facing, yawOf(dx, dz))) > TC.tpNearDeg * D2R || !frontOk(c, pl.pos.x, pl.pos.z)) continue;
         if (surf < bd) { bd = surf; pick = c; }
       }
       if (pick) { pick.ang = null; pick.dist = bd; }
@@ -330,7 +341,7 @@ export const TargetingMixin = {
         if (this.rayAngle(c, _o, _d) < this.rayAngle(p, _o, _d) + hold * D2R) { c.ang = p.ang; c.dist = p.dist; pick = c; }
       }
     }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || cur.kind === 'pedestal') this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || cur.kind === 'pedestal' || (cur.kind === 'chest' && cur.o.chest.gate)) this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -371,10 +382,12 @@ export const TargetingMixin = {
       const D = this.S && this.S.dungeons && this.S.dungeons[this.world.realm], has = t.kind === 'bigdoor' ? !!(D && D.bigKey === true) && !o.barred : !!(D && D.keys > 0);
       t.verb = has ? VERB[t.kind] : 'Look'; t.name = LOCKS[t.kind][has ? 0 : 1];
     }
+    else if (t.kind === 'chest' && o.chest.gate && this.keptBy && this.keptBy(o.chest)) { t.verb = 'Look'; t.name = text('ui.find.dark'); }   // S-086a, a chest in a dark zone without the Lantern: 'Look · Something in the dark'
     else if (t.kind === 'plaque') { const p = plaqueOf(this.S, o.land); t.verb = p ? p.verb : 'Look'; t.name = text('ui.nook.plaque.read'); }   // 'Look · Plaque', 'Read · Plaque' (S-056b)
     else if (t.kind === 'vista') { t.verb = 'Sketch'; t.name = text(vista(o.id).text); }   // 'Sketch · The Isle from the Bridge' (S-076)
     else if (t.kind === 'hootsboard') { t.verb = 'Read'; t.name = text('ui.vista.board'); }   // 'Read · Hoot's Board'
-    else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && s.label) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && txt(s.label)) || 'Something'; }   // 'Look · Something glowing'
+    else if (t.kind === 'curio') { t.verb = o.verb || 'Look'; t.name = txt(o.label); }   // 'Look · An empty lamp-stand' (S-082b)
     else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
     else if (t.kind === 'item') { t.verb = 'Pick up'; t.name = text(o.name); }   // 'Pick up · Lily pad' (S-077)
     else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)
@@ -382,7 +395,7 @@ export const TargetingMixin = {
     else if (t.kind === 'pedestal' && this.S.flags.wennaAwake && !(progress.carried(this.S) > 0)) { t.verb = 'Talk'; t.name = text('home.wenna.prompt'); }   // 'Talk · the Great Tree' (S-065)
     else {
       t.verb = t.kind === 'pedestal' ? (progress.carried(this.S) > 0 ? 'Place' : 'Look') : VERB[t.kind] || 'Use';
-      t.name = NAME[t.kind] || o.name || t.kind;
+      t.name = (t.kind === 'door' && o.name) || NAME[t.kind] || o.name || t.kind;   // 'Knock · Tower Door' (S-090)
     }
     t.label = t.verb + ' · ' + t.name;
     t.key = '{interact}';

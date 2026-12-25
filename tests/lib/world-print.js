@@ -34,7 +34,7 @@ export function placementPrint(w) {
 
 // the home post-passes (world.js generate(), after publishAnchors()), in the order their steps came. S-016's fixture
 // (tests/fixtures/postpass-prints.json, tools/postpass-print.mjs) hashes each one's list
-export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns', 'courses', 'spots', 'vistas', 'hollowDoors'];
+export const POST_PASSES = ['shells', 'lanterns', 'secrets', 'reasons', 'thorns', 'courses', 'spots', 'vistas', 'hollowDoors', 'waystones'];
 
 /** { shells, lanterns, … }: FNV-1a of JSON.stringify of each post-pass list the world has */
 export function postpassPrint(w) {
@@ -43,6 +43,7 @@ export function postpassPrint(w) {
   if (w.rootDoor) out.rootDoor = fnvStr(JSON.stringify(w.rootDoor));   // S-056a: one record, not a list
   if (w.hootsBoard) out.hootsBoard = fnvStr(JSON.stringify(w.hootsBoard));   // S-076: the vistas pass's other record
   if (w.jetty) out.jetty = fnvStr(JSON.stringify(w.jetty));   // S-068b: one record too
+  if (w.beacons && w.beacons.length) out.beacons = fnvStr(JSON.stringify(w.beacons));   // the jetty pass's other list: its lamp
   return out;
 }
 
@@ -51,6 +52,13 @@ export function postpassPrint(w) {
 export function realmPrint(w) {
   return { ...placementPrint(w), H: fnv(w.H), reg: fnv(w.reg) };
 }
+
+/** a land's frozen print (S-083 on: an overworld players sail to): its realmPrint plus FNV-1a of the walk and reach grids */
+export function landPrint(w) {
+  return { ...realmPrint(w), walk: fnv(w.walk), reach: fnv(w.reach) };
+}
+/** the print realm world w is frozen with (tools/realm-print.mjs): a compiled map's, a debug realm's plain one, else a land's */
+export const printOf = (w) => (w.dungeon ? dungeonPrint : w.R && w.R.debug ? realmPrint : landPrint)(w);
 
 /** a dungeon realm's frozen print (S-050, tests/fixtures/realm-prints/<id>.json): its placementPrint, the compiled walls,
  *  entities (id, glyph, x, z, y) and spawns, and FNV-1a of the heightfield and the walk grid */

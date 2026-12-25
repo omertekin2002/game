@@ -31,7 +31,7 @@ const POINTS = {
   ],
   digby: [
     { t: D('hearts'), when: { any: HEARTS.map((k) => '!chest:' + k) } },
-    { t: D('keep'), when: ['!secrets>=4', 'seeds>=1'] },
+    { t: D('keep'), when: ['!secretsHome>=4', 'seeds>=1'] },
   ],
 };
 
@@ -143,7 +143,7 @@ export default [
       { t: D('frost'), when: '!boss:peaks' },
       { t: D('heartsAll'), when: HEARTS.map((k) => 'chest:' + k) },
       ...POINTS.digby,
-      { t: D('keepAll'), when: 'secrets>=4' },
+      { t: D('keepAll'), when: 'secretsHome>=4' },
       D('chests'),
       D('bushes'),
     ],
@@ -160,7 +160,9 @@ export default [
     { id: 'home.nell.home', when: ['flag:nellHome', '!item:lantern'], priority: 20, lines: [N('home.1'), N('home.2')] },
     // with the Lantern in hand, before the Great Tree has sent him to her
     { id: 'home.nell.back', when: null, priority: 10, lines: [N('home.1')] },
-  ].map((e) => ({ npc: 'nell', set: ['set:met:nell'], ...e })),
+  ].map((e) => ({ npc: 'nell', set: ['set:met:nell'], ...e, when: e.when && [...[].concat(e.when), 'in:home'] })),
+  // by the bollard of another land, where she waits for him (S-081)
+  { id: 'home.nell.away', npc: 'nell', set: ['set:met:nell'], when: '!in:home', priority: 20, lines: [N('away.1')] },
 
   // ---- Puddle, in his grotto under the well (S-077; side-content.md#ss-07). His first Talk is where Pip has met him, and it begins with
   // his hello, whatever comes after it: the way to him leads past the pad. He takes that once the four lanterns are lit (the quest's step `return`);

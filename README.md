@@ -34,7 +34,7 @@ stay relative. Neither `js/`'s source modules nor `vendor/three/` ship: `bun run
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 32 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 28 MB; over 30 it warns) and each bundle's, and what ships but is not downloaded up front (the in-page tests, spare art). A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
@@ -42,8 +42,9 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
-come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-32 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+come from `node tools/make-app-icons.mjs`). After one online visit, the home
+island is stored in the browser (about 28 MB), so the game loads without a network, `?seed=` and the other URL flags included.
+The art of a land or a cave of its own is stored once the game has seen the way there. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch
@@ -52,7 +53,7 @@ if a bad version is stuck.
 ## Two views
 
 First person is the default: you see through Pip's eyes, with his hands and sword at the lower right. Press **V** (pad
-**RB**, touch **View**) at any time to switch to the third-person view over Pip's shoulder, and back. The view is a
+**RB**, touch **View**) at any time but in the middle of a story scene to switch to the third-person view over Pip's shoulder, and back. The view is a
 setting, so it is remembered on this device; phones held upright start in third person. In third person, **X** swaps the
 shoulder and the mouse wheel moves the camera closer or further.
 
@@ -248,10 +249,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 27 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, five `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in two shards), `pwa`, `playthrough`, and 19 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 31 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, five `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in two shards), `pwa`, `playthrough`, and 23 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
-`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
+`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, `travel` with `travel-layout` at two sizes, `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
 with `wenna-layout`, the latter again on the same two phones); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
@@ -311,6 +312,11 @@ species back).
 Sir Rollo waits in Under the Roots: `G.debug.realm('under_roots')`, `dungeon.open('r7:B1')`, `dungeon.warp('r8')`; in the fight
 `G.debug.actors.boss('roll')`, `('pebbles')` or `('sulk')` picks his next move, and `G.debug.killBoss()` ends it. Leave the dungeon after his
 handover and come back, and he naps: Use wakes him for his rematch.
+`G.debug.gates()` lists a land's tool gates, `G.debug.prizes()` the 24 things its prize chests hold (S-086a),
+`G.debug.acorns()` its Sleeping Acorns and whether they are near, awake or snoring (S-086b); `G.debug.vistas.go('duskwick:v1')` stands Pip at an easel.
+`G.debug.actors.spawn('sizzle_beetle')` and `spawn('coco_clonk')` put Duskwick's two creatures 4 m ahead of Pip anywhere (the
+`sandbox` has the room for a charge). `G.debug.mote.place('cloaked')` puts the Lamp Thief 3 m ahead (`'open'`, `'bright'` for his other forms; `.pose('startle')`
+on what it returns makes him jump, `G.debug.mote.clear()` takes him away).
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
@@ -325,6 +331,12 @@ shelf, filled from `G.game.S.collect.bottle`), and the open stair (or
 `G.debug.realm('under_roots')`, `?debug=1&realm=under_roots`) leads into the first dungeon, Under the Roots: `G.debug.give('lantern')`, then
 `G.debug.dungeon.warp('r7')` stands Pip in the Glow Pit, and `G.debug.dungeon.open('r8:D1')` opens the door its boss will.
 `await G.debug.dungeon.solve('under_roots', { to: 'r10:s1' })` plays the solution up to the Wick Wheel, for a look at what it does (leave `to` out for all of it).
+`G.debug.travel.sit('b1')` sits Pip on Shellby's Bench, `b2` to `b5` on the other four Lamplighter benches of the island (from where he
+stands), and `.go('b2')` travels to a found one. `G.debug.realm('sandbox')` has two more, and a beacon: `G.debug.kit.beacon(true)` kindles it, `false`
+puts it out. Along its shore stand one of each other piece of the kit, a curio to Look at and a practice keepsake; `G.debug.kit.open(true)` opens the
+root-gate, `.read(true)` takes the page from the log niche. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
+its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it. `G.debug.chart.open('sandbox')` (or `'duskwick'`) opens a hidden land on the sea chart for this
+page, so that **Sail · the Dandelion** at the end of the jetty goes there; `await G.debug.chart.sail('sandbox')` sails at once, and the bollard on the other side leads home.
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
 doors and the prize.
@@ -339,8 +351,8 @@ await G.debug.test.list()           // suite names, test counts, which are heavy
 ```
 
 `'all'` runs `smoke`, `look`, `feel-basic`, `save-migrate`, `wp1` … `wp9`, `act1`, `story`, `journal`, `realm`, `species`, `bosses`,
-`tools`, `dungeons`, `act-home`, `collect`, `wenna` and `wenna-layout`. Heavy /
-opt-in suites run only by name: `journal-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
+`tools`, `dungeons`, `act-home`, `duskwick`, `travel`, `collect`, `wenna` and `wenna-layout`. Heavy /
+opt-in suites run only by name: `journal-layout`, `travel-layout`, `wp1-heavy`, `wp2-heavy`, `wp3-heavy`, `wp4-matrix`, `wp5-heavy`,
 `wp6-heavy`, `wp7-hitch` (first thing in a fresh page), `wp7-sweep`, `wp8-perf`, `wp9-heavy`, `bosses-perf`, `bosses-heavy` (Sir Rollo's balance: 50 fights by bots); the GPU
 ones are meant for a 1920×1080 window. The tests restore your save and settings when they finish. A few timing checks
 (`wp7-hitch`, the viewmodel GPU time) can fail on a busy machine; rerun them on an idle one. A perf checkpoint runs them

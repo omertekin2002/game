@@ -446,7 +446,7 @@ const vm = {
     this.visible = false;
     const inPlay = g.state === 'play' && !ui.menu && !ui.shop;
     this.ph = this.stride.at(alpha);                          // the stride phase at this frame (interpolated, never backwards)
-    this.boots.update(pl, v, inPlay && !v.bodyOut && v.mode === 'fp' && v.shotW <= 0.02 && pl.state !== 'sled', dt, this.ph);
+    this.boots.update(pl, v, inPlay && !v.bodyOut && v.mode === 'fp' && v.shotW <= 0.02 && pl.state !== 'sled' && pl.state !== 'sit', dt, this.ph);
     if (!inPlay) return;
     this.corsage(worn(g.S));
     // own monotonic render clock (game.time is reset by the test harness; event stamps must never run backwards)
@@ -454,7 +454,7 @@ const vm = {
     const frozen = g.clock.hitStopT > 0 || g.clock.frozenFrame, now = this.now;
     const settings = g.settings, calm = !!settings.get('reduceMotion'), motion = calm ? 0 : clamp(settings.get('headBob') ?? 1, 0, 1);
     // hidden / lowered: TP (out over the first 0.15 s of the switch), shots
-    const want = pl.state === 'sled' ? 1 : Math.max(clamp(v.blend / 0.43, 0, 1), clamp(v.shotW * 2, 0, 1));   // (sledding: both hands hold the tray)
+    const want = pl.state === 'sled' || pl.state === 'sit' ? 1 : Math.max(clamp(v.blend / 0.43, 0, 1), clamp(v.shotW * 2, 0, 1));   // (sledding: both hands hold the tray; on a bench they lie in his lap)
     this.low = want >= this.low ? Math.min(want, this.low + dt / T.hideT) : damp(this.low, want, 12, dt);
     this.updateMapping();
     this.checkTouch();
@@ -513,7 +513,7 @@ const vm = {
       case 'guard': this.key(tR, T.guard); break;
       // r4: the boss intro (its name card): the blade lowered out of the shot (the guard pose held it up across the boss);
       // it rises to the rest pose as the fight starts
-      case 'intro': this.key(tR, T.lowered); this.tipUnder(tR, T.introTipY); lamb = 1 / T.talkT * 3; break;
+      case 'intro': this.key(tR, T.lowered); this.tipUnder(tR, g.cutscene && g.cutscene.track ? -1.3 : T.introTipY); lamb = 1 / T.talkT * 3; break;
       case 'dizzy': {
         const k = Ease.inOutSine(clamp((pl.dizzyT || 0) / T.dizzyT, 0, 1));
         // the drop scales with the vm camera's vertical extent (portrait widens it to 100°): the blade leaves the frame
@@ -648,7 +648,7 @@ const vm = {
     if (g.cutscene && g.cutscene.type === 'place') return 'seed';
     if (ev.chest != null && now - ev.chest < 0.6) return 'chest';
     if (ui.dlg) return 'talk';
-    if (g.fight && g.fight.phase === 'intro') return 'intro';
+    if ((g.fight && g.fight.phase === 'intro') || (g.cutscene && g.cutscene.track)) return 'intro';   // S-090: a scene's look that follows somebody, too
     if (pl.state === 'normal' && pl.sprint && pl.vel.length() > 4.6) return 'sprint';
     return 'rest';
   },

@@ -45,7 +45,7 @@ describe('savedRealm (Continue)', () => {
     }
   });
   test('no spawn → the realm\'s arrive; no usable spot → at null (the spawn)', () => {
-    expect(savedRealm(S({ id: 'sandbox', spawn: null }, null, null), REALMS, true)).toEqual({ id: 'sandbox', spawn: 'centre', at: null });
+    expect(savedRealm(S({ id: 'sandbox', spawn: null }, null, null), REALMS, true)).toEqual({ id: 'sandbox', spawn: 'jetty', at: null });
     expect(savedRealm(S({ id: 'sandbox', spawn: 'east' }, 'x', 2), REALMS, true).at).toBeNull();
   });
 });
@@ -69,9 +69,9 @@ describe('realmSave (game.saveData)', () => {
   });
   test('another realm stores the spawn Pip last arrived at (else its arrive) and his spot', () => {
     expect(realmSave(REALMS.sandbox, W, 'north', pos)).toEqual({ realm: { id: 'sandbox', spawn: 'north' }, px: 3, pz: -20, own: true });
-    expect(realmSave(REALMS.sandbox, W, null, pos).realm.spawn).toBe('centre');
-    expect(realmSave(REALMS.sandbox, W, 'nowhere', pos).realm.spawn).toBe('centre');
-    expect(realmSave(REALMS.sandbox, W, 'constructor', pos).realm.spawn).toBe('centre');
+    expect(realmSave(REALMS.sandbox, W, null, pos).realm.spawn).toBe('jetty');
+    expect(realmSave(REALMS.sandbox, W, 'nowhere', pos).realm.spawn).toBe('jetty');
+    expect(realmSave(REALMS.sandbox, W, 'constructor', pos).realm.spawn).toBe('jetty');
   });
   test('a dungeon or Hollow stores its entrance spawn and that spot', () => {
     const R = { ...REALMS.sandbox, kind: 'dungeon', arrive: 'east' };
@@ -82,7 +82,7 @@ describe('realmSave (game.saveData)', () => {
 describe('the sandbox for the swap', () => {
   const W = generateRealm('sandbox');
   test('its spawns are named (the dizzy toast)', () => {
-    expect(Object.fromEntries(Object.entries(W.spawns).map(([k, s]) => [k, s.name]))).toEqual({ centre: 'centre stone', north: 'north stone', east: 'east stone', cottage: 'cottage door' });
+    expect(Object.fromEntries(Object.entries(W.spawns).map(([k, s]) => [k, s.name]))).toEqual({ centre: 'centre stone', north: 'north stone', east: 'east stone', cottage: 'cottage door', jetty: 'jetty', bench_1: 'West Bench', bench_2: 'East Bench' });
   });
   test('its way home is a walk-in portal record (S-026), on walkable reached ground, with no interactable', () => {
     expect(W.interact.some((it) => /portal/.test(it.kind))).toBe(false);

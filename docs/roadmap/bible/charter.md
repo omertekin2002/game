@@ -720,7 +720,7 @@ not.
 | Activity | `act-<kebab>` | `act-dash`, `act-bell-duel` |
 | Dungeon | `d1`-`d11`, `o1`-`o4` | `d5` |
 | Beat | as in `story.md`: `I.1`-`I.6`, `II.M`, `ch7`-`ch22`, `beacon-1`-`beacon-3` | `II.M` |
-| Manifest key | `snake_case`, realm-prefixed for realm assets, owned by `art-audio.md` | `duskwick_sand`, `portrait_granny_wick` |
+| Manifest key | `snake_case`, realm-prefixed for realm assets, owned by `art-audio.md` | `duskwick_sand`, `portrait_wick` |
 | Text id | `<realm or system>.<owner>.<n>` in `js/text/en/*.js` | `home.shellby.inst1` |
 | Bible anchor | explicit `<a id="...">` before the heading; kebab-case of the name with a leading "The" dropped and apostrophes removed; cast families keep `the-` | `granny-wick`, `the-hayburys`, `lamplighters-tower` |
 
@@ -897,6 +897,8 @@ All of them follow the [anchor convention](#ids); no test checks them since the 
 | The golden grove (*For Spring*) | Bloom Meadow | C | [side-content.md#ss-01](./side-content.md#ss-01) |
 | Lamplighter benches; root-gates | every land | C | [systems.md#travel](./systems.md#travel); kit [atlas-isles.md#shared](./atlas-isles.md#shared) |
 | The Lamplighters' Tower; Granny Wick's Library | Duskwick | C | [atlas-isles.md#duskwick](./atlas-isles.md#duskwick) |
+| The Wick Mast; the Old Fan; the Three Chimneys; Candle Knoll; the Sizzle Sands Tube; the Coral Cupboard; the Reef Shelf; the Mouth Rocks; Gull Stack and Lantern Stack; the Black Cove; the Coco Grove; the Old Shore Walk | Duskwick | C | [atlas-isles.md#duskwick](./atlas-isles.md#duskwick) |
+| Jetty, Knoll, Tower, Pool and Fan Bench | Duskwick's benches | C | [atlas-isles.md#duskwick-finds](./atlas-isles.md#duskwick-finds) |
 | The Whistling Pine | Pinewhistle | C | [atlas-isles.md#pinewhistle](./atlas-isles.md#pinewhistle) |
 | The Great Arch and its Moon Pool | Archwater | C | [atlas-isles.md#archwater](./atlas-isles.md#archwater) |
 | Tansy Mill, Thrift Mill, Middle Mill | Threemills | C | [atlas-isles.md#threemills](./atlas-isles.md#threemills) |
@@ -1178,7 +1180,7 @@ are measured at 1920 x 1080 on the development laptop (AMD Ryzen 7 5700U, integr
 | Overworld grid | <= 640 m | realm def; unit test |
 | Dungeon, Hollow and interior grid | 48-192 m | dungeon compiler |
 | Generation time | <= 1.2 s desktop (`W.genMs`, reported in the PR) | `bun test` prints test and the PR body |
-| Realm swap (overworld to overworld) | <= 1.5 s with software WebGL in the in-page test; leaving an interior to its resident parent < 100 ms | `realm` suite swap timing |
+| Realm swap (overworld to overworld) | <= 1.5 s of work on the development laptop, the first one in a page too (S-087b); leaving an interior to its resident parent < 100 ms | `duskwick` 'there and back' (the quickest of up to four, in a warm page, by the machine's speed; without the warm-up where there is no GPU), `travel` (the sandbox, 1.5 s); the way out of a house: `dungeons` |
 | Resident realms | at most 2 (the active one and its parent overworld) | `realm` suite leak check (`renderer.info.memory` back to baseline after leaving) |
 | Instanced prop types | <= 24 | realm def lint |
 | New material programs | <= 12 | warm-up count logged by the realm suite |
@@ -1192,7 +1194,7 @@ are measured at 1920 x 1080 on the development laptop (AMD Ryzen 7 5700U, integr
 
 | Budget | Limit |
 |---|---|
-| Core precache (engine, home assets, UI, fonts) | <= 30 MB (about 26 MB today) |
+| Core precache (engine, home assets, UI, fonts) | <= 30 MB (28.1 MB at S-087; the build warns over it and fails over 40) |
 | One realm bundle under `assets/realms/<id>/` | <= 2.5 MB without GLBs; <= 4 MB once owner GLBs land |
 | Any texture | <= 1024² (key art is the only exception) |
 | Terrain layer | `_hd` 1024² + `_lo` 512², webp, about 120 KB + 40 KB, made seamless with `tools/make_seamless.py` |

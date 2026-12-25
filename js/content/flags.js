@@ -23,6 +23,7 @@ export const FLAGS = [
   story('rolloCalm', 'handover-rollo, S-061a', 'Sir Rollo calmed (ch7)'),
   story('jettyOpen', 'ch7 S-068b', 'Nell\'s Jetty prop and the Sail prompt'),
   story('ch7', 'ch7 S-068b', 'the Interlude is over (mq-ch7 done); Duskwick is on the chart'),
+  story('towerKnocked', 'ch8, S-090', 'Pip knocked on the Lamplighters\' Tower\'s locked door'),
   story('thiefSeen', 'ch8, S-090', 'the Lamp Thief glimpse played'),
   story('ch8', 'ch8 quest done', 'the three isles are on the chart'),
   ...['pinewhistle', 'archwater', 'threemills'].map((l) => story('beacon:' + l, 'ch9-11 kindle', 'that isle\'s beacon relit; the value is its order 1-3')),
@@ -90,6 +91,7 @@ export const FLAGS = [
   { key: 'equip', kind: 'choice', setBy: 'js/items.js equip, S-035a', doc: 'the equipped tool\'s number 1-10 (items.js TOOL_ORDER); unset = none', rewritable: true },
   { key: 'act.sled.best', kind: 'choice', setBy: 'js/sled/sled.js, S-158a', doc: 'Pip\'s best time down the sled run (ms); only a faster one replaces it', rewritable: true },
   { key: 'act.sled.told', kind: 'counter', setBy: 'js/sled/sled.js, S-158a', doc: 'Sledding tiers whose beats (the plaque held up, Frostbun\'s word) have been shown, 0-3' },
+  { pattern: 'wake:*', kind: 'choice', setBy: 'sitting on a bench, S-080 (js/travel-mod.js)', doc: 'the number of the bench Pip last sat on in that land (never home): where he wakes when he gets dizzy there', rewritable: true },
   { key: 'planting', kind: 'choice', setBy: 'ss-53', doc: 'where Wenna\'s new seed was planted, 1-4' },
   // the three phrases of the 13th letter: story.md spells it letter:<n>, systems.md letter.<n>. steps/M30-M33.md R2
   // settles it for systems' letter.<n>; the step that ships the letter drops letter:<n>

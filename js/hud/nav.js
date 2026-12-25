@@ -8,19 +8,22 @@
 // and the boss room as a spiral.
 import { SEED_ORDER, SEEDS, BOSSES, HANDOVER } from '../data.js';
 import { hud as TH } from '../tune.js';
-import { drawIcon, iconImg, iconUrl } from './icons.js';
+import { drawIcon, iconAgain, iconImg, iconReady, iconUrl, sheetReady } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { wayTo } from '../realms/route.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
 import { mapModel, MAP_DOOR_PLAIN, MAP_ROOM, MAP_WALL, solvedHollow } from '../dungeon-puzzle.js';
 import { drawSpiral } from '../spiral.js';
+import { has as hasItem } from '../items.js';
+import { CHEST_PRIZES } from '../content/prizes.js';
+import { PALETTES } from '../realms/palettes.js';
 
 const TAU = Math.PI * 2, D2R = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const C = { cream: '#fff6e2', brown: '#7a4b2a', brownD: '#4a2c1a', tick: '#b48a5a', north: '#e0607a', gold: '#f5c040', coral: '#ff7a6a', green: '#5fae3e', ink: '#5a3a24' };
 const ARENA_ICON = { woods: 'icon_woods', peaks: 'icon_peaks', shores: 'icon_shores' };
-const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!', quest: '!', exit: '⌂' };
+const FB = { tree: '✿', altar: '✿', arena: '!', shop: '$', waypoint: '★', landmark: '◆', chest: '▣', via: '!', quest: '!', exit: '⌂', bench: '@' };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** the next thing to do as { id (marker id), x, z, text, short } or null (the isle is blooming). S-036: a quest answers
@@ -93,7 +96,7 @@ export function navMarkers(W, S, out = [], obj = null) {
   if (tree) out.push({ id: 'tree', kind: 'tree', icon: 'icon_tree', x: tree.x, z: tree.z, name: 'Great Tree' });
   // the Starseed altar (C6 W.pedestal) while a seed is carried to it: the tree badge with a gold star pip
   if (W.pedestal && Number.isFinite(W.pedestal.x) && S && S.seeds && SEED_ORDER.some((k) => S.seeds[k] === 1)) out.push({ id: 'altar', kind: 'altar', icon: 'icon_tree', x: W.pedestal.x, z: W.pedestal.z, name: 'Starseed altar' });
-  if (lm) for (const l of lm) if (l !== tl) out.push({ id: 'lm-' + (l.id || l.name), kind: 'landmark', icon: 'icon_' + (l.region || 'village'), x: l.x, z: l.z, name: l.name || '', range: TH.landmarkRange });
+  if (lm) for (const l of lm) if (l !== tl) out.push({ id: 'lm-' + (l.id || l.name), kind: 'landmark', icon: 'icon_' + (l.region || 'village'), x: l.x, z: l.z, name: l.name || '', range: TH.landmarkRange, drawn: l.drawn === true });   // drawn: the land's painted map shows it (S-084b)
   for (const id of SEED_ORDER) {
     const a = W.arenas && W.arenas[id];
     if (a) out.push({ id: 'arena-' + id, kind: 'arena', icon: ARENA_ICON[id], x: a.x, z: a.z, name: BOSSES[id].name, beaten: !!(S && S.bosses[id]) });
@@ -354,30 +357,56 @@ export function placeWaypoint(S, W, x, z, toggle = true) {
   if (Math.abs(x) < W.half && Math.abs(z) < W.half) store.waypoint = { x: +x.toFixed(1), z: +z.toFixed(1) };
   return store.waypoint || null;
 }
+/** S-085: the ui key of world W's painted map (a square W.size m wide, north up: tools/maps lays the painting out on the land itself, so the
+ *  markers stand where they should), when the manifest has one; the card shows the map made from the ground (buildMapCanvas) without it */
+export const landMapKey = (W) => 'map_' + ((W && W.realm) || 'home');
 export class MapCard {
   constructor(card) {
     this.card = card;
     this.cv = card.querySelector('canvas');
     this.x = this.cv.getContext('2d');
     this.cursor = null;          // keyboard / pad cursor (world x, z) or null
+    this.sel = null;             // S-080: the found bench chosen on it (ctx.benches), for fast travel
     this.cv.addEventListener('pointerdown', (e) => { e.preventDefault(); this.click(e); });
   }
   /** world ↔ canvas (CSS px) */
   toWorld(cx, cy) { const s = this.sc; return { x: (cx - this.cw / 2) / s, z: (cy - this.cw / 2) / s }; }
   open(ctx) {
-    this.ctx = ctx;   // { mapImg, labels, W, S, pl, facing, halfFov, list, obj }
+    this.ctx = ctx;   // { mapImg, labels, W, S, pl, facing, halfFov, list, obj, benches: [{ id, x, z, name }] }
     this.cursor = null;
+    this.select(null);
+    iconImg('icon_chest');
+    this.fit();
+    const key = landMapKey(ctx.W);
+    if (!iconAgain(key)) iconReady(key).then((im) => { if (im && this.ctx === ctx) this.draw(); });
+    sheetReady('icons_hud').then(() => { if (this.ctx === ctx) this.draw(); });   // the benches' marker
+  }
+  /** the canvas at its size on screen, drawn (again whenever its tab shows it) */
+  fit() {
+    const ctx = this.ctx;
     const cw = this.cv.clientWidth || 600, d = Math.min(2, window.devicePixelRatio || 1);
     this.cw = cw; this.d = d; this.sc = cw / (ctx.W.size * 0.92);
     this.cv.width = this.cv.height = Math.round(cw * d);
-    iconImg('icon_chest');
     this.draw();
   }
   click(e) {
     if (!this.ctx) return;
     const r = this.cv.getBoundingClientRect();
     const p = this.toWorld(((e.clientX - r.left) / r.width) * this.cw, ((e.clientY - r.top) / r.height) * this.cw);
-    this.place(p.x, p.z);
+    this.at(p.x, p.z);
+  }
+  /** the found bench drawn at (x, z), or null */
+  benchAt(x, z) {
+    let best = null, bd = 16 / this.sc;
+    for (const b of this.ctx.benches || []) { const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = b; } }
+    return best;
+  }
+  select(b) { if (b === this.sel) return; this.sel = b; this.onSelect && this.onSelect(b); }
+  /** a click, a tap or a confirm at (x, z): it chooses the bench there, else moves the marker */
+  at(x, z) {
+    const b = this.benchAt(x, z);
+    this.select(b);
+    if (b) this.draw(); else this.place(x, z);
   }
   /** place a waypoint (or remove it when placed on the current one) */
   place(x, z) {
@@ -392,12 +421,19 @@ export class MapCard {
   nudge(ax, ay, dt) {
     if (!this.ctx) return;
     if (!this.cursor) this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z };
-    const half = this.ctx.W.half;
-    this.cursor.x = Math.max(-half, Math.min(half, this.cursor.x + ax * 120 * dt));
-    this.cursor.z = Math.max(-half, Math.min(half, this.cursor.z - ay * 120 * dt));
+    const half = this.ctx.W.half, v = (this.ctx.W.size / 3) * dt;   // the whole map in three seconds, whatever the land's size
+    this.cursor.x = Math.max(-half, Math.min(half, this.cursor.x + ax * v));
+    this.cursor.z = Math.max(-half, Math.min(half, this.cursor.z - ay * v));
+    if (this.sel && this.benchAt(this.cursor.x, this.cursor.z) !== this.sel) this.select(null);
     this.draw();
   }
-  confirm() { if (this.cursor) this.place(this.cursor.x, this.cursor.z); else if (this.ctx) { this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z }; this.draw(); } }
+  /** the cursor appears, then acts where it is; on the bench it has chosen it travels */
+  confirm() {
+    if (!this.ctx) return;
+    if (!this.cursor) { this.cursor = { x: this.ctx.pl.x, z: this.ctx.pl.z }; this.draw(); return; }
+    const { x, z } = this.cursor;
+    if (this.sel && this.benchAt(x, z) === this.sel) this.onTravel && this.onTravel(this.sel); else this.at(x, z);
+  }
   draw() {
     const c = this.ctx;
     if (!c) return;
@@ -407,22 +443,25 @@ export class MapCard {
     x.save(); x.translate(w / 2, w / 2);
     if (c.W.dungeon) this.drawDungeon(c, s);
     else this.drawLand(c, s, w);
-    for (const m of c.list) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
+    for (const m of c.list) if (!(m.drawn && this.art)) badge(x, m, m.x * s, m.z * s, m.kind === 'landmark' ? 9 : 12, { ring: c.obj && c.obj.id === m.id ? C.gold : m.kind === 'arena' && !m.beaten ? C.coral : null });
+    if (!c.W.dungeon) for (const b of c.benches || []) badge(x, { kind: 'bench', icon: 'icons_hud:marker_bench' }, b.x * s, b.z * s, b === this.sel ? 14 : 11, { ring: b === this.sel ? C.gold : null });
     this.drawPip(c, s);
     x.restore();
   }
-  /** the island (or a realm's land): the painted map, the region names, the opened chests */
+  /** the island (or a realm's land): its painted map or the one made from the ground, the region names, the opened chests */
   drawLand(c, s, w) {
-    const x = this.x;
-    if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
+    const x = this.x, art = (this.art = iconImg(landMapKey(c.W)));   // (this.art: tests)
+    if (art) x.drawImage(art, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s);
+    else if (c.mapImg) { x.globalAlpha = 0.96; x.drawImage(c.mapImg, -c.W.half * s, -c.W.half * s, c.W.size * s, c.W.size * s); x.globalAlpha = 1; }
     if (c.W.realm === 'cloudbell') labelChart(x, w, s, c.S);
     // region names (unvisited: ???), each moved off the marker badges (the village name sat under the tree + shop) and
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));
     // the solved Hollows (S-073): a gold Spiral at each door, which the names keep off too
-    const gold = ((c.W && c.W.hollowDoors) || []).filter((d) => solvedHollow(c.S, d.portal.to.realm)), marks = [...c.list, ...gold];
+    const gold = ((c.W && c.W.hollowDoors) || []).filter((d) => solvedHollow(c.S, d.portal.to.realm));
     this.spirals = gold.map((d) => d.id);   // (tests: which)
     x.font = `700 ${fpx}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const marks = [...c.list, ...(c.benches || []), ...gold];
     const placed = [], seen = (r) => !!(c.S && c.S.visited && r.key != null && c.S.visited[r.key]);   // r.key: ui.setMap (S-027)
     for (const r of (c.labels || []).slice().sort((a, b) => seen(b) - seen(a))) {
       const vis = seen(r), t = vis ? r.name : '???';
@@ -447,6 +486,8 @@ export class MapCard {
       if (!drawIcon(x, 'icon_chest', ch.x * s, ch.z * s, 16)) { x.fillStyle = '#c8873a'; x.fillRect(ch.x * s - 4, ch.z * s - 3, 8, 6); }
       x.restore();
     }
+    const st = (this.sticker = stickerOf(c.S, c.W.realm));   // (tests: which)
+    if (st) drawSticker(x, st, -w / 2 + 0.085 * w, w / 2 - 0.085 * w, 0.065 * w);
     for (const d of gold) drawSpiral(x, d.x * s, d.z * s, 10, [[6, '#4a2c1a'], [2.6, '#ffcf4a']], 40);
   }
   /** S-052b: a dungeon's rooms (mapModel), each tile a 2 m square: cream floors, brown walls, the doors, the Chime
@@ -505,6 +546,29 @@ export class MapCard {
       x.strokeStyle = '#fff6e2'; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cz, 10, 0, TAU); x.stroke();
     }
   }
+}
+/** the sticker of `land` in Hoot's Field Notes, once Pip has found it (S-086a; js/content/prizes.js) → { key, name, swatch } or null */
+export function stickerOf(S, land) {
+  const p = CHEST_PRIZES.find((q) => q.item === 'sticker_' + land);
+  return p && hasItem(S, p.item) ? { key: p.item, name: p.name, swatch: (PALETTES[land] && PALETTES[land].swatch) || ['#5b4a7a', '#ffd98a'] } : null;
+}
+/** it, stuck on a little askew: its painting, else a round one in the land's colours with the first letter of what it shows */
+function drawSticker(x, st, cx, cy, r) {
+  const im = iconImg(st.key);
+  x.save(); x.translate(cx, cy); x.rotate(-0.14);
+  x.shadowColor = 'rgba(60,36,20,0.45)'; x.shadowBlur = r * 0.12; x.shadowOffsetY = r * 0.06;
+  if (im) x.drawImage(im, -r, -r, 2 * r, 2 * r);
+  else {
+    x.beginPath();
+    for (let i = 0; i <= 96; i++) { const a = (i / 96) * TAU, q = r * (0.95 + 0.05 * Math.cos(a * 16)); if (i) x.lineTo(Math.cos(a) * q, Math.sin(a) * q); else x.moveTo(q, 0); }
+    x.fillStyle = '#fffaf0'; x.fill();
+    x.shadowColor = 'transparent';
+    x.fillStyle = st.swatch[0]; x.beginPath(); x.arc(0, 0, r * 0.8, 0, TAU); x.fill();
+    x.strokeStyle = st.swatch[1]; x.lineWidth = Math.max(1, r * 0.05); x.beginPath(); x.arc(0, 0, r * 0.7, 0, TAU); x.stroke();
+    x.fillStyle = st.swatch[1]; x.font = `700 ${Math.round(r * 0.95)}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(st.name[0], 0, r * 0.05);
+  }
+  x.restore();
 }
 /** the colours of a dungeon's pairs of stairs on the map card (S-060b) */
 export const STAIRS = ['#d98a3a', '#4fa595', '#b678b0', '#7f93c9'];

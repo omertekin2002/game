@@ -398,14 +398,14 @@ Archwater, Duskwick ([story.md#I.6](./story.md#I.6), its decision 7; R2, reconci
 
 **ART BRIEF `horizon_isle_e`** (image) · a distant teakettle-shaped volcano isle: a round cone with a spout-like
 side vent breathing a thin curl of steam, terraced flanks, a little forge town at its foot with warm chimneys,
-black-sand beach · 896 × 448 webp, alpha, isle sits on the bottom edge, hazy blue distance · palette `#3b3540`
+black-sand beach · 1024 × 307 webp (the shipped card size; R17, reconciled S-087), alpha, isle sits on the bottom edge, hazy blue distance · palette `#3b3540`
 `#e66f4f` `#f4d1a6` `#8fc7a0` · Prompt: "a distant small volcanic island shaped a little like a teakettle, a gentle
 steam curl from a side vent, terraced green flanks, tiny warm-lit forge village at its foot, seen across the sea from
 far away, soft atmospheric haze, painterly storybook style, transparent background above the waterline" · Fallback:
 none drawn (the shipped rule: no stand-in for painted isles).
 
 **ART BRIEF `horizon_isle_f`** (image) · a long pale low isle of salt dunes with glinting glass ridges and a
-half-buried bell tower standing up out of the sand · 896 × 448 webp, alpha · `#efe3c8` `#c9a46b` `#8ec9d8` `#b55d4c`
+half-buried bell tower standing up out of the sand · 1024 × 307 webp, alpha · `#efe3c8` `#c9a46b` `#8ec9d8` `#b55d4c`
 · Prompt: "a distant flat island of pale salt dunes with glinting glassy ridges and an old half-buried stone bell
 tower poking out of the sand, seen across the sea from far away, hazy, painterly storybook style, transparent
 background above the waterline" · Fallback: none drawn.
@@ -1156,7 +1156,7 @@ drawn through an ink-outline shader into a canvas):
 
 **ART BRIEF `hoots_board`** · a wooden corkboard on two posts with a little roof, pinned sketches and a brass owl
 knob · 2.2 × 1.4 m board, 2.3 m tall · `#a8723e` wood, `#c9a06a` cork, `#c9a14a` brass · toon · ≤ 300 tris ·
-Fallback: `box` board + posts. **`vista_post`** · a short post with a round sign painted with an owl eye, 1.3 m,
+Fallback: `box` board + posts. **`vista_post`** (built as `kit_vista`, one easel with an owl's face for every land, `./atlas-isles.md#kit-vista`; R13, reconciled S-087) · a short post with a round sign painted with an owl eye, 1.3 m,
 `#6e4526`, sign `#f6e6c8` with `#5a3a24` ink, ≤ 80 tris; fallback `cyl` + disc with a canvas eye. Shared with every
 land.
 
@@ -1630,9 +1630,18 @@ CANON left these open; this file decides them. Writers of the other bible files 
     cottages keep the drawn sky.
 48. **Where Pip comes out** (2026-12-23, review of M08). `nook_door` stands 2.7 m from the root door (its apron, tested as before, is 1.5 m out), and the Nook's `entry` 1 m past its
     `@` (`entryIn`), as Under the Roots' does: over the shoulder the camera hung on his back at both. On 7151 the spot is (−0.181, −10.7), on all tested seeds it is dry, clear and reached.
+49. **The five benches as built** (2026-12-23, S-082a). They keep their systems ids `b1`-`b5` (`bench:home:b1`…; the `home:bench-1` names of
+    the table are the same benches). Besides `near()` and `ok()`, a bench wants level ground (0.18 m under it), a metre free at both ends
+    and an open 2.6 m ahead, where Pip stands up. Shellby's Bench stands on his side of the z = 9 line, as "beside
+    Shellby's spot by the altar" says. The Peaks, Shores and Meadow Benches have a wide view, so nothing
+    taller than 1 m stands within 0.5 m of the first 15 m of its line of sight, and no trunk within 1.5 m (a pine stood in the middle of the river). On 7151: b1 (-7.1, 6.7), b2 (3.7, -65.0), b3 (63.0, 8.0), b4 (-10.4, 121.5), b5 (-103.8, -0.5). The pass is row 9 but runs after row 11, which shipped first and must not move. Without a jetty (three of seeds 1-150) b4
+    uses its anchor (-14, 126).
+    With the vistas in (2026-12-24, join of M10 and M11) it runs after `placeVistas`: no bench within 2 m of an easel, the Board or a Hollow door, no easel in the open view of a bench, and no bench
+    in the first 16 m of a vista's view or where the sketcher and the camera behind him stand. The five on 7151 stand where they stood; on 51 of seeds 1-150 one or more moved.
+    With the jetty in (2026-12-24, join of M09 and M11) b4 goes by its real root and looks down it, a metre off the ramp, 2 m off every mark of the speech and off Nell's spots: on 7151 at (-16.9, 124.4), 4 m west of the root; b5, which takes the stream's numbers after it, at (-102.0, -0.4). The other three have not moved.
 50. **`placeSpots` as built** (2026-12-23, S-068a). It runs after `placeCourses` (row 11), which shipped first, and keeps 2 m off the sled's posts and board as off
     every earlier item. A spot is ≥ 2.5 m from every prompt, so Nell stands 3.9 m from her own door on seed 7151, at (11.99, −10.42), on the grass beside the
-    garden walk, whose middle stays clear of the 1.22 m Pip is kept off her (cast.md decision 33). Until the jetty (S-068b) she stands there at every hour. The pass's rules hold on seeds 1-40.
+    garden walk, whose middle stays clear of the 1.22 m Pip is kept off her (cast.md decision 36). Until the jetty (S-068b) she stands there at every hour. The pass's rules hold on seeds 1-40.
 51. **Pinch's Lighthouse as built** (2026-12-23, S-075b). The two rooms are square maps with every corner cut across, so they read as the
     inside of a round tower. The stair is a spiral up through the Keeper's Room ceiling and a roped well in the Lamp Room's floor; both are
     solid, and Pip climbs from beside them by Use (`Climb · Stairs`), as at the Nook's stair, so a fade never takes him by surprise.
@@ -1679,7 +1688,7 @@ CANON left these open; this file decides them. Writers of the other bible files 
     which fades out while it stands between the camera and Pip, since `hollow_1` / `hollow_2` put him 1.5 m before it with the camera behind it.
 56. **Nell's Jetty as built** (2026-12-23, S-068b). The deck stands 1.3 m over the sea, 0.8 m over the sand at its root, which nobody can step up: a **3 m ramp** comes down to the sand
     north of the root. The root is `near((−14, 126), 0, 1)`, then the wider rings of rule 5, so on seed 7151 it is the pass's first draw, (−13.215, 125.876), 0.8 m from the anchor; the pass also wants the
-    sand before it open for the ramp and the speech. Three of the first 150 seeds have no such beach and no jetty. The run has rails as a shipped bridge has (the ropes); the T-head has none, because the sea
+    sand before it open for the ramp and the speech. Three of the first 150 seeds have no such beach and no jetty. The kit's lamp (S-082a) stands 1.7 m west of the root and 0.4 m inland, beside the ramp's foot, or as far east where that spot is not clear; it comes with `jettyOpen` and is lit from dusk to dawn. The run has rails as a shipped bridge has (the ropes); the T-head has none, because the sea
     round it is too deep to step into. Two more posts stand at the deck's mouth and three under the T-head's corners; the fourth corner is the mooring post. Nell stands 0.62 m west of the deck's middle: in the
     middle she would shut a 2.4 m deck. At the old posts the *Dandelion* does have a body, though the step gives her none, because Pip can wade to her stern there and stood inside the hull. `placeSpots`' print changed
     with its second row; no earlier spot moved.
@@ -1690,3 +1699,8 @@ CANON left these open; this file decides them. Writers of the other bible files 
     `[E] Climb · Bucket rope` hangs without a door round it. **The well keeps both its prompts**: from the first Peek on `Enter · The well` is what a level look finds, and a look down into the water still Peeks.
     By night, once the story is done, the water's gold has a soft light over it as well, or it could not be told from the Lantern's own light on the water.
     The **shy stones** are cushions of 1.94 m, not round ones of 1.6 m: all of their tiles is floor, and between round ones Pip stood on open water. Moss at their corners closes the gap where four meet.
+58. **The evening village within its budget, and the way home** (2026-12-24, S-087; its review on the 25th). The village after chapter 7 took up to 219 main-pass calls of 200 at 22:00 and 206 at noon, fullest from its north side looking back over it: (24, -11), (16, -11), (8, -35), (0, -27). Nothing in it was
+    moved or left out. An ink line that has faded to nothing by its distance is not drawn (no pixel changes); a chest is one shape while its lid rests; far ground is drawn up to four terrain chunks at a time; the five cottages and the shop are one shape; a villager or a finch more than 30 m from the
+    camera is one still shape that turns and sways (`docs/ARCHITECTURE.md` 14, "Fewer, larger pieces"). Now at most **188** there, 242 in all, and no view of a grid over the whole island (183 places every 16 m, 192 every 8 m round the plaza, 8 ways each) is over 191; `collect` holds the five fullest.
+    There are some ten calls to spend, and which view is the fullest changes with what is added: Kinako, a festival or a new villager measures the grid again (`G.debug.perf.views('home', { views, tod: 22 })`).
+    *Back from the lighthouse* the swap takes 36-49 ms (65-88 before): the arenas' vines and the sled run keep the shapes they are built from (`docs/ARCHITECTURE.md` 9a.4).

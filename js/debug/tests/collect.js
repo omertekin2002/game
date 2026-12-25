@@ -14,6 +14,7 @@
 //   quit at its box    Continue: his, once, and no box
 //   beats in turn      petals from an activity's effects wait for the open line and show one after another
 //   while dizzy        a petal from an effect waits until Pip has woken at the Tree
+//   on a bench         …and until he is up from it (S-080)
 // S-074, the Field Notes' Completion tab (the counting is tests/completion-v2.test.js):
 //   keyboard and pad   {tabNext} to it, its groups and rows, {ok} folds a land; nothing is saved
 //   touch              taps on the tab, a heading and a row, with nothing in the way; every row has its picture
@@ -254,7 +255,7 @@ async function drawnStill(t) {
   for (let i = 0; i < 40 && !(a && !V(t.game).stale && !redrawn(a, b)); i++) { a = b; await t.wait(250); t.frames(1); b = drawn(t.game); }
   return b;
 }
-const NAMES = ['The Isle from the Bridge', 'The Lighthouse from Islet 1', 'Where the River Starts'];
+const NAMES = ['The Isle from the Bridge', 'The Lighthouse from Islet 1', 'Where the River Starts'], DUSK = ['The Last Light', 'Steam and Stacks'];   // (home's, and Duskwick's: S-086b)
 const heading = (ui, id) => ui.journalEl.querySelector(`.jrow[data-g="${id}"]`);
 const pct = (ui) => { ui.closeMenu(true); ui.openPause(); const e = ui.pauseEl.querySelector('.tchip[data-k="pct"] b').textContent; ui.closeMenu(true); return e; };
 
@@ -536,7 +537,7 @@ export default function register(suite) {
         // a swap: gone from the scene, and back with the world
         W.pickups.length = 0; at(t, L, 0);
         const here = put(t, L, 8, PETALS[2]), root = petalOf(game, here).root;
-        await D.realm('sandbox');
+        await D.realm('sandbox', 'centre');
         t.ok(!root.parent && !game.pickups.some((q) => q.kind === 'petal'), 'left behind in a realm swap');
         await D.realm('home'); t.frames(2);
         const again = game.world.pickups.includes(here) ? petalOf(game, here) : null;
@@ -617,6 +618,24 @@ export default function register(suite) {
       }
     }],
 
+    ['a petal that comes while Pip sits on a bench waits until he is up from it', async (t) => {
+      const { game } = t, { ui, player: pl } = game, S = await fresh(t), b = game.world.waystones[0], s = game.world.spawns.bench_1;
+      const front = () => Math.hypot(pl.pos.x - s.x, pl.pos.z - s.z);
+      pl.warp(s.x, s.z); t.frames(4);
+      t.ok(game.travel.sit(b), 'he sits down', game.target && game.target.label);
+      let i = 0;
+      for (; i < 120 && pl.state !== 'sit'; i++) t.frames(1);
+      game.itemBeats(apply(S, ['collect:petal:act-dash']));
+      for (; i < 300 && ui.menu !== 'bench'; i++) t.frames(1);
+      t.ok(ui.menu === 'bench' && pl.state === 'sit' && !ui.dlg && count(S, 'petal') === 1, 'seated, the card up, the petal his and no box', { menu: ui.menu, state: pl.state, dlg: !!ui.dlg });
+      ui.closeMenu(true);
+      for (i = 0; i < 300 && pl.state === 'sit'; i++) { t.frames(1); if (ui.dlg && pl.state === 'sit') break; }
+      for (let k = 0; k < 60 && !ui.dlg; k++) t.frames(1);
+      t.ok(ui.dlg && ui.dlg.lines[0] === text('ui.petal.get') && pl.state === 'item' && front() < 0.1, 'held up once he stands before it', { dlg: ui.dlg && ui.dlg.lines, state: pl.state, off: front() });
+      t.dlgDone(); t.frames(10);
+      t.ok(pl.state === 'normal' && !pl.glide && !ui.dlg && !ui.menu, 'and done', { state: pl.state, menu: ui.menu });
+    }],
+
     ['a petal\'s first sight compiles no shader once a gem has been seen', async (t) => {
       const { game } = t, L = (await fresh(t), lane(t)), info = game.renderer.info;
       if (!t.ok(!!L, 'an open lane')) return;
@@ -642,12 +661,12 @@ export default function register(suite) {
         let r = readTab(ui);
         t.eq(r.total, `${tally(S).pct}% of everything`, 'the whole percentage');
         t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
-        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
+        t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Benches: '0/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
         t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', 'Side stories': '0/1', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '✓1/1' }), 'and the whole game');
         t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1'), 'Hoot has a word in the margin (act 2 brings none of its own: js/hints.js marginNote)');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
-        t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Hollows2|Vistas3|Errands1', 'whose page says what is left', left);
+        t.eq([ui.journalEl.querySelector('.jctogo').textContent, ...left].join('|'), 'Still to go|Chests11|Keepsakes2|Hollows2|Vistas3|Benches5|Errands1', 'whose page says what is left', left);
         D.press('interact', 0); t.frames(1);
         r = readTab(ui);
         t.ok(!r.groups[0].open && !Object.keys(r.groups[0].rows).length && J.sel === 0, '{ok} on the heading folds it', r.groups[0]);
@@ -847,7 +866,7 @@ export default function register(suite) {
       // a realm swap, then quitting: each a new save
       S = await fresh(t); c0 = S.coins;
       ui.feed.clear(); draw(t, 'home:v1', 0.3);
-      await D.realm('sandbox'); t.frames(5);
+      await D.realm('sandbox', 'centre'); t.frames(5);
       clean('a swap'); t.ok(feedLines(game).includes(said(0)), 'a swap: said', feedLines(game)); t.ok(!V(game).view && !game.target, 'no post there');
       await D.realm('home'); t.frames(5);
       t.ok(V(game).view.shown.join() === 'home:v1' && S.coins === c0 + 5, 'back home it is on its post, paid once', V(game).view.shown);
@@ -865,13 +884,13 @@ export default function register(suite) {
       S.collect.vista = Object.fromEntries(['duskwick:v1', 'duskwick:v2', 'pinewhistle:v1', 'pinewhistle:v2', 'pinewhistle:v3', 'archwater:v1', 'archwater:v2', 'archwater:v3', 'home:v2'].map((k) => [k, true]));
       const c0 = S.coins, rowsOf = () => J.rows.filter((r) => r.sec === 'sketchbook').map((r) => r.title), pick = (title) => { J.select(J.rows.findIndex((r) => r.title === title)); t.frames(1); }, margin = () => ui.journalEl.querySelector('.jmargin').textContent;
       try {
-        ui.openJournal('lore'); t.eq(rowsOf().join('|'), NAMES[1], 'nine: the sketches this isle has, no page'); pick(NAMES[1]);
+        ui.openJournal('lore'); t.eq(rowsOf().join('|'), [NAMES[1], ...DUSK].join('|'), 'nine: the sketches the game has, home\'s first, no page'); pick(NAMES[1]);
         t.ok(!/sketches/.test(margin()), 'nor a note', margin()); ui.closeMenu(true); t.frames(1); await t.wait(130);
         ui.feed.clear(); draw(t, 'home:v1', 1.4);
         t.eq(feedLines(game).join('|'), [text('ui.vista.sketched', { name: NAMES[0], n: 2, total: 3, gems: 5 }), text('ui.vista.page')].join('|'), 'the tenth: two lines');
         t.ok(S.coins === c0 + 5 && S.flags['vista:ch1'] === true && !S.flags['vista:ch2'], 'five gems, the first page');
         ui.feed.clear(); V(game).finish(); draw(t, 'home:v3', 1.4); t.eq(feedLines(game).length, 1, 'the eleventh opens nothing'); V(game).finish();
-        ui.openJournal('lore'); t.eq(rowsOf().join('|'), [...NAMES, text('lore.vista.ch1.name')].join('|'), 'the Sketchbook: three sketches and the page');
+        ui.openJournal('lore'); t.eq(rowsOf().join('|'), [...NAMES, ...DUSK, text('lore.vista.ch1.name')].join('|'), 'the Sketchbook: five sketches and the page');
         pick(NAMES[2]);
         const pic = ui.journalEl.querySelector('.jdbody .vsk'), cap = ui.journalEl.querySelector('.jdbody .jstep');
         t.ok(pic && box(pic).width >= 200 && cap.textContent === text('home.vista.v3.caption'), 'a sketch large, with his caption', pic && box(pic).width);
@@ -898,7 +917,7 @@ export default function register(suite) {
         await settle(); let a = audit(); t.ok(a.rects.board && !a.count, 'the audit, empty: ' + JSON.stringify(a.list));
         t.eq(getComputedStyle(ui.boardEl.querySelector('.bgrid')).gridTemplateColumns.split(' ').length, 6, 'six to a row');
         D.press('interact', 0); t.frames(2); t.eq(ui.menu, null, 'Use puts it away'); t.eq(his(), before, 'the save is as it was');
-        S.collect.vista = { 'home:v3': true, 'home:v1': true }; S.collect.vista['duskwick:v1'] = true;
+        S.collect.vista = { 'home:v3': true, 'home:v1': true }; S.collect.vista['pinewhistle:v1'] = true;   // (a land that is not built: no place on the Board yet)
         input.setDevice('pad'); await t.wait(130); stand(); D.press('interact', 0); t.frames(2);
         t.eq(JSON.stringify(readBoard(ui)), JSON.stringify({ n: 30, on: [NAMES[0], NAMES[2]], known: [NAMES[1]] }), 'two up, in id order, a place kept for the third');
         t.eq(ui.boardEl.querySelector('.bcount').textContent, '2 of 30', 'two');
@@ -922,7 +941,7 @@ export default function register(suite) {
 
     ['a full Board, as later lands fill it: no card on the row under it in any window, and keys, pad and touch bring the chosen one into sight', async (t) => {
       const { game, D } = t, { ui, input } = game, S = await fresh(t), had = VISTAS.length, was = input.touchVisible;
-      const LANDS = { duskwick: 2, pinewhistle: 3, archwater: 3, threemills: 3, rootdeep: 2, glassway: 3, kettle: 3, saltglass: 3, driftholm: 2, starmeadow: 2 };
+      const LANDS = { pinewhistle: 3, archwater: 3, threemills: 3, rootdeep: 2, glassway: 3, kettle: 3, saltglass: 3, driftholm: 2, starmeadow: 2 };
       const L = () => [...ui.boardEl.querySelectorAll('.bslot')], grid = () => ui.boardEl.querySelector('.bgrid'), sel = () => L().findIndex((e) => e.classList.contains('sel'));
       const show = async (n) => { if (ui.menu) ui.closeMenu(true); S.collect.vista = Object.fromEntries(VISTAS.slice(0, n).map((v) => [v.id, true])); ui.openBoard(); t.frames(2); await t.wait(400); await t.nextFrame(); t.settle(); };
       const inSight = (e) => { const r = box(e), G = box(grid()); return r.top >= G.top && r.bottom <= G.bottom; };
@@ -967,6 +986,20 @@ export default function register(suite) {
       } finally { VISTAS.length = had; if (F) F.done(); if (ui.menu) ui.closeMenu(true); if (!was) { input.touchVisible = false; input.touchRoot.classList.add('hidden'); } input.setDevice('keyboard'); t.frames(1); }
     }],
 
+    ['S-087: after chapter 7, at ten in the evening, the fullest views of the village stay within 200 main-pass draw calls in both cameras', async (t) => {
+      const { game, D } = t;
+      (await ch7(t)).tod = 22 / 24;
+      game.syncFolk(true);   // (Nell goes home from her jetty at six: she stands in both pictures)
+      // the places are the fullest of a grid over the island, 8 ways each: past the village's north side, back over it to the south (219 of 200 before the ground, the houses and who stands far off were
+      // drawn in fewer pieces). A step that changes the village measures the grid again: other views may have become the fullest
+      const v = game.world.vistas.find((o) => o.id === 'home:v1'), P = REALMS.home.views[0], q = Math.PI / 4;
+      const from = [['the north-east side, back past the Tree', 24, -11, -1], ['the Peaks path, south', 8, -35, 0], ['behind the Tree, south', 0, -27, 0], ['the plaza, north', P.x, P.z, 4], ['the easel by the Peaks bridge, west', v.x, v.z + 1, -2]];
+      const rows = await D.perf.views('home', { views: from.map(([, x, z, k]) => ({ x, z, yaw: k * q, pitch: 0 })), tod: 22, frames: 1 });
+      t.note('rows', rows.map((r) => [from[r.view][0], r.cam, r.mainCalls, r.totalCalls].join(' ')));
+      const nell = game.npcs.find((n) => n.id === 'nell'), door = game.world.spots.find((q) => q.id === 'home:spot-nell-door');
+      t.ok(!!nell && Math.hypot(nell.pos.x - door.x, nell.pos.z - door.z) < 1, 'Nell is by her door', nell && nell.pos);
+      for (const r of rows) t.ok(r.mainCalls > 100 && r.mainCalls <= 200 && r.totalCalls <= 300, `from ${from[r.view][0]}, ${r.cam}: ${r.mainCalls} / ${r.totalCalls} ≤ 200 / 300`, r);
+    }],
     ['off the Peaks bridge a player comes to the back of the first easel: the line sends him round to its card, and there says what it is for', async (t) => {
       const { game, D } = t, { coach } = game.ui, W = game.world, S = await fresh(t), o = post(game, 'home:v1'), b = W.bridges.find((q) => q.id === 'peaks'), P = game.player.pos;
       const told = () => coach.hints.concat(coach.hint || []).map((h) => h.text), hush = () => { coach.hints.length = 0; coach.hint = null; }, forget = () => { coach.seen.delete('vista'); coach.seen.delete('vista.back'); hush(); };

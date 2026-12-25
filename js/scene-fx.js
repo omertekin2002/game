@@ -12,8 +12,8 @@ import { Assets } from './assets.js';
 import { Ease, clamp, lerp } from './util.js';
 
 /** a stolen light: s seconds from the window to the sky isle, w m wide (`bright`: the last, wider and paler), its tail as long as it flew in
- *  the last `tail` s (at most long × w); it stays `stay` s where it lands (the bright one longer). glint: s, w and how long each ray is (× w) */
-export const STREAK = { R: 700, D: 240, s: 1.6, w: 6, bright: 10, tail: 0.22, long: 14, stay: [1.2, 2.4], aspect: 8, glint: { s: 2, w: 9, long: 7 } };
+ *  the last `tail` s (at most long × w); it stays `stay` s where it lands (the bright one longer). near: a light that leaves somebody close by is that much bigger there. glint: s, w and how long each ray is (× w) */
+export const STREAK = { R: 700, D: 240, s: 1.6, w: 6, bright: 10, tail: 0.22, long: 14, stay: [1.2, 2.4], aspect: 8, near: 2.6, glint: { s: 2, w: 9, long: 7 } };
 /** the painted actors: w (m), foot: its waterline over the picture's foot (× its height: the painted reflection lies on the water, so the card is
  *  drawn `near` m nearer, over the sea), and how it bobs (m, s) */
 export const CARDS = { boat_far: { w: 6, foot: 0.19, near: 14, bob: 0.3, period: 3.2 } };
@@ -68,9 +68,9 @@ export class SceneFx {
     return m;
   }
   add(o) { for (const m of o.quads) this.scene.add(m); this.lights.push(o); return o; }
-  /** a light leaves `from` for `to` (points of the sky) */
-  streak(from, to, bright = false) {
-    const o = this.add({ kind: 'streak', from, to, bright, t: 0, end: STREAK.s + STREAK.stay[+bright], quads: [this.quad('fx_streak')] });
+  /** a light leaves `from` for `to` (points of the sky). near: how many times its size it is as it leaves, from somewhere close by (S-090) */
+  streak(from, to, bright = false, near = 1) {
+    const o = this.add({ kind: 'streak', from, to, bright, near, t: 0, end: STREAK.s + STREAK.stay[+bright], quads: [this.quad('fx_streak')] });
     if (bright) o.quads[0].material.color.setRGB(1.05, 1.25, 2.4);   // its gold goes to #fff1c4 (linear)
     return o;
   }
@@ -109,7 +109,7 @@ export class SceneFx {
         o.quads.forEach((m, i) => this.ray(m, C, _a, _w.copy(_t).multiplyScalar(i ? -1 : 1), w, w * S.glint.long * (0.35 + 0.65 * up), up));
         continue;
       }
-      const at = (s) => Ease.inOutCubic(clamp(s / S.s, 0, 1)), w = (o.bright ? S.bright : S.w) * k0;
+      const at = (s) => Ease.inOutCubic(clamp(s / S.s, 0, 1)), w = (o.bright ? S.bright : S.w) * k0 * lerp(o.near, 1, at(t));
       arc(_a, _b, at(t), _d); arc(_a, _b, at(t - S.tail), _e);
       _t.subVectors(_d, _e).multiplyScalar(S.D);
       const flown = _t.length();

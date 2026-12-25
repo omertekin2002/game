@@ -8,13 +8,14 @@
 //      when the post-bloom wording was the one heard (seen:home.shellby.inst3b, js/dialogue.js seenKey), else .3.
 //    Wenna said (15, S-065): one row per line she has said at the pedestal (flags seen:wenna.w<n>), in number order; its detail
 //      shows the line in her frame (.frame-wenna). A line her stage has moved past is only here (js/content/wenna.js).
-//    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order. A found one shows its shipped name and, in
-//      the letter frame (.frame-letter), its shipped lines word for word with the landmark's name under them; an
-//      unfound one shows "Keepsake {n} · ???" and nothing else.
+//    Keepsakes (20): the four landmark SECRETS (js/data.js) in table order, then those of each other land Pip has been to
+//      (js/content/keepsakes.js, S-082b; a found one always). A found one shows its name and, in the letter frame
+//      (.frame-letter), its lines word for word with the landmark's or the land's name under them; an unfound one shows
+//      "Keepsake {n} · ???" and nothing else.
 //    Bottles (30) and Lamp Logs (40), S-075a: the twelve and the thirty numbered slots of js/content/letters.js. A found one
 //      names its writer ("?" for the unsigned bottle until the true ending) or its title, and the land it was found in; picking
 //      it, or Read again, opens its card (js/hud/letter.js) over the journal. An unfound one shows its number and nothing else.
-//      A section waits until the game has a letter of its kind to find (the Lamp Logs: Duskwick's, S-086b).
+//      A section waits until a letter of its kind is found, or lies in a land that is out for this save (letterOut; the Lamp Logs: once Duskwick is, S-091).
 //    Hoot's Sketchbook (50), S-076: the views Pip has sketched, in id order, each large with Hoot's caption; then the pages of his
 //      prose that ten, twenty and thirty sketches open. His note on each of those is in the margin beside its page, the newest
 //      beside the sketches.
@@ -23,7 +24,7 @@
 //      nothing, and on its SCENE_END (watched or skipped) the journal reopens on Lore with that scene's row selected and
 //      the same way back (journalFrom, and the map card's mapFromPause). The button is disabled with "Not right now. Somewhere quieter?" unless the world
 //      behind the journal is calm (game.replayCalm, the runtime's own replay gate), and with where to go in any realm but the
-//      scene's own: whoever and whatever it shows is only there.
+//      scene's own (game.sceneHere): whoever and whatever it shows is only there.
 //  A section may have pick(row, S, journal): a pick of one of its rows (a click or tap, {ok} on the list) → true when it acted.
 //  Later steps add Memories, Mote's Letters and Dormy's Stories as sections of their own.
 import { G } from '../core.js';
@@ -32,7 +33,11 @@ import { test } from '../cond.js';
 import { wennaHeard, wennaText } from '../content/wenna.js';
 import { EV } from '../events.js';
 import { allScenes, getScene, replayable, sceneSeen } from '../scenes.js';
-import { has, t } from '../text/index.js';
+import { has, t, txt } from '../text/index.js';
+import { KEEPSAKES, keepsakeRealm } from '../content/keepsakes.js';
+import { REALMS } from '../realms/index.js';
+import { STATS } from '../realms/stats.js';
+import { openIds } from '../completion.js';
 import { esc } from './keys.js';
 import { iconHtml } from './icons.js';
 import { REALM_TEXT, registerTab } from './journal.js';
@@ -87,26 +92,31 @@ registerLoreSection({
 // ------------------------------------------------------------------ Keepsakes
 /** a landmark's display name (G.world.landmarks by id, else the region name) */
 const landmarkName = (id) => (((G.world && G.world.landmarks) || []).find((l) => l.id === id) || REGIONS.find((r) => r.id === id) || {}).name || id;
+/** has Pip been to realm `id` (a debug realm is no land of his) */
+const beenTo = (S, id) => Object.hasOwn(REALMS, id) && !REALMS[id].debug && test(S, `realm:${id}.visited`);
 registerLoreSection({
   id: 'keepsakes', order: 20, title: 'ui.lore.keepsakes',
-  rows: (S) => SECRETS.map((s, i) => {
+  rows: (S) => [...SECRETS, ...KEEPSAKES.filter((s) => secrets.got(S, s.id) || beenTo(S, keepsakeRealm(s.id)))].map((s, i) => {
     const found = secrets.got(S, s.id);
-    return { id: s.id, n: i + 1, found, dim: !found, title: found ? s.name : t('ui.lore.unfound', { n: i + 1 }) };
+    return { id: s.id, n: i + 1, found, dim: !found, title: found ? txt(s.name) : t('ui.lore.unfound', { n: i + 1 }) };
   }),
   detail(r, el) {
     const s = secrets.get(r.id);
     if (!r.found || !s) { el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3>`; return; }
-    el.innerHTML = `<h3 class="jdt">${esc(s.name)}</h3><div class="frame-letter jletter">${s.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<p class="jlm">${esc(landmarkName(s.landmark))}</p></div>`;
+    const where = s.landmark ? landmarkName(s.landmark) : (REALMS[keepsakeRealm(s.id)] || {}).name || keepsakeRealm(s.id);
+    el.innerHTML = `<h3 class="jdt">${esc(txt(s.name))}</h3><div class="frame-letter jletter">${s.lines.map((l) => `<p>${esc(txt(l))}</p>`).join('')}<p class="jlm">${esc(where)}</p></div>`;
   },
 });
 
 // ------------------------------------------------------------------ Bottles, Lamp Logs (S-075a)
+/** is there a letter of `kind` for save S to know of: one found, or one that lies in a realm he can get to */
+const letterOut = (S, kind) => letterCount(S, kind).n > 0 || openIds(S, STATS, REALMS, kind + 's').length > 0;
 /** a letter section: `title(S, row)` names a found one, `name(row)` an empty slot */
 function letterSection(id, kind, order, title, name) {
   const read = (r, J) => r.found && hasLetter(r.row) && J.ui.openLetter(kind, r.row.n);
   registerLoreSection({
     id, order,
-    rows: (S) => (letterCount(S, kind).total ? letterRows(kind).map((row) => {
+    rows: (S) => (letterOut(S, kind) ? letterRows(kind).map((row) => {
       const found = foundLetter(S, row);
       return { row, found, dim: !found, title: found ? title(S, row) : name(row), chips: found ? [REALM_TEXT(row.land)] : [] };
     }) : []),

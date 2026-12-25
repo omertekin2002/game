@@ -25,16 +25,36 @@ const INK = 48, QUIET = 34, SPEECH = [atStep('mq-ch7', 'jetty'), '!flag:jettyOpe
 /** the *Dandelion*'s shapes, made once a page; the jetty's (layout), once a root */
 let boatShapes = null, last = null;
 
+/** the *Dandelion* herself in `wood` → her group, afloat at y 0 (here, and at the other lands' bollards: js/sail-mod.js, S-081). What is hers alone goes through `keep`, her ink line into `inks` */
+export function dandelion(wood, keep, inks) {
+  const g = new THREE.Group(), glb = Assets.has('models', 'model_dandelion') ? makeModel('model_dandelion', { outline: 'prop' }) : null;
+  g.name = 'the Dandelion';
+  if (glb) { g.add(glb.group); for (const m of glb.materials) keep(m); return g; }
+  const S = boatShapes || (boatShapes = dandelionModel()), pic = dandelionCloth(), map = pic ? keep(new THREE.CanvasTexture(pic)) : null;
+  if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+  const cloth = new THREE.Mesh(S.cloth, keep(toonMat({ vc: false, map, color: map ? 0xffffff : 0xf6d36b, side: THREE.DoubleSide, rim: 0.4 }))), body = meshWithOutline(S.body, wood, sharedOutline('prop'), { receive: true });
+  cloth.castShadow = true; inks.push(body.children[1]);
+  g.add(body, cloth);
+  return g;
+}
+/** her bob and roll at t s */
+export function bob(b, t) {
+  const w = (t / BOB.s) * Math.PI * 2;
+  b.position.y = BOB.up * Math.sin(w);
+  b.rotation.set(BOB.pitch * Math.sin(w + 0.9), 0, BOB.roll * Math.sin(w * 0.5 + 0.6));
+}
+
 /** W.jetty `J` put together from the kit, round its root, the sea at y 0 → { old, new }: a GB's build each, one draw call and its ink */
 function layout(J) {
   const key = J.x + ' ' + J.z;
   if (last && last.key === key) return last;
   const old = new GB(), now = new GB(), top = JETTY.top, local = (o) => [o.x - J.x, o.z - J.z], of = (kind) => J.items.filter((o) => o.kind === kind), piles = of('pile'), mooring = of('mooring')[0], note = of('note')[0];
   // the planks: the run and the T-head in pieces of about 1.8 m, the ramp in its own, tipped
-  const plank = kitJettyPlank(), post = kitJettyPost(), bollard = kitBollard(), edge = [];
+  const plank = kitJettyPlank(), shut = { '-1': kitJettyPlank(-1), 1: kitJettyPlank(1) }, post = kitJettyPost(), bollard = kitBollard(), edge = [];
   for (const it of J.items) if (it.deck) {
     const { ax, az, bz, w, h0, h1 } = it.deck, len = bz - az, n = Math.max(1, Math.round(len / PLANK.len)), k = len / n, pitch = Math.atan2(h1 - h0, len);
-    for (let i = 0; i < n; i++) now.merge(plank, { x: ax - J.x, y: h0 + ((h1 - h0) * (i + 0.5)) / n, z: az - J.z + (i + 0.5) * k, rx: -pitch, sz: k / PLANK.len / Math.cos(pitch), sx: w / PLANK.w });
+    const open = (i) => (it.id !== 'home:jetty-head' ? 0 : i === 0 ? -1 : i === n - 1 ? 1 : 0);   // (the wide T-head's two ends: the ramp's foot is in the sand)
+    for (let i = 0; i < n; i++) now.merge(shut[open(i)] || plank, { x: ax - J.x, y: h0 + ((h1 - h0) * (i + 0.5)) / n, z: az - J.z + (i + 0.5) * k, rx: -pitch, sz: k / PLANK.len / Math.cos(pitch), sx: w / PLANK.w });
     for (let i = edge.length && edge.at(-1).w === w ? 1 : 0; i <= n; i++) edge.push({ z: az - J.z + i * k, y: h0 + ((h1 - h0) * i) / n, w });
   }
   now.ol.push(deckInk(edge));   // one line round all of it, ramp to T-head
@@ -80,7 +100,7 @@ export default {
     this.group = this.boat = null;
   },
   build(W) {
-    const J = this.at, S = layout(J), g = (this.group = new THREE.Group()), boat = boatShapes || (boatShapes = dandelionModel());
+    const J = this.at, S = layout(J), g = (this.group = new THREE.Group());
     this.own = []; this.inks = []; this.near = null;   // (beforeCamera decides on the ink of this build)
     g.name = 'nells jetty'; g.position.set(J.x, 0, J.z); g.visible = false;
     const keep = (o) => { this.own.push(o); return o; };
@@ -90,17 +110,7 @@ export default {
     g.add((this.old = one(S.old)), (this.new = pier ? pier.group : one(S.new)));
     const note = J.items.find((o) => o.kind === 'note');
     this.note = { id: note.id, x: note.x, y: note.y, z: note.z, h: 0.72 };
-    // the Dandelion
-    const glb = Assets.has('models', 'model_dandelion') ? makeModel('model_dandelion', { outline: 'prop' }) : null;
-    this.boat = new THREE.Group(); this.boat.name = 'the Dandelion';
-    if (glb) { this.boat.add(glb.group); for (const m of glb.materials) keep(m); } else {
-      const pic = dandelionCloth(), map = pic ? keep(new THREE.CanvasTexture(pic)) : null;
-      if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
-      const cloth = new THREE.Mesh(boat.cloth, keep(toonMat({ vc: false, map, color: map ? 0xffffff : 0xf6d36b, side: THREE.DoubleSide, rim: 0.4 })));
-      cloth.castShadow = true;
-      this.boat.add(one(boat.body), cloth);
-    }
-    g.add(this.boat);
+    g.add((this.boat = dandelion(this.wood, keep, this.inks)));
     // (drawn or not by `sync`, compiled with the rest at the warm-up; still but for the boat: every other matrix made once)
     g.traverse((o) => { o.userData.cull = { dist: Infinity }; o.userData.warm = true; if (o !== this.boat && o !== g) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
     this.game.scene.add(g);
@@ -124,6 +134,8 @@ export default {
     this.game._sceneDirty = true;
   },
   show(is) { this.hand = is; this.sync(true); },
+  /** does a scene show the beach as it was without the new jetty, and so without its lamp `id` (js/kit-mod.js asks)? */
+  without(id) { return this.hand !== null && this.hand !== 'built' && id === 'home:jetty-lamp'; },
 
   onSession() { this.hand = null; this.sync(true); },
   onTitle() { this.hand = null; this.sync(true); },
@@ -131,9 +143,7 @@ export default {
     this.sync();
     if (!this.shown) return;
     if (!this.game.clock.hold) this.t += dt;
-    const w = (this.t / BOB.s) * Math.PI * 2, b = this.boat;
-    b.position.y = BOB.up * Math.sin(w);
-    b.rotation.set(BOB.pitch * Math.sin(w + 0.9), 0, BOB.roll * Math.sin(w * 0.5 + 0.6));
+    bob(this.boat, this.t);
     const c = this.game.camera.position, near = (c.x - this.at.x) ** 2 + (c.z - this.at.z - JETTY.run / 2) ** 2 < INK * INK;
     if (near !== this.near) { this.near = near; for (const m of this.inks) m.visible = near; }
   },

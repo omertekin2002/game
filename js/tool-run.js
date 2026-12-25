@@ -42,6 +42,8 @@ export function builtFor(id) { const f = ITEM_MODELS[id]; return f ? f() : giftB
 
 /** the portrait key of an item icon 'sheet:key' (the HUD and the dialogue box read the key) → key, or '' */
 export const iconKey = (icon) => (typeof icon === 'string' ? icon.slice(icon.indexOf(':') + 1) : '');
+/** the portrait of an item-get box for registered item `it`: its icon, else a picture of its own id; a furnishing's id ('nook:…') would be read as a cell of an icon sheet: none */
+export const portraitOf = (it) => iconKey(it.icon) || (it.id.includes(':') ? null : it.id);
 
 /** the two item-get lines of id: item.get.<id>.1 / .2 when the text table has them, else its name and description */
 export function itemGetLines(S, id) {
@@ -95,7 +97,7 @@ export const ToolMixin = {
   itemGetFor(id, after) {
     const it = items.item(id);
     if (!it) return false;
-    this.itemGet(builtFor(id), iconKey(it.icon) || id, itemGetLines(this.S, id), after);
+    this.itemGet(builtFor(id), portraitOf(it), itemGetLines(this.S, id), after);
     return true;
   },
   /** heart petal `key` is Pip's (S-072): marked, every sixth a whole heart, saved at once, then its beat → { key, n, heart }
@@ -128,8 +130,8 @@ export const ToolMixin = {
     if (!this.ui.dlg && !this.ui.shop && !this.ui.menu && this.beatFree()) this.nextBeat();
     return list.length;
   },
-  /** may Pip hold something up now: not while he does already, nor dizzy (it would end the state that wakes him at the Tree) */
-  beatFree() { const s = this.player.state; return s !== 'item' && s !== 'dizzy'; },
+  /** may Pip hold something up now: not while he does already, nor dizzy (it would end the state that wakes him at the Tree), nor on a bench until he is up (S-080) */
+  beatFree() { const s = this.player.state; return s !== 'item' && s !== 'dizzy' && s !== 'sit'; },
   /** show the next queued item-get beat, if any */
   nextBeat() {
     const e = this.beatQ && this.beatQ.shift(), next = () => this.nextBeat();

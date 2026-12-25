@@ -41,6 +41,7 @@ const ATOMS = {
   'boss:<key>': [['boss:whistlehollow:mossmantle', save({ bosses: { 'whistlehollow:mossmantle': true } })], ['boss:woods', save()]],
   'collect:<kind>>=<n>': [['collect:acorn>=1', save({ collect: { acorn: { 'saltglass:a7': true } } })], ['collect:acorn>=1', save()]],
   'secrets>=<n>': [['secrets>=2', save({ secrets: { acorn: true, 'pinewhistle:k2': true } })], ['secrets>=2', save({ secrets: { acorn: true } })]],
+  'secretsHome>=<n>': [['secretsHome>=1', save({ secrets: { acorn: true } })], ['secretsHome>=1', save({ secrets: { 'pinewhistle:k2': true } })]],
   'realm:<id>.visited': [['realm:home.visited', save()], ['realm:kettle.visited', save()]],
   'realm:<id>.visited (a visited key, a chart node)': [['realm:kettle.visited', save({ visited: { 'kettle:rim': true } })], ['realm:kettle.visited', save({ visited: { 'saltglass:rim': true } })]],
   'realm:<id>.visited (chart)': [['realm:kettle.visited', save({ travel: { 'chart:kettle': true } })], ['realm:home.visited', save({ realm: { id: 'kettle', spawn: null } })]],
@@ -314,9 +315,10 @@ describe('apply(S, effects): each effect does its thing and returns its event', 
     expect(S.travel).toEqual({ 'bench:kettle:b2': true });
     expect(() => apply(S, 'travel:bench')).toThrow('cond: unknown effect travel:bench');
   });
-  test('scene:<id> and toast:<textId> only emit', () => {
+  test('scene:<id>, toast:<textId> and journal:<page> only emit', () => {
     const S = save(), snap = JSON.stringify(S);
     expect(apply(S, ['scene:i6-wenna-wakes', 'toast:home.toast.lantern'])).toEqual([{ ev: 'scene', id: 'i6-wenna-wakes' }, { ev: 'toast', id: 'home.toast.lantern' }]);
+    expect(apply(S, 'journal:thief')).toEqual([{ ev: 'journal', id: 'thief' }]);
     expect(JSON.stringify(S)).toBe(snap);
   });
 });

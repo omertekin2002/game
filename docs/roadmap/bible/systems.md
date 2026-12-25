@@ -367,7 +367,7 @@ player's progress. `js/save.js` imports nothing from `js/content/` or `js/realms
 
 | Field | Shape | `normalize` |
 |---|---|---|
-| `realm` | `{ id: 'home', spawn: null \| string }` | malformed id → `{id:'home', spawn:null}`; a well-formed id this build lacks is kept and Continue starts at the Tree; `px/pz/facing` belong to `realm.id` |
+| `realm` | `{ id: 'home', spawn: null \| string }` | malformed id → `{id:'home', spawn:null}`; a well-formed id this build lacks is kept and Continue starts at the Tree; `px/pz/facing` belong to `realm.id`, and so does the optional `py` (S-084b: the height of Pip's feet, only in a land with decks) |
 | `items` | `{ itemId: count }` | any `ID_RE` key; integer 1-999 (the stack cap is applied when read or given, never by deleting) |
 | `quests` | `{ questId: stepIndex \| 'done' }` | any `ID_RE` key; integer 0-63 or `'done'` |
 | `abilities` | `{ abilityId: true }` | any `ID_RE` key, `true` only |
@@ -492,7 +492,8 @@ game code to decide what is unlocked.
 | `lanterns>=<n>` | crown lanterns lit (0-8), see [Crown lanterns](#crown-lanterns) | `lanterns>=4` |
 | `boss:<key>` | `S.bosses[key]` | `boss:whistlehollow:mossmantle` |
 | `collect:<kind>>=<n>` | count of keys in `S.collect[kind]` | `collect:acorn>=50` |
-| `secrets>=<n>` | keepsakes found | `secrets>=4` |
+| `secrets>=<n>` | keepsakes found, in every land | `secrets>=4` |
+| `secretsHome>=<n>` | home's four landmark keepsakes found (S-082b) | `secretsHome>=4` |
 | `realm:<id>.visited` | any `visited` key of that realm, or `chart:<id>` | `realm:kettle.visited` |
 | `in:<realm>` / `in:<realm>.<region>` | Pip is in that realm (and region) now | `in:home.village` |
 | `met:<npc>` | shorthand for `flag:met:<npc>` | `met:nell` |
@@ -521,6 +522,7 @@ game code to decide what is unlocked.
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
+| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`); the page itself shows by its own condition | any |
 
 **Nothing earned is taken back** (tone rule 7): there is no effect that clears a story, `gate:` or `seen:` flag, takes a
 tool, a key item that was a reward, a collectible or gems outside a purchase. The content lint fails an effect that
@@ -1363,8 +1365,8 @@ overworld chest count. Home's tool-gated caches (thornvine 4 × 15 gems and the 
 
 | Kind | Land → numbers |
 |---|---|
-| Lamp Logs (1-30) | Duskwick 1-5 (1 and 2 are handed over by Granny Wick in ch8 and at the first beacon beat; 3-5 found) · Pinewhistle 6-7 · Archwater 8-9 · Threemills 10-11 · home old beacons 12-15 · the Rootdeep 16-18 · the Glassway 19-21 · Kettle Isle 22-24 · Saltglass Flats 25-30 |
-| Bottles (1-12, by century, oldest first) | the Glassway 1, 5, 8, 10 · Archwater 2 · Kettle Isle 3 · Duskwick 4 · Saltglass Flats 6 · Pinewhistle 7 · Threemills 9 · Moonmere 11 (kept by Mote) · home 12 (the shipped bottle, Shellby's) |
+| Lamp Logs (1-30) | Duskwick 1, 2, 4, 9, 10 (1 and 2 are handed over by Granny Wick in ch8 and at the first beacon beat; 4, 9 and 10 lie there; R7, reconciled S-087). The other lands' are [lore.md#lamp-logs](./lore.md#lamp-logs)'s too, which numbers them; the split this row had (Pinewhistle 6-7, Archwater 8-9, Threemills 10-11, home 12-15, the Rootdeep 16-18, the Glassway 19-21, Kettle Isle 22-24, Saltglass Flats 25-30) only says how many each has |
+| Bottles (1-12, by century, oldest first) | (lore.md numbers these too: Duskwick's is Bottle 1, key `duskwick:1`; R7, reconciled S-087) the Glassway 1, 5, 8, 10 · Archwater 2 · Kettle Isle 3 · Duskwick 4 · Saltglass Flats 6 · Pinewhistle 7 · Threemills 9 · Moonmere 11 (kept by Mote) · home 12 (the shipped bottle, Shellby's) |
 
 Bottle keys are `<realm>:<number>` (the shipped one is `home:12`); Lamp Log keys `<realm>:<number>`.
 
@@ -1438,7 +1440,7 @@ counts its anchors) and checked by a unit test that regenerates and compares (a 
 // js/realms/stats.js — generated; do not edit
 export const STATS = {
   duskwick: { chests: ['duskwick:c1', ...], keepsakes: [...], acorns: [...], hollows: [...], vistas: [...],
-                regions: ['wickhaven', 'ember_sands', 'coral_steps', 'tower_head'], benches: [...] },
+                regions: ['wickhaven', 'towerhead', 'coralsteps', 'embersands'], benches: [...] },
   ...
 };
 ```
@@ -1731,7 +1733,9 @@ triangles each; one toon material plus at most one glow material. Each tool also
 ### Gate objects
 
 Poly budgets are for the full model; each also needs a ≤ 180-triangle LOD proxy (`js/perf/lod.js`) when it is taller
-than 2 m. All are instanced per realm (one type each in the ≤ 24-type budget only when the realm uses them).
+than 2 m. **What counts as an instanced type** (≤ 24 a realm): a kind of prop or kit piece the realm draws more than one of from one instanced
+layer (`W.scatterTypes`). What stands but once (a landmark, the beacon, a lone ring, arch or star door) and what is drawn as a group
+of its own (the rock round a find, a gate's stand-in) is no type; the view budgets hold it.
 
 | Key | Gate | Silhouette and size | Palette | Materials, pose, states | Tris | Image prompt (after STYLE) | 3D prompt | Fallback |
 |---|---|---|---|---|---|---|---|---|
@@ -1916,7 +1920,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
 35. **The prompt verbs' list** (2026-12-22, S-057) is `PROMPT_VERBS` in `js/content/registry.js`; `tests/content.test.js` holds
     it to the charter's two tables. `js/interact.js` never had a verb set: the verbs of targets are `js/targeting.js`'s.
 36. **What a chest threw is never lost** (2026-12-23, review of M08). A chest is saved open as soon as its lid is up, its gems still in the air. The stored save says how many
-    lay on the floor (`owed`, no version bump: absent when none), and `normalize` adds them to `coins`. Home's chests too.
+    lay on the floor (`owed`, no version bump: absent when none), and `normalize` adds them to `coins`. Home's chests too. Going to another
+    realm pays them on the spot (`game.payOwed`, 2026-12-24, S-086a): the swap clears the floor, and the save on arriving would have forgotten them.
 37. **A realm still hidden is no place to Continue in** (2026-12-23, review of M08) without `?debug=1`: a real save opened with `?realm=under_roots` was shut in there,
     since its ways out lead to a realm just as hidden. On a debug load those ways out are open to whoever stands in such a realm.
 38. **Ask the Tree in a dungeon** (2026-12-23, review of M08) remembers what was asked by the puzzle, not by the quest's step, which spans many of them: the next one starts unasked.
@@ -1989,6 +1994,31 @@ CANON left these open; this file decides them. A later writer who needs a differ
 49. **Scenes that start with a place or a chest, and a realm open from a flag on** (2026-12-24, S-067). `enter:<realm>` and `enter:room:<id>` join `enter:w:<anchor>`; `chest` names the chest whose gift a scene gives. `REALMS.under_roots` keeps `hidden: true` with
     `hiddenTill: 'flag:wennaAwake'`, as the Nook does (decision 33), in place of the step's `hidden: false`: a save from before I.6 must not Continue in there, and a tester who went ahead with `?realm=` needs his ways out. For a player it is the same: open from I.6 on. The guard
     the step asks for (a portal into a hidden realm is never offered) is S-026's `portalState`, tested again in `tests/chapter7.test.js`.
+50. **Benches, travel and the chart as built** (2026-12-23, S-080). *The World tab* is there from `flag:jettyOpen` (or with the
+    chart): before the jetty nobody in the story has named Duskwick, and Nell is not home, so its caption would give both away.
+    *Tabs*: Q and E go between the two maps, but on This land E stays Use (it drops the marker, as shipped); LB / RB and R / V run
+    through World, This land and Field Notes. *Fog lines* and the land's name show under the chart, where the player is looking,
+    not as a toast behind the card. *Sitting* is a menu (the world waits), so the card opens by itself and every way of closing it
+    is standing up; `{interact}` picks the chosen row. *Refusals* got two more lines
+    than the step's: "Not in the middle of a hop." and "Not just now." *Other lands' benches* need a name and a spawn without their
+    World: `REALMS[id].benches` and `bench_<n>`. *The camera* in third person looks down over a bench at Pip's back.
+    After the step's reviews (2026-12-23): *the seated card* opens on "Get up" and its buttons sleep for 0.25 s, so {interact} stands him up as
+    `#benches` has it and nobody who taps Use to sit down is whisked away unread; a row is one press of ↑ / ↓ off. *The painted Pip* sits on
+    the edge of the seat with his boots before it, since his legs are one piece with him. *Isles nobody has named yet* lie under a wide bank with
+    no name that cannot be picked: the painting shows them all, and a clear one is a land the game does not have. *Driftholm* follows its row and
+    `atlas-far.md`: painted from the start, in the clear and unlabelled, and a node of the chart only once Pip can climb to it. *The bench and root-gate
+    icons* stand right and left of a node (`S.travel` `bench:<land>:*`, `gate:<land>`; S-182 writes the second). *The hints* name the tab keys
+    as {tabPrev} / {tabNext} on the keyboard too; Q and E work beside them.
+    *Chased* (2026-12-23, S-082a) is not S-080's "the scene runner's `calm` test fails (an enemy within 24 m)": the spawner keeps up to seven
+    creatures 16-30 m round Pip everywhere outside the village, so four of home's five benches refused nearly every trip (38 of 40 sits,
+    measured) with nothing after him. It is a fight, a creature that has noticed him (up to the same 24 m), or any awake within 10 m. Scenes keep `calm`.
+    *The map's bar* goes where it hides no found bench (its foot, its head, or off it over the legend).
+51. **Keepsakes of every land** (2026-12-23, S-082b). *N in "Secret found n/N"* counts home's four, the keepsakes of each land that is no
+    longer `hidden` and of the land Pip is in: a hidden land's four must not turn home's 1/4 into 1/8 before anybody can go there. *The
+    shimmer* is a cue, once an approach at the twinkle's 6 m; home's four keep the silence they shipped with. *Digby's thank-you* for "what
+    every tall thing on this isle was keeping" asks for home's four (`secretsHome>=4`), as four finds of any land would now have
+    triggered it. *Field Notes* lists a land's keepsakes once Pip has been there. *A star door's line* is said by day only,
+    while none of its stars shines (they come up with the dusk, from a fifth of the night on).
 52. **The playtime model as first run** (2026-12-24, S-078b; `tools/hours.mjs`, `docs/ARCHITECTURE.md` §12c). The whole game comes to **91.5 h**, its main story to 35.4 h: Act I 3.3
     (CANON §11: 4.0), Interlude 1.6 (1.25; the test holds it to 1.5, with d1's annex, R42, which the owner has still to confirm), Act II 11.0 (13.5), Act III 16.1 (17.25), Act IV 3.4 (4.0); side stories 17.7 (16.5),
     optional dungeons and Hollows 6.0 (5.5), exploration 13.6 (12.0), hunting 7.1 (7.0), activities 7.0 (7.0), post-game 4.7 (6.5). Every act but the Interlude is **under** CANON, Acts I, II and IV by 16-18 %, close to the 20 % the test
@@ -1999,7 +2029,14 @@ CANON left these open; this file decides them. A later writer who needs a differ
     (g) a rematch is a fight, in the post-game (CANON's mop-up; its other hours there are not modelled); (h) a side story counts whole at the step that begins it; (i) lines that wait for a press are read at 12 characters a second, which puts the built scenes at the lengths story.md gives;
     (j) (review) each room's beats are its map's glyphs, a door in a wall counted once, for the room above it or left of it, a mirror as a beat of its own (dungeons.md §5A.2) and a receiver only where a skylight does not do for it; the test counts the maps the same way.
     What §5A adds to standing rooms outside its maps (the synthesis before each boss) is not in it; (k) a home find whose prize is an acorn or a vista is the beat alone, since the prize has its row; (l) Moonmere counts its five regions, as a land does: finding and kindling its twelve
-    moon-lanterns is ss-47's 20 minutes; (m) the compound rooms of a built dungeon are the depth test's; (n) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (5.8 h with chapter 7 in, 87 gems, 146.2 %) and no longer INDEX's budget.
+    moon-lanterns is ss-47's 20 minutes; (m) the compound rooms of a built dungeon are the depth test's; (n) `hours.json` has a `base`, the 2.8 h of the game before M01. The gem ledger's drops count the model's hours of the built game (7.8 h with chapter 7, Puddle's story and the finds of Duskwick in, 117 gems, 208.5 %) and no longer INDEX's budget.
 53. **Chapters 1-6 and the order runs as built** (2026-12-24, S-069). `killBoss` already plays the win and skips the handover, so no `scene.skip` follows it; `use pedestal` stands Pip there itself. ch1 is a real New Game (`new: true`), whose
     state must be `freshState`, every field of it. Each play must come to its committed end save (all of it but Pip's place and look, `playTime` and `tod`), not only to `expect`, and `--record` writes the chain anew: without that the chain test compares two files that may both be old. `ch7-start` is ch6's end save now (story.md's `act1-end`): a
     Pip who bought nothing, with Act I's `scene:handover-*`, `inst:*` and `seen:*` flags and Sledding begun. The seven chapters are not a CI job each: a chapter is half a minute, nearly all of it the page's start, so group `act1` is two jobs (`--shard`), and a chapter still joins by `GROUPS.json` alone.
+54. **Sailing as built** (2026-12-24, S-081). *Home* is always open on another land's chart; from the chart's side it keeps its own state `home`, and `sailable` says yes to it. *A land in the table* that is reached by a root, a stair or an arch is never sailed to,
+    open or not; Kettle Isle and Saltglass Flats ("direct once visited") get their rule with the steps that open them (S-222, S-243). *The question* stands where the chart's caption does and opens on Yes, deaf for a quarter of a second; Esc or B takes it back and leaves the chart.
+    *The sketch's caption* ("Nell knows the way to Duskwick.") is home's; opened in another land, at its jetty or on the map card, the line says where Pip is.
+    *The card*: 4 s from its first frame to its last. Its 6 s are not enforced: files or a generation that take longer are waited for, since a land without its paintings is worse than a long card. The world holds behind it on both sides
+    of the swap (four seconds on a jetty with crabs about, and Pip cannot move), so neither the clock nor the playtime counts them. The land's name stands low on it, over the tip, clear of the boat; on an upright phone the picture shows Pip and the bow. *Arriving home* while there is no jetty
+    (a tester's save) is by the Great Tree. *In the middle of a hop* he lands first. *Nell* is in every other land at any hour, whoever brought Pip there, with one line; what she says at home needs `in:home` now. *Her boat* is drawn at every land's bollard, tied to it:
+    without her the prompt pointed at open water. *The sandbox* arrives at its new `jetty` spawn; its World's own `spawn` stays the centre stone, which the frozen print holds. *A quest's step on another isle* has its way by sea (`wayTo`), for S-091's "Sail to Duskwick".

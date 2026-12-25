@@ -11,6 +11,7 @@ import { perfLocations } from '../js/perf/locations.js';
 import { angDiff, TAU } from '../js/util.js';
 import { fnv, placementPrint, realmPrint } from './lib/world-print.js';
 import { worldAll } from './lib/world-cache.js';
+import { HOME_BENCHES } from '../js/content/benches.js';
 import { HOLLOW_DOORS, HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js';
 import PRINTS from './fixtures/world-prints.json';
 import SANDBOX_PRINT from './fixtures/realm-prints/sandbox.json';
@@ -30,7 +31,7 @@ describe('registry', () => {
       if (R.parent !== null) expect(REALMS[R.parent]).toBeDefined();
     }
     expect(REALMS.home).toMatchObject({ kind: 'overworld', size: 360, seed: 7151, recipe: 'home', hidden: false, arrive: 'tree' });
-    expect(REALMS.sandbox).toMatchObject({ kind: 'overworld', size: 96, seed: 9001, recipe: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'centre' });
+    expect(REALMS.sandbox).toMatchObject({ kind: 'overworld', size: 96, seed: 9001, recipe: 'sandbox', hidden: true, debug: true, parent: 'home', arrive: 'jetty' });
     expect(RECIPES.sandbox).toBe(SandboxWorld);
     expect(RealmWorld.prototype).toBeInstanceOf(World);
   });
@@ -63,8 +64,11 @@ describe('home', () => {
     expect(fnv(W.H)).toBe(fnv(plain.H));
     expect(fnv(W.reg)).toBe(fnv(plain.reg));
     expect(W.realm).toBe('home');
-    // the Tree first, then the portals' back spawns (S-026 placePortals, S-056a placeRootDoor, S-073 placeHollowDoors, S-068b placeJetty), as the passes run; W.portals is the passes' records
-    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back), ROOT_DOOR.back, ...HOLLOW_DOORS.map((r) => r.back), JETTY_PORTAL.back]);
+    // the Tree first, then the portals' back spawns (S-026 placePortals, S-056a placeRootDoor, S-073 placeHollowDoors, S-068b placeJetty), as the passes run, and the benches' (S-082a dressKit);
+    // W.portals is the passes' records
+    expect(Object.keys(W.spawns)).toEqual(['tree', ...HOME_PORTALS.map((r) => r.back), ROOT_DOOR.back, ...HOLLOW_DOORS.map((r) => r.back), JETTY_PORTAL.back, ...HOME_BENCHES.map((b) => 'bench_' + b.id.slice(1))]);
+    expect(W.waystones).toEqual(plain.waystones);
+    expect(REALMS.home.benches).toEqual(Object.fromEntries(W.waystones.map((b) => [b.id, b.name])));
     expect(W.spawns.tree).toEqual({ x: W.spawn.x, z: W.spawn.z, facing: Math.PI });
     expect(W.portals.map((p) => p.id)).toEqual([...HOME_PORTALS.map((r) => r.id), ROOT_DOOR.id, JETTY_PORTAL.id, ...HOLLOW_DOORS.map((r) => r.portal)]);
     expect(W.portals).toEqual([...plain.portalAnchors, plain.rootDoor.portal, plain.jetty.portal, ...plain.hollowDoors.map((d) => d.portal)]);
@@ -94,11 +98,13 @@ describe('sandbox', () => {
     expect(W.portals.map((p) => [p.id, p.how, p.x, p.z, p.to, p.needs, p.back])).toEqual([
       ['sandbox:home', 'walk', 0, 8, { realm: 'home', spawn: 'tree' }, null, 'centre'],
       ['sandbox:cottage', 'use', 10, 0, { realm: 'sandbox_cottage', spawn: 'entry' }, null, 'cottage'],   // S-054
+      ['sandbox:hollow', 'use', 22.5, 11.5, { realm: 'sandbox_dungeon', spawn: 'entry' }, null, 'centre'],   // S-082b: the kit's Hollow door
+      ['sandbox:jetty', 'sail', 0, 33.5, null, null, 'jetty'],   // S-081
     ]);
     expect(W.arenas).toEqual({});
     expect(W.chests).toEqual([]);
     expect(W.landmarks).toEqual([]);
-    expect(W.spawns[REALMS.sandbox.arrive]).toBe(W.spawn);
+    expect([W.spawn, W.spawns[REALMS.sandbox.arrive]]).toEqual([W.spawns.centre, { x: 0, y: W.ground(0, 29), z: 29, facing: Math.PI, name: 'jetty' }]);   // (the frozen print holds the first)
   });
 
   test('S-027: its own palette and its one-region table, region 0 everywhere', () => {
@@ -164,7 +170,7 @@ describe('sandbox', () => {
 
   test('fully reachable: no unreachable targets, every spawn walkable and reached, every walkable land cell reached', () => {
     expect(W.unreachable).toEqual([]);
-    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east', 'cottage']);
+    expect(Object.keys(W.spawns)).toEqual(['centre', 'north', 'east', 'cottage', 'jetty', 'bench_1', 'bench_2']);
     expect(W.spawns.centre).toMatchObject({ x: 0, z: 0, facing: Math.PI });
     expect(W.spawns.north).toMatchObject({ x: 0, z: -24, facing: 0 });
     expect(W.spawns.east).toMatchObject({ x: 24, z: 0, facing: -Math.PI / 2 });

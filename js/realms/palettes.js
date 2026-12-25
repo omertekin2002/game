@@ -115,6 +115,41 @@ export const PALETTES = {
     water: { deep: '#c99fda', shallow: '#fff5d8', foam: '#ffffff' },
     layers: HOME_LAYERS.slice(), cliff: 'cliff', grade: null, music: 'cloudbell', ambience: { cloudbell: 'fluff' },
   },
+  // S-083: a warm palm isle at dusk (art-audio.md#palettes). `tint`: what colour each slot has on average while its own art is
+  // missing: home's texture in that slot, coloured to it (js/layer-tint.js; the means of S-085's paintings); the map takes them too.
+  // `cliffSnow: false`: no snow on the high cliffs. `seaDusk`: how much of its own teal the far sea keeps under a low sun (js/sky.js;
+  // home's 0 let the orange light turn this one to brown, a desert to the eye). `capFade` (S-084b): the landmarks' fog caps hold to 289 m, not home's
+  // 262: from the jetty the Tower is 286 m off, and it is what the land's first view points at. `aloft` (S-086b, js/atmo.js): up on the Tower's stair the fog opens as the eye goes from y[0]
+  // to y[1] m (no ground of this land is over 20), to the row `fog` (× `night` by night) and a far plane of `far` m: from its ledge the town is 214 to 245 m off, the lagoon's near shore 190, and the sea ends 402 m off (js/terrain.js buildWater), which the fog has to hide
+  duskwick: {
+    id: 'duskwick',
+    swatch: ['#2b2238', '#f2b45a', '#ff8f7a', '#3fa79a'],
+    sky: { day: ['#6fb3e8', '#ffe6c2'], gold: '#ffc27a', dusk: ['#5a4a9a', '#ff9f7a'], night: ['#2b2238', '#4a3560'] },
+    skyFixed: null,
+    cloud: { day: '#fff4e6', dusk: '#ffc8b0', night: '#6a5a8a' },
+    fog: {
+      wickhaven: [30, 230, 0xf6e2c0, 0.12], towerhead: [36, 262, 0xf4e8d8, 0.12], coralsteps: [32, 245, 0xe9f2ee, 0.15],
+      embersands: [34, 250, 0xf2d6b8, 0.18], arena: [26, 150],
+    },
+    water: { deep: '#1f8f95', shallow: '#3fa79a', foam: '#fff4e0' },
+    seaDusk: 0.55, capFade: [289, 299],
+    aloft: { y: [24, 32], fog: [160, 430], far: 460, night: 0.95 },
+    layers: ['duskwick_palmgrass', 'duskwick_jungle', 'duskwick_blossom', 'duskwick_goldsand', 'duskwick_coral', 'duskwick_redearth', 'duskwick_basalt'],
+    cliff: 'duskwick_cliff',
+    tint: { grass: '#7d9d4b', forest: '#596040', meadow: '#8e9f51', sand: '#926450', snow: '#f8c3a6', dirt: '#c76940', rock: '#503d41', cliff: '#706059' },   // the mean colours of those eight paintings (tests/assets.test.js)
+    cliffSnow: false,
+    // S-085: how its own rock and cliff paintings are laid (js/terrain.js groundLook), and its grass and flower cards (js/perf/grass.js)
+    ground: { rock: [0.9, 0], cliff: [0, 2.4] },
+    props: 'duskwick',   // S-084a: the shipped palms, rocks, bushes and tufts in this land's colours (js/realms/props/duskwick.js SKINS)
+    air: { steam: 'duskwick_card_steam', moth: 'duskwick_card_moth', glow: 'duskwick_card_lagoonglow' },   // js/realms/air-cards.js
+    cards: {
+      grass: { key: 'duskwick_card_palmfrond', rim: 1.4, cells: ['beachgrass', 'sprout', 'frond', 'beachgrass'], h: [[0.22, 0.34], [0.26, 0.42], [0.15, 0.22], [0.34, 0.45]] },
+      flower: { key: 'duskwick_card_palmfrond', rim: 1.4, cells: ['coralflower', 'coralflower', 'coralflower', 'coralflower'], h: [[0.2, 0.28], [0.22, 0.3], [0.24, 0.34], [0.2, 0.3]] },
+    },
+    grade: null,
+    music: 'duskwick',
+    ambience: { wickhaven: 'duskwick_town', towerhead: 'duskwick_shore', coralsteps: 'duskwick_shore', embersands: 'duskwick_shore' },   // S-085: beds (js/realms/duskwick.js)
+  },
   // the debug realm (S-018): chosen to be visibly different, so a test can tell a palette took
   sandbox: {
     id: 'sandbox',

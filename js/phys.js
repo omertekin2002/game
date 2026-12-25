@@ -6,6 +6,7 @@
 import { len2 } from './util.js';
 import { G } from './core.js';
 import { shapeDist, standRim } from './world-collide.js';
+import { DECK_UNDER } from './world-const.js';
 import { move as TM } from './tune.js';
 
 const tmp = [], _n = { nx: 0, nz: 0 }, _n0 = { nx: 0, nz: 0 }, _wn = { x: 0, z: 0 }, _wn2 = { x: 0, z: 0 }, _po = { nx: 0, nz: 0 };
@@ -23,20 +24,28 @@ export function standOK(W, x, z, o) {
   if (W.hazard && o && o.slide && W.hazard(x, z)) return true;
   // and a ledge's slope cell takes the player only where its ground is not above his feet (a drop or a hop, no walk up)
   if (W.ledge && o && o.slide && o.feetY != null && W.ledge(x, z, o.feetY)) return false;
-  return o && o.slide ? walkOK(W, x, z) : W.walkable(x, z);
+  return o && o.slide ? walkOK(W, x, z, o.feetY) : W.walkable(x, z);
 }
 const THIN = 0.1, THIN_F = 0.35, THIN_D = [[1, 0], [0, 1], [0.7071, 0.7071], [0.7071, -0.7071]];
 /** the player's ground (walkers with o.slide): walkable and not a hairline. A point is refused when, along one of four
  *  directions, the walkable area ends within THIN m on both sides: a sliver < 2·THIN m across, where deep water meets a
  *  bank too steep to walk at a grazing angle, which the edge slide used to thread for metres (r3: a walk waded 4 m along
- *  one into a pocket the reachability grid never sees). Away from every edge (margin ≥ THIN_F) it is W.walkable */
-export function walkOK(W, x, z) {
-  if (!W.walkable(x, z)) return false;
-  if (!W.walkF || W.walkF(x, z) >= THIN_F) return true;
-  for (const d of THIN_D) if (!W.walkable(x + d[0] * THIN, z + d[1] * THIN) && !W.walkable(x - d[0] * THIN, z - d[1] * THIN)) return false;
+ *  one into a pocket the reachability grid never sees). Away from every edge (margin ≥ THIN_F) it is W.walkable. feetY: his height, for a
+ *  world with decks (W.decks): on one he may be wherever its planks are (S-084b), under one the ground decides (S-083) */
+export function walkOK(W, x, z, feetY = null) {
+  const y = W.decks ? feetY : null;
+  if (!W.walkable(x, z, y)) return false;
+  if (!W.walkF || W.walkF(x, z, y) >= THIN_F) return true;
+  for (const d of THIN_D) if (!W.walkable(x + d[0] * THIN, z + d[1] * THIN, y) && !W.walkable(x - d[0] * THIN, z - d[1] * THIN, y)) return false;
   return true;
 }
 
+/** does an overhead part (c.over) start above the head of a walker at height y, `tall` m high? */
+export const goesUnder = (c, y, tall = HEAD) => c.over === true && c.y0 > y + tall - 0.02;
+const _walker = { y: 0 };
+/** may a creature or a villager standing at height y walk on where collider c is: is c overhead, or only at another floor's height, or a deck's
+ *  stilt? (what moveCircle asks for them; code that looks before it steps asks it: js/ai/walk.js, js/ai/charger.js) */
+export function walksPast(c, y) { _walker.y = y; return passable(c, _walker); }
 /** a collider a walker with feet at o.feetY may pass: the standable top it stands on (o.on) or one whose top its feet
  *  are already at (reached by jumping: tops are never stepped onto, so there is no threshold to flicker at), or an
  *  overhead part (c.over: eaves, awnings, a declared overhead) that starts above its head — only those: a prop on a
@@ -44,41 +53,53 @@ export function walkOK(W, x, z) {
  *  and a walk downhill along a boulder flickered it solid / passable). An overhead part (bottom above a step) the
  *  walker already overlapped at the start of the step (o.x0 / o.z0) stays passable while it does: the feet height only
  *  decides on the way in, so terrain that rises under the part can't flicker it either (a jump under it is stopped by
- *  the ceiling instead: headroom). Every other collider blocks at every height */
+ *  the ceiling instead: headroom). The same goes for walkers that pass no feet (creatures, villagers: o.y, the height they
+ *  walk at, and o.tall when they are not HEAD high), or the arch of a root-gate would be a wall to all but Pip. A `level` collider
+ *  (S-084b) blocks only what is at its own height, a creature on the ground (o.y) as well as Pip. A stilt deck's rail lets Pip pass once
+ *  his head is under its beams (c.wade: their height, S-083), and its stilts are there only for him, below the planks (c.below). Every
+ *  other collider blocks at every height */
 function passable(c, o) {
-  if (o.feetY == null) return false;
+  if (c.below) return !(o.feetY != null && o.feetY < c.y1 - 0.05);
+  if (c.wade != null && o.feetY != null && o.feetY + HEAD <= c.wade) return true;
+  if (c.level) { const y = o.feetY ?? o.y; if (y != null && (y >= c.y1 - 0.05 || y + HEAD <= c.y0)) return true; }
   if (c.over) {
-    if (c.y0 > o.feetY + HEAD - 0.02) return true;
-    if (c.y0 > o.feetY + OVER && o.x0 != null && shapeDist(c, o.x0, o.z0, _po) < o.r - 0.005) return true;
+    const y = o.feetY ?? o.y;
+    if (goesUnder(c, y, o.tall)) return true;
+    if (c.y0 > y + OVER && o.x0 != null && shapeDist(c, o.x0, o.z0, _po) < o.r - 0.005) return true;
   }
-  if (!c.stand || TM.standOnProps === false) return false;
+  if (o.feetY == null || !c.stand || TM.standOnProps === false) return false;
   return c === o.on || c.y1 <= o.feetY + 0.05;
 }
 /** the highest feet y a walker of radius r at (x, z) with feet at feetY may rise to: the bottom of the lowest overhead
  *  body part (c.over: a counter, a declared overhead) above a step that its circle overlaps, minus HEAD (a jump under it
- *  bonks); Infinity */
+ *  bonks), or the beams of a deck he is under (W.decks, S-083); Infinity */
 export function headroom(W, x, z, r, feetY) {
   W.nearColliders(x, z, r + 1.5, tmp);
   let top = Infinity;
   for (const c of tmp) if (c.over && c.body !== false && c.y0 > feetY + OVER && c.y0 - HEAD < top && shapeDist(c, x, z, _po) < r - 0.005) top = c.y0 - HEAD;
+  for (const b of W.decks || []) {
+    const y = W.deckAt(b, x, z) - DECK_UNDER - HEAD;
+    if (y >= feetY && y < top && b.deckBox && shapeDist(b.deckBox, x, z, _po) < r) top = y - 0.001;   // (just short of where deckWall begins)
+  }
   return top;
 }
 /** a bridge deck that is a wall for these feet: above a step and below the head */
 function deckWall(W, b, x, z, o) {
   const d = W.deckAt(b, x, z);
-  return d > o.feetY + 0.30 && d - 0.25 < o.feetY + HEAD;
+  return d > o.feetY + 0.30 && d - DECK_UNDER < o.feetY + HEAD;
 }
 
 /**
  * Move entity e (with e.pos Vector3) by (dx, dz). o: { r, flying, collideProps, extra: [{x, z, r}], custom(x, z) → bool,
- * arena: {x, z, r}, feetY (enables standable tops, overheads, deck walls), grounded (false: airborne), on (the standable
- * collider the walker stands on), slide (collide-and-slide along unwalkable edges) }. Returns true if the movement was
+ * arena: {x, z, r}, feetY (enables standable tops, deck walls and the hop's rules), grounded (false: airborne), on (the standable
+ * collider the walker stands on), slide (collide-and-slide along unwalkable edges), tall (without feetY: its height, HEAD m
+ * unless given: what is over it is no wall) }. Returns true if the movement was
  * (partially) blocked.
  */
 export function moveCircle(W, e, dx, dz, o) {
   const r = o.r;
   const x0 = e.pos.x, z0 = e.pos.z;
-  if (o.feetY != null) { o.x0 = x0; o.z0 = z0; }   // the step's start: overhead parts already overlapped stay passable
+  o.x0 = x0; o.z0 = z0; o.y = e.pos.y;   // the step's start: overhead parts already overlapped stay passable
   let nx = x0 + dx, nz = z0 + dz;
   let blocked = false;
   if (!standOK(W, nx, nz, o)) {
@@ -164,9 +185,10 @@ const SLIDE_ITERS = 4, SLIDE_SKIN = 0.004, SLIDE_E = 0.06, SLIDE_E2 = 0.25, SLID
  *  direction (SLIDE_E2) leaves more tangent — a small notch of the 1 m walkability field — the average one is used,
  *  so notches don't glue Pip. Each contact backs off SLIDE_SKIN so the next tangent move never starts on the edge itself */
 function slideWalk(W, o, x0, z0, x1, z1) {
+  const y = W.decks ? o.feetY : null;
   if (!standOK(W, x0, z0, o)) {
     // already off the walkable area (a shove, a teleport): any move that climbs back toward it is allowed
-    if (standOK(W, x1, z1, o) || (W.walkF && !o.custom && W.walkF(x1, z1) > W.walkF(x0, z0))) { _sl.x = x1; _sl.z = z1; } else { _sl.x = x0; _sl.z = z0; }
+    if (standOK(W, x1, z1, o) || (W.walkF && !o.custom && W.walkF(x1, z1, y) > W.walkF(x0, z0, y))) { _sl.x = x1; _sl.z = z1; } else { _sl.x = x0; _sl.z = z0; }
     return;
   }
   let cx = x0, cz = z0, rx = x1 - x0, rz = z1 - z0;
@@ -176,7 +198,7 @@ function slideWalk(W, o, x0, z0, x1, z1) {
     for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; if (standOK(W, cx + rx * m, cz + rz * m, o)) lo = m; else hi = m; }
     const hx = cx + rx * hi, hz = cz + rz * hi;
     cx += rx * lo; cz += rz * lo; rx *= 1 - lo; rz *= 1 - lo;
-    let n = W.walkNormal ? W.walkNormal(hx, hz, _wn, SLIDE_E) : null;
+    let n = W.walkNormal ? W.walkNormal(hx, hz, _wn, SLIDE_E, y) : null;
     if (!n) {   // flat field (should not happen at an edge): the old axis slide
       if (standOK(W, cx + rx, cz, o)) cx += rx; else if (standOK(W, cx, cz + rz, o)) cz += rz;
       break;
@@ -184,7 +206,7 @@ function slideWalk(W, o, x0, z0, x1, z1) {
     let d = rx * n.x + rz * n.z;
     const rl = Math.hypot(rx, rz);
     if (-d > SLIDE_HEAD_ON * rl) {
-      const m = W.walkNormal(hx, hz, _wn2, SLIDE_E2), dm = m ? rx * m.x + rz * m.z : 0;
+      const m = W.walkNormal(hx, hz, _wn2, SLIDE_E2, y), dm = m ? rx * m.x + rz * m.z : 0;
       if (m && dm < 0 && -dm < -d - 0.02 * rl) { n = m; d = dm; }
     }
     if (d >= 0) break;

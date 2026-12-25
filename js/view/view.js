@@ -208,7 +208,7 @@ export class ViewController {
     const e = this.simEye(_v), dx = a.x - e.x, dz = a.z - e.z;
     const k = Ease.inOutSine(clamp(a.t / a.dur, 0, 1));
     this.yaw = a.yaw0 + angDiff(a.yaw0, yawOf(dx, dz)) * k + a.dy;
-    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, hyp2(dx, dz)), -0.6, 0.6), k) + a.dp;
+    if (a.pitch) this.pitch = lerp(a.p0, clamp(Math.atan2(a.y - e.y, hyp2(dx, dz)), -a.max, a.max), k) + a.dp;
     if (a.t >= a.dur + a.hold) this.assist = null;   // hold: keep tracking the point after the ease
   }
   /** instant absolute look (cancels assists); also refreshes this frame's frozen aim */
@@ -224,11 +224,11 @@ export class ViewController {
     const e = this.simEye(_v), dx = x - e.x, dz = z - e.z;
     return this.setLook(yawOf(dx, dz), clamp(Math.atan2(y - e.y, hyp2(dx, dz)), -maxPitch, maxPitch));
   }
-  /** eased look assist toward a point; any real look input cancels it unless lock; hold (s) keeps tracking it after.
+  /** eased look assist toward a point; any real look input cancels it unless lock; hold (s) keeps tracking it after; max: the steepest pitch (rad).
    *  give (rad): it takes the player's look input along instead, on top of its own turn, and ends once that has come to
    *  more than give (a look the game lends for a while and takes back: js/interact.js talkWenna) */
-  faceTo(x, y, z, { dur = 0.3, pitch = true, lock = false, hold = 0, give = 0 } = {}) {
-    this.assist = { x, y, z, dur: Math.max(0.01, dur), pitch, lock, hold, give, dy: 0, dp: 0, t: 0, yaw0: this.yaw, p0: this.pitch };
+  faceTo(x, y, z, { dur = 0.3, pitch = true, lock = false, hold = 0, max = 0.6, give = 0 } = {}) {
+    this.assist = { x, y, z, dur: Math.max(0.01, dur), pitch, lock, hold, max, give, dy: 0, dp: 0, t: 0, yaw0: this.yaw, p0: this.pitch };
   }
   /** move the running faceTo assist's point (a subject that moves while it is tracked); no-op without an assist */
   retarget(x, y, z) { const a = this.assist; if (a) { a.x = x; a.y = y; a.z = z; } }

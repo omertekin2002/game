@@ -86,6 +86,7 @@ Every on-screen text shows the keys of the device you used last.
 | First ↔ third person | V | RB | View |
 | Shoulder swap · camera distance (third person) | X · mouse wheel | D-pad ← → | — |
 | Map | M / Tab | Back | Map |
+| The map card's tabs (§10) | Q World, E back, R / V | LB / RB | tap |
 | Tool | T | D-pad ↑ | Tool (once a tool is equipped) |
 | Hoot's Field Notes (§9.1) | L | Back, then RB (the map card's Field Notes tab) | Notes |
 | Pause | Esc / P | Start | Pause |
@@ -144,6 +145,17 @@ the sky; never in the village. Drops: gems 45 %, a heart 15 % when Pip is hurt.
 | Snowpuff | peaks | 2 | floats at a distance and throws flat snowballs (12 m, 0.60 s) |
 
 A sword hit interrupts a slime's crouch or hop, a bat's or bee's attack and a snowpuff's throw.
+
+Duskwick has two of its own (built in S-089; no player meets one until chapter 8 opens the isle), each with one idea to teach:
+
+| Enemy | Where | HP | What it does (attack reach, wind-up) |
+|---|---|---|---|
+| Sizzle Beetle | Ember Sands, Coral Steps, Tower Head | 4 | scuttles in arcs, digs in its back legs so its hot belly shows and hisses, then charges down a drawn lane (6.8 m, 0.65 s). The lane follows Pip until 0.25 s before it goes and ends where a rock, wall or palm would stop it. Into one of those, or a cliff, it flips on its back, legs waving, for 1.2 s of free hits (gold, "Now!" over its hearts); a clean miss leaves it steaming for 0.6 s. No guard |
+| Coco Clonk | Coral Steps, Ember Sands, Tower Head | 3 | drops from a palm, sits under it 8-12 m off, lifts a coconut over its head and wobbles, then lobs it onto a shrinking circle (12 m, 0.60 s); the coconut cracks into two harmless halves. Nearer than 3 m it hops back 2 m once before its next throw: step off the circle and close in. A hit calls the throw off |
+
+Nothing wild comes within 12 m of a town or walks into one. In a land's dark places (Duskwick's Sizzle Sands Tube and Coral
+Cupboard) only Dimlings live, three at most, and they never leave the dark. Up on the Tower's stair and its window ledge nothing on the
+ground sees Pip or reaches him, and the planks stop a coconut: he may stand and look out.
 
 ## 8. Bosses
 
@@ -297,6 +309,9 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   Starseed is home: "Every tall thing on this isle keeps something tucked round its back. Digby's dug near all of them."
   With all four found he thanks Pip instead (until he has a story beat to talk about: the village on the Lantern, below). The tracker's Secrets chip
   counts them.
+  Every other land hides four of its own (S-082b; none is placed yet, only a practice one in the test realm): the same prompt, two lines,
+  25 gems once and the same note, whose count grows with the lands Pip can go to. Theirs also shimmer, two soft notes, when Pip comes
+  within the twinkle's 6 m.
 - **Shop (Miso)**: Potion 25 gems (carry 3), Heart Container 120 (once), Shiny Sword 150 (once: double damage, longer
   reach, sparkly). In first person the purchase is held up in Pip's paws. Once the heart and the sword are both sold,
   Miso's keepsakes give spare gems a use: a guardian plushie (Grumble Shroom, Captain Pinch, Frostbun; `PLUSHIES` in
@@ -366,6 +381,9 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   jetty from five in the morning to six in the evening, else at her door.
 - **The sea chart** (S-068b, `js/chart.js`, `js/hud/chart-card.js`; bible: docs/roadmap/bible/systems.md#chart): **Sail · the Dandelion** on the mooring post at the jetty's end opens it. For now it is a sketch, "Nell knows the way to Duskwick.":
   Starseed Isle, and Duskwick under a bank of fog. Arrows, the stick, a click or a tap choose a land; picking Duskwick says "Nell won't risk the fog yet.". Nobody sails anywhere until a land across the sea is open.
+- **Sailing** (S-081, `js/sail-mod.js`; bible: docs/roadmap/bible/systems.md#travel). Picking a land that is open asks "Sail to Duskwick?" (**Yes**, **Not yet**). Yes, and Nell's boat crosses on a painted card for four to six seconds, with
+  a sea shanty on the ukulele and "Nell hums. The Dandelion creaks happily.", while the land behind it is made ready. Pip steps off at that land's jetty. The *Dandelion* lies beside it and Nell stands by the bollard for as long as he is there: "I'll be here,
+  first mate. Back... eventually. You, I mean. Not me." **Sail · the Dandelion** on the bollard takes him home, to the end of her jetty, at any hour. Picking the land he is in closes the chart. Nobody sails out of a fight. (No land is open to players yet.)
 - **To be continued** (S-068b): with chapter 7 done and every land still behind the fog, the line under the compass reads "To be continued ✿", the Field Notes end their main quests with a greyed "Chapter 8", and Nell says "The fog's thick past
   the reef this season. When it lifts, we sail. I'll know before you do."
 - **The village on the Lantern** (S-068a; bible: docs/roadmap/bible/story.md#act-II-reactions): once Pip has it, and until chapter 8 is done, each of the
@@ -451,12 +469,18 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     wooden-sword swings poof it. It chimes and brightens for 0.65 s before it bumps, lit or not. As it poofs its wick
     lights gold and floats up: it was only looking for a light. It is made of the dark and afraid of it; nothing the
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
+- **Friends** (S-090): under the Bestiary's guardians, whoever Pip has met who is neither creature nor guardian, with a painted face,
+  a card and Hoot's note, and no count. The first is **the Lamp Thief** (no player meets him until Duskwick opens): after knocking on the
+  Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
+  hooded light, two gold eyes in the dark of a patched cloak, leans out by the ledge above to look at him. It starts, flickers and goes
+  straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Wenna said (every line she has said at the
-  pedestal, S-065), Keepsakes (the four landmark keepsakes:
-  a found one shows its lines word for word in the letter frame with its landmark; an unfound one only "Keepsake n ·
+  pedestal, S-065), Keepsakes (the four landmark keepsakes,
+  then those of each land Pip has been to: a found one shows its lines word for word in the letter frame with its landmark or land; an unfound one only "Keepsake n ·
   ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
+  note on it in the margin) and Scenes (every scene seen: the three handovers, Wenna Wakes). **Watch again** replays a scene: the journal closes,
   note on it in the margin) and Scenes (every scene seen: the three Catchers' handovers and Sir Rollo's, Wenna Wakes, the Mayor's speech, and
-  the four of Under the Roots). **Watch again** replays a scene: the journal closes, the scene plays changing nothing in the save, and the journal reopens on its row. While the world behind the journal
+  the four of Under the Roots). **Watch again** replays a scene: the journal closes,
   is not calm (a fight, enemies near) the button is disabled with "Not right now. Somewhere quieter?", and anywhere but in
   the land it happened in with "This one plays again where it happened: <the land>."
 - **The Bottle Chain** (S-075a; bible: docs/roadmap/bible/lore.md#bottles) is twelve letters "to whoever finds this", one a
@@ -467,7 +491,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Lore tab opens it as often as one likes.
 - **Lamp Logs** are thirty pages of the Lamplighters' Book, in small stone niches with a spiral on the keystone. A waiting
   page's spiral glows, and brightens with a soft light, a few sparks and three soft notes as Pip comes within 8 m: **Read · Lamp Log**, a ruled page in plain print. The
-  first ones are on Duskwick; until then the Lore tab does not mention them.
+  first ones are on Duskwick (S-086b); until that land is out the Lore tab does not mention them.
 - **Completion** (S-074): what is left, land by land. The line on top is the whole percentage, the one the tracker (§10)
   shows. Under it a heading for each land that is out, with its share, then **Whole game**; a pick on a heading folds or
   unfolds it (the land Pip is in and Whole game start unfolded). A land's rows, each "found/total" with its picture:
@@ -602,6 +626,8 @@ docs/roadmap/bible/systems.md#collectibles). The kinds were built before the lan
 | *Sleeping Acorns* | to come, with the Sunglass | a tiny snore within 10 m; a golden "z" | `Wake · Sleeping Acorn` | "✿ An acorn woke up! (n/N)" | a sapling where it slept | 0 / 100 |
 | *Fish* | to come, with Nell's rod | a plip within 12 m; ripples | `Fish` | "✿ New fish: …! (n/N)" | Nell's tank | 0 / 24 |
 
+Duskwick's are built and wait for the isle to open (chapter 8; S-091 moves them into *now*): four keepsakes, one bottle, three Lamp Logs, two vistas, six sleeping acorns and three pages of the Bestiary.
+
 A thing is found once, for good, and in the save the moment it is, before its toast: a player who quits with the letter still open has it. Six petals are any six, wherever they come from.
 
 **Hearts.** Pip starts with 3 and the finished game takes him to **14**: four heart chests and Miso's Heart Container (8, all that can be had now), a chest in the Lamplighters' Tower, Kinako's Heart Container, and four
@@ -616,6 +642,23 @@ sixth becomes a heart. Hearts stand in rows of seven. A hit costs half a heart i
 3. **A thing in two rows is one thing**: a heart chest is a chest and a heart, the bottle by the lighthouse a keepsake and a letter, and each adds one to the percentage.
 4. **100 % means every row is full.** Until then it stops at 99, however little is missing.
 5. **It never says where.** A land unfolded says how many of each kind are still to go. (Once a row is three quarters full, a later step names the region, never the spot.)
+
+## 9d. Travel
+
+Getting about is meant to be a pleasure once and a convenience after that: the first way to a place is walked or sailed, and every way back is short. Nothing here costs anything, and nobody is ever stranded.
+
+- **On foot.** Every land is walked whole. What cannot be reached yet shows what will reach it, and that it can wait.
+- **Lamplighter benches** (§11a) are the land's own net: five at home, five on Duskwick, each with a view. Sitting down finds a bench, fills the hearts, saves and offers the found ones; the map offers them too, from anywhere outdoors in the same land. The Great Tree (at home) or the
+  land's jetty is always on the list. Finding a bench means having walked there. Not from indoors, in the air or with something on Pip's heels. After the main ending the list grows by the other lands' benches.
+- **Where Pip wakes** after a dizzy spell is the last bench he sat on in that land, else its jetty; at home always the Great Tree.
+- **The Lamplighter's Chart** (§9, §10) is the map card's World tab, from the evening Nell's Jetty is built: at first a sketch, then the painted chart. It shows where there is to go, how much of a land has been found and whether a bench is lit there, and lays fog over what is not open, with a line that
+  says so. What nobody has spoken of has no name on it.
+- **Sailing** on the *Dandelion* (§9) is how one gets to another isle, and home again: from the bollard at any jetty, at any hour, without a price. The crossing is one painted card of four to six seconds with Nell's tune; behind it the other land is made ready. Whoever is on another isle finds Nell and
+  her boat waiting at its jetty.
+- **The compass** leads across the sea too: to the jetty here while the goal is on another isle, out of a house or a cave first.
+- **To come**: root-gates (S-182), the leaf glider, and the *Dandelion* sailed by hand in the Glassway (Act Three).
+
+*Now:* the five benches at home, the map's two tabs and the sketch are open to players. No other land is until chapter 8, so the boat stays moored; Duskwick, its five benches and the crossing are built and wait for S-091.
 
 ## 10. HUD and menus
 
@@ -651,6 +694,12 @@ generated icons that each have a drawn fallback.
   Settings (tabs View, Controls, Sound, Comfort, built from the settings list; the device in use first); a controls
   reference per device; a parchment map where a click or tap drops a marker the compass follows; the shop over a dimmed
   backdrop. Everything works with mouse, keyboard, gamepad and touch.
+- **The map card's tabs** (S-080). Until Nell's Jetty is built it is one map beside the Field Notes. From then on it has
+  **World**, **This land** and Field Notes. World is a sketch of home and Duskwick ("Nell knows the way to Duskwick.") until Pip has the
+  Lamplighter's Chart, then a painted sea chart: a small round picture for each land he has heard of, a ring that fills with what he
+  has found there, a little bench beside a land where he has found one, and a fog bank over every land nobody can sail to yet ("Nell won't
+  risk the fog yet."). An isle nobody has spoken of lies wholly under its bank, with no name; only the sky isle floats in the clear, unnamed. On This land, the
+  benches he has found show as little benches; choosing one offers **Travel**.
 - **Completion tracker** (pause menu under the seed row, map card under the legend): a row of chips, each an icon and
   found / total, for chests opened, heart containers (the heart chests plus Miso's shop heart), guardians beaten, regions
   visited, Starseeds home, errands done (an errand counts once, not its shells), Miso's guardian plushies bought,
@@ -816,6 +865,79 @@ runs along the floor from each lit lantern (from the plate) to the pit, and on o
 solves a Hollow: its spiral shines gold in the open stump from then on, a gold spiral marks it on the map, and inside the bridge stays up and the lights stay lit.
 The third ring is just a ring.
 
+**Duskwick** (S-083: the ground of the first land beyond home; built, not yet open to players). A palm isle round a lagoon that opens to
+the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a
+wide square, boardwalks to three shores, eight house decks, a Long House and a pier. Three paths lead out. North, over Candle Knoll
+and a saddle, to **Tower Head** ("The last light"), a headland with cliffs into the sea; a lattice gate shuts the stair down its
+north face. East to the **Coral Steps** ("Mind the coral"), four terraces that fall in cliffs to a reef dotted with tide pools; three ramps
+cut through the cliffs, and at their ends and toward the lagoon the terraces run out in a slope one can walk. West to the **Ember Sands** ("Black sand, warm toes"): black dunes, six hot pools on small terraces, three basalt
+stacks and a dark tube of rock. A fainter path, the old night round, follows the north coast. All round the lagoon the water is
+shallow enough to wade, in under the boardwalks and out again; under the town itself, and before the jetty's end, it is too deep. Bare rock
+sounds like stone underfoot, and the hot pools splash. Its ground is painted (S-085): palm grass with fallen fronds, a shady floor of ferns and coconut husks, turf with
+coral and gold blossoms, black sand with gold in its ripples, pale coral rubble, red earth, purple-brown rock with gold lichen, and
+cliffs banded in gold with hanging vines; palm sprouts, beach grass and coral flowers grow on it. Steam rises from the hot pools and the
+Chimneys. At night cream moths flutter over the planks and rings of teal light drift on the lagoon. A light tune in B flat plays, and
+something is missing from it: until the Tower's lamp burns again (chapter 12) it has no marimba, and fewer moths rustle in the town. The
+map card shows a painted map that lies true to the land. Palms with teal leaves stand all over the isle (S-084a), thickest round the lagoon, with bushes in coral
+blossom and black boulders between them. The terraces and the reef grow coral in three pinks, in knobbly bushes and small fans. Bleached logs and shells lie on the
+beaches, a ring of black stones with a way in goes round each hot pool, fourteen palms make the Coco Grove, and three neat piles of coconuts show that somebody counts
+them. Along the lip of the top terrace runs a row of empty brass lamp hooks. The jetty and the pier stand on roped pilings, and there are pots to break by the house decks.
+From wherever a player enters a region, the view to its landmark is kept clear of trees. Each region has one (S-084b), and from the jetty two are in sight at once: straight ahead the
+**Wick Mast** on the town's square, three lashed driftwood poles with strings of moth-shaped paper lanterns fanning down to the rail, and to its right, over the knoll,
+the **Lamplighters' Tower**: 28 m of stacked stone with a slate cap and a glass lamp room, both dark. A wooden stair climbs its west side in six flights to a balcony
+under the round window, 18 m up, from where the whole isle lies open; its door has a brass gear with a moth's face for a lock (`Knock · Tower Door`: "Locked. From the inside. Something in there is
+ticking."). In the west the **Three Chimneys**, bundles of black basalt columns banded in gold, steam in the surf; in the east the **Old Fan**, a sea-fan coral 15 m tall, stands
+high and dry on the top terrace. On the town's decks stand eight round-shouldered houses, thatched, with two curled feelers on each roof and a round teal door, and Granny Wick's Long House, two storeys with red
+shutters painted with books, a loft with a crooked chimney and a great round window that faces the Tower. Lanterns hang along every walk. At night the windows glow, but only one lantern in three burns until the
+Tower's lamp does; then all of them light down from the top of the mast. A ring of old kerb stones lies on Candle Knoll, half an arch stands by the path to the Tower, and a round stone door carved with a
+hundred dark lamps shows at the foot of the north cliff. Rock closes over the Tube and the sea cave in the reef's cliff, so both are dark inside. The people come with later steps.
+
+Finds on Duskwick (S-086a). Five Lamplighter benches, each looking at its region's landmark: Jetty Bench on the town's square, Knoll, Tower, Pool and Fan Bench.
+Ten chests with brass corners and a spiral lock plate, 30 gems in each but three. Two can be opened at once: one in the Black Cove behind the Chimneys, one in the middle of the ring on Candle Knoll. Two stand in the
+dark, in the Tube and in the sea cave; without the Lantern they are only `Look · Something in the dark`, hardly lighter than the rock round them, and the Lantern raises itself in there by day too. The other six are promises, seen long before they can be reached: one lies under
+clear water on the lagoon's bed beside the Long House, to be seen from its deck and from the walk before it (the Tide Bell), one stands on Gull Stack under a giant thistle (the Thistle Hook), one on the Lantern Stack beside a leaf-flag (the Leaf Glider, from the Tower's
+balcony), two lie under twinkling mounds of soft earth (the Digging Paws), and one shines out of a heap of old coral (the Starsteel Sword). Behind the four landmarks lie four keepsakes, 25 gems each: a coil of candle-wick, a paper
+lantern folded from sums, a warm pebble with a map on it and a lamp hook grown into the coral. All four together light Duskwick's shelf in the Nook, and its plaque reads their fifth line.
+A round Spiral door is set in a bank of the dunes and another in the cliff of the third terrace, both shut until their Hollows are built. On the north plain one of the Great Tree's roots breaks out of the ground in an arch
+that points toward home, with a little door packed shut with earth. A basalt stone with a wave carved on it stands by the mouth of the lagoon, and on the reef a door with a moon and seven stars closes an alcove.
+
+The rest of what there is to find there (S-086b). Six **Sleeping Acorns** lie about the isle, a hand high, breathing, their eyes shut: by an old palm's stump on Candle Knoll, between warm stones at the hot pools, in a box
+of flowers on a house's deck, on a terrace, under the great root's arch and by the half arch. Within 10 m one hears a soft snore every four seconds and sees a golden "z" of cloud drift up. Nothing wakes them
+yet: that is the Sunglass's (Act II's end). Two of Hoot's easels: **The Last Light** on the Tower's balcony, over the whole isle as far as the town (up there the haze clears), and **Steam and Stacks** on a dune before the Three Chimneys. Oona's
+letter, the first of the Bottle Chain, lies on the west beach. Three pages of the Lamplighters' Book: "The Firstlight" in the wall of the Tower, behind its stair; "The Spiral" in a bit of old wall between
+the hot pools; "Wickhaven" behind the star door, where nobody gets to it before the Starsong. And small things to look at, for no reward: empty lamp-stands along the Old Shore Walk, a chalk moth, piles
+of counted coconuts, a kite stuck in a palm, signs, tide pools, driftwood, a stack of stones. They stand so that no 40 × 40 m of the isle is without something to find, to see or to walk to.
+
+**Prize chests** (S-086a). In each land of Acts II and III three chests hold one thing found nowhere else instead of gems: a furnishing for the Nook, a trim for Pip's hood and a sticker for Hoot's Field Notes. Pip
+holds it up: "You found Candle Gold!" All three are listed under Keepsakes in the Field Notes; a sticker also sits in the corner of its land's map. Duskwick's are the Wickhaven Lantern String, Candle Gold
+and "Lit Tower". (The Nook shows furnishings from S-302a on, and the hood wears its trim from S-303.)
+
+**Lamplighter benches** (S-080, S-082a). Five old limestone benches stand on the island, with moth-wing armrests and a gold spiral
+pierced through the back: Shellby's Bench on the plaza, facing the Great Tree, and one each in the Woods (by Hoot, over the
+path), the Peaks (over the river), on the Shores (by the root of Nell's Jetty, looking down it over the sea) and in the Meadow (before the windmill). `Sit · Bench`: Pip climbs up and sits on its edge, his boots dangling, his
+hearts fill (the potions stay as they are) and the game saves. The first time "✿ Bench found" and a soft chime, and the spiral fills
+with light from its middle out; a found bench glows from then on. From the seat, or from the map
+anywhere outdoors in the same land, he can go to any bench he has found there, and to the Great Tree (another land: its jetty):
+one second of drifting leaves. Not while something is chasing him (a creature that has noticed him, or one right beside him; those that potter about farther off do not matter), not from indoors, not mid-hop. On the other lands the last bench
+he sat on is also where he wakes up when he gets dizzy; at home that is always the Great Tree.
+
+**Lamplighter beacons** (S-082a; built, only in the test realm until the isles have them). An eight-sided brass cage with round smoky
+panes, a pointed cap and a little spiral on it, on a stone plinth. Kindled, its panes light one after the other, then a warm glow
+opens round it and slowly breathes. A jetty has a small one on a post, which comes on at dusk.
+
+**What else the Lamplighters left** (S-082b; built, only in the test realm until the isles have them). All of it in the same pale stone,
+with the gold spiral that means "this leads somewhere" on everything that does:
+- **Ruins**: fluted pillars snapped at three heights, half an arch, a waist-high lamp-stand with an empty hook, and a ring of leaning
+  kerb stones round a cracked slab, which Pip can walk over. Some can be looked at: a **curio** says `Look` or `Read` and what it is, gives a
+  line or two and nothing else, as often as he likes.
+- **A log niche**: a small stone arch in a wall with a candle stub and a rolled page. Its spiral glows faintly until the page is read.
+- **A Hollow's door**: a round stone door with the spiral across all of it and a brass moth for a knocker. The little lamp over it burns once
+  the Hollow behind it is done.
+- **A root-gate**: one of Wenna's great roots, twelve metres long, breaks out of the ground in an arch that Pip, and
+  whatever is after him, can walk under, and points the way home. In the knot at one end is a bark door, packed shut with earth. Open, amber
+  light shows in its seams and along the root.
+- **A star door**: dark blue stone with a moon and seven stars, dull by day ("The stars on it are asleep.") and twinkling at night. Shut for now.
+
 ## 12. Atmosphere and sound
 
 - A day lasts 8 real minutes; a new game starts mid-morning. Sun, sky, fog and light colours change through dawn, day,
@@ -846,7 +968,7 @@ The third ring is just a ring.
 | Swing assist, lock-on button, lock-on turns the camera, lock on to bosses by itself (Controls · Sword) | magnetism off / low / high / auto; press or hold; on / off; auto (pad and touch) / on / off |
 | Camera drifts behind Pip, Pip faces where you look (Controls · Third person) | with a pad or touch the camera eases behind Pip while he runs (never near enemies); Pip strafes instead of turning |
 | Music, effects, ambience; mute (Sound) | 0–100 % each |
-| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
+| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead; the Lamp Thief's flicker is one slow dip, and the look that follows him does not go nearer. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
 | Head bob, camera shake, speed effects, camera roll (Comfort) | each 0–100 % (roll on / off) |
 | Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person, and to Wenna's face at the pedestal in both cameras; slow / normal / fast typewriter |
 
@@ -854,25 +976,28 @@ Settings are stored per device, separate from the save, and survive a new game.
 
 ## 14. Performance budgets
 
-| Budget (1920×1080, integrated GPU of the development laptop) | Target | WP7 sweep (before M01) | Checkpoint 1 (S-047, 2026-12-12) |
-|---|---|---|---|
-| Frame rate, worst eye-level view | ≥ 60 fps | 60 fps in all 72 sweep views (36 per view mode) | 59-62 fps in all 72 sweep views (rAF in headless Chromium on the iGPU) |
-| Main-pass GPU time | ≤ 8.5 ms median, ≤ 11 ms 90th percentile | median view 5.6 ms (first person) / 6.2 ms (third person); worst view 7.9 ms, worst 90th percentile 8.8 ms | median view 5.3 ms (first person) / 5.8 ms (third person); worst view 7.3 ms (`woods-S`, both cameras), worst 90th percentile 9.1 ms (TP `arena-peaks-N`); each view's best of two or three sweeps |
-| Draw calls, main pass | ≤ 200 | - | ≤ 200: worst TP `arena-woods-S` 200, FP `arena-woods-S` 196; the boss fights' worst frame 199 (TP Frostbun; Captain Pinch's bubble volley was 205 before projectiles were instanced) |
-| Draw calls (+ viewmodel + shadow) | ≤ 300 (hard 350) | ≤ 223 in the sweep; ≤ 231 in the M01 arena views during a fight (`docs/roadmap/progress.md`) | ≤ 230 (`arena-woods-S`); fights ≤ 224 |
-| Triangles | ≤ 1.3 M | ≤ 1.19 M | ≤ 1.09 M total, ≤ 0.96 M main pass (`arena-woods-S`) |
-| HUD CPU per frame | ≤ 0.3 ms (95th percentile) | in-page test `wp6` | 0.2 ms with the journal open on each tab (`wp6-heavy`), no long tasks |
-| Viewmodel pass GPU | ≤ 0.3 ms at rest and swinging | in-page test `wp2-heavy` | not re-measured |
-| First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` | not re-measured |
+| Budget (1920×1080, integrated GPU of the development laptop) | Target | WP7 sweep (before M01) | Checkpoint 1 (S-047, 2026-12-12) | Checkpoint 2 (S-087, 2026-12-24): home after chapter 7; Duskwick |
+|---|---|---|---|---|
+| Frame rate, worst eye-level view | ≥ 60 fps | 60 fps in all 72 sweep views (36 per view mode) | 59-62 fps in all 72 sweep views (rAF in headless Chromium on the iGPU) | 60-61 fps in all 72 sweep views |
+| Main-pass GPU time | ≤ 8.5 ms median, ≤ 11 ms 90th percentile | median view 5.6 ms (first person) / 6.2 ms (third person); worst view 7.9 ms, worst 90th percentile 8.8 ms | median view 5.3 ms (first person) / 5.8 ms (third person); worst view 7.3 ms (`woods-S`, both cameras), worst 90th percentile 9.1 ms (TP `arena-peaks-N`); each view's best of two or three sweeps | home: median view 5.2 ms (first person) / 5.5 ms (third person), worst 7.9 ms (`woods-S`, both cameras), worst 90th percentile 8.4 ms (FP `meadow-E`), each view's best of three sweeps; Duskwick 4.2-6.2 ms, worst 90th percentile 9.4 ms (across the lagoon, one run) |
+| Draw calls, main pass | ≤ 200 | - | ≤ 200: worst TP `arena-woods-S` 200, FP `arena-woods-S` 196; the boss fights' worst frame 199 (TP Frostbun; Captain Pinch's bubble volley was 205 before projectiles were instanced) | home 188 (TP, the evening village from its north side, back past the Tree; 219 there before the step's last fixes), no view of a grid over the island over 191; Duskwick 109 (TP, across the lagoon) |
+| Draw calls (+ viewmodel + shadow) | ≤ 300 (hard 350) | ≤ 223 in the sweep; ≤ 231 in the M01 arena views during a fight (`docs/roadmap/progress.md`) | ≤ 230 (`arena-woods-S`); fights ≤ 224 | home 242, Duskwick 134 |
+| Triangles | ≤ 1.3 M | ≤ 1.19 M | ≤ 1.09 M total, ≤ 0.96 M main pass (`arena-woods-S`) | home 1.27 M total (from the Woods, east over the island; 1.24 before), 1.06 M in the village; Duskwick 0.45 M |
+| HUD CPU per frame | ≤ 0.3 ms (95th percentile) | in-page test `wp6` | 0.2 ms with the journal open on each tab (`wp6-heavy`), no long tasks | 0.2-0.3 ms with the journal open on each tab, no long tasks |
+| Viewmodel pass GPU | ≤ 0.3 ms at rest and swinging | in-page test `wp2-heavy` | not re-measured | **0.35-0.36 ms**, over by 0.05 in both of two runs on a machine others were using; to be measured again on a calm one |
+| First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` | not re-measured | none: no new program at the first night, creatures, view switches or boss |
 
 A dungeon room or a house has budgets of its own: ≤ 120 draw calls and ≤ 150 k triangles in any view, no shadow pass, 120 m of far plane, and at
 most 150 ms to generate. Under the Roots draws at most 87 calls and 86 k triangles in its four fixed views, 104 and 89 k once Pip has his Lantern and has lit the lamps, 89 and 88 k with Sir Rollo busy in his hall; the
-Nook at most 51 and 80 k (M08 and M09, both cameras). On the island the evening village after chapter 7 is the fullest view: 201 main-pass calls in third person, from the plaza due north, one over the target. One view beats it at night: from Hoot's easel by the Peaks bridge, over the
-village, the way he asks Pip to look, 207 (first person) and 206, seven over the target and well under the hard cap (252 of 350 in all; M10). At noon it is 193. The Hollows draw at most 44 calls and 56 k
+Nook at most 59 and 83 k (both cameras). On the island the evening village after chapter 7 is the fullest view, seen from its north side back over it: 188 main-pass calls in third person where it was 219 (S-087 draws far ground four chunks at a time, the six buildings as one, and whoever stands more than 30 m off in one
+piece; ink that has faded out not at all). A test in `collect` holds the five fullest views to 200. A step that adds something to the village measures a grid of views again, since another one may have become the fullest. The Hollows draw at most 44 calls and 56 k
 triangles, the lighthouse 47 and 68 k, Puddle's Grotto 57 and 71 k.
 
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
 off and no menu open. Every checkpoint's full numbers are in `docs/roadmap/progress.md`.
+
+A land has budgets of its own beside the views: at most 1.2 s to generate (Duskwick about 0.65), 2.5 MB of art in its bundle (1.90), 24 kinds of instanced prop (22), and from an interior back to the island under 0.1 s (36-49 ms at the
+lighthouse, 65-88 before S-087). From one land to another is 1.5 s of work at most: 1.3-1.5 to Duskwick and back, but 2.3 the first time in a page, which S-087b mends before players can sail. The first download holds what the island needs, so that it plays offline from then on, and nothing else: **28.1 MB** of the charter's 30 (33.4 before S-087 left out the in-page tests and the spare art). Each land's art comes when the player first finds the way there.
 
 How it holds: a 300 m far plane with fog full before it, distance culling and tree LOD, a near-grass radius of 20 m, one
 2048² shadow map in a box ahead of the eye, point lights only at night, a device-pixel-ratio cap per quality (auto 1.5,
@@ -944,6 +1069,7 @@ three vistas (S-076), the two Hollows (S-073) and their petals (S-072). The same
 still reach only eight hearts in this build. The two petals at home (`collect.petal`) are not yet a heart, and the hearts petals make are `maxHp`: no new version. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
 v9 is fixed forward, never reverted.
 
-The first-person build adds two optional fields without a version bump (`normalize` keeps unknown fields): `pitch`,
+Three optional fields came without a version bump (`normalize` keeps unknown fields). The first-person build added two: `pitch`,
 the look angle, which `Game.startSession` restores clamped; and `controlsV`, the version of the controls card the
 player has seen. A save whose `controlsV` is older than `CONTROLS_V` (`js/game.js`) shows the controls card once more.
+The third is `py`, the height of Pip's feet, saved only in a land with decks (Duskwick, S-084b): Continue puts him back on the floor he was on, up on the Tower's stair or under a boardwalk.

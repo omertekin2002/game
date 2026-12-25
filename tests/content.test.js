@@ -22,6 +22,8 @@ import { HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js'
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import NOOK from '../js/realms/interiors/nook.js';
 import { activityEffects } from '../js/content/activities.js';
+import { FRIENDS, friend } from '../js/content/friends.js';
+import { TOWER_DOOR } from '../js/realms/duskwick/tower.js';
 import { WENNA_STAGES, wennaSeen } from '../js/content/wenna.js';
 
 // ---------------------------------------------------------------- the lint
@@ -88,6 +90,7 @@ function lintEffect(effect, where = {}) {
     case 'quest': if (!QUEST_IDS.has(p.id)) bad('unknown quest ' + p.id); else if (QUEST_IDS.get(p.id).adapter) bad('quest ' + p.id + ' is a read-only adapter'); break;
     case 'collect': if (where.kind !== 'collectible') bad('collect: is for the collectible\'s own pickup'); break;
     case 'travel': if (where.kind !== 'travel') bad('travel: is for travel anchors'); break;
+    case 'journal': if (!friend(p.id)) bad('unknown page ' + p.id); break;   // S-090
   }
   return out;
 }
@@ -141,11 +144,11 @@ function lintDialogue(entries) {
 
 // ---------------------------------------------------------------- the content on this branch
 // Every condition and effect string the content tables carry outside dialogue, scenes and quests (those have their own
-// lints): the activity tiers (S-158a), Wenna's stages and what a Talk with her sets (S-065). The lint itself is tested on
+// lints): the activity tiers (S-158a), Wenna's stages and what a Talk with her sets (S-065), the friends' pages and the Tower's door (S-090). The lint itself is tested on
 // planted rows below.
 const CONTENT = {   // conditions: [cond, src]; effects: [effect, src, where]
-  conditions: WENNA_STAGES.map((s) => [s.when, 'wenna ' + s.id]),
-  effects: [...activityEffects(), ['inc:wennaLine', 'wenna'], ...WENNA_STAGES.flatMap((s) => s.lines.map((l) => ['set:' + wennaSeen(l), 'wenna ' + l]))],
+  conditions: [...WENNA_STAGES.map((s) => [s.when, 'wenna ' + s.id]), ...FRIENDS.map((f) => [f.when, 'friend ' + f.id])],
+  effects: [...activityEffects(), ['inc:wennaLine', 'wenna'], ...WENNA_STAGES.flatMap((s) => s.lines.map((l) => ['set:' + wennaSeen(l), 'wenna ' + l])), ...TOWER_DOOR.set.map((e) => [e, 'the Tower door', {}])],
 };
 
 // The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
@@ -239,7 +242,7 @@ function lintScenes(scenes) {
         if (!fx.length) bad(`${at}: a flag step sets nothing`);
         for (const x of fx.flatMap((e) => lintEffect(e))) bad(`${at}: ${x}`);
       }
-      for (const f of ['at', 'from', 'face', 'move']) if (st[f] !== undefined && !anchorOk(st[f])) bad(`${at}: bad anchor ${f}: ${st[f]}`);
+      for (const f of ['at', 'from', 'to', 'face', 'move']) if (st[f] !== undefined && !anchorOk(st[f])) bad(`${at}: bad anchor ${f}: ${st[f]}`);
     });
   }
   return out;
@@ -726,7 +729,7 @@ const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f
 describe('the content lint on the text tables (rules 7a-7e)', () => {
   test('7a-7e: every table in js/text/en passes', async () => {
     const tables = await textTables();
-    expect(tables.map((t) => t.file)).toEqual(['best', 'home', 'items', 'lore', 'quests', 'side-home', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
+    expect(tables.map((t) => t.file)).toEqual(['best', 'cc', 'home', 'items', 'lore', 'quests', 'side-home', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
     expect(lintText(tables)).toEqual([]);
     // S-077: Puddle croaks in one line of the whole game
     expect(tables.flatMap((t) => Object.entries(t.table)).filter(([id, s]) => /\.puddle\./.test(id) && /ribbit\b/i.test(s.replaceAll('Uncle Ribbit', ''))).map(([id]) => id)).toEqual(['side.ss07.puddle.3']);

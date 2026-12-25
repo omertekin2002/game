@@ -57,6 +57,8 @@ function leftovers(t) {
   if (t.ui.root.classList.contains('in-scene') || (t.ui.fadeEl.classList.contains('lit') && !game.trans) || t.ui.fadeEl.style.background) out.push('a fade, or the hidden HUD');
   return out;
 }
+/** the kit's lamp at the root (W.beacons, js/kit-mod.js): is it there, drawn and solid, and how brightly it burns, 0-8 */
+const lamp = ({ game }) => { const b = game.kit.beacon('home:jetty-lamp'), r = game.scenery.kit.get(b.id)._inst; return { up: b.up, solid: b.col.active, drawn: !r.L.hidden[r.k], lit: b.lit }; };
 const npc = (t, id) => t.game.npcs.find((n) => n.id === id);
 /** how light the picture is (0-1) at these points of the world, on average, as drawn */
 function light(t, pts) {
@@ -91,6 +93,7 @@ export const jettyTests = (H) => [
     const bare = H.mainCalls(game);
     // what is left of the old one
     F.set('wennaAwake', true); t.frames(4);
+    { const l = lamp(t); t.eq([l.up, l.solid, l.drawn].join(), 'false,false,false', 'no lamp of the kit\'s yet'); }
     t.eq(D.jetty().shown, 'old', 'I.6: the old posts'); t.near(D.jetty().boat[0], 3, 1e-6, 'her boat by them'); t.eq(D.jetty().decks, 0, 'and no deck'); t.note('calls', [bare, H.mainCalls(game)]);
     const post = (want, what) => {
       D.teleport(J.x, J.z - 2.2, 0, 0); D.aimAt(J.x, J.y + 0.75, J.z - 0.6); t.frames(3); t.eq(game.target && game.target.label, 'Read · Mooring post', what + ': the prompt');
@@ -104,6 +107,10 @@ export const jettyTests = (H) => [
     // the jetty itself
     F.set('jettyOpen', true); t.frames(4);
     t.eq(D.jetty().shown + ' ' + D.jetty().decks, 'built 3', 'jettyOpen: the ramp, the deck and the T-head'); t.near(D.jetty().boat[2], 24, 1e-6, 'the boat at the T-head');
+    // its lamp stands beside the ramp's foot, dark by day and lit by night, and Pip does not walk through it
+    { const q = W.beacons[0], by = lamp(t); D.setTime(23); t.frames(4); const night = lamp(t); D.setTime(12); t.frames(4);
+      t.eq([by.up, by.solid, by.drawn, by.lit].join(), 'true,true,true,0', 'the lamp by the root, by day'); t.ok(night.lit > 7.9, 'lit by night', night);
+      D.teleport(q.x - 2, q.z, Math.PI / 2, 0); t.move(0, 1); t.frames(40); t.move(0, 0); t.ok(len(t.pl.pos, q) > 0.4, 'solid', len(t.pl.pos, q)); }
     D.teleport(J.x, J.z - 2.2, 0, 0); D.aimAt(J.x, J.y + 0.75, J.z - 0.6); t.frames(3); t.ok(!game.target, 'the old note is gone', game.target && game.target.label);
     for (const mode of ['fp', 'tp']) {
       D.setView(mode, { instant: true }); D.teleport(J.x + 0.3, J.z - 5, 0, 0); let low = 9, air = 0;
@@ -168,7 +175,8 @@ export const jettyTests = (H) => [
     // one that is just going for him, a bubble in the air
     const J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } }), S = game.S; t.clearEnemies(); D.freezeAI(true); D.god(true);
     const e = spawnAt(game, 'crab', J.x + 4, J.z - 14), idle = spawnAt(game, 'crab', J.x - 5, J.z - 12); e.token = true; e.state = e.ai.attack.states[0]; t.ok(e.attacking && !idle.attacking, 'a crab in the middle of its attack, and one that is not');
-    t.ok(stepIn(t, J, 90) < 0, 'not while it goes for him'); D.standAt('ribbit'); t.frames(3); t.eq(game.target && game.target.label, 'Talk · Mayor Ribbit', 'Pip gets to talk to him');
+    t.ok(stepIn(t, J, 90) < 0, 'not while it goes for him'); npc(t, 'ribbit').resetHome();   // (where he paces to is chance, and behind the bench one cannot talk to him)
+    D.standAt('ribbit'); t.frames(3); t.eq(game.target && game.target.label, 'Talk · Mayor Ribbit', 'Pip gets to talk to him');
     t.press('interact'); t.frames(2); t.eq(ui.dlg && ui.dlg.lines.at(-1), text('home.npc.ribbit.jetty.wait'), 'he says what he is waiting for'); t.dlgDone(); t.frames(2); t.eq(S.errands.ribbit || 0, 0, 'and nothing of his parade'); t.ok(!playing(t), 'still not');
     game.spawnProjectile('bubble', J.x, 1.5, J.z - 9, 0, 0.01, { life: 60 }); e.token = false; e.state = 'idle'; t.frames(2); t.ok(playing(t), 'then at once, whoever else is about'); t.eq(game.enemies.length, 2, 'in the picture as it fades');
     run(t, () => !!ui.dlg); t.eq(game.enemies.length + game.projectiles.filter((p) => p.alive).length, 0, 'the crabs and the bubble are gone when it comes back'); D.scene.skip(); D.freezeAI(false); D.freezeTime(false);
@@ -234,8 +242,8 @@ export const jettyTests = (H) => [
     const go = () => { ui.openJournal('lore', 'play'); t.frames(2); ui.journal.select(ui.journal.rows.findIndex((r) => r.sec === 'scenes' && r.id === ID)); t.frames(1); return ui.journalEl.querySelector('.jdbody [data-a="replay"]'); };
     for (const how of ['watched', 'skipped']) {
       shown.length = 0; const b = go(); t.ok(b && !b.disabled, 'listed: Watch again'); b.click(); t.frames(1); t.ok(playing(t), how + ': it plays');
-      run(t, (c) => how === 'skipped' && c.run.i > 18, () => { const s = D.jetty().shown; if (shown.at(-1) !== s) shown.push(s); }); if (how === 'skipped') D.scene.skip();
-      t.eq(shown.join(), how === 'watched' ? 'built,old,built' : 'built,old', how + ': as it was then'); ui.closeMenu(true); t.frames(3);
+      run(t, (c) => how === 'skipped' && c.run.i > 18, () => { const s = D.jetty().shown + (lamp(t).up ? ' lamp' : ''); if (shown.at(-1) !== s) shown.push(s); }); if (how === 'skipped') D.scene.skip();
+      t.eq(shown.join(), how === 'watched' ? 'built lamp,old,built lamp' : 'built lamp,old', how + ': as it was then, without its lamp too'); ui.closeMenu(true); t.frames(3);
       t.eq([t.pl.pos.x, t.pl.pos.z, t.view.yaw].map((v) => +v.toFixed(3)).join(), at.join(), how + ': Pip is where he was'); t.eq(where(), n0, how + ': and everybody else'); t.eq(D.jetty().shown + D.jetty().decks, 'built3', how + ': the jetty stands');
       t.eq(JSON.stringify({ ...game.S, playTime: 0 }), S0, how + ': the save is untouched'); t.eq(leftovers(t).join(), '', how + ': nothing left');
     }
@@ -251,8 +259,8 @@ export const jettyTests = (H) => [
     t.eq(open(), 'chart', 'Use on the mooring post'); t.eq(ui.sailEl.querySelector('h2').textContent, 'The Wide Blue', 'a sketch'); t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick fog', 'home, and Duskwick in the fog'); t.eq(line(), 'Nell knows the way to Duskwick.', 'its caption');
     const pt = game.S.playTime; t.frames(20); t.eq(game.S.playTime, pt, 'the world waits');
     ui.feed.clear(); key(t, 'ArrowDown'); t.eq(C.sel, 'duskwick', 'down: Duskwick'); t.eq(line(), 'Duskwick · ' + FOG, 'and why nobody sails there'); t.eq(fog(), 0, 'only looked at'); key(t, 'Enter'); t.eq(fog(), 1, 'Enter: the toast'); t.eq(ui.menu, 'chart', 'and the chart stays'); t.eq(game.realms.id, 'home', 'nobody sails');
-    key(t, 'ArrowUp'); t.eq(C.sel, 'home', 'up: home'); t.eq(line(), 'Starseed Isle · Pip is here', 'where he is'); ui.feed.clear(); key(t, 'Enter'); t.eq(fog(), 0, 'no fog there');
-    key(t, 'Escape'); t.eq(ui.menu, null, 'Esc closes it'); t.frames(4); t.ok(game.playing, 'and he is back on the T-head'); t.eq(C.ctx, null, 'the closed chart keeps no save');
+    key(t, 'ArrowUp'); t.eq(C.sel, 'home', 'up: home'); t.eq(line(), 'Starseed Isle · Pip is here', 'where he is'); ui.feed.clear(); key(t, 'Enter'); t.eq(fog(), 0, 'no fog there'); t.eq(ui.menu, null, 'picking where he is closes it (S-081)'); t.frames(4);
+    t.eq(open(), 'chart', 'again'); key(t, 'Escape'); t.eq(ui.menu, null, 'Esc closes it'); t.frames(4); t.ok(game.playing, 'and he is back on the T-head'); t.eq(C.ctx, null, 'the closed chart keeps no save');
     // a pad
     const btn = () => ({ pressed: false, value: 0 }), pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn), id: 'jetty test pad', index: 0, timestamp: 0 }, own = Object.hasOwn(navigator, 'getGamepads'), old = navigator.getGamepads;
     const press = (i) => { pad.buttons[i] = { pressed: true, value: 1 }; t.frames(2); pad.buttons[i] = btn(); t.frames(3); };
@@ -300,5 +308,25 @@ export const jettyLayout = (H) => [
       }
       ui.openJournal('quests', 'play'); t.frames(2); await t.nextFrame(); t.settle(); t.eq(audit().count, 0, 'the journal with Chapter 8 waiting: hud.audit()');
     } finally { if (ui.menu) ui.closeMenu(true); input.setDevice(was || 'keyboard'); delete t.game.S.items.chart; t.D.freezeTime(false); t.frames(1); }
+  }],
+  ['"Sail to {land}?" and the sailing card at this viewport: all of it on the screen, the buttons apart and big enough, the name over the tip, both low on the card (S-081)', async (t) => {
+    const { ui, input, D } = t, phone = innerWidth <= 600 || innerHeight <= 500, was = input.lastDevice; await waiting(t, H, { flags: { jettyOpen: true, ch7: true }, patch: { quests: { 'mq-ch7': 'done' } } });
+    const on = (e, what) => { const r = e.getBoundingClientRect(); t.ok(r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, what + ' on the screen', [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]); return r; };
+    if (phone) input.setDevice('touch');
+    try {
+      D.chart.open('duskwick');
+      for (const full of [false, true]) {
+        if (full) { t.game.S.flags.ch8 = true; t.game.S.items.chart = 1; }
+        ui.openChart(t.game.S, 'home'); ui.sailChart.sel = 'duskwick'; ui.sailChart.pick(); t.frames(2); await t.nextFrame(); t.settle();
+        const what = full ? 'the chart' : 'the sketch', a = audit(); t.eq(a.count, 0, what + ', asked: hud.audit()'); if (a.count) t.note(what, a.list);
+        on(ui.sailEl.querySelector('.card'), what); const q = on(ui.sailEl.querySelector('.sask b'), 'the question'), [y, n] = [...ui.sailEl.querySelectorAll('.sask .btn')].map((e) => on(e, e.textContent));
+        t.ok(y.right <= n.left && Math.abs(y.top - n.top) < 6, 'Yes and Not yet side by side', [y.left, y.right, n.left, n.right]); t.ok((q.right <= y.left && Math.abs((q.top + q.bottom - y.top - y.bottom) / 2) < 14) || q.bottom <= y.top + 1, 'the question before them', [q.right, q.bottom, y.left, y.top]);
+        if (phone) t.ok(y.height >= 34 && y.width >= 64 && n.height >= 34, 'big enough for a thumb', [y.width, y.height]);
+        ui.closeMenu(true); t.frames(1); t.eq(ui.sailTo, null, 'closed: no question waits');
+      }
+      ui.showRealmCard('The Lamplighters\' Tower', 'sailing', text('home.tip.sailing')); await ui.cardArt('sailing'); await t.wait(300);   // (as long a name as a land will have)
+      const C = ui.realmCardEl, l = on(C.querySelector('.lt'), 'the name'), p = on(C.querySelector('.ltip'), 'the tip'); t.ok(l.bottom <= p.top + 1, 'the name over the tip', [l.bottom, p.top]); t.ok(p.top > innerHeight * 0.8 && l.top > innerHeight * 0.62, 'both low on the card', [l.top, p.top, innerHeight]);
+      ui.showRealmCard('Sandbox', 'sandbox'); t.eq([C.classList.contains('tipped'), getComputedStyle(C.querySelector('.ltip')).display].join(), 'false,none', 'another land\'s card has no tip'); ui.hideRealmCard();
+    } finally { ui.hideRealmCard(); D.chart.shut(); if (ui.menu) ui.closeMenu(true); input.setDevice(was || 'keyboard'); delete t.game.S.items.chart; t.D.freezeTime(false); t.frames(1); }
   }],
 ];

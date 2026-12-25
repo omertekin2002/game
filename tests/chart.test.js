@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { REALMS } from '../js/realms/index.js';
 import { freshState } from '../js/save.js';
 import { t } from '../js/text/index.js';
-import { CHART, CHART_NODES, chartHere, chartKnown, chartView, landProgress, setLandProgress, tbc } from '../js/chart.js';
+import { CHART, CHART_NODES, chartHere, chartKnown, chartView, landFinds, landProgress, setLandProgress, tbc } from '../js/chart.js';
 
 const S = (flags = {}, items = {}) => ({ ...freshState(7151), flags, items });
 const ALL = { ch7: true, ch8: true, ch13: true, ch14: true, act2done: true, act3done: true, 'stone:bell': 1, 'stone:kettle': 2, 'stone:saltglass': 3 };
@@ -39,8 +39,36 @@ describe('chartView', () => {
     expect(at({ ch7: true })).toEqual(['home', 'duskwick']);
     expect(at({ ch7: true, ch8: true })).toEqual(['home', 'duskwick', 'pinewhistle', 'archwater', 'threemills']);
     expect(at({ 'stone:bell': 1, 'stone:kettle': 2 })).toEqual(['home']);
-    expect(at(ALL)).toEqual(CHART_NODES.map((n) => n.id));
+    expect(at(ALL)).toEqual(CHART_NODES.map((n) => n.id).filter((id) => id !== 'driftholm'));   // (its row below)
     expect(chartView(S({}, { chart: 1 }), REALMS).mode).toBe('chart');
+  });
+  test('a painted isle nobody has named yet lies under a bank of its own, and is not a node', () => {
+    const banks = (f, items = { chart: 1 }) => chartView(S(f, items), REALMS).veiled.map((v) => v.id);
+    expect(banks({})).toEqual(['duskwick', 'pinewhistle', 'archwater', 'threemills', 'glassway', 'kettle', 'saltglass']);
+    expect(banks({ ch7: true, ch8: true })).toEqual(['glassway', 'kettle', 'saltglass']);
+    expect(banks(ALL)).toEqual([]);
+    expect(banks({ ch7: true, ch8: true }, {})).toEqual([]);   // (nothing is painted on the sketch)
+    // even one that could be sailed to already: its name comes first
+    expect(chartView(S({}, { chart: 1 }), lands()).veiled.map((v) => v.id)).toContain('kettle');
+    for (const f of [{}, { ch7: true }, { ch7: true, ch8: true }, ALL]) {
+      const v = chartView(S(f, { chart: 1 }), REALMS), known = new Set([...ids(v), ...v.veiled.map((q) => q.id)]);
+      for (const n of CHART_NODES) if (n.isle) expect([n.id, known.has(n.id)]).toEqual([n.id, true]);
+      for (const q of v.veiled) expect(ids(v)).not.toContain(q.id);
+    }
+    for (const { id, x, y, isle } of CHART_NODES) if (isle) {
+      const [bx, by, w, h] = isle;
+      expect([id, bx >= 0 && by >= 0 && bx + w <= CHART.w && by + h <= CHART.h]).toEqual([id, true]);
+      expect([id, x > bx && x < bx + w && y > by && y < by + h]).toEqual([id, true]);   // the node stands on its isle
+    }
+  });
+  test('Driftholm is painted there from the start: no fog, no name, nothing to pick, until Pip can climb to it', () => {
+    for (const f of [{}, { ch7: true, ch8: true }, ALL]) {
+      const v = chartView(S(f, { chart: 1 }), REALMS);
+      expect(ids(v)).not.toContain('driftholm');
+      expect(v.veiled.map((q) => q.id)).not.toContain('driftholm');
+    }
+    expect(states(chartView(S(ALL, { chart: 1 }), lands())).driftholm).toBe('open');
+    expect(ids(chartView(S({}, { chart: 1 }), lands()))).toEqual(['home']);   // (not before the third Stair Stone)
   });
   test('Hidden until whole: every land of this build but home is fog', () => {
     for (const n of chartView(S(ALL, { chart: 1 }), REALMS).nodes) expect({ id: n.id, state: n.state }).toEqual({ id: n.id, state: n.id === 'home' ? 'home' : REALMS[n.id] && !REALMS[n.id].hidden ? 'open' : 'fog' });
@@ -69,6 +97,13 @@ test('chartHere: the land Pip is in, or the one his dungeon or house belongs to'
   expect(['home', 'under_roots', 'nook', 'sandbox_cottage'].map((r) => chartHere(r, REALMS))).toEqual(['home', 'home', 'home', 'home']);
   expect(chartHere('duskwick', REALMS)).toBe('duskwick');
   expect(chartHere('nowhere', REALMS)).toBeNull();
+});
+test('landFinds: a bench found in that land, its root-gate opened', () => {
+  const at = (travel, id) => landFinds({ ...S(), travel }, id);
+  expect(at({}, 'home')).toEqual({ bench: false, gate: false });
+  expect(at({ 'bench:home:b3': true }, 'home')).toEqual({ bench: true, gate: false });
+  expect(at({ 'bench:home:b3': true, 'gate:duskwick': true }, 'duskwick')).toEqual({ bench: false, gate: true });
+  expect(landFinds({}, 'home')).toEqual({ bench: false, gate: false });
 });
 describe('landProgress', () => {
   afterEach(() => setLandProgress(null));

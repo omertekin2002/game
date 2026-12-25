@@ -68,7 +68,8 @@ export function shadowCounter(game) {
 
 const TP_TILT = -6 * D2R;   // the WP7 sweep's TP look (D.look(yaw, −6°)): perf.views adds it to a view's pitch in TP
 /** G.debug.perf.views(realmId, o) (S-022): enter realm `realmId` if Pip is elsewhere (G.debug.realm), then for each of
- *  REALMS[id].views in both cameras: teleport (x, z, yaw, pitch; TP adds WP7's −6° tilt), noon with time frozen, AI
+ *  REALMS[id].views in both cameras: teleport (x, z, yaw, pitch; TP adds WP7's −6° tilt; a view with a `y`: Pip held with his
+ *  eye at that height, S-083), noon (or `o.tod`, S-087; `o.views` instead of the realm's own) with time frozen, AI
  *  frozen, god on, dynamic resolution off, no enemies (cleared, no spawns); `o.settle` (30) frames undrawn and the grass
  *  window filled, then `o.frames` (3) frames drawn; the last one is read with the WP7 sweep's split (shadowCounter;
  *  viewmodel calls from G.debug.vm in FP) →
@@ -84,27 +85,29 @@ export async function perfViews(game, id = null, o = {}) {
   }
   const was = { god: game.god, ai: game.aiFrozen, todFrozen: game.todFrozen, tod: game.S.tod, mode: view.mode, dynRes: game.settings.get('dynRes'), spawnT: game.spawnT };
   const clear = () => { for (const e of game.enemies) e.remove(); game.enemies = []; for (const p of game.projectiles) p.pop(false); game.projectiles = []; };
-  const nFrames = Math.max(1, o.frames ?? 3), nSettle = Math.max(0, o.settle ?? 30), cams = o.cams || ['fp', 'tp'], rows = [];
+  const nFrames = Math.max(1, o.frames ?? 3), nSettle = Math.max(0, o.settle ?? 30), cams = o.cams || ['fp', 'tp'], views = o.views || R.views, rows = [];
   const w7 = game.modules.find((m) => m && m.name === 'wp7-perf'), grass = w7 && w7.grassOn && w7.grass && w7.grass.on ? w7.grass : null;
   const sc = shadowCounter(game), info = game.renderer.info.render, autoReset = game.renderer.info.autoReset;
   try {
     game.renderer.info.autoReset = false;   // one count for the whole frame (the loop resets it before the shadow pass)
     game.spawnT = Infinity;   // no enemy spawns while it measures (js/spawn.js: one try every 1.3 s, frozen AI or not)
-    D.god(true); D.freezeAI(true); D.setTime(12); D.freezeTime(true); game.settings.set('dynRes', false);
+    D.god(true); D.freezeAI(true); D.setTime(o.tod ?? 12); D.freezeTime(true); game.settings.set('dynRes', false);
     for (const cam of cams) {
       D.setView(cam);
-      R.views.forEach((v, i) => {
+      views.forEach((v, i) => {
         clear();
         D.teleport(v.x, v.z, v.yaw, (v.pitch || 0) + (cam === 'tp' ? TP_TILT : 0));
         // settle undrawn (the TP arm eases to the pitch's length, the culler repacks), then the grass window filled at
         // once: on a real GPU these take a fraction of a second, in software WebGL the WP7 sweep's real-time settle
-        for (let k = 0; k < nSettle; k++) game.runFrame(STEP, true, false);
+        const pl = game.player, hold = () => { if (v.y == null) return; pl.pos.y = v.y - TV.eyeH; pl.prev.y = pl.pos.y; pl.vy = 0; };
+        hold(); view.snap();
+        for (let k = 0; k < nSettle; k++) { hold(); game.runFrame(STEP, true, false); }
         if (grass) grass.update(game.camera, 0, true);
         clear();
         let sh = [0, 0];
-        for (let k = 0; k < nFrames; k++) { sc.last.frames.length = 0; game.runFrame(STEP, true, true); sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]); }
+        for (let k = 0; k < nFrames; k++) { sc.last.frames.length = 0; hold(); game.runFrame(STEP, true, true); sh = sc.last.frames.reduce((a, f) => [a[0] + f[0], a[1] + f[1]], [0, 0]); }
         const totalCalls = info.calls, totalTris = info.triangles, vmCalls = cam === 'fp' && typeof D.vm === 'function' ? (D.vm().calls || 0) : 0;
-        rows.push({ view: i, cam, mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
+        rows.push({ view: i, cam, eye: +view.simEye().y.toFixed(2), mainCalls: totalCalls - sh[0] - vmCalls, totalCalls, mainTris: totalTris - sh[1], totalTris, shadowCalls: sh[0], shadowTris: sh[1], vmCalls });
       });
     }
   } finally {
@@ -143,7 +146,7 @@ export function anchorSpot(W, id, realm = null) {
   if (id === 'jetty') return W.jetty ? { x: W.jetty.x, z: W.jetty.z, yaw: 0 } : null;
   const m = /^(npc|arena|portal):(.+)$/.exec(id);
   if (m && m[1] === 'npc') {
-    const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot) : W.npcSpots && W.npcSpots[m[2]];
+    const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot || q.id === (W.realm || 'home') + ':spot-' + n.id) : W.npcSpots && W.npcSpots[m[2]];
     return s ? spotRound(W, s.x, s.z, STAND.npc, s.rot ?? 0) : null;
   }
   const q = /^tile:(\d+),(\d+)$/.exec(id);

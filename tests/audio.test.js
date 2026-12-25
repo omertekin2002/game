@@ -6,9 +6,10 @@ import { beforeEach, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { PALETTES, REALMS } from '../js/realms/index.js';
 
 const SRC = readFileSync(join(import.meta.dir, '..', 'js', 'audio.js'), 'utf8');
-const SHIPPED = ['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'nook', 'under_roots', 'hollow', 'wenna', 'ending'];
+const SHIPPED = ['title', 'village', 'meadow', 'woods', 'peaks', 'shores', 'boss', 'nook', 'under_roots', 'hollow', 'wenna', 'sailing', 'ending'];
 const SANDBOX = { from: 'meadow', transpose: 2, bpm: 96, drop: ['perc'] };   // js/realms/index.js REALMS.sandbox.tracks
 
 let A, warns;
@@ -180,6 +181,35 @@ test('addAmbience: the shipped bed shape and the S-028 layers; bad beds are refu
   expect(A.info().dim).toBe(true);
 });
 
+test('S-085: every realm\'s own tracks and beds are taken as they are, and every bed a palette names is one of them', () => {
+  for (const R of Object.values(REALMS)) {
+    for (const [n, def] of Object.entries(R.tracks || {})) expect([R.id, n, A.addTrack(n, def)]).toEqual([R.id, n, true]);
+    for (const [n, bed] of Object.entries(R.beds || {})) expect([R.id, n, A.addAmbience(n, bed)]).toEqual([R.id, n, true]);
+  }
+  expect(warns).toEqual([]);
+  // (a palette of the lands before Duskwick names what drifts in the air there: no bed of that name may ever be added)
+  const drift = new Set(Object.values(PALETTES).flatMap((P) => Object.values(P.ambience || {})).filter((b) => !A.beds.includes(b)));
+  expect([...drift].sort()).toEqual(['butterflies', 'fluff', 'leaves', 'sea', 'snow']);
+});
+
+test('S-085: Duskwick\'s theme: 16 bars at 96 bpm whose marimba plays only from layer 1; its beds as the bible writes them', () => {
+  const { tracks, beds } = REALMS.duskwick, D = tracks.duskwick;
+  expect(A.addTrack('duskwick', D)).toBe(true);
+  expect([D.bpm, D.bpb, D.sp, D.lead, D.lead2, D.startLayer, D.layers]).toEqual([96, 4, 8, 'pluck', 'marimba', 0, { lead2: 1 }]);
+  expect([D.melody.length, D.chords.split(' ').length]).toEqual([16, 16]);
+  const T = A._tracks.duskwick, c = T._c, n = parts(c);
+  expect(n.lead).toBeGreaterThan(60);
+  expect(n.lead2).toBe(n.lead);   // the same tune, in the missing voice
+  expect(pitches(c, 'lead').every((m) => m >= 70 && m <= 91)).toBe(true);   // Bb4 to G6
+  expect(beds.duskwick_town.dim).toEqual({ ev: 0.3 });
+  expect(Object.keys(beds)).toEqual(['duskwick_town', 'duskwick_shore']);
+  // the bible holds the same data, letter for letter
+  const bible = readFileSync(join(import.meta.dir, '..', 'docs', 'roadmap', 'bible', 'art-audio.md'), 'utf8'), at = bible.indexOf('\nduskwick: {\n');
+  const want = new Function('return {' + bible.slice(at, bible.indexOf('\n}', at) + 2) + '}')().duskwick;
+  expect(D).toEqual(want);
+  for (const id of Object.keys(beds)) expect(beds[id]).toEqual(new Function('return ' + new RegExp('\\| `' + id + '` \\|[^|]*\\| `([^`]+)`').exec(bible)[1])());
+});
+
 test('?noaudio=1: the stub has every S-028 call as a no-op', () => {
   const S = load('?noaudio=1');
   expect(S.stub).toBe(true);
@@ -202,4 +232,30 @@ test('audio never draws from Math.random (#184: the tests seed it for the simula
   A.addTrack('sandbox', SANDBOX);
   expect(box.__draws).toBe(0);
   expect(SRC).not.toMatch(/Math\.random\s*\(/);
+});
+
+/** what sound `name` plays → [[seconds after its start, Hz], …] of its oscillators, in order: rendered (G.audio.render, the real sound code)
+ *  on an offline context that only writes down what it is asked for */
+async function notesOf(name) {
+  const out = [], param = () => ({ value: 0, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = (more) => new Proxy({ connect: () => {}, disconnect: () => {}, ...more }, { get: (o, k) => (k in o ? o[k] : (o[k] = param())) });
+  class Offline {
+    constructor(ch, n, sr) { this.sampleRate = 800; this.currentTime = 0; this.destination = node(); this.sr = sr; }
+    createOscillator() { const f = param(); return node({ frequency: f, start: (t) => out.push([t, f.value]), stop: () => {} }); }
+    createBufferSource() { return node({ start: () => {}, stop: () => {} }); }
+    createBuffer(ch, n) { const d = Array.from({ length: ch }, () => new Float32Array(n)); return { sampleRate: 800, length: n, numberOfChannels: ch, getChannelData: (i) => d[i] }; }
+    startRendering() { return Promise.resolve(this.createBuffer(2, 8)); }
+  }
+  for (const k of ['Gain', 'DynamicsCompressor', 'Delay', 'Convolver', 'BiquadFilter', 'StereoPanner']) Offline.prototype['create' + k] = () => node();
+  const box = { console, setTimeout, clearTimeout, setInterval, clearInterval, OfflineAudioContext: Offline };
+  vm.createContext(box); vm.runInContext(SRC, box);
+  const r = await box.G.audio.render(name);
+  expect([name, r && r.played]).toEqual([name, 1]);
+  const t0 = Math.min(...out.map(([t]) => t));
+  return out.map(([t, f]) => [+(t - t0).toFixed(3), Math.round(f)]);
+}
+test('S-082b: keepShimmer, a keepsake near by, is two bells: C6, and G6 0.12 s later', async () => {
+  const n = await notesOf('keepShimmer'), at = (t) => Math.min(...n.filter((q) => q[0] === t).map((q) => q[1]));   // (a bell: its note and two overtones)
+  expect([...new Set(n.map((q) => q[0]))]).toEqual([0, 0.12]);
+  expect([at(0), at(0.12)]).toEqual([1047, 1568]);
 });

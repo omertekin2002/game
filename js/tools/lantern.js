@@ -1,7 +1,7 @@
 // The Glowbud Lantern (module lantern; S-057, docs/roadmap/bible/systems.md#tool-lantern): tool 1, a little of the Great
 // Tree's light in a bud.
 //  - game.lantern: { raised, auto, pulse, on, r }. The tool press toggles `raised`. While it is the equipped tool it raises
-//    itself in the dark (a dark dungeon room: game.darkRoom, a `cavern` realm, tod:night) and lowers itself when that ends;
+//    itself in the dark (a dark dungeon room: game.darkRoom, a land's dark zone: js/dark.js, a `cavern` realm, tod:night) and lowers itself when that ends;
 //    a press in between wins until the dark begins or ends. Kindling raises it for KINDLE_T s (`pulse`), equipped or not.
 //    `on`: it is up and shining now. Nothing of it is saved: a Continue asks the dark again.
 //  - The light: one reserved slot of the sky's 4-light pool (js/sky.js reserveLight): never another light, so no program
@@ -22,6 +22,7 @@ import { registerGateOpen } from '../gates-mod.js';
 import { has as hasAbility } from '../abilities.js';
 import { equipped, has as hasItem } from '../items.js';
 import { TOD_EDGES } from '../cond.js';
+import { darkAt } from '../dark.js';
 import { t as text } from '../text/index.js';
 import { lanternBuilt } from '../models.js';
 import { makeModel } from '../assets.js';
@@ -37,12 +38,12 @@ export const LANTERN = { r: 6, bright: 9, colour: 0xffd98a, power: 8, day: 0.12,
 /** Kindle raises it this long (s) */
 export const KINDLE_T = 1.0;
 /** the states in which Pip's hands are busy: it hangs on his belt (its light stays) */
-const BUSY = ['dash', 'dizzy', 'sled', 'frozen'];
+const BUSY = ['dash', 'dizzy', 'sled', 'sit', 'frozen'];
 const ID = 'lantern';
 
 /** is it dark where Pip is (the auto-raise rule)? realm: its REALMS entry, hour 0-24 */
 export const darkHere = (darkRoom, kind, hour) => !!darkRoom || kind === 'cavern' || hour >= TOD_EDGES.night || hour < TOD_EDGES.dawn;
-/** the part of its power the light has: inside: an interior's own light, night: the sky's 0 (day) - 1 (night) */
+/** the part of its power the light has: inside: an interior's own light or a dark zone, night: the sky's 0 (day) - 1 (night) */
 export const lightK = (inside, kind, night) => (inside || kind === 'cavern' ? 1 : lerp(LANTERN.day, 1, clamp(night || 0, 0, 1)));
 /** the raise rule: state { raised, auto }, eq: it is the equipped tool, dark: darkHere → state. The dark beginning or
  *  ending (or the tool changing in it) decides; in between a press does */
@@ -133,11 +134,12 @@ const mod = {
     if (!S || !W) return;
     if (L.pulse > 0) L.pulse = Math.max(0, L.pulse - dt);
     const was = L.on, first = L.auto === null;
-    autoRaise(L, equipped(S) === ID, darkHere(g.darkRoom, W.R && W.R.kind, (g.realmTod ?? S.tod) * 24));
+    const p = g.player.pos;
+    this.zone = darkAt(W, p.x, p.z);   // (a land's own dark places: Duskwick's Tube and Cupboard, S-086a)
+    autoRaise(L, equipped(S) === ID, darkHere(g.darkRoom || this.zone, W.R && W.R.kind, (g.realmTod ?? S.tod) * 24));
     if (!first && was !== L.on && L.pulse === 0) sfx(L.on ? 'lanternOn' : 'lanternOff');
     L.r = hasItem(S, 'bright_wick') ? LANTERN.bright : LANTERN.r;
     // the light on the ghosts: round Pip, in this world's list
-    const p = g.player.pos;
     if (L.on && (!this.src || this.srcW !== W)) { this.dropSource(); this.src = g.addLightSource({ id: ID, x: p.x, z: p.z, r: L.r }); this.srcW = W; }
     const s = this.src;
     if (s) { s.x = p.x; s.z = p.z; s.r = L.r; s.on = L.on; }
@@ -188,8 +190,9 @@ const mod = {
     if (!this.body) this.body = this.buildBody(pl);
     const G3 = this.body.group, k = this.k, H = LANTERN.hand, B = LANTERN.belt;
     G3.visible = (equipped(S) === ID || on || k > 0.05) && pl.state !== 'item';
-    const run = clamp(pl.vel.length() / 4.4, 0, 1), ph = pl.stride ? pl.stride.at(alpha) : 0, sw = Math.sin(ph) * run;
+    const run = clamp(pl.vel.length() / 4.4, 0, 1), seat = g.travel ? g.travel.shift : null, ph = pl.stride ? pl.stride.at(alpha) : 0, sw = Math.sin(ph) * run;
     G3.position.set(lerp(B[0], H[0], k), lerp(B[1], H[1], k) + (Math.abs(sw) * 0.045 + Math.sin(g.time * 2.1) * 0.008) * k, lerp(B[2], H[2], k));
+    if (seat) { G3.position.y += seat.y; G3.position.z += seat.z; }   // (up on a bench with him, S-080)
     G3.rotation.set(0.25 * k + sw * 0.16, 0, -0.6 * k + 0.1 * sw);
     for (const v of this.body.glow) v.x = lerp(LANTERN.glow[0], LANTERN.glow[1], this.lit);
     this.hold(up);
@@ -201,7 +204,7 @@ const mod = {
     P.color.setHex(LANTERN.colour); P.distance = L.r; P.decay = LANTERN.decay;
     P.position.set(r.x + H[0] * c + H[2] * s, r.y + H[1] + LANTERN.up, r.z - H[0] * s + H[2] * c);
     const R = g.world && g.world.R;
-    P.intensity = LANTERN.power * lightK(g.sky.interior, R && R.kind, g.sky.night) * this.lit * (0.97 + 0.03 * Math.sin(g.time * 3.1));
+    P.intensity = LANTERN.power * lightK(g.sky.interior || this.zone, R && R.kind, g.sky.night) * this.lit * (0.97 + 0.03 * Math.sin(g.time * 3.1));
   },
   info() {
     const g = this.game, L = this.L, P = this.light, m = this.body && this.body.group;

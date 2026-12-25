@@ -28,8 +28,12 @@ export function iconImg(key) {
   }
   return im && im.complete && im.naturalWidth > 0 ? im : null;
 }
+/** iconImg, asked for once more when it had failed: for a picture of a land's bundle, on every visit */
+export function iconAgain(key) { if (cache.get(key) === null) cache.delete(key); return iconImg(key); }
 /** 'ok' (loaded) | 'loading' | 'none' (absent or failed) */
 export function iconState(key) { iconImg(key); const im = cache.get(key); return !im ? 'none' : im.complete && im.naturalWidth > 0 ? 'ok' : 'loading'; }
+/** wait until an icon's image can be drawn, or has failed → iconImg(key) */
+export function iconReady(key) { iconImg(key); const im = cache.get(key), done = () => iconImg(key); return im ? im.decode().then(done, done) : Promise.resolve(null); }
 /** draw an icon (a key or an atlas cell, 'sheet:cell') centred at (cx, cy) with size s on a 2D context; false when it is not
  *  available (draw a fallback) */
 export function drawIcon(x, key, cx, cy, s) {

@@ -864,8 +864,8 @@ the Book's own order, by subject, not by date; each page is signed by the keeper
 | 6 | The Catchers' Rule | Sconce | Archwater | niche on the Basalt Stairs | `archwater:6` | A |
 | 7 | No Catcher in the West | Sconce | home | the old beacon on the Meadow Windmill (Sunglass) | `home:7` | B |
 | 8 | A Kind Hand | Glim | Threemills | niche on Tumble Hill | `threemills:8` | A |
-| 9 | The Spiral | Glim | Duskwick | niche on a ruin ring at Ember Sands | `duskwick:9` | A |
-| 10 | Wickhaven | Chandry | Duskwick | niche under the stilts at Wickhaven | `duskwick:10` | A |
+| 9 | The Spiral | Glim | Duskwick | niche in a bit of old wall among the hot pools, Ember Sands (as built, R7) | `duskwick:9` | A |
+| 10 | Wickhaven | Chandry | Duskwick | niche behind the star door on the Reef Shelf (Starsong, S-208; R7, R32, reconciled S-087) | `duskwick:10` | A |
 | 11 | The Whistling Pine | Glim | Pinewhistle | niche in Misthollow Ravines | `pinewhistle:11` | A |
 | 12 | The Moon Pool | Chandry | Archwater | niche at the Tidepool Shelf | `archwater:12` | A |
 | 13 | The Granary Lamp | Chandry | Threemills | niche in Orchard Rows | `threemills:13` | A |
@@ -2276,7 +2276,7 @@ this list.
     last new story), and `seen:dormy.<n>`. No save version bump.
 34. **Bottles and Lamp Logs at play** (2026-12-23, S-075a). A letter is marked and saved as it is opened and its toast comes when the
     card is folded up, so quitting with the card up loses nothing. A letter counts as one to find (the N of "(n/N)") once its text is in
-    the game. The Lamp Logs section of the Lore tab waits for the first page there is to find; the Bottles section shows from the start,
+    the game. The Lamp Logs section of the Lore tab waits until a page is found or a land that holds one is out (S-086b); the Bottles section shows from the start,
     because Bottle 12 is there. An opened bottle is gone; a read niche stays, empty, its spiral dark. A cue is ready again once Pip is 3 m beyond
     its reach. The letter paper is cut out along its torn edge and washed toward the bottle's paper colour; a log's lines stand
     on the painted rules. A hand falls back on the game's own rounded font, not the browser's `cursive`, which on some phones is a

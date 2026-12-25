@@ -34,7 +34,7 @@ the entry says "on path", ≥ 2.5 m from any chest, interactable or NPC spot, an
 test asserts each placed find lies within `R` of its anchor; if a regenerated recipe ever moves the ground so an
 anchor has no valid cell, the test fails loudly instead of silently relocating the find.
 
-**Ids.** Every new find is namespaced `<realm>:<kind>-<n>` (`duskwick:chest-3`, `archwater:acorn-7`) and lives in
+**Ids.** (In the save and in code the short ids of [systems.md#ids](./systems.md#ids): `chest-3` below is `duskwick:c3`, `acorn-7` `a7`, `vista-1` `v1`, a bench `b1`, a keepsake `k1`-`k4`; the labels map by number. R8, reconciled S-087.) Every new find is namespaced `<realm>:<kind>-<n>` (`duskwick:chest-3`, `archwater:acorn-7`) and lives in
 the existing per-id maps (`chests`, `secrets`) or the v9 `collect` maps (`./systems.md#collectibles`). Keepsakes use a
 word id (`duskwick:keep-wick`). Enemy ids are the snake-case keys `./creatures.md` defines; this file lists ids only.
 
@@ -115,7 +115,7 @@ Each land's POI table below adds up these kinds. A thing is counted once even if
 
 ### The 40 × 40 m coverage proof (shared rule and test)
 
-Pure module `js/realms/coverage.js` (no Three.js), used by `tests/realm-coverage.test.js` for every overworld realm:
+Pure module `js/realms/coverage.js` (no Three.js), used by `tests/realm-coverage.test.js` for every overworld realm but home and Cloudbell (decision 37):
 
 1. Lay a 40 m grid from `(−size/2, −size/2)`. A **land cell** is one in which at least 160 m² (10 %) of its 1 m
    cells are reachable land (`W.reach` = 1). Realms with a tide are tested in both states; a cell is a land cell if it
@@ -407,7 +407,7 @@ night Wickhaven's lanterns are half lit and the moths are drowsy; the Tower's wi
 | Recipe | `lagoon` (`js/realms/recipes/lagoon.js`) |
 | Palette · music | `duskwick` · `duskwick` (dusk marimba) |
 | Unlock | chart sailing from Nell's Jetty after `lanternGot` (ch7); realm `hidden: true` until S-091 sets `ch8` |
-| Spawns | `jetty` (−8, 128) facing 0°; `tower` (124, −104) facing 225° (dungeon 5 exit); `rootgate` (52, −104) facing 157°; `vault` (146, −134) facing 200° (Hundred Lamps exit) |
+| Spawns | `jetty` (−8, 128) facing 0°; `tower` (124, −104) facing 225° (dungeon 5 exit); `rootgate` before the root-gate's door (about (50.8, −100.6)) facing 157°; `vault` (146, −134) facing 200° (Hundred Lamps exit) |
 | Tide | two-state from S-122: `tide:duskwick` (default high); one tide stone at the lagoon mouth |
 | Steps | S-083 recipe · S-084 props · S-085 art · S-086 finds · S-087 perf · S-088 people · S-089 enemies · S-090 Lamp Thief glimpse · S-091 ch8 · S-092 Kinako · S-093 Hollows · S-133 Dash and Lagoon Lights · S-162-S-165 Tower · S-167/S-168 side stories · S-297-S-299 Hundred Lamps |
 
@@ -433,13 +433,15 @@ All numbers are targets the recipe step tests (prints, reachability, `genMs ≤ 
    (wavelength 30 m). **Hot pools:** six flat basins at h 2.0-3.5 centred (−118, −52) within r 18 (radii 3, 3.5, 4,
    4, 4.5, 5 m; floor 0.3 m below rim; steam cards). **The Three Chimneys:** basalt stacks in the surf at
    (−152, −22) top 18 m, (−160, −8) top 14 m, (−145, −2) top 11 m; radii 5, 4, 3.5; slope > 1.5 (unclimbable).
+   (A heightfield has no overhangs: as built the Tube is a channel through a basalt ridge under a lid of rock, the outline below has a Coral Steps lobe, `+ 28·max(0, cos(θ − 115°))^6`, the terraces are measured from the shore, the Coral Cupboard is a cut in the h-3 riser on
+   bearing 120° (`W.sites.coralCupboard`), and the Vault door has a 6 m ledge at h 1.2: R39, reconciled S-087; decision 31.)
    **Sizzle Sands Tube:** a lava-tube tunnel 4 m wide, 3.2 m high (ceiling `over` boxes), from a mouth at
    (−62, −40) on the knoll's west flank 26 m west to a dark chamber at (−86, −58) (dark zone, Dimlings).
 6. **Coral Steps (east).** Bearings 70°-175°: four terraces concentric to the shore at h 12, 9, 6, 3 m, each 12-16
    m wide, risers ≥ 2.6 m (cliff slope); three ramp cuts 3 m wide on every riser at bearings 85°, 120°, 160°. The
    lowest shelf (the **Reef Shelf**) sits at h 0.4-1.0 with 22 tide-pool decals. **The Coral Cupboard:** a sea cave
    4 m deep in the 3 m riser at (168, 96).
-7. **Paths** (2.4 m, `duskwick_path` layer): **P1** north shore head (−8, 30) → (40, −20) → saddle (66, −72) →
+7. **Paths** (2.4 m, `duskwick_redearth` layer): **P1** north shore head (−8, 30) → (40, −20) → saddle (66, −72) →
    Tower door (121, −119); **P2** north shore head → (−64, 28) → hot pools (−112, −46) → (−140, −14); **P3** east
    shore head (68, 88) → (64, 36) → top terrace (120, 30) → ramps → Reef Shelf (160, 90); **P4** spur from P1 at
    (40, −20) to the knoll summit (18, −28); **P5 the Old Shore Walk**, a faint path (half-strength splat, 1.8 m)
@@ -462,7 +464,7 @@ All decks are recipe bridge decks at h 1.6 (walkable at any tide), 3.0 m boardwa
 | North boardwalk | (−8, 78) → north shore head (−8, 30) | 48 m | P1 starts at its head |
 | West boardwalk | (−22, 90) → west shore head (−84, 92) | 62 m | P2 branch |
 | East boardwalk | (6, 90) → east shore head (68, 88) | 62 m | P3 starts at its head |
-| The jetty | Wick Square south edge (−8, 98) → (−8, 140) | 42 m | bollard (−6, 140); the *Dandelion* moors at (−4, 136), bow north |
+| The jetty | Wick Square south edge (−8, 98) → (−8, 140) | 42 m | bollard (−6, 140); the *Dandelion* moors at (−4, 136), bow north; Nell waits at (−9.6, 138.4), on the head's other side (S-081) |
 | Bazaar pier | (12, 96) → (20, 112) | 18 m | Kinako's Floating Bazaar moors at (24, 114) (S-092) |
 | The Long House | deck (−34, 108), house 14 × 10 m | joined to Wick Square's SW corner by a 10 m plank | Granny Wick's Library (interior); door (−34, 101) |
 | Stilt houses (8) | W1 (−36, 80), W2 (−52, 102), W3 (−66, 80), N1 (6, 60), N2 (−22, 52), E1 (22, 102), E2 (38, 78), E3 (52, 104) | house 6 × 6 m on an 8 × 8 m deck, 4 m plank to the nearest boardwalk | door Knock lines below |
@@ -482,10 +484,10 @@ Region weights blend over 12 m (`W.regions` order below = region index).
 
 | # | id | Card (name · subtitle) | Entry point (sightline source) | Music layer · ambience | Enemies `[[id, weight]]` · max |
 |---|---|---|---|---|---|
-| 0 | `wickhaven` | **Wickhaven** · "Stilts, moths and lamplight" | jetty spawn (−8, 128) | town · `lagoon` (lapping, wing rustle, wind chimes) | `[]` · 0 (safe zone) |
-| 1 | `towerhead` | **Tower Head** · "The last light" | P1 at (44, −40) | high · `cliffwind` (wind, gulls, far surf) | `[['coco_clonk', 3], ['sizzle_beetle', 2]]` · 5 |
-| 2 | `coralsteps` | **Coral Steps** · "Mind the coral" | P3 at (64, 36) | bright · `reef` (surf on coral, clicks, drips) | `[['sizzle_beetle', 3], ['coco_clonk', 2]]` · 6 |
-| 3 | `embersands` | **Ember Sands** · "Black sand, warm toes" | P2 at (−64, 28) | warm · `hotpools` (bubbling, hiss, palms) | `[['sizzle_beetle', 4], ['coco_clonk', 3]]` · 6 |
+| 0 | `wickhaven` | **Wickhaven** · "Stilts, moths and lamplight" | jetty spawn (−8, 128) | town · `duskwick_town` (lapping, moths, now and then a chime; R11, reconciled S-087) | `[]` · 0 (safe zone) |
+| 1 | `towerhead` | **Tower Head** · "The last light" | P1 at (44, −40) | high · `duskwick_shore` (surf, wind, gulls, crickets, a bubble now and then; R11) | `[['sizzle_beetle', 2], ['coco_clonk', 2]]` · 5 (R10, reconciled S-087) |
+| 2 | `coralsteps` | **Coral Steps** · "Mind the coral" | P3 at (64, 36) | bright · `duskwick_shore` (R11) | `[['coco_clonk', 3], ['sizzle_beetle', 2]]` · 5 (R10) |
+| 3 | `embersands` | **Ember Sands** · "Black sand, warm toes" | P2 at (−64, 28) | warm · `duskwick_shore` (R11) | `[['sizzle_beetle', 4], ['coco_clonk', 2]]` · 6 (R10) |
 | - | dark zones | Sizzle Sands Tube, the Coral Cupboard | - | - | `[['dimling', 1]]` · 3 (only while dark; `./creatures.md#enemy-dimling`) |
 
 <a id="duskwick-landmarks"></a>
@@ -502,7 +504,7 @@ Region weights blend over 12 m (`W.regions` order below = region index).
 **The Tower, outside.** A round stacked-stone tower, 9 m across at the base tapering to 6 m, one round window 1.4 m
 across at 18 m on the south-west face, a glass lamp room 3.5 m tall at the top holding the great lamp (`kit_beacon`
 at 2.4×), a conical slate cap with the Spiral finial. **The outer stair**: six straight flights of bridge deck
-(1.2 m wide, rope rail), each ~7 m long and 3 m high, wrapping the south and west faces from the door to the
+(1.2 m wide, rope rail), each ~7 m long and 3 m high, a switchback on two lines up the west face (x 120.0 and 118.6, z −120.5 to −127.5; R40, reconciled S-087) from the door to the
 **window ledge** (a 3 × 2.4 m balcony at h 32 under the window). The door (121, −119) faces 225°; it shows a brass
 gear-lock with a moth face: `Look · A locked door` → "The door is locked from the inside. Something behind it is
 ticking." It becomes `[E] Enter · the Lamplighters' Tower` at `towerOpen` (`./story.md#beacon-3`), portal to dungeon
@@ -533,10 +535,10 @@ Hooks).
 
 | id | Anchor | Prompt | Line 1 | Line 2 |
 |---|---|---|---|---|
-| `duskwick:keep-wick` | seaward (NE) side of the Tower base, between tower and cliff rim (131, −130) r 4 | `Look · Something waxy` | "A stub of very old candle-wick, coiled in a crack at the foot of the Tower. It smells faintly of honey." | "Wound round it is a paper band, inked small: 'Lamp one, night one. Lit from the first seed. Pass it on.'" |
+| `duskwick:keep-wick` | seaward (NE) side of the Tower base, between tower and cliff rim (131, −130) r 4 | `Look · Something waxy` | "A stub of very old candle-wick, coiled in a crack at the foot of the Tower. It smells faintly of honey." | "Wrapped round it is a paper band, inked small: 'Lamp one, night one. Lit from the first seed. Pass it on.'" |
 | `duskwick:keep-lantern` | north side of the Wick Mast's foot, under the bottom ladder rung (−8, 82) r 2, on deck | `Look · Something papery` | "A tiny paper lantern, folded from a page of sums, tucked under the bottom rung of the mast." | "Inside, in big careful letters: 'WICK, AGE 12. I WILL BE A LAMPLIGHTER. I WILL.'" |
 | `duskwick:keep-pebble` | seaward side between the stacks, on sand dry at high water (−156, −15) r 4 | `Look · Something warm` | "A smooth black pebble, still warm, wedged between the stacks where the steam comes up." | "Painted on it in gold: a little tree, a wavy line, and an arrow pointing north-north-west. Somebody was marking the way home." |
-| `duskwick:keep-hook` | east (seaward) side of the Old Fan's foot (142, 44) r 4 | `Look · Something brass` | "A brass lamp hook, the kind the Lamplighters hung their lamps on, grown right into the coral." | "There are dozens of empty hooks along these steps. Long ago, somebody took every lamp down at once, all in one night." |
+| `duskwick:keep-hook` | east (seaward) side of the Old Fan's foot (138.5, 41.5) r 2 | `Look · Something brass` | "A brass lamp hook, the kind the Lamplighters hung their lamps on, grown right into the coral." | "There are dozens of empty hooks along these steps. Long ago, somebody took every lamp down at once, all in one night." |
 
 **Fifth line** (shown on Duskwick's shelf in the Keepsake Hollow once all four are found): "A wick, a paper lantern,
 a warm pebble and an empty hook. Duskwick used to light the way for everyone. It still remembers how."
@@ -559,7 +561,7 @@ benches and 1 root-gate stub. Chests hold 30 gems each.
 |---|---|---|---|---|
 | `chest-1` | Ember Sands · the Black Cove behind the Chimneys | (−138, −34) r 10 | none | always |
 | `chest-2` | Ember Sands · the dark chamber at the end of the Sizzle Sands Tube | (−86, −58) r 5 | Lantern (dark zone) | always |
-| `chest-3` | Coral Steps · inside the Coral Cupboard sea cave | (168, 96) r 4 | Lantern (dark zone) | always |
+| `chest-3` | Coral Steps · inside the Coral Cupboard sea cave | `W.sites.coralCupboard`, about (148, 102), r 4 | Lantern (dark zone) | always |
 | `chest-4` | Tower Head · centre of the Candle Knoll ruin ring | (20, −32) r 6 | none | always |
 | `chest-5` | Wickhaven · lagoon flats under the west decks | (−46, 112) r 6 | Tide Bell: ring the Mouth Rocks tide stone (low tide) | `ability:tide` (the chest is visible through the water from the boardwalk from ch8) |
 | `chest-6` | Tower Head · top of Gull Stack | (160, −98) r 3 | Thistle Hook: hookbloom on Gull Stack, hooked from the plateau rim at (148, −100) | always (hookbloom visible) |
@@ -572,10 +574,10 @@ benches and 1 root-gate stub. Chests hold 30 gems each.
 
 | id | Spot | Anchor |
 |---|---|---|
-| `acorn-1` | Candle Knoll, between the roots of the old palm by the summit ring | (12, −24) r 8 |
+| `acorn-1` | Candle Knoll, between the roots of an old palm's stump by the summit ring | (12, −24) r 8 |
 | `acorn-2` | Ember Sands, in a warm crack of the largest hot-pool rim | (−124, −46) r 6 |
-| `acorn-3` | Wickhaven, in the flower box on house N2's deck (on deck) | (−20, 56) r 3 |
-| `acorn-4` | Coral Steps, among coral shrubs on the 9 m terrace | (156, 20) r 8 |
+| `acorn-3` | Wickhaven, in a flower box on house N2's deck, against its south rope | (−20, 56) r 3 |
+| `acorn-4` | Coral Steps, among coral shrubs on the 9 m terrace | (145, 23) r 5 |
 | `acorn-5` | Tower Head, under the root-gate's root arch | (52, −108) r 5 |
 | `acorn-6` | Tower Head, on the saddle beside the half arch | (82, −84) r 6 |
 
@@ -587,13 +589,13 @@ benches and 1 root-gate stub. Chests hold 30 gems each.
 | `vista-2` | Steam and Stacks | Ember Sands dune top (−110, −8) r 8 | the Chimneys at dusk | "The Three Chimneys at sunset. I counted them four times and got three every time, which I find suspicious." |
 
 **Bottle** `duskwick:bottle`: Ember Sands shore, bobbing at the waterline (−170, 30) r 10 (on sand within 3 m of
-water). Letter: Bottle Chain letter 3 (`./lore.md#bottles`; see [Decisions](#decisions)).
+water). Letter: Bottle 1, Oona's (`./lore.md#bottle-1`, key `duskwick:1`; R7, reconciled S-087).
 
 **Lamp Logs** (5): `log-1` given by Granny Wick in ch8 (Long House door); `log-2` given at the first-beacon beat when
-she reads it over the chart (`./story.md#beacon-1`); placed niches (`kit_log_niche`): `log-3` the Tower base, west
-wall, (118, −126) r 3; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` Coral Steps, behind a
+she reads it over the chart (`./story.md#beacon-1`); placed niches (`kit_log_niche`): `log-3` the Tower base,
+north-west wall, (122, −127) r 2; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` Coral Steps, behind a
 star door on the Reef Shelf (170, 80) r 8 (Starsong, night only, S-208). Default numbers 1-5 (text in
-`./lore.md#lamp-logs`).
+`./lore.md#lamp-logs`). By lore.md's numbers they are Logs 1 and 2 (given) and, in the slots `log-3`, `log-4`, `log-5`, Logs 4, 9 and 10; the star door of the last is a sealed stand-in (`gate_star_door`) until S-208 opens it (R7, R32, reconciled S-087).
 
 **Hollow doors** (`kit_hollow_door`; rooms in `./dungeons.md#hollows`): `hollow-1` Ember Sands, in a dune bank
 (−96, 4) r 8, the Lantern Hollow (dark-room puzzle); `hollow-2` Coral Steps, in the 9 m riser (128, 92) r 8, the
@@ -659,6 +661,20 @@ Critical path (ch8, then ch12) needs only the Lantern; the Tower's own Sunglass 
 | Moth kite | kite card in a palm | 2: (−60, −10), (150, 0) | `Look · A kite` · "A paper kite shaped like a moth, stuck in the palm. Its string is tied in a very small, very determined bow." |
 | Warm-toe sign | `sign` | 2: Ember Sands entry (−64, 22), Black Cove (−130, −30) | `Read · A sign` · "BLACK SAND IS WARM SAND. Walk quickly and look like you meant to." |
 
+**Seventeen more** (S-086b; decision 37): with the table above alone the fill pass had to help 21 of the 73 land cells, so these were
+written for the emptiest ones, most of them at things that lie there already.
+
+| Type | Prop | Count · anchors | Prompt · lines |
+|---|---|---|---|
+| Driftwood | `duskwick_driftwood` (the land's own logs) | 4: the west beach (−146, −81), the south-west beaches (−121, 106), (−96, 132), (−80, 146) | `Look · A log of driftwood` · "The sea has sanded this log as smooth as a spoon. It is warm underneath, like everything on this side." / "If you knock on this log, it sounds as if somebody were at home. Nobody is answering." / "Just the log to sit on while you wait for a boat. Somebody says so to every visitor, and none of them has ever seen the boat." / "A whole tree, from somewhere a long way off. It has the look of a thing that meant to go further and then liked it here." |
+| Tide pool | the land's own pools | 4: (164, −38), (180, 34), (76, 154), (127, 130) | `Look · A tide pool` · "A tide pool the size of a bathtub. A very small crab is sitting in it with its eyes shut, like somebody at the hot pools." / "Three pink shells, one blue pebble, and a shrimp that is holding very still and hoping you have not noticed." / "The water is so clear that the pool looks empty, until something in it winks." / "A starfish the colour of a sunset, holding on to a stone the way you hold on to a good idea." |
+| Palm | `tree_palm` (the land's own) | 2: the north coast (−43, −153), Ember Sands (−121, 84) | `Look · A palm` · "This palm leans as if it had dropped something in the sea and was still waiting to hear it land." / "Somebody measures themselves against this palm on every birthday. So far the palm is winning." |
+| Gull rock | `rock` (the land's own) | 1: the north coast (−3, −149) | `Look · A gull rock` · "The gulls take turns on top, where it is warm. Somebody keeps a list of the turns. Nearly all of them are Gerald's." |
+| Chalk tree | chalk on a slab of rock | 1: the north coast (40, −150) r 8 | `Read · A chalk drawing` · "A chalk island, very small, with a chalk tree on it, very big. An arrow points out over the water, north-north-west." |
+| Row of shells | a flat rock with six shells and a pebble | 1: the north coast (70, −152) r 8 | `Look · A row of shells` · "Six shells in a row, from the smallest to the biggest. Then somebody ran out of shells and finished with a pebble." |
+| Stack of stones | six flat stones and a leaf | 1: Tower Head's west (−44, −84) r 8 | `Look · A stack of stones` · "Six flat stones, one on top of the other, and a leaf for a flag. It is the second tallest tower on Duskwick." |
+| Signs | `sign` | 3: (−80, −148), (36, 32), (40, 152), each r 8 | `Read · A sign` · "LOOKING FOR WICKHAVEN? Wrong way. Turn round and follow the lamp-stands." / "TO THE CORAL STEPS. Please wipe your feet on the way back." / "MIND THE CRABS. They have the right of way." |
+
 Fill pool for `placeIsleFill` (if needed): empty lamp-stand, moth kite.
 
 **People** (S-088, S-092; looks in `./cast.md`): Granny Wick (`./cast.md#granny-wick`) day at the Long House door
@@ -722,7 +738,10 @@ beam), audible within 220 m from ch12.
 
 ### Duskwick: palette (`W.palette.duskwick`)
 
-| Slot | Day | Dusk | Night |
+**As shipped: the `duskwick` rows of [art-audio.md#palettes](./art-audio.md#palettes) and the tiles of [art-audio.md#duskwick](./art-audio.md#duskwick)** (`js/realms/palettes.js`; R11, reconciled S-087). The table is this atlas's first
+sketch and nothing reads it: where the two differ, art-audio's is the colour in the game (its day sky is `#6fb3e8` over `#ffe6c2`). Kept for the glow and for the moods it names.
+
+| Slot (first sketch, superseded) | Day | Dusk | Night |
 |---|---|---|---|
 | Sky top · horizon | `#6fb3d6` · `#f6dcb0` | `#2b2238` · `#ff8f7a` | `#141228` · `#2b2238` |
 | Fog colour · near/far (m) | `#cfe3e0` · 90/270 | `#d9a08a` · 80/260 | `#2b2238` · 60/240 |
@@ -730,34 +749,32 @@ beam), audible within 220 m from ch12.
 | Water shallow · deep · lagoon tint | `#3fa79a` · `#1f5f6e` · `#5cc6b4` | | |
 | Window and lamp glow | `#f2b45a` | | |
 
-Terrain layer slots (7; textures and prompts in `./art-audio.md#duskwick`): grass → `duskwick_grass` (sun-dried
-palm grass), forest → `duskwick_leaf` (palm litter), meadow → `duskwick_bloom` (coral-pink flower turf), sand →
-`duskwick_goldsand`, snow → `duskwick_blacksand` (black sand with gold flecks; footstep sound remapped to `sand`),
-dirt → `duskwick_path`, rock → `duskwick_basalt`. Fallback: home layers tinted by the four CANON hexes
-`#2b2238 #f2b45a #ff8f7a #3fa79a`.
+Terrain layer slots (7 and the cliff; textures and prompts in `./art-audio.md#duskwick`, which owns the keys: R11, reconciled S-087): grass → `duskwick_palmgrass`, forest → `duskwick_jungle`, meadow →
+`duskwick_blossom`, sand → `duskwick_goldsand` (black and gold together), snow → `duskwick_coral` (pale coral rubble; `cliffSnow: false`), dirt → `duskwick_redearth`, rock → `duskwick_basalt`, cliff → `duskwick_cliff`.
+Fallback: home's layers in the palette's `tint`, each the mean colour of its painting.
 
 <a id="duskwick-music"></a>
 
 ### Duskwick: music and ambience notes
 
-Track `duskwick` (note data in `./art-audio.md#duskwick`): warm dusk marimba, 84 bpm, D major pentatonic, 16-bar
+Track `duskwick` (note data in `./art-audio.md#duskwick`, which owns key, tempo and beds: B♭, 96 bpm, `duskwick_town` and `duskwick_shore`; R11, reconciled S-087): warm dusk marimba, 16-bar
 loop; the motif rises four notes and holds the fifth "like a lamp being lifted". **Dim state** (ch8 to ch12):
 marimba alone, and the fourth bar of every phrase drops its final note (the missing light). **Restored** (`act2done`):
 the dropped note returns, soft bells double the melody, a shaker and a warm pad enter. Region layers: Wickhaven adds
 wind chimes; Tower Head drops to marimba and low pad; Coral Steps adds a pizzicato counter-line; Ember Sands adds a
-slow hand-drum. Ambience beds: `lagoon` (lapping, paper-wing rustle, chimes), `cliffwind`, `reef`, `hotpools`
-(bubbling, hiss, palm creak). Night: crickets, and from ch12 the Tower chime.
+slow hand-drum. Ambience beds: `duskwick_town` in Wickhaven and `duskwick_shore` in the other three regions (R11, reconciled
+S-087; the four beds first named here, one a region, were not made). Night: crickets, and from ch12 the Tower chime.
 
 <a id="duskwick-kit"></a>
 
 ### Duskwick: prop kit and ART BRIEFs (S-084)
 
-Instanced types (≤ 24): palm (reused `tree_palm`, recoloured trunk `#7a5a3e`, leaves `#3fa79a`), basalt rock (reused
+Instanced types (≤ 24, counted by the rule of `./systems.md#brief-gates`: a type of which the land has one is none): palm (reused `tree_palm`, recoloured trunk `#7a5a3e`, leaves `#3fa79a`), basalt rock (reused
 `rock`, `#3b3540`), coral bush (reused `bush`, flowers `#ff8f7a`), coral shrub, small coral fan, driftwood, grass card,
 flower card, shell deco, stilt house, moth lantern string, lamp-hook post, hot-pool rim, coconut pile, jetty post,
-pot, `kit_bench`, `kit_ruin_pillar`, `kit_ruin_lampstump`, `kit_ruin_ring`, `kit_ruin_arch`, `kit_log_niche` = **22**.
-Unique meshes: the Tower, the Wick Mast, the Three Chimneys, the Old Fan, the Long House, the Bazaar boat, Hollow
-doors, the root-gate. New material programs: coral, basalt, moth-glass emissive, brass, limestone, plank, steam
+pot, boulder, the Chimneys, `kit_bench`, `kit_hollow_door`, `kit_ruin_lampstump`, sign = **22** (as built, 36 and 37 below).
+Unique meshes: the Tower, the Wick Mast, the Old Fan, the Long House, the Bazaar boat, the root-gate with its earth, `kit_ruin_ring`,
+`kit_ruin_arch`, the beacon, the jetty's lamp, the star door. New material programs: coral, basalt, moth-glass emissive, brass, limestone, plank, steam
 (additive), lagoon water tint = **8** (≤ 12).
 
 Prefix every image prompt with `./art-audio.md#style`. Manifest keys carry `realm: 'duskwick'`.
@@ -766,17 +783,17 @@ Prefix every image prompt with `./art-audio.md#style`. Manifest keys carry `real
 
 **`duskwick_tower`: the Lamplighters' Tower (exterior).** Silhouette: a tall round stacked-stone tower tapering
 gently, one round window two-thirds up, a glass lamp room and a cone cap with a spiral finial; an outer stair of
-straight wooden flights wraps its lower half. Size: 28 m tall, base 9 m, top 6 m. Palette: stone `#d9cdb4` with
+six straight wooden flights zig-zags up its **west face** on two lines to a window ledge 6 m over the fourth flight's top, h 14 to 32 (R40, reconciled S-087: [the Tower](#duskwick-landmarks); it does not wrap the tower). Size: 28 m tall, base 9 m, top 6 m. Palette: stone `#d9cdb4` with
 `#a89a80` mortar shadows, moss `#7f9a5a` at the base, slate cap `#4a4458`, brass `#b08a45`, lamp `#ffd27a`, stair
 wood `#9b7b56`. Materials: toon stone, toon slate, emissive glass (lamp room, window), ink hull. Poly budget: ≤ 7,000
 tris (LOD proxy ≤ 600 at > 120 m). Pose/animation: static; lamp beam (additive cone, 60 m) sweeps 360° every 12 s when
 lit. Fallback: stacked cylinders with a cone cap, a ring of emissive glass, the stair as boxes. Image prompt
 (turnaround reference, 1536 × 1024, opaque): "a tall round lighthouse-like tower of pale stacked stones on a grassy
 headland, one round window two-thirds up, a glass lamp room at the top with an old brass lamp inside, a slate cone
-roof topped by a small brass spiral, a wooden outside stair of straight flights wrapping the lower half, soft moss at
+roof topped by a small brass spiral, a wooden outside stair of six straight flights zig-zagging up one side only, soft moss at
 the base, warm evening light; front, side and back views". 3D prompt: "stylised stone tower 28 m tall, tapering round
 body of stacked stones, one round window, glass lamp room with brass frame, slate cone cap with spiral finial, outer
-wooden stair flights wrapping the lower half, hand-painted toon texture, origin at base centre".
+wooden stair of six flights zig-zagging up one side only, hand-painted toon texture, origin at base centre".
 
 <a id="brief-duskwick-wick-mast"></a>
 
@@ -872,6 +889,9 @@ Grid 12 × 12 cells (448 m). Expected **≈ 62 land cells** at high water, ≈ 6
 | Coral Steps terraces and reef | 12 | finds (Fan, Lamp Hooks, chests, acorn, Hollow) and path (P3) |
 | North coast (θ 300°-20°, r 120-170) | 7 | path P5 with six lamp-stand curios; root-gate |
 | South-east beach by the mouth (θ 150°-175°) | 3 | the Mouth Rocks site, tide stone, fishing spot (later) |
+
+**As built** (S-086b, `tests/realm-coverage.test.js`): 73 land cells, find 53, view 14, path 2, **fill 4** (5.5 %); 91 points of
+interest on 84,860 m² (68 wanted), 74 of them this file's own list.
 
 Expected result: find ≈ 44, view ≈ 8, path ≈ 10, **fill 0-3 (≤ 12 % = 7)**. If the fill passes 7, add lamp-stands to P5
 or a curio cluster on the south-east beach; never raise the fill cap. Low-tide state: the four flats cells pass by
@@ -2319,10 +2339,10 @@ CANON leaves these open; this file decides them. Each is a default a later step 
 6. **Two-state tide everywhere a tide stone exists**: `waterY` 0 / −1.4. Duskwick and Threemills get one tide stone
    each (lagoon mouth, Old Sluice House) from S-122 and are tested in both states; Archwater is stuck low until its
    beacon. Pip is lifted to the nearest walkable cell with a 0.4 s fade if the tide floods his cell.
-7. **Lamp Log default numbers**: Duskwick 1-5 (1 given in ch8, 2 given at the first-beacon beat, 3-5 placed),
+7. **Lamp Log default numbers** (lore.md numbers them differently and wins, as this says: Duskwick 1, 2, 4, 9, 10; R7, reconciled S-087): Duskwick 1-5 (1 given in ch8, 2 given at the first-beacon beat, 3-5 placed),
    Pinewhistle 6-7, Archwater 8-9, Threemills 10-11. `./lore.md#lamp-logs` owns the texts; if lore.md numbers the
    logs differently, the placement ids here (`<realm>:log-n`) are renumbered to match in the same PR.
-8. **Bottle Chain letter defaults** (1 = oldest, 12 = the shipped bottle): Duskwick 3, Pinewhistle 5, Archwater 7,
+8. **Bottle Chain letter defaults** (1 = oldest, 12 = the shipped bottle; lore.md numbers them differently and wins, as this says: Duskwick's is Bottle 1, key `duskwick:1`; R7, reconciled S-087): Duskwick 3, Pinewhistle 5, Archwater 7,
    Threemills 9. `./atlas-far.md` places the other seven; if the two files collide, `./lore.md#bottles` settles it.
 9. **Benches**: Threemills has 6, the other isles 5.
 10. **The local quest chains** (4 steps each, one per region) and their physical props: Pinewhistle's jammed wheel,
@@ -2366,7 +2386,140 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     `./cast.md#kinako` supplies one.
 29. **Vista names and Hoot's captions** for all eleven isle vistas.
 30. **Wickhaven, Acornet Hollow, the Raft and Haybury door lines** (each with a restored-state second line).
-34. **The jetty kit's first pieces** (2026-12-23, S-068b; 31-33 are other tracks'). `js/props-kit.js`: a plank piece is 1.8 m, four planks of 0.45 m over a dark board (60 triangles), and stretches up to a tenth either way
+31. **Duskwick's ground as built** (2026-12-23, S-083; R39 of the M09-M12 step file applies on top). Where two numbers above could not both
+    hold, or one was missing:
+    - Wickhaven's band is 20 m from the lagoon, not 26: the entry points of Coral Steps (64, 36) and Ember Sands (−64, 28) lie
+      21-24 m from it and must be in their own regions.
+    - The Coral Cupboard is on bearing 124.5°, beside the 120° ramp, which cuts the same riser on bearing 120° itself. Its mouth
+      is `W.sites.coralCupboard`, about (148, 102).
+    - The six hot pools stand between P2 and P5, which both cross the r 18 circle; the largest is at (−125.5, −50.75), 7.5 m from either path, so
+      that neither's bank comes up through its water.
+    - The two shore regions begin 60 m from the middle of the isle. Nearer in, where the bearing sectors are only metres wide, all of it is
+      Tower Head: Candle Knoll with its finds. P1 leads from Wickhaven straight into it, at (8, 15), and crosses no wedge of Coral Steps.
+    - The Coral Steps run out toward the lagoon and the middle of the isle in one walkable slope, and at both ends of their sector: from the reef
+      one can also walk round the ends of the cliffs. On bearing 160° the strip is only wide enough for the lowest terrace, so that ramp climbs one riser.
+    - The ramps are 3 m cuts with eased sides, 3.3-5 m wide to walk; on bearing 120° the bank of P3, which runs down them, makes them 5.7-6.8 m.
+    - Tower Head's landward slope is at most 0.7 (bearings 135-315), 0.76 where the saddle's shoulder runs into it. Slope and cliff meet over 13° inside each end of
+      the seaward arc, so at 330° and 120° themselves the ground is 0.9, and a cliff (1.1 and more) from about 345° to 105°.
+    - Before the jetty's open end the bed is dug to −1.1, a berth for the boat: with the rim's −0.3 there Pip could step off and wade in under the
+      town. The rim goes on round it, 3 m wide. A deck is ground only to feet that are on it: under one the bed's own depth and slope count, and 1.5 m of
+      room, so he wades the rim through under all three boardwalks and nowhere else under the planks. The stilts are solid to him there.
+    - Planks to the houses are as long as the gap at the given coordinates, 5-10 m, not 4 m. The bazaar pier (its start is 6 m off
+      the square) has a link of its own to the square, and the jetty ends in a 6 m wide head, which the bollard (−6, 140) stands on.
+    - The Long House stands lengthwise north to south (10 × 14 m), so its door (−34, 101) is in its north end.
+    - P3 ends down the 120° ramps. A branch of P2, from the west boardwalk through the Coco Grove, joins it at (−64, 28).
+    - The Vault Stair hangs in a cut open to the north, its flights running west and east (5.2 m each) from (138.5, −128); the ledge
+      is flat out to the `vault` spawn.
+    - Sand lies on slopes up to about 0.5 within 14 m of the shore (the beach itself is 0.2 steep, so 0.15 would leave it bare),
+      and only below 3 m. The reef's beach and the lagoon's floor take the pale coral layer.
+    - The far sea keeps 55 % of its teal at dusk (`seaDusk`): under the orange light it came out brown, like a desert.
+    - Without its paintings (`?noassets`, a bundle not cached): home's textures tinted to their mean colours. (Until S-085 that was its look.)
+32. **The bench, the beacon and the Spiral as built** (2026-12-23, S-082a). "Right-handed" is read as clockwise from the centre, as
+    `./art-audio.md` rule 9 says; the painting turned the other way and is mirrored. From behind a bench it turns the other way, since the slab
+    is pierced through. The Spiral's first fill waits until the player can see it: in first person Pip sits with his back to it. The
+    pooled light of a lit beacon is held only from dusk to dawn (or indoors): by day it lights nothing one can see, and it would
+    keep the whole pool in every shader. By day the glow is a fifth of its strength, at night 55 %, so that the cage stays readable
+    inside it. The lit panes are drawn in the lamp's own colours, not at emissive 2.2 through the tone mapping, which made them white. The
+    jetty lamp's little beacon has simpler glass (258 triangles with the post) and comes on at dusk by itself. The glow fades to nothing at
+    the ground, or the ground would cut it off in a line. A kindling waits under a menu, as the rest of the world does. On a portrait phone the
+    seated camera looks lower, so that Pip and the whole bench, its Spiral filling, stand over the card.
+33. **The rest of the kit as built** (2026-12-23, S-082b). *The pillar* is stretched to its three heights, so it stays 0.7 m across, and has
+    a flat strip in front: the Spiral lies on it at 1 m, whole, on the lowest one too. *The ruins* carry the Spiral on the pillar and the
+    ring only: the arch and the lamp-stand lead nowhere. *The root-gate's door* is in the end that looks the way the land's `rootgate` spawn
+    faces, since that is how Pip comes out of it: away from home on Duskwick (157°, home at 337.5°), toward home on Pinewhistle (157°),
+    Archwater (292°) and Threemills (67°); a record may name the end itself (`door`). Its earth is heaped against the lower half, so that
+    the door and its Spiral can be seen while it is sealed. Open, light shows in the seams of the boards and faintly through them; a door
+    all in `#ffcf7a` hid the Spiral. It has a third solid, the arch itself from 1.2 m up, a ceiling for a hop and for the first-person eye
+    (creatures walk under it as he does, or it would be a safe spot), and a fourth, its earth, until it opens. *The ring* lies on the slope
+    of the ground with its slab 2 cm out of it: Pip's feet are on the ground, and a higher slab hid his boots. *A Hollow door* that stands
+    free is entered from its front only. *The star door's* slate is drawn lighter than `#2a3358` alone, which was black in its own shade.
+    *The unread log's* page and the gate's earth are pieces of their own. *A curio* with a `sign` answers from its front only, like a sign;
+    one with the arch where its post is.
+34. **What grows on Duskwick, as built** (2026-12-23, S-084a):
+    - "Eligible ground" is a region's free ground: dry at high water, reached on foot, off the paths, 2 m clear of decks, out of the
+      reserved discs, the sightlines, the ramps, the pools and the Tube. A kind that belongs to a part of it keeps to that part and is as
+      many as the table gives the whole region: logs and shells on the beaches, coral on the terraces and within 14 m of the lagoon, flowers
+      where the ground is green, no plant on bare rock.
+    - The shipped palm, rock, bush, grass and flowers keep their prop types and wear the land's colours. The fifteenth type is the shipped
+      boulder of the Mouth Rocks. The bush got ten coral blossoms, since its own six light leaves hardly show. Grass and flower tufts are drawn
+      with the palm-frond atlas.
+    - The Lamp Hooks follow the top terrace's lip, from (133, 19) to (130, 60), and leave a gap where the Old Fan stands: the line given above ends
+      on the riser below. The coconut pile of Tower Head is at (77, −126.5), up off the slope.
+    - The way through the Coco Grove (31, P2b) crosses its ring: the palms it meets step up to 2.4 m aside.
+    - The ring round a hot pool has twelve stones and a gap toward the nearest path; Pip can hop on to a stone or a log. A log holds him up from end
+      to end and no further than 0.15 m beside the wood, so it is nearly straight and level on top.
+    - A rock on a slope is set deeper by most of what the ground falls away under it, so that no underside hangs in the air, and none lies on a steep bank or
+      a terrace's lip. Nothing scattered stands inside a reserved disc, not even at its edge.
+    - The bench at the hot pools and the entry of Ember Sands look at the tallest Chimney.
+    - `kit_jetty_post` stands on the jetty and the bazaar pier, every other of their rail posts (about 4 m); the boardwalks keep the thin ones. Its turn of rope is
+      closed at the top, since the camera looks down on it, and has the kit's rope tone `#c9b48a`, as the rails have, not the step's `#e8dcc0`, which showed white.
+35. **Duskwick's landmarks, as built** (2026-12-23, S-084b; R40 of the M09-M12 step file gives the stair):
+    - The Tower's flights lie over each other, as R40 has them. The engine learned that (high decks, ARCHITECTURE 9a.8); the walk grid still knows only the ground, so a
+      find that belongs on the ledge or the stair carries its own height (`W.sites.towerLedge.y`, `towerF4.y`).
+    - The door's anchor (121, −119) is 2.6 m before the wall, so the Tower has a porch: a stone arch under a slate hood that brings the door out to it. The window's middle is 19.2 m up, so that its sill is at the ledge's
+      planks (18 m), and a step joins the ledge to it: the ledge of R40 alone would hang 1.5 m off the wall.
+    - The lamp room is 3.5 m from its floor to the cap; the cap's cone is a little lower for it, so the Tower still ends at 28 m.
+    - The great lamp at 2.4× is 3.8 m tall; its cap stands inside the cone of the roof. The panes are dark glass one can see it through.
+    - The bible's limestone, thatch and planks are laid a step deeper and warmer: under this sun, on something this big, they paled to white. The Old Fan's painting is laid with a coral tint for the same reason.
+    - The Tower is 286 m from the jetty, where home's landmarks are already let go into the fog. On Duskwick the caps hold to 289 m, and the Tower's own cap is 0.24, not 0.45.
+    - The Chimneys' columns stand round the ground's own stacks and carry the gold bands of the land's cliffs. Their vents are at the heights above (18, 14 and 11 m); the ragged columns round them stand up to 2.9 m higher
+      (21, 16 and 13 m). They are solid column by column, with no corner between two columns to catch in, and the way between the first two to `keep-pebble` (−156, −15) is open.
+    - The Vault door stands in the cliff behind the ledge, at (146, −132.9), looking north: the ledge's middle, (146, −140), is 7 m from any rock.
+    - The Long House stands north to south with its round end to the north (31), so its great window is turned 35° east of the door, to the Tower.
+    - "One every 8 m along every boardwalk" is a lantern on a bent pole at the rail, left and right by turns, with a cord from each to the next; where a plank goes off, the pole steps along by up to 2.5 m. One lantern hangs by
+      every house's door, two by the Long House's. "One in three by a fixed hash" is one of each three neighbours, so no string is dark by chance.
+    - `duskwick_card_lantern_string` is painted with all its lanterns lit, which the dim state may not show, and near it the paper moths are better: it is not used.
+    - The jetty's lamp stands on the square beside the jetty's mouth, (−10.3, 97.5): at (−8, 98) it would stand in the middle of the way.
+    - The Tube and the Coral Cupboard have lids of rock in the land's own cliff painting. At their own height the lids are solid as far as they are drawn, so nobody walks into the rock from the terrace above and the
+      third-person camera stays in the cave.
+    - Twenty-two instanced types, as the list above has it, but with the Mouth Rocks' boulder, the Chimneys, the beacon and the jetty lamp in place of the bench, the lamp-stand, the log niche and the pillar, which come with
+      the finds (S-086). All of them would be 26; the beacon and the jetty lamp stand but once, as the Tower does, and are then to be counted with the one-off landmarks: 24.
+    - The painted map shows the Tower, the Chimneys and the Fan, but no mast: only the Wick Mast has a landmark's badge on the map card. The painting was not made again for it.
+    - The stair's ropes hold a hop on the way down: to Pip's body they are 2 m high along the flights and on the landings, though drawn, and seen by the camera, at 0.92 m. The ledge, the sill and the walkway keep 0.92 m, for
+      Chest-7's glide.
+    - Save & Quit up on the stair or the ledge, or under a boardwalk, keeps the height of his feet (`py`, an optional save field; no new save version), so Continue finds him on that floor. An older save there puts him on the ground.
+36. **Duskwick's finds, as built** (2026-12-24, S-086a; R8, R29, R32 and R39 of the M09-M12 step file apply):
+    - `keep-hook` moved from (142, 44) r 4 to (138.5, 41.5) r 2 (R44 of the step file). A choice, not a must: the first has good ground too, but 3 m under the Old Fan's terrace, at the foot of the riser, where nobody takes it for the
+      Fan's. `keep-wick`'s second line says "Wrapped round it", not "Wound round it": the gentle-words lint
+      reads "wound" as the other word.
+    - The root-gate wants level ground before its door, both ends in the earth and room to walk through under it. Of the 6 m round (52, −112), a hillside, only the west has that: it stands at (47.5, −108.5). The recipe's spawn `rootgate` (52, −104)
+      would be beside the root's end, so it moves with the gate, to 2.7 m before its door. One bush there makes way: the only thing of the recipe's that a find removes.
+    - The Hollow doors bring the bank they are set in: black dune rock for `hollow-1` (no dune there is as high as a door), the terrace's own for `hollow-2`. The star door's alcove is a shell of reef rock against the lowest riser.
+    - A find keeps 1.3 m from every pool, hot or tidal: chest-9's mound had come to lie in one.
+    - chest-7's leap, the two dark mouths and the thornglass are gate records like the others (`gap-1`, `dark-1`, `dark-2`, `thorn-1`), so the solver reads one list: nine gates. Until S-233 a heap of coral stands for the thornglass: `Look · A heap of coral` "Old coral,
+      grown shut like a fist. There is something in the middle, and it catches the light." It opens on the thornglass's flag.
+    - Without the Lantern a chest in a dark zone offers `Look · Something in the dark` and says the dark mouth's line, so the game keeps what the solver says. It is drawn as dark as the rock behind it until he has the Lantern, at any hour, and in its
+      own colours in the Lantern's light. The reef's pale sand ran into the Cupboard: inside a dark zone the ground is drawn as bare rock. The Lantern raises itself in a dark zone by day too.
+    - The lagoon's water hides its bed from anyone who does not look straight down. Over `chest-5` it is clear, 2 m round, so the chest shows from the Long House's deck (5 m) and from the walks 8 m off, by day and
+      night; the water over it glimmers now and then besides, as the mounds of soft earth twinkle.
+    - Prize furnishings are listed under Keepsakes in the Field Notes until the Nook can show them (S-302a). The sticker's painting was not made: it is drawn, in the land's colours with the first letter of what it shows.
+    - Twenty instanced types: the Lamplighters' single pieces (beacon, jetty lamp, ring, arch, root-gate with its earth, star door) are counted with the one-off landmarks, by the rule now in `./systems.md#brief-gates`. The gates'
+      stand-ins (tide stone, hookbloom, soft earth) and the rock are single groups, no types. By the older reading, every kind of piece one type, it would be 26: the views' draw calls and triangles are what the budget is for, and they are measured.
+    - Gems a chest threw and Pip left on the floor are his when he goes to another land (`game.payOwed`), as they were at a Save & Quit.
+37. **Duskwick's finds II, as built** (2026-12-24, S-086b; R7, R8 and R32 of the M09-M12 step file apply):
+    - The passes run after S-086a's, not in the order of their numbers: `acorn-5` lies under the root-gate (17) and Log 10 behind the star door (23), and nothing that stood already had to
+      move for the new ones. The fill pass is the last, as the rule has it.
+    - Anchors: `acorn-4` moved to (145, 23) r 5, on the 9 m terrace its spot names; (156, 20) is on the one below. Log 4's niche is in the Tower's north-west wall, (122.3, −126.6): (118, −126) lies under
+      the stair, 3.5 m from any wall. `acorn-5` is measured from the root-gate, which stands at (47.5, −108.5) (36): 2.5 m from its middle, against the thick end of the root.
+    - The hot pools have no terrace wall, so Log 9 brings one: three courses of dark stone, 1.4 m tall. The house's own flower box hangs under its window, 7 m from `acorn-3`'s anchor, so the acorn has a box of its own;
+      no palm stands on Candle Knoll, so `acorn-1` has the stump of one.
+    - A Sleeping Acorn has no prompt and no way to be woken before the Sunglass (S-161). The snore is the step's (a breath of low noise every 4 s), not `./art-audio.md`'s hum; with each one a golden z drifts up.
+    - `vista-1`'s easel stands at the ledge's south corner: the other end is the way off it to the Lantern Stack (chest-7's leap). From it one looks at the isle and the lagoon; home is 126° further
+      round, behind the stair, so no single view holds both. The painting does. Hoot's two captions are 111 and 106 characters: the limit for captions is 130, since four isles' have more than 100.
+    - Log 10 is neither offered nor heard while its star door is shut (a log record's `gate`).
+    - The lines of the sites hang at what one can walk up to: Gull Stack's at the brink of the plateau, the Tube's on the rock beside its mouth. The Vault door's is there, and nobody gets to it before S-297.
+    - Seventeen curios beyond the sixteen (the table under #duskwick-poi), and four of the fill pool. "Reaches a point of interest" along a path means: comes within 6 m of it; the planks of the boardwalks carry a path on.
+    - Points of interest: 74 as #duskwick-poi counts them (the Long House's door in place of the Vault's, which is a site already), 91 with the seventeen.
+    - A letter counts as one to find once its text is in the game, hidden land or not (R21, lore.md decision 34), so the shipped bottle reads "(1/2)" from this step on. The Lore tab lists the Lamp Logs only once
+      one is found or a land that holds one is out for the save: with S-091.
+    - Twenty-two instanced types: the lamp-stand and the sign came to the twenty of 36. The niches, the slabs, the kites and the beds of the acorns are single groups.
+    - Home is not held to the coverage rule: it was laid out before it, is frozen and has no fill pass (9 of its 43 land cells would fail). Nor is Cloudbell, 96 m of garden with one thing to do. Every other overworld in
+      `REALMS` has to be in the test's `LANDS`.
+    - From the Tower's ledge the town is 214 to 245 m off, and the land's fog hid it. Up on the stair, from 24 to 32 m, the fog opens to 160 - 430 m and the far plane goes out to 460 (the palette's `aloft`); no
+      ground of the isle is over 20 m, so nowhere else changes.
+    - After the review: the sign to the Coral Steps faces the lagoon, so that one reads it on the way there. Three tide pools hold what their lines name (a crab, shells with a pebble and a shrimp, a starfish). Four lines
+      that named marks nobody could see on the land's own palm, logs and rock were reworded in the table above. Log 9's wall has a gap for its niche.
+38. **The jetty kit's first pieces** (2026-12-23, S-068b; the wenna track's 34). `js/props-kit.js`: a plank piece is 1.8 m, four planks of 0.45 m over a dark board (56 triangles; the board has a face only at an end in the open), and stretches up to a tenth either way
     to fill a run; a post is one piling from the sea bed to 1.0 m over the deck, 0.3 m thick, with a turn of rope (35); a bollard 0.5 m (70); a crate of nets (111). Rope rails are drawn from post to post. Home's planks
-    take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles.
+    take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles. The post is S-084a's, its rope closed at the top (34): one piling for every land.
     The planks have no ink of their own: a line round each ran together into one black slab from 8 m on, looking along the deck. The dark board draws the seams, and one line goes round the deck's outer edge (`deckInk`).

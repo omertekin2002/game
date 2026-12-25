@@ -342,6 +342,12 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .pips svg { width: calc(14px * var(--u)); height: calc(13px * var(--u)); display: block; }
 .pips path { stroke: var(--brown); stroke-width: 3; }
 .pips .f path { fill: #ff5d70; } .pips .e path { fill: #e9d6b0; }
+.pips .bd { display: contents; }
+/* an enemy in a gold opening: the boss bar's "Now!" over its hearts */
+.pips .now { display: none; padding: 0 calc(9px * var(--u)); background: var(--chance); color: var(--brown-d); border: calc(3px * var(--u)) solid var(--brown-d); border-radius: calc(12px * var(--u)); font-weight: 700; font-size: calc(16px * var(--u));
+  animation: nowin 0.25s cubic-bezier(.3,1.8,.6,1); }
+.pips.open .now { display: block; }
+@keyframes nowin { from { transform: scale(0.5); } }
 /* lock reticle: four rounded corners (gold on a brown outline) hugging the target; they breathe in a little */
 /* the corner box stays TH.retMin × u (no layout per frame); feedback.js slides the corners out by --rd along their
    diagonals (each corner's transform runs in its own turned frame, so one translate serves all four) */
@@ -652,18 +658,59 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 .lsw.bud { border-radius: 50%; } .lsw.stairs { border: 0; clip-path: polygon(0 0, 100% 0, 100% 33%, 67% 33%, 67% 67%, 33% 67%, 33% 100%, 0 100%); }
 .lsw.star { border: 0; color: #e6a92e; font-style: normal; font-size: 16px; line-height: 14px; text-align: center; -webkit-text-stroke: 1px #7a4b2a; }
 .mhint { margin-top: 4px; }
-/* the map card's tab strip "Map · Field Notes" (S-037a): Field Notes opens the journal ({tabNext} on a pad) */
+/* the map card's tab strip "Map · Field Notes" (S-037a), "World · This land · Field Notes" (S-080) */
 #mapview .mhead { flex-direction: column; }
 .mtabs { display: flex; gap: 6px; justify-content: center; margin: 0 0 6px; }
 .mtab { font: 600 14px var(--font); color: var(--brown); background: #f3e6c4; border: 2px solid #d9b98a; border-radius: 12px; padding: 2px 12px; cursor: pointer; }
 .mtab.on { background: #8aa83c; border-color: #6f8a2e; color: #fff; cursor: default; }
 
-/* the sea chart at a jetty (S-068b, js/ui.js openChart): 16 : 10, and its line */
+/* S-080: a found bench chosen on This land's map: its name and Travel, over the map's foot, its head, or off it, wherever no found bench
+   lies (ui.js placeBar) */
+.mframe { position: relative; }
+.mbar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: grid; grid-template-columns: minmax(0, max-content) auto; align-items: center; justify-content: center; gap: 2px 10px; padding: 4px 10px; line-height: 1.2; border-radius: 14px; border: 2px solid var(--brown); background: rgba(255, 246, 226, 0.95); }
+.mbar.top { bottom: auto; top: 8px; }
+.mframe.open { overflow: visible; } .mframe.open canvas { border-radius: 12px; }
+.mbar.under { bottom: auto; top: calc(100% + 8px); left: -4px; right: -4px; z-index: 1; background: #fff6e2; }
+.mbar .btn { margin: 0; }
+.mbar .btn:disabled, #benchcard .brow:disabled { opacity: 0.55; cursor: default; }
+.mbar small:empty { display: none; }
+.mbar small { grid-column: 1 / -1; text-align: center; font-weight: 600; color: #a5452f; }
+/* the World tab: the sea chart, 16 : 10, and its line */
+#mapview .card:not(.world) :is(.cframe, .ccap), #mapview .card.world :is(.mframe, .legend, .mtrack) { display: none; }
+.cframe { width: max-content; margin: 0 auto; border: 4px solid #c79a64; border-radius: 16px; overflow: hidden; line-height: 0; }
+#mapview canvas.cchart { width: min(84vw, 104vh, 960px); height: auto; aspect-ratio: 1.6; cursor: pointer; }
+.ccap { min-height: 1.5em; margin-top: 8px; font-weight: 600; color: var(--brown); text-align: center; }
+/* the seated card at a Lamplighter bench (js/hud/bench-card.js): at the side, the view stays clear */
+#benchcard { background: none; place-items: center end; }
+#benchcard .card { width: calc(400px * var(--u)); min-width: 270px; margin-right: calc(48px * var(--u) + var(--sr)); padding: 16px 18px 12px; display: flex; flex-direction: column; }
+#benchcard h2 { font-size: 24px; margin: 0; }
+#benchcard p { margin: 0 0 6px; }
+#benchcard .bno { font-weight: 600; font-size: 15px; color: var(--brown); }
+#benchcard .bno:empty { display: none; }
+#benchcard .blist { overflow: auto; min-height: 0; }
+#benchcard .brow { width: calc(100% - 6px); min-width: 0; margin: 3px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 16px; }
+#benchcard .brow span:not(.ico, .ifb) { flex: 1; }
+#benchcard .bico { width: 26px; height: 26px; flex: none; }
+#benchcard .bgroup { margin: 8px 4px 2px; text-align: left; font-weight: 700; font-size: 14px; color: var(--muted); }
+#benchcard .bfoot .btn { min-width: 160px; }
+#ui.lay-port #benchcard { place-items: end center; }
+#ui.lay-port #benchcard .card { width: calc(100vw - 24px); margin: 0 0 calc(12px + var(--sb)); max-height: max(40dvh, 272px); padding: 10px 14px; }   /* (Pip and his bench stand over it: travel-mod.js SIT.port; the list scrolls) */
+#ui.lay-port #benchcard .brow { font-size: 15px; padding: 5px 10px; }
+#ui.lay-land #benchcard .card { width: 300px; margin-right: calc(14px + var(--sr)); }
+/* fast travel's fade (ui.setLeaves): leaves drifting over cream. Motion comfort: they hold still */
+#fade.leafy { background: #f4e9c4; overflow: hidden; }
+#fade.leafy i { position: absolute; width: 34px; height: 34px; border-radius: 0 100% 0 100%; transform: rotate(var(--r)) scale(var(--s)); animation: leafdrift 1.3s linear both; }
+@keyframes leafdrift { from { transform: translate(-16vw, -9vh) rotate(var(--r)) scale(var(--s)); } to { transform: translate(18vw, 13vh) rotate(calc(var(--r) + 260deg)) scale(var(--s)); } }
+#ui.calm #fade.leafy i { animation: none; }
+/* the sea chart at a jetty (S-068b, js/ui.js openChart): the same frame and line */
 #sailview .card.paper { padding: 12px 16px 12px; background-color: #f6e7c4; background-size: 256px; }
 #sailview .mhead h2 { padding: 0 46px; }
-.cframe { width: max-content; margin: 0 auto; border: 4px solid #c79a64; border-radius: 16px; overflow: hidden; line-height: 0; }
 #sailview canvas.cchart { width: min(84vw, 104vh, 960px); height: auto; aspect-ratio: 1.6; cursor: pointer; display: block; pointer-events: auto; touch-action: none; }
-.ccap { min-height: 1.5em; margin-top: 8px; font-weight: 600; color: var(--brown); text-align: center; }
+/* S-081: "Sail to {land}?" in place of the line and the hint under it, as high as the two */
+#sailview .sask:not(.hidden) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; margin-top: 6px; min-height: calc(1.5em + 22px); }
+#sailview .sask b { font-size: 18px; color: var(--brown); }
+#ui #sailview .sask .btn { margin: 0; min-width: 92px; }
+#ui.lay-port #sailview .sask b { flex: 1 0 100%; text-align: center; }
 
 /* Hoot's Field Notes (S-037a, js/hud/journal.js): a two-page spread, 1120 × 680 px at 1080p (--u carries the HUD size),
    the list page and the detail page over a 2 px gutter, tabs as paper tags along the top (the selected one raised 4 px,
@@ -779,10 +826,15 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jbcount { margin: 2px 0 2px; font-size: 15px; font-weight: 700; color: var(--ji); text-align: right; }
 #journal .jrow.jbest { grid-template-columns: minmax(0, 1fr); min-height: 40px; }
 #journal .jrow.jbest.dim .jtt { opacity: 0.6; font-style: italic; }
+/* a friend's row (S-090): his face in a round of his own light (all there is without the painting) */
+#journal .jrow.jfriend { grid-template-columns: 40px minmax(0, 1fr); }
+#journal .jfriend .jpor { background: radial-gradient(circle, #fff2c4 20%, rgba(255, 242, 196, 0) 75%), #fffaf0; }
+#journal .jfriend .jpor img { transform: scale(2); transform-origin: 48% 3%; }
 #journal .jbcard { width: 256px; height: 256px; padding: 10px; margin: 0 0 10px; box-sizing: content-box; background: #fdf6e3; border: 3px solid #5a3e2b; border-radius: 14px; }
 #journal .jbart { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
 #journal .jbcard.unseen .jbart { filter: brightness(0) opacity(.25); }
 #journal .jbcard.unseen .jbfb { background: transparent; }
+#journal .jbcard.unseen .sw { display: none; }
 #journal .jbimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #journal .jbfb { position: absolute; inset: 12px; border-radius: 50%; background: #f4e9c4; display: grid; place-items: center; overflow: hidden; }
 #journal .jbfb img, #journal .jbfb svg { width: 72%; height: 72%; object-fit: contain; }
@@ -889,6 +941,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #lettercard .lfoot .btn { margin-left: auto; }
 /* the writers' hands (docs/roadmap/bible/lore.md#bottle-table; its decision 26: styles over system fonts, no font files), one
    rule per writer, added with the letter. Shellby's is on three texts only: Bottle 12, memory 12 and the card in the Nook */
+.hand_oona { color: #5b4a7a; font-family: 'Segoe Print', 'Bradley Hand', 'Noteworthy', 'Comic Neue', var(--font); font-weight: 500; }
+#lettercard .hand_oona .ltext { font-size: 0.9em; letter-spacing: 0.015em; }
 .hand_shellby { color: #4a6a3a; font-family: 'Segoe Print', 'Bradley Hand', 'Noteworthy', 'Comic Sans MS', 'Comic Neue', var(--font); font-weight: 500; }
 #lettercard .hand_shellby .ltext { font-size: 0.95em; transform: rotate(-4deg); }
 @media (max-width: 640px) {
@@ -1011,11 +1065,21 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #realmcard { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff6e2, #f4dcb0); pointer-events: none;
   opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s linear 0.2s; }
 #realmcard.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.2s; }
-#loading .lbg, #realmcard .lbg { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.6s; }
+#loading .lbg, #realmcard .lbg, #realmcard .lback { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.6s; }
+#realmcard .lback { opacity: 1; transition: none; }
+#realmcard:not(.art) .lbg { transition: none; }
 #loading.art .lbg, #realmcard.art .lbg { opacity: 1; }
 #loading .lveil, #realmcard .lveil { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 40% at 50% 50%, rgba(255,246,226,0.55), rgba(255,246,226,0) 100%); }
 #loading .lstack, #realmcard .lstack { position: relative; text-align: center; padding: 18px 30px; max-width: calc(100vw - 32px); }
 #loading .lt, #realmcard .lt { font-size: clamp(36px, 6vw, 58px); font-weight: 700; color: #fff8e6; text-shadow: 0 4px 0 #7a4b2a, 2px 2px 0 #7a4b2a, -2px 2px 0 #7a4b2a, 2px -2px 0 #7a4b2a, -2px -2px 0 #7a4b2a; }
+/* S-081: a card with a tip (the sailing card): the name and the tip in the painting's calm bottom fifth, cream on brown */
+#realmcard .ltip { display: none; }
+#realmcard.tipped { place-items: end center; }
+#realmcard.tipped .lveil { background: linear-gradient(to top, rgba(58,36,24,0.42), rgba(58,36,24,0) 34%); }
+#realmcard.tipped .lstack { padding: 0 24px calc(max(5.5vh, 22px) + 1.6em + var(--sb)); }
+#realmcard.tipped .lt { font-size: clamp(28px, 4.6vw, 46px); line-height: 1.1; }
+#realmcard.tipped .ltip { display: block; position: absolute; left: 24px; right: 24px; bottom: calc(max(4vh, 14px) + var(--sb)); text-align: center; font-size: clamp(16px, 1.9vw, 22px); font-weight: 600; line-height: 1.3;
+  color: #fff8e6; text-shadow: 2px 2px 0 #5a3a24, -2px 2px 0 #5a3a24, 2px -2px 0 #5a3a24, -2px -2px 0 #5a3a24, 0 2px 0 #5a3a24; }
 #loading .lt span { color: #b9f07a; }
 #loading .bar { width: min(300px, 70vw); height: 22px; margin: 22px auto 10px; border-radius: 12px; border: 4px solid var(--brown); background: #f0d9b0; position: relative; }
 #loading .fill { height: 100%; width: 0; border-radius: 7px; background: linear-gradient(#a6e07a, #6fb04a); transition: width 0.2s; position: relative; }
@@ -1159,9 +1223,13 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land .crow .k { font-size: 13px; }
 #ui.lay-land #mapview canvas { width: min(calc(100dvh - 120px), 70vw); height: min(calc(100dvh - 120px), 70vw); }
 #ui.lay-land #mapview .card.paper { display: grid; grid-template-columns: auto 180px; gap: 4px 12px; align-items: start; text-align: left; }
-#ui.lay-land #mapview .mhead { grid-column: 2; grid-row: 1; justify-content: flex-start; padding-right: 50px; }   /* the title clears the ✕ */
-#ui.lay-land #mapview .mhead h2 { font-size: 20px; line-height: 1.15; text-wrap: balance; }
-#ui.lay-land #mapview .mframe { grid-column: 1; grid-row: 1 / span 4; }
+#ui.lay-land #mapview .mhead { grid-column: 2; grid-row: 1; align-items: flex-start; }
+#ui.lay-land #mapview .mhead h2 { padding-right: 50px; min-height: 40px; font-size: 20px; line-height: 1.15; text-wrap: balance; }   /* the title clears the ✕ */
+#ui.lay-land #mapview :is(.mframe, .cframe) { grid-column: 1; grid-row: 1 / span 4; }
+#ui.lay-land #mapview .mbar.under { top: auto; bottom: -4px; left: calc(100% + 16px); right: auto; width: 188px; grid-template-columns: auto; text-align: center; }   /* (no room under it: beside it, over the legend's foot) */
+#ui.lay-land #mapview canvas.cchart { width: min(calc((100dvh - 60px) * 1.6), calc(100vw - 260px)); height: auto; }
+#ui.lay-land #mapview .ccap { grid-column: 2; text-align: left; }
+#ui.lay-land .mtabs { flex-wrap: wrap; justify-content: flex-start; }
 #ui.lay-land #mapview .legend { grid-column: 2; flex-direction: column; align-items: flex-start; }
 #ui.lay-land #mapview .mtrack { grid-column: 2; justify-content: flex-start; margin-top: 2px; }
 #ui.lay-land .track { gap: 3px 4px; font-size: 12px; } #ui.lay-land .tchip { min-height: 22px; padding: 0 6px 0 2px; } #ui.lay-land .tico { width: 16px; height: 16px; }
@@ -1241,8 +1309,9 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-port .sctl, #ui.lay-port .seg { justify-content: flex-start; }
 #ui.lay-port .controls-grid { grid-template-columns: 1fr; }
 #ui.lay-port #mapview .mhead h2 { min-height: 40px; padding: 6px 69px 0; font-size: clamp(16px, 4.9vw, 22px); line-height: 1.15; text-wrap: balance; }   /* the title clears the ✕, a long one on two lines */
+#ui.lay-port #mapview canvas { width: calc(100vw - 68px); height: calc(100vw - 68px); }   /* the card's margins, borders and padding, and the frame's border */
+#ui.lay-port #mapview canvas.cchart { height: auto; }
 #ui.lay-port #sailview canvas.cchart { width: calc(100vw - 76px); }
-#ui.lay-port #mapview canvas { width: calc(100vw - 52px); height: calc(100vw - 52px); }
 #ui.lay-port .shop-item .ds { font-size: 12px; }
 /* seven rows and more (S-061b) keep Miso's words, the keys and the way out in sight in a 720 px high window */
 @media (max-height: 860px) { #shop .items.more { gap: 6px; } #shop .items.more .shop-item { padding: 4px 14px; } #shop .items.more .shop-item > :is(img, .sico) { width: 40px; height: 40px; } }
@@ -1260,7 +1329,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 
 /* phone menus: every tap target at least 40 px tall (a thumb, art §13); toggles and sliders get a taller hit area
    around the same drawing */
-#ui.lay-land button.btn, #ui.lay-port button.btn, #ui.lay-land .tab, #ui.lay-port .tab, #ui.lay-land .seg button, #ui.lay-port .seg button { min-height: 40px; }
+#ui.lay-land button.btn, #ui.lay-port button.btn, #ui.lay-land .tab, #ui.lay-port .tab, #ui.lay-land .seg button, #ui.lay-port .seg button, #ui.lay-land .mtab, #ui.lay-port .mtab { min-height: 40px; }
 #ui.lay-land .tab, #ui.lay-port .tab { padding-top: 0; padding-bottom: 0; }
 #ui.lay-land .tog::before, #ui.lay-port .tog::before { content: ''; position: absolute; left: -6px; right: -6px; top: -10px; bottom: -10px; }
 #ui.lay-land .sctl input[type=range], #ui.lay-port .sctl input[type=range] { height: 40px; border: 0; border-radius: 0; background: transparent; }
@@ -1290,7 +1359,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 
 /* motion comfort (setting or prefers-reduced-motion): no bobbing chrome */
 #ui.calm .seed-slot.got img, #ui.calm #dialogue .portrait img, #ui.calm #dialogue .arrow, #ui.calm #title .bg, #ui.calm #title .logo .l1, #ui.calm .tmark i,
-#ui.calm .lookup svg, #ui.calm #bossbar.enraged .track, #ui.calm .reticle .rin i, #ui.calm #dizzy .stars, #ui.calm .chev svg, #ui.calm .smore { animation: none !important; }
+#ui.calm .lookup svg, #ui.calm #bossbar.enraged .track, #ui.calm .reticle .rin i, #ui.calm #dizzy .stars, #ui.calm .chev svg, #ui.calm .smore, #ui.calm .pips .now { animation: none !important; }
 
 /* third person: the prompt pill sits on the target marker (ui.placePrompt sets its bottom-centre), never on Pip */
 #ui #prompt.anch { left: 0; right: auto; top: 0; margin: 0; translate: -50% -100%; }

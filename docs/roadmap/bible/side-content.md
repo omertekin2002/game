@@ -2410,7 +2410,7 @@ template, style guide and image-prompt **preamble** in [art-audio.md#brief-templ
 | `prop_dash_post` | post with Clover's flag (flower and rabbit ears) · 1.6 | `#ffb3c7` `#f3e3c3` `#7a4a2e` | post + flag plane (40) | "a wooden post with a pink flag painted with a flower and two bunny ears" | decal 256 px |
 | `prop_dash_ring` | painted wooden hoop with ribbon tails · Ø 2.4 | per land accent + `#f3e3c3` | torus 24 seg + 2 ribbons (300); numbered decal | "a painted wooden hoop with fluttering ribbons, storybook style" | icon 128 px |
 | `prop_dash_ribbon` | prize ribbon rosette · 0.12 | one colour per land | disc + 2 tails (40) | "a prize ribbon rosette" (10 tints in code) | icon 128 px |
-| `prop_vista_post` | small easel with an owl sign · 1.2 | `#7a4a2e` `#6b4a8c` `#e2b04a` | easel + sign (60) | "a small wooden easel with a round sign showing an owl in spectacles" | icon 128 px |
+| `prop_vista_post` (built as `kit_vista`, `./atlas-isles.md#kit-vista`; R13, reconciled S-087) | small easel with an owl sign · 1.2 | `#7a4a2e` `#6b4a8c` `#e2b04a` | easel + sign (60) | "a small wooden easel with a round sign showing an owl in spectacles" | icon 128 px |
 | `sketch_<vista>` | one per vista (30) | pencil and wash | - | "a loose pencil and watercolour sketch of <the vista's view, from its atlas entry>, on cream paper, hand-lettered caption" | 512 × 320, opaque |
 | `item_rod` | bamboo rod with a reel, held · 1.6 | `#c9a46b` `#3fa79a` | view-model (200) | "a small bamboo fishing rod with a teal reel" | icon 128 px |
 | `prop_float` | red-and-white float; leaf-shaped charm at tier 2 · 0.08 | `#d2463a` `#f7f7f0` / `#8fbf45` | sphere / leaf (40) | (no image) | - |

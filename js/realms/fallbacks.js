@@ -22,6 +22,8 @@ const LABEL = 'F-canvas:the text label alone (touch button, key cap; js/touch.js
 const BADGE = 'F-canvas:coloured badge with a simple glyph (js/world-mod.js drawIconFallback)';
 /** a Bestiary card (S-046): a #f4e9c4 cream disc with the creature's shipped sprite (its initial without one) */
 const CARD = 'F-canvas:cream disc with the shipped sprite (js/hud/journal-best.js cardHtml)';
+/** a Starkin's portrait (S-090): a soft round of his own light */
+const GLOW = 'F-canvas:radial gradient #fff2c4 to nothing (styles.css .jfriend .jpor)';
 /** a vista sketch (S-076): a cream page with a pencilled frame and the view's name (styles.css .vsk, js/vista-models.js drawSketch) */
 const SKETCH = 'F-canvas:cream page with the view\'s name in Fredoka (js/hud/sketches.js, js/vista-models.js drawSketch)';
 /** an NPC portrait: the dialogue box hides it; the journal shows the speaker's initial on a cream disc */
@@ -103,6 +105,15 @@ export const FALLBACKS = {
   'textures.prop_home_hoots_board': 'F-flat:#c98b4b',   // S-076 (js/vista-models.js drawCork)
   'textures.surf_detail': 'F-none',            // the near-detail layers: nothing in the code samples them yet
   'textures.sandbox_lilac_hd': 'F-home:grass_hd',
+  // S-085, Duskwick's ground: home's layer in the same slot, tinted to its colour (js/layer-tint.js)
+  'textures.duskwick_palmgrass_hd': 'F-home:grass_hd',
+  'textures.duskwick_jungle_hd': 'F-home:forest_hd',
+  'textures.duskwick_blossom_hd': 'F-home:meadow_hd',
+  'textures.duskwick_goldsand_hd': 'F-home:sand_hd',
+  'textures.duskwick_coral_hd': 'F-home:snow_hd',
+  'textures.duskwick_redearth_hd': 'F-home:dirt_hd',
+  'textures.duskwick_basalt_hd': 'F-home:rock_hd',
+  'textures.duskwick_cliff_hd': 'F-home:cliff_hd',
 
   // ---------------------------------------------------------------- billboards
   'billboards.cloud_a': 'F-canvas:soft puff cluster (js/sky.js drawFallback)',
@@ -135,9 +146,20 @@ export const FALLBACKS = {
   'billboards.decal_snow_cradle': MESH,        // S-004: the lathe disc colour
   'billboards.tree_blossom_cluster': 'F-canvas:three overlapping #f6c6d8 circles with #fff1e6 centres (js/scatter.js blossomFallback)',   // S-009
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
+  'billboards.card_fx_zpuff': 'F-canvas:a soft cream z with a lilac edge (js/acorns-mod.js zTex)',   // S-086b
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
   'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
   'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
+  // S-085, Duskwick's cards: home's grass and flowers grow there without the first; the others are drawn (js/realms/air-cards.js DRAWN)
+  'billboards.duskwick_card_palmfrond': 'F-home:grass_cards',
+  'billboards.duskwick_card_lagoonglow': 'F-canvas:a ring of teal dots (js/realms/air-cards.js)',
+  'billboards.duskwick_card_moth': 'F-canvas:a cream moth in four wing beats (js/realms/air-cards.js)',
+  'billboards.duskwick_card_steam': 'F-canvas:a curl of soft white puffs (js/realms/air-cards.js)',
+  'billboards.duskwick_card_lantern_string': 'F-canvas:seven gold discs on a cord (js/realms/air-cards.js landCard)',
+  'billboards.duskwick_fan_card': 'F-canvas:a forked coral-pink lattice (js/realms/air-cards.js landCard)',
+  'billboards.kit_spiral': 'F-canvas:arc spiral, #c9a24a in a groove of pale stone (js/props-kit.js spiralCanvas)',   // S-082a
+  'billboards.fx_beacon_glow': 'F-canvas:radial gradient #fff1c4 to #ffd27a (js/props-kit.js glowCanvas)',   // S-082a
+  'billboards.fx_mote_glow': 'F-canvas:radial gradient #fff2c4 to nothing (js/starkin.js glowTex)',   // S-090
   'billboards.decal_plate': MESH,              // S-051: the code plate's spiral inlay (js/props-interior.js plateParts)
 
   'billboards.decal_glowbud_door': MESH,       // S-062: the code bud (js/props-interior.js door_glowbudParts)
@@ -175,6 +197,9 @@ export const FALLBACKS = {
   'models.tree_bough': MESH,                   // S-009 (js/scatter.js buildBoughs)
   'models.dimling': MESH,                         // S-058 (js/models.js enemyDef 'dimling')
   'models.boss_rollo': MESH,                      // S-061a (js/models.js rolloRig)
+  'models.enemy_sizzle_beetle': MESH,             // S-089 (js/models.js enemyDef)
+  'models.enemy_coco_clonk': MESH,
+  'models.npc_mote': MESH,                        // S-090 (js/models.js starkinDef)
   'models.tool_lantern': MESH,                    // S-057 (js/models.js lanternBuilt)
   'models.heal_glowmoss': MESH,                // S-011 (js/props.js healMossModel)
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
@@ -232,6 +257,26 @@ export const FALLBACKS = {
   'models.home_fireplace': MESH,
   'models.home_armchair': MESH,
   'models.root_door': MESH,                       // S-056a (js/props.js rootDoorBuilt)
+  'models.kit_bench': MESH,                       // S-082a, the Lamplighter kit (js/props-kit.js)
+  'models.kit_beacon': MESH,
+  'models.kit_jetty_lamp': MESH,
+  'models.duskwick_coral_shrub': MESH,            // S-084a, Duskwick's own props (js/realms/props/duskwick.js)
+  'models.duskwick_coconut_pile': MESH,
+  'models.prop_duskwick_tower': MESH,             // S-084b, its landmarks (js/realms/props/duskwick-tower.js, duskwick-landmarks.js)
+  'models.prop_duskwick_wick_mast': MESH,
+  'models.prop_duskwick_old_fan': MESH,
+  'models.prop_duskwick_stilt_house': MESH,
+  'models.prop_duskwick_long_house': MESH,
+  'models.kit_ruin_pillar': MESH,                 // S-082b
+  'models.kit_ruin_arch': MESH,
+  'models.kit_ruin_lampstump': MESH,
+  'models.kit_ruin_ring': MESH,
+  'models.kit_log_niche': MESH,
+  'models.kit_log_page': MESH,
+  'models.kit_hollow_door': MESH,
+  'models.kit_rootgate': MESH,
+  'models.kit_rootgate_plug': MESH,
+  'models.gate_star_door': MESH,
   'models.nook_bed': MESH,                        // S-056a, Pip's Nook (js/props-interior-home.js)
   'models.nook_cabinet': MESH,
   'models.nook_desk': MESH,
@@ -307,6 +352,9 @@ export const FALLBACKS = {
   'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
   'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',
   'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
+  'ui.ui_chart_world': 'F-canvas:a parchment sheet with home as a green isle (js/hud/chart-card.js draw)',   // S-080
+  'ui.icons_lands': 'F-canvas:a coloured dot per land (js/chart.js CHART_NODES dot)',
+  'ui.icons_hud': 'F-glyph:♫ z @ ◍ ♨ ◈ ∩ ≈ ◉ ✺ ★ ❧ ≈ ○ ⚿ ☁',   // one per cell, each caller's glyph (the fog is drawn: js/hud/chart-card.js)
   'ui.icons_collect': 'F-glyph:' + COLLECT_CELLS.map(([, g]) => g).join(' '),   // S-074: one per cell (CELL_GLYPH)
   'ui.card_slime': CARD,   // S-046
   'ui.card_mushroom': CARD,
@@ -315,16 +363,28 @@ export const FALLBACKS = {
   'ui.card_crab': CARD,
   'ui.card_snowpuff': CARD,
   'ui.card_dimling': 'F-canvas:a lilac teardrop with two dot eyes on the cream disc (js/hud/journal-best.js DRAWN)',   // S-058
+  'ui.card_sizzle_beetle': 'F-canvas:a violet dome beetle with two dot eyes on a gold swatch disc (js/hud/journal-best.js DRAWN)',   // S-089
+  'ui.card_coco_clonk': 'F-canvas:a tan monkey blob with two dot eyes on a teal swatch disc (js/hud/journal-best.js DRAWN)',
+  'ui.card_mote': 'F-canvas:a gold blob of light on a night-blue swatch disc (js/hud/journal-best.js DRAWN)',   // S-090
+  'ui.portrait_mote_cloaked': GLOW,
+  'ui.portrait_mote': GLOW,
+  'ui.portrait_mote_cross': GLOW,
+  'ui.portrait_mote_bright': GLOW,
   'ui.card_boss_shroom': CARD,
   'ui.card_boss_crab': CARD,
   'ui.card_boss_frost': CARD,
   'ui.card_boss_rollo': 'F-canvas:a slate disc with two dots on the cream disc (js/hud/journal-best.js DRAWN)',   // S-062
   'ui.portrait_rollo': 'F-canvas:a #5d7391 disc with an R in Fredoka (js/hud/portraits.js)',
   'ui.load_under_roots': 'F-home:loading_bg',
+  'ui.load_sailing': 'F-home:loading_bg',      // S-081
+  'ui.load_duskwick': 'F-home:loading_bg',     // S-085 (js/ui.js showRealmCard)
+  'ui.map_duskwick': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
   'ui.sketch_home_1': SKETCH,   // S-076
   'ui.sketch_home_2': SKETCH,
   'ui.sketch_home_3': SKETCH,
   'ui.sketch_home_4': SKETCH,
+  'ui.sketch_duskwick_1': SKETCH,   // S-086b
+  'ui.sketch_duskwick_2': SKETCH,
 };
 
 /** the code's kind: 'home' | 'flat' | 'canvas' | 'mesh' | 'glyph' | 'none', or null when it is not a valid code */

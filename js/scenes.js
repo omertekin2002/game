@@ -28,6 +28,7 @@
 import { TOD_EDGES, test } from './cond.js';
 import home from './content/scenes/home.js';
 import underRoots from './content/scenes/under_roots.js';
+import duskwick from './content/scenes/duskwick.js';
 
 /** the seven step kinds (story.md#scene-format); a step is the one of these it carries */
 export const STEP_KINDS = ['shot', 'say', 'wait', 'flag', 'emit', 'fade', 'pose'];
@@ -39,8 +40,9 @@ export const FADES = ['out', 'white', 'in'];
 export const START_RE = /^(auto|call|talk:[a-z0-9_]+|event:[A-Z][A-Z0-9_]*|enter:[A-Za-z0-9_.:-]+)$/;
 /** the anchors a step may name (story.md#scene-format "Anchors"), or a cast id. A boss anchor is its S.bosses key, a
  *  Catcher's bare id or a realm boss's `<realm>:<boss>` (S-045). A thing on a dungeon's map is w:dungeon.ents.<id> (its foot); tile:<col>,<row>[,<m over
- *  its floor>] is a place on that map (S-067) */
-export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:$^-]+|tile:\d+(\.\d+)?,\d+(\.\d+)?(,\d+(\.\d+)?)?|sky:[A-Za-z0-9_]+|xyz:-?\d+(\.\d+)?,-?\d+(\.\d+)?,-?\d+(\.\d+)?)$/;
+ *  its floor>] is a place on that map (S-067); w:site:<name> is a named spot of the land (W.sites,
+ *  S-090); xyz:+x,+y,+z, with a + before the first number, counts from the actor an actor.path moves */
+export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-]+(:[a-z0-9_.-]+)*|w:[A-Za-z0-9_.:$^-]+|tile:\d+(\.\d+)?,\d+(\.\d+)?(,\d+(\.\d+)?)?|sky:[A-Za-z0-9_]+|xyz:[+-]?\d+(\.\d+)?,[+-]?\d+(\.\d+)?,[+-]?\d+(\.\d+)?)$/;
 /** the events the runtime handles (js/cutscenes.js SCENE_EVENTS); any `sfx.<id>` is one too. The lint checks every
  *  emit against this list, and the in-page story suite checks the runtime handles each */
 export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open',
@@ -91,6 +93,7 @@ export const allScenes = () => [...SCENES.values()];
 export const walkIns = () => entered || (entered = allScenes().filter((s) => /^enter:/.test(s.start)));
 addScenes(home);
 addScenes(underRoots);
+addScenes(duskwick);
 
 /** the effect strings of a flag step on save S: { flag: 'name' } → ['set:name']; { flag: { name: value } } →
  *  ['set:name=value'] (true → 'set:name'); the value 'next' is 1 + the number of keys already in S.flags with the

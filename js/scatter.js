@@ -28,20 +28,28 @@ import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
-import { propModel, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { bedModel, gateModel, lookModel, rockModel } from './props-finds.js';
+import { propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
+import { decoCovered } from './world-post.js';
+import { PILLAR_H, layOn } from './props-kit.js';
 import { perf as TP, world as TW } from './tune.js';
 import { treeProxy } from './grove.js';
 import { proxyGeometry } from './perf/lod.js';
+import { deckMeshes, latticeGate, poolsGeo } from './realms/decks-view.js';
+import { airCards } from './realms/air-cards.js';
+import { landmarkParts } from './realms/landmarks-view.js';
 
+/** how far a chest's lid opens (rad) */
+const CHEST_LID = 1.9;
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
 const THORN_GLB = { ring: 'thornvine_ring', pouch: 'home_gem_pouch' };   // S-013 model slots
 export const THORN_CULL = { ring: 45, fade: 5, pouch: 25 };               // S-013 cull distances (m)
 const REASON_GLB = { nightlight: 'reason_nightlight', spyglass: 'reason_spyglass', scarf: 'reason_scarf', cradle: 'reason_cradle' };   // S-004 model slots
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
 
 /** S-009: the Great Tree's four seed boughs (atlas-home #great-tree). `bearing` θ in degrees (0 north, 90 east), tree-local
  *  azimuth az = π − θ·π/180 (az 0 = +z, the face); `seed` the Starseed whose placing blossoms it (west: side story 14,
@@ -161,6 +169,8 @@ const KIND = {
   glow: { mat: { glow: true, nightGlow: true, glowBase: 0.25, nightGlowAmt: 1.8 }, ol: 'prop', cast: true },
   canopy: { mat: { sway: 0.01, swayBase: 7, occ: true, glow: true }, ol: { ...TP.outline.big, occ: true, sway: 0.01, swayBase: 7 }, cast: true },
 };
+/** what is left of a chest's colours in a dark zone (setChestLit 0): about as dark as the basalt round it */
+const CHEST_DARK = [0.1, 0.09, 0.13];
 let MATS = null;
 const olMats = new Map(), variants = new Map();
 function olFor(k) { const ol = KIND[k].ol; if (!ol) return null; if (typeof ol === 'string') return sharedOutline(ol); if (!olMats.has(k)) olMats.set(k, outlineMat(ol)); return olMats.get(k); }
@@ -182,12 +192,12 @@ function variant(kind, o, usage = 'inst') {
 /** the outline of a layer that crossfades to a proxy: side 0 = the full model's hull, which keeps its width through the
  *  band and dithers out with the model (the proxy's own hull takes over, so the line never thins and thickens again);
  *  side 1 = the proxy's hull, dithered in over the band and drawn to the far plane (px outlines thin with distance).
- *  No band: the kind's own outline. One material per layer (type): its radial profile (eye in the crown) is its own
+ *  ink (S-082a): the proxy's own hull fades out over these metres instead. No band: the kind's own outline. One material per layer (type): its radial profile (eye in the crown) is its own
  *  uniform; materials with the same flags share one program */
-function olVariant(kind, band, side = 0, range = null, type = '', cut = null) {
+function olVariant(kind, band, side = 0, range = null, type = '', cut = null, ink = null) {
   const ol = KIND[kind].ol, cfg = typeof ol === 'string' ? OLC[ol] : ol;
   const key = kind + '|ol' + side + '|' + (band ? band.join(',') : '-') + '|' + range + '|' + type;
-  if (!variants.has(key)) variants.set(key, outlineMat({ ...(band ? { ...cfg, far: side ? [1e9, 2e9] : [band[1], band[1] + 1], lodBand: band, lod: side, ...(side && range ? { instFade: range } : {}) } : cfg), ...(cut ? { cut } : {}) }));
+  if (!variants.has(key)) variants.set(key, outlineMat({ ...(band ? { ...cfg, far: side ? ink || [1e9, 2e9] : [band[1], band[1] + 1], lodBand: band, lod: side, ...(side && range ? { instFade: range } : {}) } : cfg), ...(cut ? { cut } : {}) }));
   return variants.get(key);
 }
 /** r3 canopy cutaway parameters of a tree model (toonMat / outlineMat `cut`, model units): [canopy base (lowest leaf
@@ -213,12 +223,35 @@ function derived(src, key, make) {
   if (!m.has(key)) m.set(key, make());
   return m.get(key);
 }
-/** a model's LOD proxy at `tris` triangles, welded, with its own outline hull (from the proxy as built) → { pg, hull } | null */
-function proxyOf(geo, tris, type) {
+/** a model's LOD proxy at `tris` triangles, welded, with its own outline hull (from the proxy as built) → { pg, hull } | null. skin: the land's
+ *  colours a tree's proxy takes too (S-084a; any other is fitted to the model, whose colours it has) */
+function proxyOf(geo, tris, type, skin = null) {
   return derived(geo, 'proxy' + tris, () => {
-    const raw = treeProxy(type) || proxyGeometry(geo, tris);
+    const raw = skinGeo(treeProxy(type), type, skin) || proxyGeometry(geo, tris);
     return raw ? { pg: weldIndexed(raw), hull: outlineGeometry([raw]) } : null;
   });
+}
+/** S-084a: a tuft of a land's painted cards (props.js landCards; `atlas`: its atlas JSON) as a geometry like a tuft's: crossed quads, each seen from
+ *  both sides, lit like the ground (normals up), darker at the foot. */
+function cardTuft(spec, atlas) {
+  const pos = [], nor = [], col = [], uv = [], [W, H] = atlas.size;
+  for (const [cell, h, x, z, yaw] of spec.quads) {
+    const c = atlas.cells[cell], hw = (h * c.w) / c.h / 2, dx = Math.cos(yaw) * hw, dz = -Math.sin(yaw) * hw;
+    const at = (s, v) => [x + dx * s, v * h - 0.02, z + dz * s, c.x + ((s + 1) / 2) * c.w, c.y + (1 - v) * c.h, v];
+    const a = at(-1, 0), b = at(1, 0), d = at(1, 1), e = at(-1, 1);
+    for (const q of [a, b, d, a, d, e, b, a, d, a, e, d]) {
+      const k = 0.5 + 0.5 * q[5];
+      pos.push(q[0], q[1], q[2]); nor.push(0, 1, 0); uv.push(q[3] / W, 1 - q[4] / H); col.push(spec.tint[0] * k, spec.tint[1] * k, spec.tint[2] * k);
+    }
+  }
+  const g = new THREE.BufferGeometry(), n = pos.length / 3;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1));
+  g.computeBoundingSphere();
+  return g;
 }
 /** a GB build ({ geo, ol }) with its geometry welded for drawing (the source stays as built in .src: props.js and the
  *  tests read it) */
@@ -241,7 +274,7 @@ function freeze(o, moving = null) {
 
 const VARIATION = {
   tree_round: 0.12, tree_pine: 0.1, tree_snow: 0.06, tree_palm: 0.08, bush: 0.12, grass: 0.14, tallgrass: 0.12, fern: 0.14, flowers: 0.05,
-  rock: 0.08, boulder: 0.08,
+  rock: 0.08, boulder: 0.08, duskwick_coral_shrub: 0.06, duskwick_coral_small: 0.06, duskwick_driftwood: 0.07, duskwick_hot_pool_rim: 0.05, duskwick_stilt_house: 0.05,
 };
 /** cull class of a prop type: deco 35 m, glowing deco 60 m, small props 90 m, trees LOD, big / lamps never */
 function classOf(kind, radius) {
@@ -276,6 +309,8 @@ export class Scenery {
     this.secrets = new Map();        // the landmark keepsakes (W.secrets): shown until found (an opened bottle stays)
     this.reasons = new Map();        // the Catchers' reasons by their arenas (W.reasons, S-004): always shown
     this.thorns = new Map();         // the thornvine rings and their gem pouches (W.thorns, S-013): a cut ring withers away
+    this.finds = new Map();          // what stands for a land's gates and the rock round its finds (W.gates, W.rocks, S-086a): id → group
+    this.kit = new Map();            // the Lamplighter benches and beacons (W.waystones, W.beacons, S-082a): id → its instanced item
     this.cullOff = false;            // G.debug.perf.cull(false): everything packed, full models only (base for A/B)
     this.packs = 0; this.packMs = 0; // stats
     this._v = null; this.dirty = true;
@@ -311,8 +346,8 @@ export class Scenery {
     for (const L of this.layers) for (const p of L.items) if (p._inst && p._inst.L === L) p._inst = null;
     this.root.clear();
     this.meshes.length = 0; this.layers.length = 0;
-    for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns]) m.clear();
-    this.greatTree = this.boughs = this.rings = this.spring = null;
+    for (const m of [this.chests, this.shells, this.lanterns, this.plushies, this.secrets, this.reasons, this.thorns, this.finds, this.kit]) m.clear();
+    this.greatTree = this.boughs = this.rings = this.spring = this.vaultGate = this.towerGlass = null;
     this._base = null; this._v = null;
     this.disposed = true;
   }
@@ -321,15 +356,21 @@ export class Scenery {
     this.buildInstanced(W.props.filter((p) => !p.removed && PROP_KIND[p.type]));
     // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
     const ringIds = new Set(this.ringIds());
-    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !W.village?.paved(d.x, d.z, 0.12)));
+    const covered = decoCovered(W);   // (no tuft comes up through the paving, a bench, a beacon's plinth or anything else of the kit)
+    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !covered(d)));
+    this.buildKit();
     this.buildBuildings();
     this.buildGreatTree();
     this.buildBridges();
+    this.buildDecks();
+    this.buildLandmarks();
+    this.buildAir();
     this.buildChests();
     this.buildShells();
     this.buildLanterns();
     this.buildPlushies();
     this.buildSecrets();
+    this.buildFinds();
     this.buildReasons();
     this.buildRings();
     this.buildSpring();
@@ -346,6 +387,23 @@ export class Scenery {
     if (this.spring) moving.add(this.spring.group);
     if (this.greatTree) { moving.add(this.greatTree.group); if (this.greatTree.glb) { moving.add(this.greatTree.glb.a); moving.add(this.greatTree.glb.b); } }
     freeze(this.root, moving);
+  }
+  /** S-082a, S-082b: the Lamplighter kit (js/props-kit.js) as prop types like any other: the benches of W.waystones, the beacons and
+   *  jetty lamps of W.beacons, the ruins of W.ruins, a curio's own prop (W.curios), the root-gates of W.rootGates and what seals
+   *  them, a portal's `piece` (a Hollow door), the star doors of W.gates. They are lists of their own, not W.props, which the
+   *  prints freeze (a recipe may also just addProp a ruin). What lights up on them, and the covers (`<id>:cover`: a root-gate's
+   *  earth, a log's page), are js/kit-mod.js's */
+  buildKit() {
+    const W = this.W, out = [], item = (type, b, rot, s = 1, key = b.id, more = null) => { const p = { type, x: b.x, y: b.y, z: b.z, rot, s, ...more }; this.kit.set(key, p); out.push(p); };
+    for (const b of W.waystones || []) item('kit_bench', b, b.facing);
+    for (const b of W.beacons || []) item(b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon', b, b.rot, b.s);
+    for (const b of [...(W.ruins || []), ...(W.curios || [])]) { const type = b.prop ?? b.kind; if (type !== 'curio') item(type, b, b.rot, b.s, b.id, b.h ? { stretch: b.h / PILLAR_H } : null); }
+    for (const b of W.rootGates || []) item('kit_rootgate', b, b.rot, b.s);
+    for (const b of W.portals || []) if (b.piece) item(b.piece, b, b.facing);
+    for (const b of W.gates || []) if (b.type === 'star_door') item('gate_star_door', b, b.rot);
+    for (const b of W.ruins || []) if (b.kind === 'kit_log_niche') item('kit_log_page', b, b.rot, b.s, b.id + ':cover');
+    for (const b of W.rootGates || []) item('kit_rootgate_plug', b, b.rot, b.s, b.id + ':cover');
+    this.buildInstanced(out);
   }
   /** the W.deco indices of the three fairy rings' glowshrooms (W.reasons home:reason-rings, S-004), flat */
   ringIds() {
@@ -473,8 +531,10 @@ export class Scenery {
   buildInstanced(list) {
     const byType = new Map();
     for (const p of list) { let a = byType.get(p.type); if (!a) byType.set(p.type, (a = [])); a.push(p); }
+    const skin = (this.W.palette && this.W.palette.props) || null;   // S-084a: a land's own colours for the shipped props (js/realms/props/<land>.js)
     for (const [type, items] of byType) {
-      const model = propModel(type);
+      const cards = landCards(type, skin), atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null, tufts = !!(atlas && atlas.cells);   // its painted tufts, once their picture is here
+      const model = tufts ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(type, skin);
       if (!model || !model.geo) continue;
       const kind = KIND[PROP_KIND[type]] ? PROP_KIND[type] : 'solid';
       const base = mats()[kind];
@@ -483,12 +543,13 @@ export class Scenery {
       let smax = 0;
       for (const p of items) smax = Math.max(smax, p.s || 1);
       const cls = classOf(kind, bs.radius * smax);
+      const own = model.lod || null;   // S-082a: a model that brings its proxy ({ geo, hull, band, ink })
       const range = classRange(cls);
       // LOD: trees always; other classes when the model is heavy ([band start, band end, proxy triangles])
       // (a layer of a few instances, such as the 12 lamps or the one well, keeps its full model: the saving is nil)
-      const lodCfg = cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
+      const lodCfg = own ? own.band : cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
       // the welded draw copy of the model and its LOD proxy (+ the proxy's hull): cached with the model (derived())
-      const geo = weldIndexed(model.geo), px = lodCfg ? proxyOf(model.geo, lodCfg[2], type) : null, pg = px ? px.pg : null;
+      const geo = weldIndexed(model.geo), px = own ? { pg: weldIndexed(own.geo), hull: own.hull } : lodCfg ? proxyOf(model.plain || model.geo, lodCfg[2], type, skin) : null, pg = px ? px.pg : null;
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
       const cut = cls === 'tree' ? derived(model.geo, 'cut', () => canopyCut(model.geo)) : null;   // r3: canopy cutaway beside the TP camera (full model only)
       const L = {
@@ -513,12 +574,13 @@ export class Scenery {
           const v = 1 + (h - 0.5) * 2 * vari;
           L.C[k * 3] = v * (1 + (h - 0.5) * vari * 0.6); L.C[k * 3 + 1] = v; L.C[k * 3 + 2] = v * (1 - (h - 0.5) * vari * 0.5);
           // Copse-sized patches of honey, pine and blue-green, kept on both LODs.
-          if (type === 'tree_round' || type === 'tree_pine' || type === 'bush') {
+          if (skin) { /* (home's own greens) */ } else if (type === 'tree_round' || type === 'tree_pine' || type === 'bush') {
             const tint = 0.45 * Math.sin(p.x * 0.21 + p.z * 0.14) + 1.1 * (h - 0.5);
             L.C[k * 3] *= 0.98 + tint * 0.62;
             L.C[k * 3 + 1] *= 0.94 + tint * 0.10;
             L.C[k * 3 + 2] *= 1.13 - tint * 0.47;
           }
+          if (p.tint) for (let c = 0; c < 3; c++) L.C[k * 3 + c] *= p.tint[c];   // S-083: a land's own stone (linear r, g, b factors)
         }
         p._inst = { L, k };
       });
@@ -550,7 +612,7 @@ export class Scenery {
         return m;
       };
       const fo = range ? { instFade: range } : {}, use = L.C ? 'instCol' : 'inst';
-      const mat0 = band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }, use) : variant(kind, fo, use);
+      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }, use) : variant(kind, fo, use);
       L.m0 = inst(geo, mat0, base.cast);
       // draw order (three sorts opaque meshes by renderOrder, then material id, then depth): the trees' full models first
       // (the big near occluders), every outline hull after the terrain (renderOrder 1), so hull and ground fragments
@@ -578,13 +640,13 @@ export class Scenery {
         // the shadow pass draws only the proxies inside the light box (they are packed first)
         L.m1.onBeforeShadow = function () { this.userData.full = this.count; this.count = L.n1s; };
         L.m1.onAfterShadow = function () { this.count = this.userData.full; };
-        if (base.ol && model.ol) {   // the proxy's own outline hull (shares the proxy's instance buffer and count)
-          const pm = this.own(new THREE.InstancedMesh(px.hull, olVariant(kind, band, 1, range), n));   // the hull: cached with the proxy
+        if (base.ol && px.hull) {   // the proxy's own outline hull (shares the proxy's instance buffer and count)
+          const pm = this.own(new THREE.InstancedMesh(px.hull, own ? olVariant(kind, band, 1, range, type, null, own.ink) : olVariant(kind, band, 1, range), n));   // the hull: cached with the proxy
           pm.instanceMatrix = L.m1.instanceMatrix;
           pm.renderOrder = 2; pm.matrixAutoUpdate = false;
           pm.count = 0; pm.visible = false; pm.frustumCulled = false; pm.castShadow = false; pm.raycast = () => {}; pm.userData.scatter = type;
           this.root.add(pm); this.meshes.push(pm);
-          L.olP = pm; L.m1.userData.outline = pm;
+          L.olP = pm; L.m1.userData.outline = pm; L.inkR = own ? own.ink[1] : Infinity;
         }
       }
       // shadow-only casters (behind the view, and full models farther than shadowFullR): the proxy where there is one
@@ -596,6 +658,7 @@ export class Scenery {
   composeFor(p) {
     _e.set(0, p.rot || 0, 0);
     _q.setFromEuler(_e);
+    if (p.type === 'kit_ruin_ring') _q.premultiply(layOn(this.W, p.x, p.z, 1, _q2));
     const sink = p.type.startsWith('tree') ? 0.08 : p.type === 'boulder' || p.type === 'rock' ? 0.12 : 0;
     _p.set(p.x, p.y - sink, p.z);
     const s = p.s || 1;
@@ -695,7 +758,7 @@ export class Scenery {
     writeMesh(L, L.m0, L.slot0, tmp.a, na, tmp.b, nb);
     if (L.ol0) writeMesh(L, L.ol0, L.slotO, tmp.o, no, null, 0);
     if (L.m1) writeMesh(L, L.m1, L.slot1, tmp.c, nc, tmp.d, nd);
-    if (L.olP) { L.olP.count = L.m1.count; L.olP.visible = L.m1.visible; }
+    if (L.olP) { L.olP.count = L.m1.count; L.olP.visible = L.m1.visible && (L.inkR === Infinity || off || inkNear(L, v, tmp, nc, nd, L.inkR + mv)); }
     if (L.ms) writeMesh(L, L.ms, L.slotS, tmp.e, ne, null, 0);
   }
   /** A/B base (G.debug.perf.cull(false)): every item packed as its full model, no instance fade, LOD dither or outline
@@ -728,23 +791,19 @@ export class Scenery {
     out.fullTris = tris;
     return out;
   }
+  /** S-087: the cottages and the shop stand still and share one material: one shape, one draw and one ink line for all of them, not two each (and one shadow) */
   buildBuildings() {
-    const W = this.W;
-    const big = mats().big;
-    // the models are cached for the session (pure functions of props.js) and welded for drawing: never own() them
-    const A = cached('houseA', () => weldBuilt(houseA())), B = cached('houseB', () => weldBuilt(houseB())), S = W.shop ? cached('shop', () => weldBuilt(shopModel())) : null;
-    for (const h of W.houses || []) {
-      const g = meshWithOutline(h.type === 'house_a' ? A : B, big.m, big.ol, { receive: true });
-      g.position.set(h.x, h.y - 0.05, h.z);
-      g.rotation.y = h.rot;
-      this.root.add(g);
-    }
-    if (W.shop) {
-      const g = meshWithOutline(S, big.m, big.ol, { receive: true });
-      g.position.set(W.shop.x, W.shop.y - 0.05, W.shop.z);
-      g.rotation.y = W.shop.rot;
-      this.root.add(g);
-    }
+    const W = this.W, big = mats().big;
+    // the models are cached for the session (pure functions of props.js) and welded for drawing: never own() them (each building is a copy, in its place)
+    const model = { house_a: () => cached('houseA', () => weldBuilt(houseA())), house_b: () => cached('houseB', () => weldBuilt(houseB())), shop: () => cached('shop', () => weldBuilt(shopModel())) };
+    const all = (W.houses || []).map((h) => [model[h.type === 'house_a' ? 'house_a' : 'house_b'](), h]);
+    if (W.shop) all.push([model.shop(), W.shop]);
+    if (!all.length) return;
+    const put = (k) => mergeGeometries(all.map(([m, at]) => m[k].clone().rotateY(at.rot).translate(at.x, at.y - 0.05, at.z)), false);
+    const g = meshWithOutline(this.ownBuilt({ geo: put('geo'), ol: put('ol') }), big.m, big.ol, { receive: true });
+    g.name = 'buildings';
+    g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance
+    this.root.add(g);
   }
   buildGreatTree() {
     const W = this.W;
@@ -930,32 +989,111 @@ export class Scenery {
   buildBridges() {
     const solid = mats().solid;
     for (const br of this.W.bridges || []) {
+      if (br.deck) continue;   // a stilt town's (buildDecks)
       const built = this.ownBuilt(bridgeGeo(br));
       const g = meshWithOutline(built, solid.m, solid.ol, { receive: true });
       g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance
       this.root.add(g);
     }
   }
+  /** S-083: a land's stilt decks (W.bridges with `deck`: one mesh and one outline per group), its still pools above the sea
+   *  (W.tidePools) and the lattice gate of a shut stair (W.gates.vaultGate: shown while its collider is active) */
+  buildDecks() {
+    const W = this.W, solid = mats().solid, far = { dist: Infinity };   // (world coordinates: never culled by distance)
+    if ((W.bridges || []).some((b) => b.deck)) for (const { group, built } of deckMeshes(W)) {
+      const g = meshWithOutline(this.ownBuilt(weldBuilt(built)), solid.m, solid.ol, { receive: true });
+      this.own(built.geo);
+      g.name = 'decks-' + group;
+      g.userData.cull = far;
+      this.root.add(g);
+    }
+    if ((W.tidePools || []).length) {
+      const mat = this.own(toonMat({ rim: 0, transparent: true, opacity: 0.9, depthWrite: false }));
+      mat.polygonOffset = true; mat.polygonOffsetFactor = -3; mat.polygonOffsetUnits = -3;
+      for (const kind of ['tide', 'hot']) {
+        const geo = poolsGeo(W, kind);
+        if (!geo) continue;
+        const m = new THREE.Mesh(this.own(geo), mat);
+        m.name = 'pools-' + kind;
+        m.receiveShadow = true; m.renderOrder = 2;
+        m.userData.cull = far;
+        this.root.add(m);
+      }
+    }
+    const gate = W.gates && W.gates.vaultGate;
+    if (gate) {
+      const g = (this.vaultGate = meshWithOutline(this.ownBuilt(latticeGate(gate)), solid.m, solid.ol, { receive: true }));
+      g.name = 'vaultGate';
+      g.position.set(gate.x, gate.y, gate.z);
+      g.rotation.y = gate.rot;
+      g.visible = gate.collider.active !== false;
+      this.root.add(g);
+    }
+  }
+  /** S-084b: what a land's landmarks need that is no prop (js/realms/landmarks-view.js): the lantern strings, the Old Fan's painted cards, the
+   *  Tower's glass (this.towerGlass, for S-165), the rock roofs, the Vault door */
+  buildLandmarks() {
+    const { meshes, built } = landmarkParts(this.W), M = mats();
+    for (const { mesh, own } of meshes) {
+      this.own(...own);
+      mesh.userData.cull = { dist: Infinity };
+      if (mesh.name === 'tower-glass') this.towerGlass = mesh;
+      this.root.add(mesh);
+    }
+    for (const { built: b, kind, name, at, cull } of built) {
+      const g = meshWithOutline(this.ownBuilt(weldBuilt(b)), M[kind].m, M[kind].ol, { receive: true });
+      this.own(b.geo);
+      g.name = name;
+      g.userData.cull = { dist: cull || Infinity };
+      if (at) { g.position.set(at.x, at.y, at.z); g.rotation.y = at.rot; }
+      this.root.add(g);
+    }
+  }
+  /** S-085: what hangs in a land's air (W.air): steam, moths, the glow on the lagoon (js/realms/air-cards.js) */
+  buildAir() {
+    for (const { mesh, own } of airCards(this.W)) { own.forEach((o) => this.own(o)); this.root.add(mesh); }
+  }
+  /** S-087: a chest is its box and its lid only while the lid moves; shut or open, both are one shape (`still`: one draw and one ink line, not two of each) */
   buildChests() {
     const solid = mats().solid;
     // cached for the session (props.js chestParts is pure) and welded for drawing: never own() them
-    const part = (heart) => cached('chest' + heart, () => { const P = chestParts(heart); return { body: weldBuilt(P.body), lid: weldBuilt(P.lid) }; });
-    const parts = { coins: part(false), heart: part(true) };
+    const part = (key, make) => cached(key, () => {
+      const P = make(), still = [null, null];
+      const at = (open) => {
+        const lid = (g) => g.clone().rotateX(-open * CHEST_LID).translate(...CHEST.hinge), both = (k) => (P.body[k] && P.lid[k] ? mergeGeometries([P.body[k], lid(P.lid[k])], false) : null);
+        return weldBuilt({ geo: both('geo'), ol: both('ol') });
+      };
+      return { body: weldBuilt(P.body), lid: weldBuilt(P.lid), still: (open) => still[open] || (still[open] = at(open)) };
+    });
+    const parts = { coins: part('chestfalse', () => chestParts(false)), heart: part('chesttrue', () => chestParts(true)) };
     for (const c of this.W.chests) {
-      const p = parts[c.kind];
+      const p = c.look === 'lamplighter' ? part('chestlamplighter', lamplighterChestParts) : parts[c.kind];
       const g = new THREE.Group();
       g.position.set(c.x, c.y, c.z);
       g.rotation.y = c.rot;
-      const body = meshWithOutline(p.body, solid.m, solid.ol, { receive: true });
+      // S-086a: one in a dark zone has a material of its own, for setChestLit
+      const shade = c.gate && (this.W.gates || []).some((q) => q.id === c.gate && q.type === 'dark_mouth') ? this.own(toonMat(KIND.solid.mat)) : null, mat = shade || solid.m;
+      if (shade) shade.color.setRGB(...CHEST_DARK);
+      const body = meshWithOutline(p.body, mat, solid.ol, { receive: true });
       const lidPivot = new THREE.Group();
       lidPivot.position.fromArray(CHEST.hinge);
-      const lid = meshWithOutline(p.lid, solid.m, solid.ol);
+      const lid = meshWithOutline(p.lid, mat, solid.ol);
       lidPivot.add(lid);
-      g.add(body, lidPivot);
+      const still = meshWithOutline(p.still(0), mat, solid.ol, { receive: true });
+      body.userData.warm = lidPivot.userData.warm = true;   // (hidden until a lid moves: the warm-up draws them all the same)
+      g.add(body, lidPivot, still);
       if (c.kind === 'heart') g.scale.setScalar(CHEST.heartScale);
       this.root.add(g);
-      this.chests.set(c.id, { group: g, lid: lidPivot, data: c, open: 0, target: 0 });
+      const ch = { group: g, lid: lidPivot, body, still, part: p, data: c, open: 0, target: 0, shade };
+      this.chests.set(c.id, ch);
+      this.stillChest(ch);
     }
+  }
+  /** show chest `ch` as one shape while its lid rests, as box and lid while it moves */
+  stillChest(ch) {
+    const rests = ch.open === ch.target;
+    if (rests) { const q = ch.part.still(ch.open), [m, ol] = ch.still.children; m.geometry = q.geo; if (ol) ol.geometry = q.ol; }
+    ch.still.visible = rests; ch.body.visible = ch.lid.visible = !rests;
   }
   /** one small group per rainbow shell, hidden (game.syncErrands shows the ones that are out). Model and procedural
    *  only: rainbowShellModel is the decorative shell's shape in rainbow colours, so it needs no asset */
@@ -1076,6 +1214,33 @@ export class Scenery {
       this.secrets.set(it.id, { group: g, lid, data: it, found: false, shown: true });
     }
   }
+  /** S-086a: what stands for the gates of tools to come (js/props-finds.js), the leaf-flag at the far side of a leap (`pole`) and the rock of W.rocks, a group
+   *  each. Which of them stand, and whether a buried chest is to be seen: js/finds-mod.js (setFind, setChestShown) */
+  buildFinds() {
+    const solid = mats().solid, put = (id, key, make, q, dist) => {
+      const model = make();
+      if (!model) return;
+      const g = meshWithOutline(cached('find ' + key, () => weldBuilt(model)), solid.m, solid.ol, { receive: true });   // (cached for the session, as the chests': never own() them)
+      g.name = 'find_' + id;
+      g.position.set(q.x, q.y, q.z); g.rotation.y = q.rot;
+      g.userData.cull = { dist };
+      this.root.add(g);
+      this.finds.set(id, { group: g });
+    };
+    for (const q of this.W.gates || []) {
+      if (!q.stand) put(q.id, q.type, () => gateModel(q.type), q, q.type === 'hookbloom' ? 260 : 110);
+      if (q.pole) put(q.id + ':pole', 'pole', () => propModel('leaf_flag'), q.pole, 160);
+    }
+    for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => rockModel(r.kind, r.tone), r, 200);
+    // S-086b: what an acorn lies in, and the small things to look at that are no prop
+    for (const a of this.W.acorns || []) if (a.bed) put(a.id + ':bed', 'bed ' + a.bed, () => bedModel(a.bed), a, 60);
+    for (const c of this.W.curios || []) if (c.look) put(c.id, 'look ' + c.look, () => lookModel(c.look), c, 70);
+  }
+  /** show / hide one of buildFinds' groups. (group.visible also reads false while the distance culler hides it) */
+  setFind(id, on) { const f = this.finds.get(id); if (f) f.group.visible = !!on; }
+  /** S-086a: how much of a chest in a dark zone one sees: 0 hardly more than its outline (dark as the rock round it) … 1 its own colours */
+  setChestLit(id, k) { const c = this.chests.get(id); if (c && c.shade) c.shade.color.setRGB(...CHEST_DARK.map((v) => v + (1 - v) * k)); }
+  setChestShown(id, on) { const c = this.chests.get(id); if (c) c.group.visible = !!on; }
   /** the Catchers' reasons (W.reasons, world.js placeReasons, S-004): one group per placed item, code-built (props.js),
    *  culled beyond 90 m. The fairy rings are data only here (S-011 draws their glow). The tally is a decal quad on the
    *  lighthouse door (the reason_tally webp, else the tallyCanvas fallback); the cradle's hollow wears decal_snow_cradle
@@ -1174,7 +1339,8 @@ export class Scenery {
     const ch = this.chests.get(id);
     if (!ch) return;
     ch.target = open ? 1 : 0;
-    if (instant) { ch.open = ch.target; ch.lid.rotation.x = -ch.open * 1.9; }
+    if (instant) { ch.open = ch.target; ch.lid.rotation.x = -ch.open * CHEST_LID; }
+    this.stillChest(ch);
   }
   update(dt) {
     const t = (this._t = (this._t || 0) + dt);
@@ -1213,12 +1379,18 @@ export class Scenery {
         ch.open = ch.target > ch.open ? Math.min(ch.target, ch.open + dt * sp) : Math.max(ch.target, ch.open - dt * sp);
         const t = ch.open;
         // overshoot wobble
-        ch.lid.rotation.x = -(t * 1.9 + Math.sin(t * Math.PI) * 0.25);
+        ch.lid.rotation.x = -(t * CHEST_LID + Math.sin(t * Math.PI) * 0.25);
+        if (ch.open === ch.target) this.stillChest(ch);
       }
     }
   }
 }
 
+/** is any packed proxy (tmp.c, tmp.d) near enough for its ink? */
+function inkNear(L, v, tmp, nc, nd, r) {
+  for (const [list, n] of [[tmp.c, nc], [tmp.d, nd]]) for (let j = 0; j < n; j++) if ((L.x[list[j]] - v.x) ** 2 + (L.z[list[j]] - v.z) ** 2 < r * r) return true;
+  return false;
+}
 /** copy the items of two index lists into a mesh's instance buffer (first list first), recording each item's slot */
 function writeMesh(L, mesh, slots, a, na, b, nb) {
   const arr = mesh.instanceMatrix.array, M = L.M, C = L.C, carr = C && mesh.instanceColor ? mesh.instanceColor.array : null;

@@ -23,12 +23,14 @@
  *                                       applied from the next bar; no argument → the level. A track starts at its
  *                                       startLayer (default 9) unless layer(n) was called since the last track started
  *   G.audio.music(track), setMuted, toggleMute, setMusicVolume, setSfxVolume, muted, current, ready, tracks, sfxNames
+ *   G.audio.ahead(s)                    S-081: the running track's next s seconds (≤ 6) handed to the audio thread at once: the
+ *                                       page is about to be busy that long (a realm swap under the sailing card), and the tune plays on
  *   G.audio.addTrack(name, def)         S-028: a realm's track (or a `from` variant) → true, or false + console.warn
  *                                       listing the problems (art-audio #music-format); never throws
  *   G.audio.addAmbience(name, bed)      S-028: a realm's ambience bed (wind, waves, ev, drone, tones, dim) → true / false
  *   G.audio.check(name)                 the track validator on a stored track → its problems ([] = fine)
  *   G.audio.track()                     the playing (or requested, before init) track's name; tracks / beds: live lists
- *   G.audio.render(name | [[name, o], …] | null, o, { sec, sr, listener, bed }) → Promise<{ peak, rmsL, rmsR, hf, … }> offline
+ *   G.audio.render(name | [[name, o], …] | null, o, { sec, sr, listener, bed, track, layer }) → Promise<{ peak, rmsL, rmsR, hf, … }> offline
  *   G.audio.info()                      → { state, listener, voices, emitters, bed, duck, heart, volumes }
  * ?noaudio=1: G.audio is a stub (every call a no-op, no AudioContext).
  */
@@ -43,7 +45,7 @@
   if (/[?&]noaudio=1/.test((root.location && root.location.search) || '')) {
     root.G.audio = {
       init: function () { return false; }, sfx: noop, play: noop, music: noop, listener: noop, place: function () { return null; },
-      emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, echo: noop, claim: noop, defer: noop, config: noop,
+      emitter: function () { return DEAD; }, ambience: noop, heartbeat: noop, duck: noop, ahead: noop, echo: noop, claim: noop, defer: noop, config: noop,
       setVolumes: noop, setMuted: function (m) { return !!m; }, toggleMute: function () { return false; }, setMusicVolume: noop, layer: function () { return 0; },
       setSfxVolume: noop, muted: false, current: null, ready: false, tracks: [], beds: [], sfxNames: [], stub: true,
       addTrack: function () { return false; }, addAmbience: function () { return false; }, track: function () { return null; },
@@ -602,6 +604,12 @@
     dimSqueak: function (t) { var p = rv(0.05); chirp(t, 1250 * p, 1900 * p, 0.09, 0.05); chirp(t + 0.11, 1700 * p, 1150 * p, 0.12, 0.035); return 0.25; },
     emerge_fade: function (t) { N({ t: t, d: 0.6, v: 0.035, a: 0.25, type: 'bandpass', f: 900, f1: 1600, q: 0.8 }); T({ t: t + 0.1, f: 660, f1: 740, d: 0.5, v: 0.02, a: 0.2, rev: 0.4 }); return 0.7; },
     squeak: function (t) { var p = rv(0.06); chirp(t, 1400 * p, 2300 * p, 0.07, 0.06, 'triangle'); chirp(t + 0.08, 2000 * p, 1500 * p, 0.06, 0.04, 'triangle'); return 0.16; },
+    // S-089 Duskwick: the Sizzle Beetle's belly hissing hotter and the Coco Clonk's wobble, both rising through the wind-up;
+    // a coconut cracking in two; and how a beetle comes up, sand running off its shell
+    beetleHiss: function (t, o) { var d = o.dur || 0.65; N({ t: t, d: d, v: 0.07, type: 'highpass', f: 2200, f1: 4200 }); return d + 0.05; },
+    cocoWobble: function (t, o) { var d = o.dur || 0.6; T({ t: t, f: 300, f1: 520, d: d, v: 0.05, type: 'triangle', vib: [9, 20] }); return d + 0.05; },
+    coconutCrack: function (t) { N({ t: t, d: 0.12, v: 0.12, type: 'bandpass', f: 900 }); T({ t: t, f: 430, f1: 230, d: 0.07, v: 0.16, a: 0.001, type: 'triangle' }); return 0.14; },
+    emerge_sand: function (t) { N({ t: t, d: 0.45, v: 0.07, a: 0.08, type: 'bandpass', f: 3000, f1: 1800, q: 0.9 }); T({ t: t + 0.05, f: 170, f1: 330, d: 0.3, v: 0.06, vib: [16, 20] }); return 0.55; },
     rumble: function (t, o) { var d = Math.max(0.5, o.dur || 2.2); N({ t: t, d: d, v: 0.22, a: 0.05, type: 'lowpass', f: 220, f1: 120, q: 0.7 }); T({ t: t, f: 58, f1: 46, d: d, v: 0.14, vib: [7, 4] }); return d + 0.05; },
     slide: function (t) { N({ t: t, d: 0.5, v: 0.12, a: 0.03, type: 'bandpass', f: 3200, f1: 1400, q: 0.9 }); return 0.55; },
     bonk: function (t) { T({ t: t, f: 170, f1: 85, d: 0.2, v: 0.3 }); T({ t: t, f: 560, f1: 920, d: 0.09, v: 0.07, vib: [25, 30] }); return 0.25; },
@@ -611,6 +619,10 @@
     // ---- healed regions (S-011, story.md #healed-regions): played once on the Place beat (non-positional), except the
     // Cairn's night hum (positional, every 4 s within 40 m: module act1)
     glowUp: function (t) { T({ t: t, f: 523, f1: 784, d: 0.5, v: 0.06, type: 'triangle' }); SFX.sparkle(t + 0.1); return 0.65; },
+    // S-082a (atlas-isles.md #kit-bench): a Lamplighter bench found, its Spiral filling with light
+    benchMark: function (t) { bell(t, 659, 1.0, 0.4); bell(t + 0.2, 988, 1.2, 0.35); return 1.4; },
+    // S-082b (systems.md #collectibles): a keepsake of another land, not found yet, as Pip comes near it
+    keepShimmer: function (t) { bell(t, 1047, 0.7, 0.3); bell(t + 0.12, 1568, 0.9, 0.28); return 1.05; },
     lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
     springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
     wennaHum: function (t) { T({ t: t, f: 196, d: 0.9, v: 0.05 }); T({ t: t + 0.9, f: 262, d: 1.1, v: 0.05 }); return 2.0; },   // S-065: Wenna, near the pedestal
@@ -619,7 +631,9 @@
     // S-066, I.6: the Tree's leaves as she wakes, a window going out, a light flying up, a bell out on the water, the root door
     leafRustle: function (t) { N({ t: t, d: 0.5, v: 0.06, type: 'bandpass', f: 2400, f1: 4200 }); return 0.5; },
     lightOut: function (t) { bell(t, 880, 0.6, 0.25); T({ t: t, f: 880, f1: 440, d: 0.35, v: 0.05 }); return 0.6; },
+    // the Lamp Thief (S-066, S-090): a rising glass trill, and the music box where he is, higher the nearer (o.k 0-1)
     mote: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.06, f: 1320, f1: 2640, d: 0.5, v: 0.04, type: 'triangle' }); return 0.62; },
+    moteTinkle: function (t, o) { bell(t, 1568 + 400 * (o && o.k > 0 ? Math.min(1, o.k) : 0), 0.4, 0.2); return 0.4; },
     boatBell: function (t) { bell(t, 660, 1.6, 0.4); return 1.6; },
     // S-068b, the speech on the beach: Mayor Ribbit's croak, and the five ducks one after the other
     croak: function (t) { T({ t: t, f: 180, f1: 120, d: 0.25, v: 0.12, type: 'sawtooth', lp: 900 }); return 0.3; },
@@ -683,6 +697,7 @@
     lantern_pop: function (t) { bell(t, 523, 1.2, 0.5); bell(t + 0.12, 784, 1.4, 0.45); bell(t + 0.24, 1047, 1.8, 0.4); N({ t: t, d: 0.5, v: 0.06, type: 'bandpass', f: 3000, f1: 6000 }); return 2.0; },
     splashBig: function (t) { N({ t: t, d: 0.6, v: 0.36, a: 0.02, type: 'bandpass', f: 1200, f1: 380, q: 0.6, rev: 0.2 }); T({ t: t + 0.06, f: 300, f1: 760, d: 0.12, v: 0.12 }); T({ t: t + 0.16, f: 420, f1: 980, d: 0.1, v: 0.1 }); return 0.65; },
     leaves: function (t) { var p = rv(0.1); N({ t: t, d: 0.14, v: 0.1, a: 0.02, type: 'bandpass', f: 3200 * p, f1: 4800 * p, q: 0.7 }); N({ t: t + 0.07, d: 0.14, v: 0.08, a: 0.02, type: 'bandpass', f: 2800 * p, f1: 4200 * p, q: 0.7 }); return 0.25; },
+    snore: function (t) { N({ t: t, d: 1.4, v: 0.03, a: 0.5, type: 'lowpass', f: 400, f1: 250 }); return 1.5; },   // S-086b: a Sleeping Acorn near by (js/acorns-mod.js, within 10 m)
     // S-075a: a bottle near the shore (a glassy clink), a Lamp Log in its niche (three soft notes)
     bottleClink: function (t) { bell(t, 2349, 0.4, 0.3); bell(t + 0.07, 2793, 0.5, 0.25); return 0.6; },
     logChime: function (t) { bell(t, 784, 0.6, 0.3); bell(t + 0.15, 988, 0.6, 0.28); bell(t + 0.3, 1175, 0.8, 0.26); return 1.1; },
@@ -761,8 +776,8 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], wennaHum: [1, 3], reel: [1, 3], plip: [1, 3], thornRustle: [1, 2], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
-    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5], bottleClink: [1, 0.5], logChime: [1, 0.5]
+    cairnHum: [1, 3], wennaHum: [1, 3], reel: [1, 3], plip: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
+    lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5], bottleClink: [1, 0.5], logChime: [1, 0.5], snore: [2, 0.6]
   };
   var DEF_LIM = [6, 0.02];
   var LOW_PRI = { step: 1, talk: 1, swing: 1, menu: 1, bubble: 1, snow: 1, bush: 1, tink: 1, ambBird: 1, ambCricket: 1, ambGull: 1, ambTinkle: 1, ambChime: 1, ambOwl: 1,
@@ -1084,12 +1099,12 @@
   }
   /** render sounds into an OfflineAudioContext through the real bus graph (compressor + limiter): what = name or
    *  [[name, o], …] played together; R = { sec = 1.5, sr = 44100, listener: { x, y, z, yaw }, echo: [s, dB], win: [s, s]
-   *  (measure only this part) } */
+   *  (measure only this part), bed: an ambience bed, track: a music track from its first bar at `layer` (S-085; default: the one it starts at) } */
   function render(what, o, R) {
     R = R || {};
     var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
     if (!OAC) return Promise.resolve(null);
-    var saved = graphNow(), sLis = lis, sLive = live, sLast = lastT, sAll = liveAll, sOff = offline, sCfg = {}, k;
+    var saved = graphNow(), sLis = lis, sLive = live, sLast = lastT, sAll = liveAll, sOff = offline, sLevel = level, sSet = levelSet, sCfg = {}, k;
     for (k in CFG) sCfg[k] = CFG[k];
     var oc, ok = 0;
     try {
@@ -1098,10 +1113,18 @@
       offline = true; live = {}; lastT = {}; liveAll = [];
       if (R.listener) lis = { x: R.listener.x || 0, y: R.listener.y || 0, z: R.listener.z || 0, yaw: R.listener.yaw || 0, set: true };
       if (R.bed) startBed(R.bed);                      // an ambience bed's noise layers (tests: its level)
+      if (R.track && TRACKS[R.track]) {
+        if (R.layer != null) { level = R.layer; levelSet = true; } else levelSet = false;
+        for (var inst = startTrack(R.track); inst.next < (R.sec || 1.5); inst.next += inst.stepDur) {
+          playStep(inst, inst.step, inst.next + (inst.step % 2 ? (inst.cfg.swing || 0) * inst.stepDur : 0));
+          if (++inst.step >= inst.c.total) { inst.step = 0; inst.pass++; }
+        }
+        ok++;
+      }
       var list = typeof what === 'string' ? [[what, o]] : (what || []);
       for (var i = 0; i < list.length; i++) if (play(list[i][0], list[i][1] || null)) ok++;
     } catch (e) { ok = -1; } finally {
-      useGraph(saved.ctx, saved.g); lis = sLis; live = sLive; lastT = sLast; liveAll = sAll; offline = sOff;
+      useGraph(saved.ctx, saved.g); lis = sLis; live = sLive; lastT = sLast; liveAll = sAll; offline = sOff; level = sLevel; levelSet = sSet;
       for (k in sCfg) CFG[k] = sCfg[k];
     }
     if (!oc || ok < 0) return Promise.resolve(null);
@@ -1426,6 +1449,16 @@
       comp: { pat: '1 2 3 4 3 2', voice: 'harp', vol: 0.35, oct: 1 },
       pad: { voice: 'pad', vol: 0.6 }, sparkle: true
     },
+    sailing: {   // S-081: crossing the Wide Blue on the Dandelion (art-audio.md #track-data)
+      bpm: 100, bpb: 3, sp: 6, swing: 0, rev: 0.25,
+      chords: 'D G A D Bm G A D',
+      melody: ['A5:2 F#5:1 A5:1 D6:2', 'B5:2 G5:1 B5:1 D6:2', 'C#6:2 E6:2 A5:2', 'D6:4 -:2',
+        'F#5:2 B5:2 D6:2', 'D6:2 B5:2 G5:2', 'E5:2 A5:2 C#6:2', 'D6:4 A5:2'],
+      lead: 'uke', leadVol: 1,
+      bass: { pat: 'r . . f . .', voice: 'bassSoft', vol: 0.8 },
+      comp: { pat: '. c . c . c', voice: 'strum', vol: 0.55, oct: 1, strum: 0.014 },
+      perc: [{ pat: 'x . x x . x', vol: 0.3 }], sparkle: true
+    },
     ending: {
       bpm: 92, bpb: 4, sp: 8, swing: 0, rev: 0.4,
       delay: { beats: 0.75, fb: 0.3, mix: 0.22 },
@@ -1741,13 +1774,13 @@
     }
   }
 
-  function tickMusic() {
+  function tickMusic(far) {
     try {
       if (!ctx || !cur) return;
       var inst = cur, now = ctx.currentTime;
       if (inst.next < now - 0.4) inst.next = now + 0.05;   // recover after a stall
       var guard = 0;
-      while (inst.next < now + LOOKAHEAD && guard++ < 64) {
+      while (inst.next < now + (far || LOOKAHEAD) && guard++ < 64) {
         var t = inst.next + ((inst.step % 2) ? (inst.cfg.swing || 0) * inst.stepDur : 0);
         if (inst.step % inst.cfg.sp === 0) inst.level = level;   // a new layer level joins at the bar line
         if (!muted) playStep(inst, inst.step, t);
@@ -1834,6 +1867,9 @@
     } catch (e) { /* never throw */ }
   }
 
+
+  /** S-081: schedule the running track s seconds on, now (tickMusic catches up with the clock by itself afterwards) */
+  function ahead(s) { if (s > 0) tickMusic(Math.min(+s, 6)); }
 
   /* -------------------------------------------------------- lifecycle / API */
   var lastTick = 0;
@@ -1966,6 +2002,7 @@
     ambience: ambience,
     heartbeat: heartbeat,
     duck: duck,
+    ahead: ahead,
     echo: function (e) { try { return echo(e); } catch (x) { return null; } },
     claim: function (n) { try { claim([].concat(n)); } catch (e) { /* ignore */ } },
     defer: function (n) { try { defer([].concat(n)); } catch (e) { /* ignore */ } },

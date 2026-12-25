@@ -1,9 +1,14 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, outlineGeometry } from './toon.js';
 import { treeRound, treePine, treePalm } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
+import { LOG_NICHE, gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
+import { landKeepsake } from './content/keepsakes.js';
+import { KEEP_MODELS, lamplighterTrim } from './props-finds.js';
+import * as DUSKWICK from './realms/props/duskwick.js';
+import { MODELS as DUSKWICK_LANDMARKS } from './realms/props/duskwick-landmarks.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
@@ -253,27 +258,20 @@ function secretPouch() {
   for (const [x, z] of [[0.16, 0.08], [0.12, 0.15], [0.2, 0.02]]) b.sphere(0.022, 0xf5c040, { x, y: 0.015, z, sy: 0.7, ws: 6, hs: 4, outline: false, glow: 0.8 });   // spilled golden seeds
   return { main: b.build() };
 }
-const SECRET_MODELS = { acorn: secretAcorn, stone: secretStone, bottle: secretBottle, pouch: secretPouch };
-/** a keepsake's model parts ({ main, lid? }), cached; null for an unknown id */
+const SECRET_MODELS = { acorn: secretAcorn, stone: secretStone, bottle: secretBottle, pouch: secretPouch, ...KEEP_MODELS };
+/** a keepsake's model parts ({ main, lid? }), cached; null for an unknown id. Another land's (S-082b, js/content/keepsakes.js) has a
+ *  builder of its own here under its id, or its row's `model` names one of these */
 export function secretModel(id) {
-  const k = 'secret_' + id;
-  return cache[k] || (SECRET_MODELS[id] ? (cache[k] = SECRET_MODELS[id]()) : null);
+  if (!SECRET_MODELS[id]) { const k = landKeepsake(id); if (!k || !SECRET_MODELS[k.model]) return null; id = k.model; }
+  return cache['secret_' + id] || (cache['secret_' + id] = SECRET_MODELS[id]());
 }
 /** a Bottle Chain bottle (col_bottle, S-075a): the keepsake's own model, corked; `afloat` without its drift of sand */
 export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cache.bottleAfloat = secretBottle(false)) : secretModel('bottle'));
-/** a Lamp Log's niche (S-075a; the box fallback of kit_log_niche, docs/roadmap/bible/atlas-isles.md#kit-log-niche, until
- *  S-082b's arched one): 0.6 m tall, 0.45 wide, 0.35 deep, its foot at the origin, open toward +Z. { niche, page (the rolled
- *  page: gone once it is read), spiral (the glyph on the keystone: glows while it waits) }. ≤ 200 tris */
-export const LOG_NICHE = { w: 0.45, h: 0.6, d: 0.35, page: 0.137, spiral: [0, 0.515, 0.19] };   // page, spiral: where they are (m)
+/** a Lamp Log's niche for js/letters-mod.js: the kit's arched one (S-082b, js/props-kit.js kitLogNiche: the niche, and the rolled page
+ *  that is gone once it is read) with a Spiral of its own on the keystone, a ribbon that glows while the page waits (S-075a).
+ *  { niche, page, spiral }, ≤ 200 tris in all */
 function logNiche() {
-  const N = LOG_NICHE, b = new GB(), p = new GB(), s = new GB(), stone = 0xd9cdb4, shade = 0xb8aa90;
-  b.box(N.w, 0.09, N.d, stone, { y: 0.045 });                                                                       // the sill
-  b.box(0.07, 0.34, N.d, stone, { x: -(N.w - 0.07) / 2, y: 0.26 }); b.box(0.07, 0.34, N.d, stone, { x: (N.w - 0.07) / 2, y: 0.26 });
-  b.box(N.w - 0.14, 0.34, 0.05, shade, { y: 0.26, z: -(N.d - 0.05) / 2 });                                          // its back
-  b.box(N.w + 0.05, 0.1, N.d + 0.01, stone, { y: 0.48 }); b.box(0.17, 0.166, N.d + 0.02, 0x927e66, { y: 0.517 });      // the lintel; its keystone stands 5 mm out of it (no shared face) and is darker, so that the light in its Spiral shows
-  b.cyl(0.028, 0.032, 0.07, 0xf4e6c0, { x: 0.12, y: 0.125, z: -0.02, seg: 6, outline: false });                     // a candle stub
-  p.cyl(0.042, 0.042, 0.22, 0xefe3c8, { x: -0.03, y: N.page, z: 0.04, rz: Math.PI / 2, ry: 0.18, seg: 8 });   // the rolled page
-  p.cyl(0.045, 0.045, 0.03, 0xb55d4c, { x: -0.03, y: N.page, z: 0.04, rz: Math.PI / 2, ry: 0.18, seg: 8, outline: false });   // its ribbon
+  const N = LOG_NICHE, s = new GB();
   // the Spiral: a flat ribbon of two turns on the keystone's face
   const n = 20, pos = [], at = (k, r) => { const a = (k / n) * 2 * TAU, q = 0.012 + (k / n) * 0.05 + r; return [Math.sin(a) * q, Math.cos(a) * q, 0]; };
   for (let i = 0; i < n; i++) { const A = at(i, -0.006), B = at(i, 0.006), C = at(i + 1, -0.006), E = at(i + 1, 0.006); pos.push(...A, ...C, ...B, ...B, ...C, ...E); }
@@ -281,7 +279,7 @@ function logNiche() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
   s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2], outline: false, flat: true, glow: 1 });
-  return { niche: b.build(), page: p.build(), spiral: s.build() };
+  return { ...kitLogNiche(), spiral: s.build() };
 }
 export function logNicheModel() { return cache.logNiche || (cache.logNiche = logNiche()); }
 // ---------------------------------------------------------------- the Catchers' reasons (S-004, world.js placeReasons)
@@ -796,6 +794,12 @@ const PROP_BUILDERS = {
   pebble: () => pebble(), shell: () => shell(), crystal: () => crystal(), glowshroom: () => glowshroom(),
   fence: () => fence(), lamp: () => lamp(), sign: () => sign(), pot: () => pot(), well: () => well(), pedestal: () => pedestal(),
   sunflower: () => sunflower(), leaf_flag: () => leafFlag(), house_front: () => houseFront(),
+  kit_bench: () => kitBench(), kit_beacon: () => kitBeacon(), kit_jetty_lamp: () => kitJettyLamp(),   // S-082a (js/props-kit.js)
+  // S-082b: the ruins, the log niche and its page, the doors (a root-gate's plug of earth is a type of its own: it goes when it opens)
+  kit_ruin_pillar: () => kitRuinPillar(), kit_ruin_arch: () => kitRuinArch(), kit_ruin_lampstump: () => kitRuinLampstump(), kit_ruin_ring: () => kitRuinRing(),
+  kit_log_niche: () => kitLogNiche().niche, kit_log_page: () => kitLogNiche().page, kit_hollow_door: () => kitHollowDoor(),
+  kit_rootgate: () => kitRootgate(), kit_rootgate_plug: () => kitRootgatePlug(), gate_star_door: () => gateStarDoor(),
+  kit_jetty_post: () => kitJettyPost().build(),
 };
 export function waymarkerModel() { return cache.waymarker || (cache.waymarker = waymarker()); }
 // material kind per type
@@ -805,19 +809,38 @@ export const PROP_KIND = {
   // WP9: no `lamp` here: world-mod.js draws every lamp as one island-wide instanced mesh (2 draw calls, not 2 per chunk)
   fence: 'solid', sign: 'solid', pot: 'solid', well: 'big', pedestal: 'solid',
   sunflower: 'bush', house_front: 'big',
+  kit_bench: 'solid', kit_beacon: 'big', kit_jetty_lamp: 'solid',
+  kit_ruin_pillar: 'solid', kit_ruin_arch: 'solid', kit_ruin_lampstump: 'solid', kit_ruin_ring: 'solid', kit_log_niche: 'solid', kit_log_page: 'solid',
+  kit_hollow_door: 'big', kit_rootgate: 'big', kit_rootgate_plug: 'solid', gate_star_door: 'big', kit_jetty_post: 'solid',
 };
+// S-084a: a land's own props (js/realms/props/<land>.js: MODELS), and the shipped shapes in its colours (SKINS; its palette's `props` names the set)
+const LANDS = { duskwick: { ...DUSKWICK, MODELS: { ...DUSKWICK.MODELS, ...DUSKWICK_LANDMARKS } } };   // (S-084b: its landmarks and houses)
+for (const land of Object.values(LANDS)) for (const [type, [make, kind]] of Object.entries(land.MODELS)) { PROP_BUILDERS[type] = make; PROP_KIND[type] = kind; }
 const cache = {};
 
 // The painted meshes are already in local metres. Each object's scene
 // transform only lays out the studio shot. Keep the worker's world generation
 // independent of asset loading by installing the kit just before scene assembly.
 const kit = new Map();
+const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: each a GLB slot whose mesh carries the slot's name
+  'kit_ruin_pillar', 'kit_ruin_arch', 'kit_ruin_lampstump', 'kit_ruin_ring', 'kit_log_niche', 'kit_log_page', 'kit_hollow_door', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];   // S-082b
 export function installPropModels(models) {
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip']) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
-  for (const key of ['well', 'pedestal', 'pot', 'lamp']) delete cache[key];
+  for (const key of ['well', 'pedestal', 'pot', 'lamp', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+}
+
+/** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
+ *  stays as first installed for the session; nothing to do while they are empty */
+export function installLandModels(models, land) {
+  for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) {
+    const slot = models[key] ? key : 'prop_' + key;   // (a landmark's slot is prop_duskwick_tower for the type duskwick_tower: S-084b)
+    if (!models[slot] || kit.has(key)) continue;
+    models[slot].scene.traverse((o) => { if (o.isMesh && (o.name === key || o.name === slot)) kit.set(key, o.geometry); });
+    delete cache[key];
+  }
 }
 
 export function paintedPart(name) {
@@ -859,11 +882,40 @@ export function addPaintedPart(builder, name, transform) {
   return true;
 }
 
-export function propModel(type) {
+/** `geo` (made of prop type `type`'s shape) in the colours of land set `skin`: a copy that shares everything but its vertex colours; the
+ *  same geometry when that land has none of its own for the type */
+export function skinGeo(geo, type, skin) {
+  const lay = skin && LANDS[skin] && LANDS[skin].SKINS[type];
+  if (!lay || !geo) return geo;
+  const { position: p, normal: n, color: c } = geo.attributes, out = new Float32Array(p.count * 3), q = new THREE.Color(), g = new THREE.BufferGeometry();
+  for (const k in geo.attributes) if (k !== 'color') g.setAttribute(k, geo.attributes[k]);
+  if (geo.index) g.setIndex(geo.index);
+  for (let i = 0; i < p.count; i++) { q.setRGB(c.getX(i), c.getY(i), c.getZ(i)); q.setHex(lay(q, p.getX(i), p.getY(i), p.getZ(i), n.getY(i))); out[i * 3] = q.r; out[i * 3 + 1] = q.g; out[i * 3 + 2] = q.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+  g.userData = geo.userData;
+  return g;
+}
+/** the painted cards a deco type is drawn with in land set `skin` (its CARDS row), or null */
+export const landCards = (type, skin) => (skin && LANDS[skin] && LANDS[skin].CARDS[type]) || null;
+/** a prop type's model ({ geo, ol, lod? }), made once a session; `skin`: in the colours of that land's set (its outline is the shipped one) and with
+ *  what it wears there (EXTRAS); `plain`: without that, for a proxy */
+export function propModel(type, skin = null) {
+  if (skin && LANDS[skin] && LANDS[skin].SKINS[type]) {
+    const key = type + '@' + skin;
+    if (cache[key]) return cache[key];
+    const m = propModel(type), plain = skinGeo(m.geo, type, skin), more = LANDS[skin].EXTRAS[type];
+    if (!more) return (cache[key] = { ...m, geo: plain });
+    const geo = mergeGeometries([plain, more().geo], false);
+    geo.computeBoundingSphere();
+    return (cache[key] = { ...m, geo, plain });
+  }
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
   if (!f) return null;
-  return (cache[type] = paintedPart(type) || f());
+  const painted = paintedPart(type);
+  // (a painted piece of the Lamplighter kit keeps the proxy its builder made, outline range and all: none is fitted to a few instances)
+  return (cache[type] = !painted ? f() : LAMPLIGHTER.includes(type) ? { ...painted, lod: f().lod } : painted);
 }
 
 // ---------------------------------------------------------------- village buildings
@@ -1420,24 +1472,37 @@ export function dandelionCloth() {
 // height of the brass trim above it, and heart scale identical in both paths.
 export const CHEST = { hinge: [0, 0.56, -0.35], lidHeight: 0.289, heartScale: 1.15 };
 
+/** the Lamplighters' chest (S-086a): the shipped one, painted or built, with brass corners and a spiral lock plate */
+export function lamplighterChestParts() {
+  const body = new GB(), lid = new GB();
+  if (!addPaintedPart(body, 'coin') || !addPaintedPart(lid, 'coinLid')) {
+    body.parts.length = body.ol.length = lid.parts.length = lid.ol.length = 0;
+    chestInto(body, lid, false);
+  }
+  lamplighterTrim(body, lid);
+  return { body: body.build(), lid: lid.build() };
+}
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';
   const base = paintedPart(name), top = paintedPart(name + 'Lid');
   if (base && top) return { body: base, lid: top };
+  const body = new GB(), lid = new GB();
+  chestInto(body, lid, heart);
+  return { body: body.build(), lid: lid.build() };
+}
+/** the code-built chest into two builders */
+function chestInto(body, lid, heart) {
   const wood = heart ? 0xa8603a : 0x9a6034, gold = 0xf5c040;
-  const body = new GB();
   body.rbox(1.0, 0.55, 0.7, wood, { y: 0.29, radius: 0.06 });
   for (const x of [-0.42, 0.42]) body.box(0.1, 0.57, 0.74, gold, { x, y: 0.29 });
   body.box(1.04, 0.08, 0.74, 0x7a4828, { y: 0.06 });
   body.rbox(0.22, 0.26, 0.06, gold, { y: 0.45, z: 0.36, radius: 0.03 });
   body.sphere(0.04, 0x5a3a24, { y: 0.45, z: 0.4, ws: 6, hs: 4, outline: false });
   if (heart) body.shape(heartShape(0.2), 0.04, 0xff5a7a, { y: 0.24, z: 0.37, glow: 0.25, outline: false });
-  const lid = new GB();
   // Rotate the cylinder onto its side. Local X sets the height above the hinge.
   lid.add(new THREE.CylinderGeometry(0.36, 0.36, 1.0, 14, 1, false, 0, Math.PI), wood, { z: 0.35, rz: Math.PI / 2, sx: (CHEST.lidHeight - 0.018) / 0.36 });
   for (const x of [-0.42, 0.42]) lid.add(new THREE.CylinderGeometry(0.375, 0.375, 0.1, 14, 1, false, 0, Math.PI), gold, { x, z: 0.35, rz: Math.PI / 2, sx: CHEST.lidHeight / 0.375 });
   lid.rbox(0.18, 0.14, 0.06, gold, { y: 0.02, z: 0.71, radius: 0.02 });
-  return { body: body.build(), lid: lid.build() };
 }
 
 // ---------------------------------------------------------------- WP9 region landmarks (art §4.5 / §4.7, RULINGS)

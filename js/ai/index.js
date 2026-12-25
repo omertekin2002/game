@@ -11,7 +11,8 @@
 // - ctx: { game, pl, d, toP, active, ready, token(), mx, mz }; update writes the frame's walk velocity into ctx.mx / mz
 //   and calls ctx.token() (the shipped token request: token → announce or wind-up) to start an attack
 // - k: { n, wind, breathe, sx, sy }; render poses the rig nodes `n` and adds to the body scale k.sx / k.sy
-// - hurtY: the hurt volume over the body origin; aura: the wind-up halo's width, height and centre height (m)
+// - hurtY: the hurt volume over the body origin; aura: the wind-up halo's width, height and centre height (m). A species
+//   may bring its own hurtY, glint and aura (ENEMY `body`, S-089)
 // - optional: cue (its wind-up's sound name, played on its TELEGRAPH instead of the attack kind's), placed (true: maps
 //   place it, spawn tables never roll it: js/data.js PLACED_ARCHETYPES)
 import { ENEMY } from '../data.js';
@@ -54,6 +55,9 @@ export const NEUTRAL = {
   emergeFx: () => false,
   /** the body scale through the emerge (t 0 → 1), or null for the generic curve of its kind */
   emergeScale: () => null,
+  /** S-089: how far off the ground (m) the emerge draws it at t 0 → 1 (a monkey dropping from its palm), or null for the
+   *  generic path of its kind */
+  emergeY: () => null,
   /** lock-on, the crosshair, swing magnetism and the sword may pick it (false: underground, never hit) */
   targetable: () => true,
   /** it poofed (game.killEnemy, after EV.KILL and its removal) */

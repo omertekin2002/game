@@ -48,6 +48,9 @@ function sees(f, list, r) {
 /** 0 .. 1: how much of something d m away is drawn */
 const near = (d) => 1 - smoothstep(NEAR - FADE, NEAR, d);
 
+/** a course of a World → { run, strip, post }: what build() makes of it that never changes */
+const shapes = new WeakMap();
+
 export default {
   name: 'sled',
   attach(game) {
@@ -97,7 +100,10 @@ export default {
    *  its own middle: a view draws only what it faces, and none of it from further than NEAR m (show) */
   build(W) {
     const c = this.course, g = (this.group = new THREE.Group()), ground = (x, z) => crest(W, x, z);
-    this.shape = makeRun(c.line.map(([x, z]) => ({ x, z })), c.len, (x, z) => W.hAt(x, z));
+    // (S-087: a course's shapes are made once: the way home from an interior builds the run again. dispose() above only frees their GPU copies)
+    let made = shapes.get(c);
+    if (!made) shapes.set(c, (made = { run: makeRun(c.line.map(([x, z]) => ({ x, z })), c.len, (x, z) => W.hAt(x, z)), strip: [], post: [] }));
+    this.shape = made.run;
     this.droop = new Float32Array(c.gates.length);
     const n = c.gates.length / 2, cut = (c.gates[n - 1].s + c.gates[n].s) / 2;
     this.halves = [[0, cut], [cut, c.len]].map(([a, b], h) => {
@@ -105,9 +111,9 @@ export default {
       hub.name = 'sled run ' + (h + 1); hub.position.set(o.x, o.y, o.z);
       hub.userData.cull = { dist: Infinity }; hub.userData.warm = true;
       const add = (q) => { q.castShadow = false; q.userData.cull = { dist: Infinity }; q.userData.warm = true; hub.add(q); return q; };
-      const strip = add(new THREE.Mesh(stripGeo(this.shape, a, b, ground, o, c.sides), stripMat()));
+      const strip = add(new THREE.Mesh(made.strip[h] || (made.strip[h] = stripGeo(this.shape, a, b, ground, o, c.sides)), stripMat()));
       strip.renderOrder = 1; strip.receiveShadow = true;
-      const p = h ? c.finish : c, post = meshWithOutline(postBuilt(h ? 'finish' : 'start', p, p), toonMat({ glow: true }), sharedOutline('prop'), { cast: false });
+      const p = h ? c.finish : c, post = meshWithOutline(made.post[h] || (made.post[h] = postBuilt(h ? 'finish' : 'start', p, p)), toonMat({ glow: true }), sharedOutline('prop'), { cast: false });
       post.position.set(p.x - o.x, p.y - o.y, p.z - o.z);
       post.children.forEach((q) => { q.userData.cull = { dist: Infinity }; });
       add(post);

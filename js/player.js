@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { G } from './core.js';
 import { CFG } from './data.js';
 import { moveCircle, penetration, headroom } from './phys.js';
-import { dampAngle, angDiff, lerp, smoothstep } from './util.js';
+import { dampAngle, angDiff, lerp, smoothstep, Ease } from './util.js';
 import { combat as TC, move as TM } from './tune.js';
 import { buildBody, PlayerBody } from './player-body.js';
 import { EV } from './events.js';
@@ -63,6 +63,7 @@ export class Player {
     // vertical (contract C2): vy, grounded, alt (getter), sprint; EV.JUMP / EV.LAND
     this.vy = 0; this.grounded = true; this.jumpHeld = false; this.sprint = false;
     this.ride = { x: 0, z: 0, yaw: 0 };   // state 'sled' (S-158a): the velocity and the way down, written each step by js/sled/sled.js
+    this.glide = null;               // state 'sit' (S-080): getting up from a bench, { x0, z0, x1, z1, t, dur }
     this.mods = { ...MOD_DEFAULTS };   // S-048 movement hooks (js/abilities-mod.js resets and fills them each step)
     this.coyoteT = 0; this.airT = 0; this.jumping = false; this.cutDone = false; this.cutT = 0; this.airCap = TM.airCap;
     this.groundY = 0; this.standOn = null; this.surface = 'grass'; this.landImpact = 0;
@@ -88,8 +89,11 @@ export class Player {
     this.reach = level >= 2 ? CFG.reachShiny : CFG.reachWood;
     this.trail.setReach(this.reach, level >= 2);
   }
-  place(x, z, facing = Math.PI) {
-    this.pos.set(x, G.world.ground(x, z), z);
+  /** how high the floor is at (x, z): under feet at y where there are decks (S-084b), else the ground */
+  floorAt(x, z, y = null) { const W = G.world; return y != null && W.decks ? W.groundFor(x, z, y, false) : W.ground(x, z); }
+  /** Pip at (x, z), afresh. y: as warp's */
+  place(x, z, facing = Math.PI, y = null) {
+    this.pos.set(x, this.floorAt(x, z, y), z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0);
     this.facing = this.prevFacing = facing;
@@ -98,17 +102,31 @@ export class Player {
     this.combo = 'A'; this.chainT = 9; this.restT = 0;
     this.vy = 0; this.grounded = true; this.blinkOff = false;
     this.autoMove = null;            // a boss intro cut short (Save & Quit, respawn) never walks Pip later
+    this.glide = null;
     this.root.visible = true;
     this.spin.rotation.set(0, 0, 0);
     this.resync();
   }
-  /** move Pip to a spot as a cut (stuck recovery, scripted placements): standing, still, nothing carried over */
-  warp(x, z) {
-    this.pos.set(x, G.world.ground(x, z), z);
+  /** move Pip to a spot as a cut (stuck recovery, scripted placements): standing, still, nothing carried over. y: how high the floor there is,
+   *  when it may be a deck over the ground (S-084b) */
+  warp(x, z, y = null) {
+    this.pos.set(x, this.floorAt(x, z, y), z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0);
     if (this.state === 'dash' || this.state === 'attack' || this.state === 'hurt') this.state = 'normal';
     this.resync();
+  }
+  /** S-080: Pip sits at (x, z), facing that way, until rise() or place(): still, unhurt, solid to nothing */
+  sit(x, z, facing) { this.place(x, z, facing); this.state = 'sit'; }
+  /** up from the bench: a short glide to (x, z), then he is his own again */
+  rise(x, z, dur) { this.glide = { x0: this.pos.x, z0: this.pos.z, x1: x, z1: z, t: 0, dur }; }
+  sitStep(dt) {
+    const g = this.glide, p = this.pos;
+    if (!g) return;
+    g.t = Math.min(1, g.t + dt / g.dur);
+    const k = Ease.inOutSine(g.t);
+    p.x = lerp(g.x0, g.x1, k); p.z = lerp(g.z0, g.z1, k); p.y = this.groundAt(p.x, p.z, p.y + 0.5);
+    if (g.t === 1) { this.glide = null; this.state = 'normal'; this.resync(); }
   }
   /** after an external move (teleport, place, warp): stand on the ground there, drop vertical motion, restart the
    *  safe-spot bookkeeping */
@@ -119,7 +137,7 @@ export class Player {
     if (p.y <= g + 0.06) { p.y = g; this.grounded = true; this.groundY = g; } else { this.grounded = false; this.groundY = g; }
     this.vy = 0; this.jumping = false; this.coyoteT = 0; this.airT = 0; this.unsafeT = 0; this.safeT = 0; this.stuck = false;
     this.sprint = false; this.sprintMode = null; this.hopY = NaN;
-    if (W.walkable(p.x, p.z)) { this.lastSafe.x = p.x; this.lastSafe.y = p.y; this.lastSafe.z = p.z; }
+    if (W.walkable(p.x, p.z, p.y)) { this.lastSafe.x = p.x; this.lastSafe.y = p.y; this.lastSafe.z = p.z; }
     this.prev.y = p.y;
     this._sim.copy(p);
   }
@@ -141,7 +159,7 @@ export class Player {
   get attacking() { return this.state === 'attack'; }
   /** inside this swing's hit window (A/B 36–186 ms, C 80–200 ms) */
   get attackActive() { const w = this.combo === 'C' ? TC.winC : TC.winAB; return this.state === 'attack' && this.attackT > w[0] && this.attackT < w[1]; }
-  get invulnerable() { return this.iframes > 0 || this.state === 'dash' || this.state === 'sled' || this.state === 'dizzy'; }
+  get invulnerable() { return this.iframes > 0 || this.state === 'dash' || this.state === 'sled' || this.state === 'sit' || this.state === 'dizzy'; }
 
   /** ground for the feet here: terrain / one-way deck / standable top (W.groundFor); water is waded at −0.25 */
   groundAt(x, z, feetY) {
@@ -171,6 +189,7 @@ export class Player {
     const W = G.world;
     const fp = (this.mode = intent.mode) === 'fp';
     this.bodyShown = !!intent.bodyShown;
+    if (this.state === 'sit') { this.sitStep(dt); this._sim.copy(this.pos); return; }
     let wish = NO_WISH;
     if (canAct && !this.frozen) {
       wish = _wish; wish.x = intent.mx; wish.z = intent.mz; wish.l = intent.ml;
@@ -471,12 +490,12 @@ export class Player {
   /** lastSafe bookkeeping and the stuck flag (the wp3-player-fx module warps Pip back under a fade) */
   safety(dt, W) {
     const p = this.pos;
-    if (!(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) { this.warp(this.lastSafe.x, this.lastSafe.z); return; }
+    if (!(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) { this.warp(this.lastSafe.x, this.lastSafe.z, this.lastSafe.y); return; }
     // (standable tops don't count: their side slides Pip off softly and he can always walk along it or hop back up)
     const pen = penetration(W, p.x, p.z, this.r, p.y, this.grounded, this.standOn && this.standOn !== 'deck' ? this.standOn : null, true);
     // (S-060: in the air over a dungeon's pit or deep water he is on his way down, and js/dungeon-mod.js fall() has him)
     const falling = !this.grounded && !!W.hazard && W.hazard(p.x, p.z);
-    const bad = !falling && (!W.walkable(p.x, p.z) || pen > 0.05 || p.y < W.hAt(p.x, p.z) - 0.6);
+    const bad = !falling && (!W.walkable(p.x, p.z, p.y) || pen > 0.05 || p.y < W.hAt(p.x, p.z) - 0.6);
     this.unsafeT = bad ? this.unsafeT + dt : 0;
     this.stuck = this.unsafeT > TM.unstickAfter;
     if (this.grounded && !bad && pen < 0.01 && this.reachable(p.x, p.z)) {
@@ -493,7 +512,7 @@ export class Player {
     return false;
   }
   /** back to the last safe spot at once (the module fades around it) */
-  unstick() { this.warp(this.lastSafe.x, this.lastSafe.z); this.stuck = false; this.unsafeT = 0; }
+  unstick() { this.warp(this.lastSafe.x, this.lastSafe.z, this.lastSafe.y); this.stuck = false; this.unsafeT = 0; }
   startAttack(wish, intent) {
     this.attackBuffer = 0;
     // chain: A → B → C while each swing starts within chainGap of the last (or cancels into it); after C a new chain

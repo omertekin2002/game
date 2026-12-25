@@ -50,6 +50,8 @@ import bosses from './tests/bosses.js';
 import tools from './tests/tools.js';
 import dungeons from './tests/dungeons.js';
 import actHome from './tests/act-home.js';
+import duskwick from './tests/duskwick.js';
+import travel from './tests/travel.js';
 import collect from './tests/collect.js';
 import wenna from './tests/wenna.js';
 
@@ -782,6 +784,6 @@ suite('save-migrate', [
 ], { desc: 'save v2 + optional fields, migration, realm fallback (S-024)' });
 
 // ------------------------------------------------------------------ work packages (one file each, no shared edits)
-for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal, realm, species, bosses, tools, dungeons, actHome, collect, wenna]) {
+for (const reg of [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, story, journal, realm, species, bosses, tools, dungeons, actHome, duskwick, travel, collect, wenna]) {
   try { reg(suite, testFn); } catch (e) { console.error('[Starseed] test registration', e); }
 }

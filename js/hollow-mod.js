@@ -28,6 +28,7 @@ import { has as hasItem } from './items.js';
 import { solvedHollow } from './dungeon-puzzle.js';
 import { HOLLOW_DOOR, gemBagModel, hollowDoorBuilt } from './props.js';
 import { drawSpiral } from './spiral.js';
+import { bindSpiral } from './kit-mod.js';
 import { Assets, makeModel } from './assets.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { t as text } from './text/index.js';
@@ -50,9 +51,8 @@ const HIDE = { near: 6, r: 0.25, rate: 9 };
 const _v = new THREE.Vector3(), _probe = { terrain: false, water: false, decks: false, top: 'body', ignore: null };
 
 let spiralFb = null;
-/** the Spiral for a card: the painted kit_spiral (S-082b), else gold in a dark groove of bark */
+/** the Spiral for a card until the painted one lands (js/kit-mod.js bindSpiral): gold in a dark groove of bark */
 function spiralTex() {
-  if (Assets.billboards.kit_spiral) return Assets.billboards.kit_spiral;
   if (spiralFb || typeof document === 'undefined') return spiralFb;
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -149,7 +149,7 @@ export default {
       const geo = new THREE.PlaneGeometry(half * 2, half * 2), mat = toonMat({ map: spiralTex(), vc: false, glow: true, glowBase: 0, rim: 0, ...own() });
       geo.setAttribute('glow', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1));
       mat.alphaTest = 0.4;
-      Assets.onTex((k, tex) => { if (k === 'kit_spiral' && tex) mat.map = tex; });
+      bindSpiral(mat, spiralTex);
       const q = new THREE.Mesh(geo, mat);
       q.position.set(0, y, z);
       parent.add(q);

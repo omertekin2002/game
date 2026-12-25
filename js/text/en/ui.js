@@ -68,6 +68,7 @@ export default {
   // the Bestiary tab (S-046, js/hud/journal-best.js)
   'ui.best.creatures': 'Creatures',
   'ui.best.guardians': 'Guardians',
+  'ui.best.friends': 'Friends',   // S-090
   'ui.best.count': '{n} of {total}',
   'ui.best.seen': 'Seen',
   'ui.best.poofed': 'Poofed × {n}',
@@ -166,7 +167,18 @@ export default {
   'ui.scene.skip.touch': 'Hold to skip',
   'ui.pause.journal': 'Field Notes',
   'ui.map.tab.map': 'Map',
-  // the sea chart (js/chart.js, js/hud/chart-card.js; the same lines as S-080's) and its card at a jetty (S-068b, js/ui.js openChart)
+  // S-080: the map card's tabs and hints (js/ui.js), its found benches, and the sea chart (js/chart.js, js/hud/chart-card.js)
+  'ui.map.tab.land': 'This land',
+  'ui.map.tab.world': 'World',
+  'ui.map.bench': 'Bench: pick one to travel',
+  'ui.map.hint.land.kbm': 'Click to drop a marker (click it again to remove) · {map} close',
+  'ui.map.hint.land.pad': '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close',
+  'ui.map.hint.land.touch': 'Tap the map to drop a marker · tap it again to remove it',
+  'ui.map.hint.chart.kbm': '{tabPrev} World',
+  'ui.map.hint.chart.pad': '{tabPrev} World',
+  'ui.map.hint.world.kbm': 'Click a land, or use the arrows · {tabNext} This land · {map} close',
+  'ui.map.hint.world.pad': '{move} choose · {tabNext} This land · {back} close',
+  'ui.map.hint.world.touch': 'Tap a land',
   'ui.chart.title.sketch': 'The Wide Blue',
   'ui.chart.title.chart': 'The Lamplighter\'s Chart',
   'ui.chart.title.clover': 'Clover\'s Chart',
@@ -174,9 +186,39 @@ export default {
   'ui.chart.here': '{name} · Pip is here',
   'ui.chart.fog': 'Nell won\'t risk the fog yet.',
   'ui.chart.fog.reef': 'Past the reef? Not without a good light, Pip.',
+  // S-082b: the sandbox's test curio and test keepsake (js/realms/recipes/sandbox.js, js/content/keepsakes.js; a debug realm)
+  'ui.sandbox.curio.label': 'An empty lamp-stand',
+  'ui.sandbox.curio.1': 'A lamp-stand with nothing on its hook. This one was only ever put here to be looked at.',
+  'ui.sandbox.curio.2': 'It seems pleased that somebody did.',
+  'ui.find.dark': 'Something in the dark',   // S-086a: a chest in a dark zone, without the Lantern
+  'ui.sandbox.keep.name': 'Practice pouch',
+  'ui.sandbox.keep.label': 'Something tucked away',
+  'ui.sandbox.keep.1': 'A little pouch, tucked behind the pillar. The label says: "For practice."',
+  'ui.sandbox.keep.2': 'Inside is a note: "Well done. Now go and find a real one."',
+  // S-080: the Lamplighter benches and fast travel (js/travel.js, js/travel-mod.js, js/hud/bench-card.js)
+  'ui.travel.found': 'Bench found: {name}',
+  'ui.travel.rested': 'Full hearts, and all saved.',
+  'ui.travel.none': 'Find another bench, and this one can take you there.',
+  'ui.travel.tree': 'The Great Tree',
+  'ui.travel.jetty': 'The jetty',
+  'ui.travel.other': 'Other lands',
+  'ui.travel.bench': 'Bench {n}',
+  'ui.travel.here': 'Pip is here',
+  'ui.travel.up': 'Get up',
+  'ui.travel.go': 'Travel',
+  'ui.travel.go.pad': '{ok} Travel',
+  'ui.travel.keys': '↑↓ choose · {ok} pick · {back} get up',
+  'ui.travel.keys.up': '{back} get up',
+  'ui.travel.no.chased': 'Not while something\'s chasing you.',
+  'ui.travel.no.indoors': 'Not from in here.',
+  'ui.travel.no.air': 'Not in the middle of a hop.',
+  'ui.travel.no.busy': 'Not just now.',
   'ui.sail.hint.kbm': 'Click a land, or the arrows and Enter · {pause} close',
   'ui.sail.hint.pad': '{move} choose · {ok} pick · {back} close',
   'ui.sail.hint.touch': 'Tap a land · tap outside to close',
+  'ui.sail.ask': 'Sail to {name}?',   // S-081: an open land picked at a jetty
+  'ui.sail.yes': 'Yes',
+  'ui.sail.no': 'Not yet',
   // the story goes on past the fog (js/chart.js tbc): the objective line and chapter 8's row in the journal, until S-091
   'ui.tbc': 'To be continued ✿',
   'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's
@@ -190,6 +232,7 @@ export default {
   'ui.map.dungeon.treasure': 'Treasure',
   'ui.realm.home': 'Starseed Isle',
   'ui.realm.under_roots': 'Under the Roots',
+  'ui.realm.duskwick': 'Duskwick',   // S-089: the Bestiary's land chip
   'ui.realm.nook': 'Pip\'s Nook',
 
   // Hoot's margin notes: hoot.margin.<tab>.<act> (js/cond.js act; in an act without one the note of the act before it stays, js/hints.js marginNote)
@@ -206,6 +249,8 @@ export default {
   // gate objects (S-048, js/gates.js; systems.md#gates): the name in a prompt and the line Pip hears without the need
   // the dungeon rules (S-050, dungeons.md#rules R3, R4; js/combat.js wakeSpot, js/dungeon-mod.js)
   'ui.dizzy.entrance': 'Pip woke up at the entrance.',
+  'ui.dizzy.bench': 'Pip woke up by the bench.',   // S-080: at the last bench he sat on in that land, else on its jetty
+  'ui.dizzy.jetty': 'Pip woke up on the jetty.',
   'ui.dungeon.whoops': 'Whoops! Pip climbed back out.',
   'ui.dungeon.whoops.hop': 'Whoops! Hold {jump} for a longer hop.',
   // the puzzle entities (S-052, dungeons.md#entities; js/dungeon-mod.js): a door's Look line, the item-get beats

@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { G, music, musicLayer, audioInit, store } from './core.js';
 import { CFG, SAVE_KEY, SAVE_BAK_KEY, NPCS, SEED_ORDER, SEEDS, HANDOVER, progress, rematch } from './data.js';
 import { FOLK, personSpot } from './content/folk.js';
-import { test as condTest } from './cond.js';
 import { syncPost } from './world-post.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
@@ -21,8 +20,10 @@ import { U } from './toon.js';
 import { Halos } from './fx.js';
 import { buildMapCanvas } from './terrain.js';
 import { clamp, Ease, len2 } from './util.js';
+import { BENCH_TP_PITCH } from './travel.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
+import { test as condTest } from './cond.js';
 import { MODULES } from './modules.js';
 import { settings } from './settings.js';
 import { CombatMixin, clearCombatScratch } from './combat.js';
@@ -167,7 +168,7 @@ export class Game {
       else if (this.lockLostBusy && !this.lockBusy() && !cursor) { this.lockLostBusy = false; if (this.lock.wanted) ui.openLockPause(); }
     }
     // the world is paused under cursor menus: the clock holds too, so interpolated actors (and the FP eye) keep still
-    this.clock.hold = this.state === 'play' && !!(ui.menu || ui.shop);
+    this.clock.hold = this.state === 'play' && !!(ui.menu || ui.shop || (this.realms && this.realms.crossing));   // (S-081: and under the sailing card)
     ui.setCrosshair(this.state === 'play' && !cursor && !ui.dlg && this.view.shotW < 0.5 && !this.trans);
   }
 
@@ -438,12 +439,17 @@ export class Game {
     if (!this.inSavedRealm()) return out();
     // the realm Pip is in (S-021): its id, the spawn he last arrived at, his spot (a dungeon or Hollow: its entrance)
     const W = this.world, id = W.realm || HOME_REALM;
-    const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, this.player.pos);
+    // a replay changes nothing: while one runs, the spot and the look he had before it (it may be staged elsewhere: S-090)
+    const c = this.cutscene, p = c && c.type === 'scene' && c.run.replay ? c.pip : null, look = p || this.view;
+    const o = realmSave(REALMS[id] || null, W, this.realms.lastSpawn, p || this.player.pos);
     S.realm = o.realm;
     S.px = o.px; S.pz = o.pz;
-    if (o.own) { S.facing = this.view.yaw; S.pitch = +this.view.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
+    if (o.py != null) S.py = o.py; else delete S.py;   // (S-084b: an optional field, as pitch is: only where there are decks)
+    if (o.own) { S.facing = look.yaw; S.pitch = +look.pitch.toFixed(4); } else { S.facing = o.facing; S.pitch = 0; }
     const f = this.fight, fa = f && f.phase !== 'won' && o.own ? f.arena : null;   // (own: a dungeon's hall saves its entrance, as all of it does)
-    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; }
+    if (fa && fa.outside) { S.px = fa.outside.x; S.pz = fa.outside.z; delete S.py; }
+    const seat = this.travel && this.travel.seat;   // on a bench (S-080): Continue finds him standing in front of it
+    if (seat) { S.px = seat.front.x; S.pz = seat.front.z; delete S.py; S.facing = seat.front.facing; S.pitch = this.view.mode === 'tp' ? BENCH_TP_PITCH : 0; }
     // beaten and sitting down (bosses.js updateSitting): his win counts already, should Pip go this second. Talk brings his handover
     if (f && f.boss && f.boss.sitting) S.bosses[f.boss.id] = true;
     // …and so does a rematch from the moment it is won, its gems with it (S-061b; fight.js onBossDefeated tells of them 2 s later)
@@ -451,6 +457,16 @@ export class Game {
     // his page counts either with it (BOSS_DEFEATED, which counts a calm otherwise, may never come: bestiary-mod.js leaves this one out)
     if (f && f.boss && !f.counted && (f.boss.sitting || (f.boss.rematch && f.boss.bursting)) && bestKey(f.boss.id)) { f.counted = true; bump(S, f.boss.id); }
     return out();
+  }
+  /** the gems of a chest that still lie on the floor are Pip's (the save counts them as `owed` already): paid now, before the world they lie in goes (RealmManager.swap) */
+  payOwed() {
+    let n = 0;
+    if (this.state !== 'play' || !this.S) return 0;
+    for (const p of this.pickups) if (p.alive && p.owed) { n += p.value; p.remove(); }
+    if (!n) return 0;
+    this.S.coins += n;
+    this.events.emit(EV.COLLECT, { kind: 'gem', value: n });   // the feed's "+<n> gems" line and the gem sound
+    return n;
   }
   save(quiet) {
     if (this.state !== 'play' || !this.S || (this.realms && this.realms.saveHold)) return;
@@ -474,6 +490,7 @@ export class Game {
   /** the look pitch a spawn, a wake-up or a cut starts at: TP's default (S-050: the room camera's in an interior palette), FP level */
   defaultPitch() {
     if (this.view.mode !== 'tp') return 0;
+    if (this.travel && this.travel.behind()) return BENCH_TP_PITCH;   // S-080: over the bench at Pip's back
     const P = this.world && this.world.palette;
     return ((P && P.interior ? TV.interior.pitch : TV.tpPitch) * Math.PI) / 180;
   }
@@ -511,7 +528,8 @@ export class Game {
     out.length = 0;
     // a villager following Pip (Ribbit's parade) is not solid for him: he trails right behind, so Pip turning back in a
     // narrow spot would find the way out blocked (he also steps aside, npcs.js followUpdate)
-    for (const n of this.npcs) if (!n.follow) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.berth));
+    const high = this.world.highDecks;   // (S-084b: nor one on the ground under a stair Pip is up on)
+    for (const n of this.npcs) if (!n.follow && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.berth));
     // r2 actors: the boss body stays solid while it dies (until it is gone), sized to keep the FP eye out of its mesh
     const fb = this.fight && this.fight.boss;
     if (fb && !fb.dead && fb.lift < 1) out.push(rec(pool, out.length, fb.pos.x, fb.pos.z, fb.colliderR ?? fb.r * 0.85));
@@ -535,7 +553,7 @@ export class Game {
   // ground surface queries live on the world (world-collide.js, WP3); these delegates keep the old Game API
   splatK(p) { return this.world.splatK(p.x, p.z); }
   dustColor(p) { return this.world.dustColor(p.x, p.z); }
-  surfaceAt(p) { return this.sled && this.sled.onStrip(p.x, p.z) ? 'snow' : this.world.surfaceAt(p.x, p.z); }   // the sled run's packed snow (S-158a)
+  surfaceAt(p) { return this.sled && this.sled.onStrip(p.x, p.z) ? 'snow' : this.world.surfaceAt(p.x, p.z, p.y); }   // the sled run's packed snow (S-158a)
   get inControl() { return this.state === 'play' && !this.ui.dlg && !this.ui.shop && !this.ui.menu && !this.cutscene && !this.trans; }
   get skyScene() { return this.skyride?.flight || this.cloudbell?.concert; }
   get playing() { return this.inControl && !this.skyScene; }
@@ -564,7 +582,8 @@ export class Game {
     this.toolFrame(input, dt);   // a held tool's hold / release (tool-run.js)
     // view toggle (also during dialogue), TP shoulder swap and boom zoom
     const free = !ui.shop && !ui.menu && !this.skyScene;
-    if (free && input.framePressed('view')) view.toggleMode();
+    // (not while a scene runs: it has the camera, and gives back the view it found)
+    if (free && !(this.cutscene && this.cutscene.type === 'scene') && input.framePressed('view')) view.toggleMode();
     if (free && input.framePressed('shoulder') && view.mode === 'tp') view.swapShoulder();
     const wh = input.takeWheel();
     if (wh && free) view.zoom(wh);
@@ -598,7 +617,7 @@ export class Game {
     const pl = this.player;
     const replaying = !!(this.cutscene && this.cutscene.type === 'scene' && this.cutscene.run.replay);
     const canAct = this.playing && pl.state !== 'dizzy' && !(this.fight && this.fight.phase === 'intro');
-    const worldRuns = !this.ui.menu && !this.ui.shop;
+    const worldRuns = !this.ui.menu && !this.ui.shop && !(this.realms && this.realms.crossing);
     if (!worldRuns) return;
     if (this.cloudbell?.concert) {
       S.playTime += dt;
@@ -701,11 +720,16 @@ export class Game {
       }
     }
   }
+  /** S-085: the land Pip is in is dim (art-audio.md 5.5): what its REALMS row says lights it again (`lit`, a js/cond.js condition) does
+   *  not hold yet. false on home and in every realm without one */
+  get landDim() { const R = this.world && this.world.R; return !!(R && R.lit && this.S && !condTest(this.S, R.lit)); }
   updateMusic(force) {
     // S-010: the village theme gains a layer per Starseed placed (0-3), 3 for good after the bloom; set first, so the
     // level is right whichever track plays next (tracks without `layers` ignore it)
-    if (this.S) musicLayer(this.S.ending ? 3 : progress.placed(this.S));
+    // S-085: a land that can be dim (REALMS `lit`) plays its track's signature voice (layer 1) only once it is lit
+    if (this.S) musicLayer(this.world.R && this.world.R.lit ? (this.landDim ? 0 : 1) : this.S.ending ? 3 : progress.placed(this.S));
     if (this.fight && this.fight.phase !== 'won') return;
+    if (this.realms && this.realms.crossing) { music('sailing'); return; }   // S-081: aboard the Dandelion
     if (this.wennaTalks) { music('wenna'); return; }   // S-065: hers while she speaks (js/wenna-mod.js), wherever that is
     // S-028: the region's own track (W.regions, S-027; a realm registers its tracks at load), else the realm palette's,
     // else the village theme. The bloomed village plays the ending theme (home only)

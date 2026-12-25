@@ -1,8 +1,9 @@
 // Module letters (S-075a; docs/roadmap/bible/lore.md#bottles, #lamp-logs): the Bottle Chain's bottles and the Lamp Logs' niches
-// out in the world. A world lists them in W.bottles and W.logs, filled by its finds post-pass (placeIsleBottle, placeIsleLogs;
-// no realm has any yet):
+// out in the world. A world lists them in W.bottles and W.logs, filled by its finds post-pass (placeIsleBottle, placeIsleLogs,
+// js/realms/isle-finds.js; S-086b's Duskwick is the first):
 //   { kind: 'bottle' | 'log', n, key, x, y, z, rot }   n, key: its row in js/content/letters.js; y: the ground under the
 //   bottle, or the niche's foot on its wall; rot: the way the neck points, or the way the niche opens. letterRecord makes one.
+//   gate?: the W.gates record it waits behind (a star door): until that is open it is neither offered nor heard (game.letterShut)
 //  - Drawn here: a corked bottle (js/props.js chainBottleModel), afloat where the ground is under water: it bobs and tips at
 //    the surface; and the niche with its rolled page (logNicheModel). A found bottle is gone; a read niche stays, empty, its
 //    spiral dark.
@@ -20,7 +21,8 @@ import { clamp } from './util.js';
 import { EV } from './events.js';
 import { foundLetter, hasLetter, letterCount, letterIds, letterRow } from './content/letters.js';
 import { mark } from './content/collect.js';
-import { LOG_NICHE, chainBottleModel, logNicheModel } from './props.js';
+import { chainBottleModel, logNicheModel } from './props.js';
+import { LOG_NICHE } from './props-kit.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
 import { addText, dropText, has as hasText, t as text } from './text/index.js';
 
@@ -57,6 +59,7 @@ export default {
     this.mat = toonMat({ glow: true, glowBase: 0.15, rim: 0.6 });   // everything but the spirals, which glow each on its own
     game.scene.add(this.root);
     game.openLetter = (o) => this.open(o);
+    game.letterShut = (o) => { const g = o.gate ? (game.world.gates || []).find((q) => q.id === o.gate) : null; return !!g && !game.gateIsOpen(g); };
     game.registerDebug('collect', { place: (kind, n, x, z, rot = 0) => this.place(kind, n, x, z, rot), clear: () => this.clear() });
     this.onWorld(game.world);
   },
@@ -101,10 +104,9 @@ export default {
     const p = g.player.pos;
     for (const it of this.items) {
       if (it.pulse > 0) it.pulse = Math.max(0, it.pulse - dt / LETTERS.spiralT);
-      const o = it.o, C = LETTERS[o.kind], d = Math.hypot(o.x - p.x, o.z - p.z);
+      const o = it.o, C = LETTERS[o.kind], y = it.g.position.y, d = Math.hypot(o.x - p.x, o.z - p.z, y - p.y);   // (with the height: one lies under a tower's ledge)
       if (d > C.r + REARM) it.near = false;
-      if (!g.playing || foundLetter(S, letterRow(o.kind, o.n))) continue;
-      const y = it.g.position.y;
+      if (!g.playing || foundLetter(S, letterRow(o.kind, o.n)) || g.letterShut(o)) continue;
       if (!it.near && d <= C.r) {
         it.near = true; it.pulse = 1;
         if (o.kind === 'bottle') this.glint(it, 4); else this.shine(it);

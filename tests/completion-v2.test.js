@@ -47,7 +47,7 @@ describe('the land groups and the whole-game rows', () => {
   test('a new game: home and Cloudbell, nothing found, the shipped totals', () => {
     const c = of(fresh());
     expect(c.groups.map((g) => [g.id, g.visited])).toEqual([['home', true], ['cloudbell', false]]);
-    expect(counts(land(c, 'home'))).toEqual({ chests: [0, 18], keepsakes: [0, 4], hollows: [0, 2], vistas: [0, 3], regions: [0, 5], guardians: [0, 3], errands: [0, 2] });
+    expect(counts(land(c, 'home'))).toEqual({ chests: [0, 18], keepsakes: [0, 4], hollows: [0, 2], vistas: [0, 3], regions: [0, 5], benches: [0, 5], guardians: [0, 3], errands: [0, 2] });
     expect(counts(land(c, 'cloudbell'))).toEqual({ regions: [0, 1] });
     expect(counts(c.game)).toEqual({ story: [0, 3], hearts: [3, 8], side: [0, 1], activities: [0, 1], plushies: [0, 3], rematches: [0, 3], bestiary: [0, 9], bottles: [0, 1] });
     expect([c.pct, c.done, c.game.full, c.game.found]).toEqual([0, false, false, 0]);   // (the three hearts he starts with are nothing done)
@@ -58,7 +58,7 @@ describe('the land groups and the whole-game rows', () => {
     S.bosses.woods = true; S.errands = { clover: 2, ribbit: 1 }; S.seeds = { woods: 2, peaks: 1, shores: 0 }; S.plushies.woods = true; S.rematches.woods = true;
     S.quests['act-sledding'] = 2; S.bestiary = { slime: 3, bat: 0, woods: 1 }; S.maxHp = 10;
     let c = of(S);
-    expect(counts(land(c, 'home'))).toEqual({ chests: [2, 18], keepsakes: [1, 4], hollows: [0, 2], vistas: [0, 3], regions: [2, 5], guardians: [1, 3], errands: [1, 2] });   // a started errand is not one done
+    expect(counts(land(c, 'home'))).toEqual({ chests: [2, 18], keepsakes: [1, 4], hollows: [0, 2], vistas: [0, 3], regions: [2, 5], benches: [0, 5], guardians: [1, 3], errands: [1, 2] });   // a started errand is not one done
     expect(land(c, 'cloudbell')).toMatchObject({ visited: true, full: true, rows: [{ k: 'regions', found: 1, total: 1, full: true }] });
     expect(counts(c.game)).toEqual({ story: [1, 3], hearts: [5, 8], side: [0, 1], activities: [0, 1], plushies: [1, 3], rematches: [1, 3], bestiary: [2, 9], bottles: [0, 1] });   // seen is not poofed, nor a tier the top one
     S.quests['act-sledding'] = 'done';
@@ -67,7 +67,7 @@ describe('the land groups and the whole-game rows', () => {
   });
   test('a row of nothing is not shown, and shows once the land has some', () => {
     const shown = of(fresh()).groups.flatMap((g) => g.rows.map((r) => r.k)).concat(of(fresh()).game.rows.map((r) => r.k));
-    for (const k of ['acorns', 'benches', 'toolFinds', 'dreams', 'logs', 'fish']) expect([k, shown.includes(k)]).toEqual([k, false]);
+    for (const k of ['acorns', 'toolFinds', 'dreams', 'logs', 'fish']) expect([k, shown.includes(k)]).toEqual([k, false]);
     const stats = { ...STATS, home: { ...STATS.home, acorns: ['home:a1'], vistas: ['home:v1', 'home:v2'], benches: ['bench:home:b1'], toolFinds: ['gate:home:blossom-run'], logs: ['home:14'], fish: ['fish:minnow'] } };
     const S = fresh();
     S.collect.vista['home:v2'] = true; S.travel['bench:home:b1'] = true; S.flags['gate:home:blossom-run'] = true; S.collect.fish['fish:minnow'] = 4;
@@ -124,7 +124,7 @@ describe('hidden until whole', () => {
   test('a dungeon that is out counts nothing under a land that is not: its chests, its bottles, its beat of the story', () => {
     const S = fresh(); S.flags['beacon:duskwick'] = 4;
     // (as if the Tower's finds had a list of their own: a list goes by the realm in the id)
-    const stats = { ...STATS, home: { ...STATS.home, logs: ['lamplighters_tower:1'] } };
+    const stats = { ...STATS, home: { ...STATS.home, logs: ['lamplighters_tower:1'] }, duskwick: { ...STATS.duskwick, logs: [] } };
     expect(of(S, stats, withDusk(true, false))).toEqual(of(fresh()));
     expect(rowOf(of(S, stats, withDusk(false, false)).game, 'logs').total).toBe(1);
     expect(openIds(S, STATS2, withDusk(true, false), 'chests')).toEqual(openIds(S, STATS, REALMS, 'chests'));
@@ -179,6 +179,7 @@ describe('the percentage', () => {
     const drop = (what, k, fn) => less.push([what, k, fn]);
     for (const id of STATS.home.chests.filter((x) => !x.startsWith('under_roots'))) drop(id, 'chests', (S) => { delete S.chests[id]; });
     for (const id of STATS.home.keepsakes) drop(id, 'keepsakes', (S) => { delete S.secrets[id]; });
+    for (const id of STATS.home.benches) drop(id, 'benches', (S) => { delete S.travel[id]; });
     for (const id of [...STATS.home.regions, ...STATS.cloudbell.regions]) drop(id, 'regions', (S) => { delete S.visited[id]; });
     for (const id of ['woods', 'peaks', 'shores']) {
       drop(id, 'guardians', (S) => { delete S.bosses[id]; }); drop(id, 'story', (S) => { S.seeds[id] = 1; });
@@ -204,8 +205,8 @@ describe('the percentage', () => {
   });
   test('each thing once: a heart chest, the shipped bottle and a calmed guardian fill two rows and count as one', () => {
     // 18 chests, 4 keepsakes, 5 + 1 regions, 3 guardians, 2 errands, 3 Starseeds, Miso's heart, 1 activity, 3 plushies, 3 rematches, 6 creatures,
-    // 3 vistas (S-076), 2 Hollows (S-073), 1 side story (S-077)
-    const N = 18 + 4 + 6 + 3 + 2 + 3 + 1 + 1 + 3 + 3 + 6 + 3 + 2 + 1;
+    // 3 vistas (S-076), 2 Hollows (S-073), 5 benches (S-082a), 1 side story (S-077)
+    const N = 18 + 4 + 6 + 3 + 2 + 3 + 1 + 1 + 3 + 3 + 6 + 3 + 2 + 5 + 1;
     const pct = (fn) => { const S = fresh(); fn(S); return of(S).pct; }, one = (n) => Math.floor((100 * n) / N);
     for (let n = 1; n <= 18; n++) expect(pct((S) => { for (const id of STATS.home.chests.slice(0, n)) S.chests[id] = true; S.maxHp += 2 * Math.min(4, n); })).toBe(one(n));
     expect(pct((S) => { S.secrets.bottle = true; S.collect.bottle['home:12'] = true; })).toBe(one(1));

@@ -16,17 +16,20 @@ import { settings } from './settings.js';
 import { Assets } from './assets.js';
 import { hud as TH } from './tune.js';
 import { fmtKeys, keyParts, deviceKind, esc } from './hud/keys.js';
-import { iconHtml, iconUrl, leafHtml, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
+import { iconAgain, iconHtml, iconUrl, leafHtml, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
-import { Compass, Minimap, MapCard, STAIRS, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
+import { Compass, Minimap, MapCard, STAIRS, landMapKey, navMarkers, objective, placeWaypoint, markerStore } from './hud/nav.js';
 import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { ChartCard } from './hud/chart-card.js';
-import { chartHere, tbc } from './chart.js';
+import { chartHere, chartKnown, sailable, setLandProgress, tbc } from './chart.js';
+import { completionV2 } from './completion.js';
+import { benchLabel, foundBenches, travelBlock } from './travel.js';
 import { REALMS } from './realms/index.js';
+import { STATS } from './realms/stats.js';
 import { Journal } from './hud/journal.js';
 import './hud/journal-items.js';   // registers the journal's Items tab (S-037b)
 import './hud/journal-best.js';    // registers the journal's Bestiary tab (S-046)
@@ -108,7 +111,7 @@ export class UI {
     this.floaters = [];
     this.dlg = null;
     this.shop = null;
-    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'chart' | 'letter' | 'board' | 'ending' | null
+    this.menu = null; // 'pause' | 'settings' | 'controls' | 'map' | 'log' | 'journal' | 'chart' | 'letter' | 'board' | 'bench' | 'ending' | null
     this.shown = { hp: -1, maxHp: -1, petals: -1, coins: -1, potions: -1, seeds: -1, tool: -1 };
     this.vw = window.innerWidth; this.vh = window.innerHeight;
     this.frameMs = []; this.markers = [];
@@ -179,12 +182,17 @@ export class UI {
     this.logEl = this.overlay('chatlog', `<div class="card panel wide"><div class="chead">${iconHtml('icon_talk', '', 'hico')}<h2>Chat log</h2></div>
       <div class="lbody"></div><div class="cfoot"><span class="small fkeys"></span><button class="btn sm sel" data-close>Back</button></div></div>`);
     this.chatLog = [];
-    // the map card's header: the title and a two-tab strip "Map · Field Notes" (S-037a: {tabNext} or a click opens the journal)
-    this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><div class="mtabs"><button class="mtab on" data-mt="map">${esc(text('ui.map.tab.map'))}</button><button class="mtab" data-mt="journal">${esc(text('ui.pause.journal'))}</button></div><button class="btn sm x" data-close aria-label="Close">✕</button></div>
-      <div class="mframe"><canvas></canvas></div><div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
-    // the sea chart at a jetty (S-068b, `Sail · the Dandelion`): js/hud/chart-card.js's view, and a line that says where the chosen land is and why nobody sails there
+    // the map card: the title, a strip of tabs (S-037a "Map · Field Notes"; S-080 "World · This land · Field Notes" once there is a
+    // chart, openMap), and under it This land's map or the World's chart. {tabPrev} / {tabNext}, Q / E, a click or a tap switch;
+    // Field Notes leaves for the journal
+    this.mapEl = this.overlay('mapview', `<div class="card panel paper"><div class="mhead"><h2>Starseed Isle</h2><div class="mtabs"></div><button class="btn sm x" data-close aria-label="Close">✕</button></div>
+      <div class="mframe"><canvas></canvas><div class="mbar hidden"><b></b><button class="btn sm" data-travel></button><small></small></div></div>
+      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap"></div>
+      <div class="legend"></div><div class="track mtrack" aria-label="Completion"></div><div class="small mhint"></div></div>`);
+    // the sea chart at a jetty (S-068b, `Sail · the Dandelion`): js/hud/chart-card.js's view, and a line that says where the chosen land is and why nobody sails there;
+    // of an open one picked, the question whether to sail stands in that line's place (S-081: sailAsk)
     this.sailEl = this.overlay('sailview', `<div class="card panel paper"><div class="mhead"><h2></h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
-      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="small mhint"></div></div>`);
+      <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="sask hidden" role="alertdialog"><b></b><button class="btn sm"></button><button class="btn sm"></button></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
       <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
@@ -195,8 +203,9 @@ export class UI {
     this.endingEl = this.overlay('ending', `<div class="eart"></div><div class="card panel"><div class="et"></div><div class="es"></div><div class="ex"></div></div>`);
     this.fadeEl = el('div', '', null, R); this.fadeEl.id = 'fade';
     // the realm loading card (S-021: showRealmCard), over the fade: the boot card's backdrop and title font
-    this.realmCardEl = el('div', '', `<div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div>`, R);
+    this.realmCardEl = el('div', '', `<div class="lback"></div><div class="lbg"></div><div class="lveil"></div><div class="lstack"><div class="lt"></div></div><div class="ltip"></div>`, R);
     this.realmCardEl.id = 'realmcard';
+    this.cards = new Map(); this.cardIn = new Set();   // cardArt: file → its promise; the files that are here
     // title + loading
     this.titleEl = el('div', 'gone away', `<div class="bgw"><div class="bg"></div></div><div class="shade"></div>
       <div class="logo"><div class="l1">Starseed <span class="s">Isle</span></div><div class="l2">a cozy little adventure</div></div>
@@ -226,8 +235,16 @@ export class UI {
     this.journal = new Journal($('.card', this.journalEl), this);
     this.board = new BoardCard($('.card', this.boardEl), this);
     this.letter = new LetterCard($('.card', this.letterEl), this);
-    $('[data-mt="journal"]', this.mapEl).addEventListener('click', () => this.openJournal('quests', 'map'));
+    // S-080: the found benches on it, and the chart on its World tab
+    this.mapCard.onSelect = () => this.mapBar();
+    $('[data-travel]', this.mapEl).addEventListener('click', () => this.travelTo(this.mapCard.sel));
+    this.mapCard.onTravel = (b) => this.travelTo(b);
+    this.chart = new ChartCard($('.cchart', this.mapEl), () => this.chartPick());
+    setLandProgress((S, id) => { const g = completionV2(S, STATS, REALMS).groups.find((q) => q.id === id); return g && g.visited && g.total ? g.found / g.total : null; });   // S-074: the share of a land's finds
+    $('.mtabs', this.mapEl).addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (b) this.setMapTab(b.dataset.mt); });
     this.sailChart = new ChartCard($('.cchart', this.sailEl), (n) => this.sailPick(n));
+    this.sailTo = null; this.sailT = 0;
+    this.sailList = new MenuList([...this.sailEl.querySelectorAll('.sask .btn')], (i) => this.sailAnswer(i === 0));
     $('[data-close]', this.sailEl).addEventListener('click', () => this.closeMenu());
     // (a press beside the card, not one that only ends there)
     this.sailEl.addEventListener('pointerdown', (e) => { this.sailEl.armed = e.target === this.sailEl; });
@@ -263,6 +280,7 @@ export class UI {
     if (vu) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { this.vignette.style.setProperty('--vig', `url("${vu}")`); this.vignette.classList.add('art'); }; im.src = vu; }
     const pu = Assets.url('ui', 'ui_paper');
     if (pu) { const im = new Image(); im.onload = () => { for (const o of [this.mapEl, this.sailEl]) $('.card', o).style.backgroundImage = `url("${pu}")`; }; im.src = pu; }
+    this.cardArt(null);   // what stands in for a land's loading card
   }
   /** S-065: Wenna's art, once she is awake (js/wenna-mod.js asks as her first words come near, and as the journal opens): the
    *  glow round the screen and her frame's corner of golden leaves. Without them the glow is a CSS gradient and the corner
@@ -313,6 +331,7 @@ export class UI {
     this.markersDirty = true;
     this.promptSized = false;                   // the pill's size is measured again at the new scale (placePrompt)
     if (this.settingsCard && this.settingsCard.open) this.settingsCard.cue();
+    if (this.menu === 'map' && this.mapTab === 'land') { this.mapCard.fit(); this.placeBar(); }   // (a phone turned with the map open)
     if (this.journal && this.journal.open) this.journal.fitTabs();
     if (G.input && G.input.layoutTouch) G.input.layoutTouch();
   }
@@ -390,27 +409,34 @@ export class UI {
   }
   hideLoading() { this.loadingEl.classList.add('gone'); clearInterval(this.tipT); setTimeout(() => this.loadingEl.remove(), 600); this.loadUiArt(); }
   /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
-   *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card */
-  showRealmCard(name, id = null) {
-    const C = this.realmCardEl, u = this.cardUrl(id) || this.cardUrl(null);
-    $('.lbg', C).style.backgroundImage = u ? `url("${u}")` : '';
-    C.classList.toggle('art', !!u);
-    $('.lt', C).textContent = name;
+   *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card. While its own
+   *  painting is on its way (a first visit, before the bundle is cached) or when it does not come, the boot's backdrop stands behind:
+   *  the painting fades in over it once it is whole. `tip`: a line in the card's calm bottom fifth, the name over it (S-081: the sailing card) */
+  showRealmCard(name, id = null, tip = '') {
+    const C = this.realmCardEl, own = this.cardUrl(id), back = this.cardUrl(null), late = !!own && !this.cardIn.has(own);
+    const put = (s, u) => { $(s, C).style.backgroundImage = u ? `url("${u}")` : ''; };
+    put('.lbg', own || back); put('.lback', late ? back : null);
+    C.classList.toggle('art', !!(own || back) && !late);
+    this.cardShown = own;
+    if (late) this.cardArt(id).then((im) => { if (im && this.cardShown === own) C.classList.add('art'); });
+    $('.lt', C).textContent = name; $('.ltip', C).textContent = tip;
+    C.classList.toggle('tipped', !!tip);
     C.classList.add('show');
   }
   hideRealmCard() { this.realmCardEl.classList.remove('show'); }
-  /** the file of realm id's own loading card (null: the shared one), or null */
+  /** the file of realm id's own loading card (null: the shared one; 'sailing': the Dandelion's), or null. The small one on phones and at low quality */
   cardUrl(id) {
     const e = Assets.entry('ui', id ? 'load_' + id : 'loading_bg');
     let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
-    return e ? (coarse && e.lo ? e.lo : e.src) : null;
+    return e ? ((coarse || Assets.lowRes) && e.lo ? e.lo : e.src) : null;
   }
-  /** S-062: realm id's own loading card fetched and decoded, kept for the next swap (js/realms/manager.js asks as soon as Pip can go
-   *  there: the swap blocks the page long before a file of its size would arrive) → a promise, done at once when there is none */
+  /** realm id's own loading card (null: the shared one) fetched ahead of the rest of its land and decoded, kept for the next swap (S-062:
+   *  js/realms/manager.js asks as soon as Pip can go there, for the swap blocks the page long before a file of its size would arrive) → a
+   *  promise of its image, or of null (none, or it did not come: the next ask tries again) */
   cardArt(id) {
-    const u = this.cardUrl(id), M = this.cards || (this.cards = new Map());
+    const u = this.cardUrl(id), M = this.cards;
     if (!u) return Promise.resolve(null);
-    if (!M.has(u)) { const im = new Image(); im.src = u; M.set(u, im.decode().then(() => im, () => { M.delete(u); return null; })); }
+    if (!M.has(u)) { const im = new Image(); if (id) im.fetchPriority = 'high'; im.src = u; M.set(u, im.decode().then(() => { this.cardIn.add(u); return im; }, () => { M.delete(u); return null; })); }
     return M.get(u);
   }
   /** the title background: title_fp_v2, else title_fp, else title, else the drawn sky (each probed, a 404 falls through) */
@@ -714,6 +740,7 @@ export class UI {
   setMap(mapCanvas, W) {
     if (this.mapCard) this.mapCard.ctx = null; // release the previous realm and its canvas
     this.W = W;
+    if (W.realm && W.realm !== 'home') iconAgain(landMapKey(W));   // S-085: a land's painted map, on its way before the card is first opened
     this.root.classList.toggle('in-house', !!W.dungeon);   // (the minimap: dark round the rooms, no sea)
     this.mapMake = typeof mapCanvas === 'function' ? mapCanvas : null;
     this.mapImg = this.mapMake ? null : mapCanvas;
@@ -747,49 +774,131 @@ export class UI {
     this.markersVer = (this.markersVer || 0) + 1; this.minimap.draw(pl, viewYaw, facing, halfFov, this.miniMode !== 'north', navMarkers(this.W, S, this.markers, this.obj), this.obj, this.markersVer); }
   /** the parchment map card: north-up, markers, opened chests, Pip + view cone; click / tap or cursor + confirm places
    *  a waypoint (shown on the compass), on the waypoint removes it */
-  openMap(pl, facing, S) {
+  openMap(pl, facing, S, tab = 'land') {
     if (!this.mapImg) this.ensureMap();
     this.menu = 'map';
+    this.mapTab = tab === 'world' && chartKnown(S) ? tab : 'land';
+    const known = chartKnown(S), tabs = [...(known ? [['world', 'ui.map.tab.world']] : []), ['land', known && !this.W.dungeon ? 'ui.map.tab.land' : 'ui.map.tab.map'], ['journal', 'ui.pause.journal']];
+    $('.mtabs', this.mapEl).innerHTML = tabs.map(([k, id]) => `<button class="mtab" data-mt="${k}">${esc(text(id))}</button>`).join('');
+    this.showTab();
     this.journal.loadCover();                 // (its Field Notes tab: the cover starts loading)
     this.showOverlay(this.mapEl, true);
     const g = G.game, v = G.view, garden = this.W.realm === 'cloudbell', dng = this.W.dungeon || null;
     // S-052b: a dungeon's card is titled with its name (dungeons.md R8), its legend the rooms' colours; a house's
     // (S-054: one to three rooms, never a boss) and a Hollow's (S-073: one room, nothing locked) have none
-    $('.mhead h2', this.mapEl).textContent = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : garden ? this.W.R.name : 'Starseed Isle';
+    const home = !this.W.realm || this.W.realm === 'home';
+    this.landTitle = dng ? dng.name || (this.W.R && this.W.R.name) || this.W.realm : home ? 'Starseed Isle' : this.W.R.name;
     this.obj = objective(this.W, S, pl, g && g.npcs);
     navMarkers(this.W, S, this.markers, this.obj);
-    this.mapCard.open({ mapImg: dng ? null : this.mapImg, labels: garden || dng ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj });
-    const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']];
+    this.mapCard.open({ mapImg: dng ? null : this.mapImg, labels: garden || dng ? [] : this.regionLabels, W: this.W, S, pl: { x: pl.x, z: pl.z }, facing: g ? g.player.facing : facing, viewYaw: facing, halfFov: v ? (v.fovH * Math.PI) / 360 : 0.8, list: this.markers.slice(), obj: this.obj,
+      benches: foundBenches(S, this.W.realm || 'home', this.W).map((b) => ({ id: b.id, x: b.x, z: b.z, name: benchLabel(this.W, b) })) });
+    const L = [['icon_tree', '✿', 'Great Tree'], ['icon_woods', '!', 'Guardian'], ['icon_shop', '$', 'Miso\'s shop'], ['icon_chest', '▣', 'Chest found'], ['icon_waypoint', '★', 'Your marker']].slice(home ? 0 : 3);   // (the first three are home's)
+    if (this.mapCard.ctx.benches.length) L.push(['icons_hud:marker_bench', '@', text('ui.map.bench')]);
     const has = (g) => Object.values(dng.ents).some((e) => e.glyph === g);
     const swatch = (col, n, cls = '') => `<span><i class="lsw ${cls}" style="background:${col}"></i>${esc(text('ui.map.dungeon.' + n))}</span>`;
     $('.legend', this.mapEl).innerHTML = dng ? this.W.R && ['interior', 'hollow'].includes(this.W.R.kind) ? '' : [swatch(MAP_ROOM, 'room'), swatch(MAP_DOOR.L, 'locked'), has('g') ? swatch(MAP_DOOR.g, 'bud', 'bud') : '', swatch(MAP_DOOR.B, 'boss'), has('^') ? swatch(STAIRS[0], 'stairs', 'stairs') : '', `<span><i class="lsw star">★</i>${esc(text('ui.map.dungeon.treasure'))}</span>`].join('')
       : garden ? esc(this.obj.text) : L.map(([k, f, n]) => `<span>${iconHtml(k, f, 'lico')}${esc(n)}</span>`).join('');
-    $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml(this.W, S);
-    const dev = deviceKind();
-    $('.mhint', this.mapEl).innerHTML = fmtKeys(dev === 'touch' ? 'Tap the map to drop a marker · tap it again to remove it' : dev === 'pad' ? '{move} move · {ok} drop a marker · {tabNext} Field Notes · {back} close' : 'Click to drop a marker (click it again to remove) · {map} close', { html: true });
+    $('.mtrack', this.mapEl).innerHTML = garden || dng ? '' : trackerHtml((g && g.homeFinds) || this.W, S);   // (the island's nine rows, on another land's map too)
+    this.setMapTab(this.mapTab, true);
     uiSfx('uiOpen');
   }
-  /** the sea chart at a jetty (S-068b): how far the player knows the lands across the water (js/chart.js), from realm `realm`. Nobody sails yet: S-081 gives an open land its voyage */
+  showTab() {
+    const world = this.mapTab === 'world';
+    $('.card', this.mapEl).classList.toggle('world', world);
+    this.mapEl.querySelectorAll('.mtab').forEach((b) => b.classList.toggle('on', b.dataset.mt === this.mapTab));
+  }
+  /** S-080: the map card's tab: 'land' (this land's map), 'world' (the sea chart) or 'journal' (leaves for the Field Notes) */
+  setMapTab(tab, quiet) {
+    if (tab === 'journal') { this.openJournal('quests', 'map'); return; }
+    if (!quiet && tab === this.mapTab) return;
+    const S = G.game.S, dev = deviceKind(), world = tab === 'world', known = chartKnown(S);
+    this.mapTab = tab;
+    this.showTab();
+    if (world) {
+      this.chart.open({ S, realms: REALMS, here: chartHere(this.W.realm || 'home', REALMS) });
+      this.chartLine(this.chartCap(this.chart));
+    } else { this.chart.close(); this.mapCard.fit(); this.placeBar(); }
+    $('.mhead h2', this.mapEl).textContent = world ? text(this.chart.view.title) : this.landTitle;
+    $('.mhint', this.mapEl).innerHTML = fmtKeys(text(`ui.map.hint.${tab}.${dev}`) + (!world && known && dev !== 'touch' ? ' · ' + text('ui.map.hint.chart.' + dev) : ''), { html: true });
+    if (!quiet) uiSfx('uiTab');
+  }
+  /** where that bar goes, settled as the map shows: over its foot, else over its head, else off it (over the legend), so that it lies
+   *  on no bench found here, the chosen one or another: a player who changes his mind taps the next one (S-082a) */
+  placeBar() {
+    const c = this.mapCard, L = c.ctx.benches, bar = $('.mbar', this.mapEl), y = L.map((b) => c.cw / 2 + b.z * c.sc), R = 16;   // (R: a bench's touch, as MapCard.benchAt)
+    bar.classList.remove('hidden', 'top', 'under');
+    const h = Math.max(0, ...L.map((b) => { this.mapBar(b); return bar.offsetHeight; })) + 8;   // (its tallest, 8 px in from the edge)
+    const top = y.some((q) => q + R > c.cw - h), under = top && y.some((q) => q - R < h);
+    bar.classList.toggle('top', top && !under);
+    bar.classList.toggle('under', under);
+    bar.parentNode.classList.toggle('open', under);
+    this.mapBar();
+  }
+  /** the bar on This land's map while a found bench is chosen: its name, Travel, or why not now */
+  mapBar(b = this.mapCard.sel) {
+    const bar = $('.mbar', this.mapEl), why = b && travelBlock(G.game);
+    bar.classList.toggle('hidden', !b);
+    if (!b) return;
+    $('b', bar).textContent = b.name;
+    $('button', bar).innerHTML = fmtKeys(text(deviceKind() === 'pad' ? 'ui.travel.go.pad' : 'ui.travel.go'), { html: true });
+    $('button', bar).disabled = !!why;
+    $('small', bar).textContent = why ? text('ui.travel.no.' + why) : '';
+  }
+  travelTo(b) {
+    const T = G.game.travel, row = b && T.menu().find((r) => r.id === b.id);
+    if (!row || !T.go(row)) sfx('error');
+  }
+  /** the line under a chart (the World tab's, or the jetty's): what it is opened with (its caption), then the chosen land's name, and why nobody sails there
+   *  while it is behind fog */
+  landLine(C, el, line) {
+    const n = C.node(), here = n.id === C.ctx.here;
+    $('.ccap', el).textContent = line || (here ? text('ui.chart.here', { name: n.name }) : n.state === 'fog' && n.line ? n.name + ' · ' + text(n.line) : n.name);
+  }
+  /** a chart's caption, for landLine: at home only. "Nell knows the way to Duskwick" says nothing to whoever stands in Duskwick: there it is where he is */
+  chartCap(C) { return C.ctx.here === 'home' && C.view.caption ? text(C.view.caption) : null; }
+  chartLine(line = null) { this.landLine(this.chart, this.mapEl, line); }
+  /** a land picked on the map card's chart: named, and no more (Pip sails from a jetty) */
+  chartPick() { this.chartLine(); uiSfx('uiMove'); }
+  /** the sea chart at a jetty (S-068b): how far the player knows the lands across the water (js/chart.js), from land `realm`, whose jetty it is */
   openChart(S, realm) {
     const dev = deviceKind(), C = this.sailChart;
     this.menu = 'chart';
+    this.sailAsk(null);
     this.showOverlay(this.sailEl, true);
     C.sel = null;
-    C.open({ S, realms: REALMS, here: chartHere(realm, REALMS) });
+    C.open({ S, realms: REALMS, here: realm, at: realm });
     $('.mhead h2', this.sailEl).textContent = text(C.view.title);
-    this.sailLine(C.view.caption && text(C.view.caption));
+    this.sailLine(this.chartCap(C));
     $('.mhint', this.sailEl).innerHTML = fmtKeys(text('ui.sail.hint.' + dev), { html: true });
+    this.cardArt('sailing');   // (on its way before the crossing starts)
     uiSfx('uiOpen');
   }
-  /** the line under it: what it is opened with (its caption), then the chosen land's name, and why nobody sails there */
-  sailLine(line = null) {
-    const C = this.sailChart, n = C.node(), here = n.id === C.ctx.here;
-    $('.ccap', this.sailEl).textContent = line || (here ? text('ui.chart.here', { name: n.name }) : n.state === 'fog' && n.line ? n.name + ' · ' + text(n.line) : n.name);
-  }
-  /** a land picked: the fog's line, in the feed too (an open land's as well, until S-081) */
+  sailLine(line = null) { this.landLine(this.sailChart, this.sailEl, line); }
+  /** a land picked: the one Pip is in closes the chart, one across the sea asks whether to sail (S-081), one in the fog says why nobody does, in the feed too */
   sailPick(n) {
+    const here = this.sailChart.ctx.here;
+    if (n.id === here) { this.closeMenu(); return; }
     this.sailLine();
-    if (n.id !== this.sailChart.ctx.here && n.line) { this.toast(text(n.line)); uiSfx('uiBack'); } else uiSfx('uiMove');
+    this.sailAsk(sailable(n, here) ? n : null);
+    if (!this.sailTo && n.line) { this.toast(text(n.line)); uiSfx('uiBack'); } else uiSfx('uiMove');
+  }
+  /** S-081: "Sail to {land}?" under the chart, for node n (null: the question goes, the line is back). It opens on Yes, and neither button answers in its first
+   *  quarter of a second: whoever presses twice to pick a land has not said so */
+  sailAsk(n) {
+    this.sailTo = n; this.sailT = performance.now();
+    const Q = $('.sask', this.sailEl), L = this.sailList;
+    for (const e of [$('.ccap', this.sailEl), $('.mhint', this.sailEl)]) e.classList.toggle('hidden', !!n);
+    Q.classList.toggle('hidden', !n);
+    if (!n) return;
+    $('b', Q).textContent = text('ui.sail.ask', { name: n.name });
+    L.btns.forEach((b, i) => { b.textContent = text(i ? 'ui.sail.no' : 'ui.sail.yes'); });
+    L.sel = 0; L.mark();
+  }
+  sailAnswer(yes) {
+    const n = this.sailTo;
+    if (!n || this.menu !== 'chart' || performance.now() - this.sailT < 250) return;
+    if (yes) { G.game.sail.go(n.id); return; }
+    this.sailAsk(null); this.sailLine(); uiSfx('uiBack');
   }
   /** drop the map marker at (x, z) through the map card's waypoint code (placeWaypoint, as its confirm does), without
    *  the confirm's "again on it removes it": the journal's Show on map → the marker, or null outside the island */
@@ -1250,8 +1359,10 @@ export class UI {
     for (const o of [this.pauseEl, this.mapEl, this.sailEl, this.settingsEl, this.controlsEl, this.logEl, this.journalEl, this.letterEl, this.boardEl]) if (o.classList.contains('show') || !o.classList.contains('hidden')) this.showOverlay(o, false);
     if (m === 'settings') this.settingsCard.hide();
     if (m === 'skyride') this.rideMenu.close();
-    if (m === 'chart') this.sailChart.close();
+    if (m === 'chart') { this.sailChart.close(); this.sailTo = null; }
     if (m === 'fitting') this.fitting.close();
+    if (m === 'bench') this.benchCard.close();
+    if (m === 'map') this.chart.close();
     if (m === 'letter') {
       const done = this.letterDone, back = this.letterFrom === 'journal';
       this.letterDone = this.letterFrom = null;
@@ -1264,7 +1375,7 @@ export class UI {
       const from = this.journalFrom; this.journalFrom = null;
       if (from === 'pause' && !silent) { this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
       // back on the map card (its own way back to the pause menu, mapFromPause, is kept)
-      if (from === 'map' && !silent && G.game) { const g = G.game; this.openMap(g.player.pos, g.view.yaw, g.S); return; }
+      if (from === 'map' && !silent && G.game) { const g = G.game; this.openMap(g.player.pos, g.view.yaw, g.S, this.mapTab); return; }
     }
     if (m === 'log' && !silent) { this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
     if (m === 'map' && this.mapFromPause && !silent) { this.mapFromPause = false; this.menu = 'pause'; this.showOverlay(this.pauseEl, true); this.syncPause(); uiSfx('uiBack'); return; }
@@ -1277,6 +1388,8 @@ export class UI {
       this.fitting.input(input, dt);
     } else if (m === 'skyride') {
       this.rideMenu.input(input, dt);
+    } else if (m === 'bench') {
+      this.benchCard.input(input, dt);
     } else if (m === 'pause') {
       const nav = input.menuNav();
       if (nav) this.pauseList.move(nav);
@@ -1288,12 +1401,27 @@ export class UI {
       if (performance.now() - this.controlsT > 200) this.controlsCard.input(input, dt);
     } else if (m === 'map') {
       if (input.menuPressed('map') || input.menuPressed('pause') || input.menuPressed('dash')) { this.closeMenu(); return; }
-      if (this.menuNav.read(input, dt).next) { this.openJournal('quests', 'map'); return; }   // {tabNext}: the Field Notes tab
+      // the tabs' own buttons, and Q / E between the two maps (on This land E stays Use: it drops the marker)
+      // (Q or E bound to walking moves the cursor instead)
+      const o = this.menuNav.read(input, dt), world = this.mapTab === 'world', free = !['up', 'down', 'left', 'right'].some((a) => input.menuPressed(a));
+      if (o.next || (world && free && input.keyPressed('KeyE'))) { this.setMapTab(world ? 'land' : 'journal'); return; }
+      if (o.prev || (free && input.keyPressed('KeyQ'))) { if (!world && chartKnown(G.game.S)) this.setMapTab('world'); return; }
+      if (world) {
+        if ((o.x || o.y) && this.chart.move(o.x, o.y)) { this.chartLine(); uiSfx('uiMove'); }
+        if (o.ok) this.chart.pick();
+        return;
+      }
       const a = input.axis();
       if (a.l > 0.05) this.mapCard.nudge(a.x, a.y, dt);
       if (input.menuPressed('interact') || input.menuPressed('jump') || (input.menuPressed('attack') && input.lastDevice !== 'mouse')) this.mapCard.confirm();
     } else if (m === 'chart') {
       const o = this.menuNav.read(input, dt);
+      if (this.sailTo) {   // S-081: the question first; back takes it away, not the chart
+        if (o.back) { this.sailT = 0; this.sailAnswer(false); return; }
+        if (o.x || o.y) this.sailList.move(o.x || o.y);
+        if (o.ok) this.sailList.pick();
+        return;
+      }
       if (o.back) { this.closeMenu(); return; }
       if ((o.x || o.y) && this.sailChart.move(o.x, o.y)) { this.sailLine(); uiSfx('uiMove'); }
       if (o.ok) this.sailChart.pick();
@@ -1346,9 +1474,19 @@ export class UI {
     if (a === this.fadeA) return;
     if ((a > 0) !== (this.fadeA > 0)) this.fadeEl.classList.toggle('lit', a > 0);
     this.fadeA = a;
+    if (!a) this.setLeaves(false);
     this.fadeEl.style.opacity = String(a);
     const pe = a > 0.5 ? 'auto' : 'none';
     if (pe !== this.fadePE) { this.fadePE = pe; this.fadeEl.style.pointerEvents = pe; }
+  }
+  /** S-080: this fade is drifting leaves on cream (fast travel), not the plain brown one; it is over with the fade (setFade 0) */
+  setLeaves(on) {
+    if (!!this.leaves === !!on) return;
+    this.leaves = !!on;
+    this.fadeEl.classList.toggle('leafy', this.leaves);
+    let h = '';
+    if (on) for (let i = 0; i < 26; i++) h += `<i style="left:${(i * 37) % 104 - 4}%;top:${(i * 61) % 108 - 8}%;--s:${(0.7 + ((i * 7) % 10) / 9).toFixed(2)};--r:${(i * 83) % 360}deg;background:${['#8aa83c', '#b9c95a', '#e0a63c', '#c9793c'][i % 4]}"></i>`;
+    this.fadeEl.innerHTML = h;
   }
   setDizzy(on) { this.dizzyEl.classList.toggle('show', on); }
   /** "Click to play" (a tap on touch screens): the pointer lock is wanted but missing; a press on it asks again */

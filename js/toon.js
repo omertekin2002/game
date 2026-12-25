@@ -291,6 +291,7 @@ export function toonMat(o = {}) {
     opacity: o.opacity ?? 1,
     side: o.side ?? THREE.FrontSide,
     depthWrite: o.depthWrite ?? true,
+    alphaTest: o.alphaTest || 0,
   });
   const flash = { value: 0 };
   const flashColor = { value: new THREE.Color(1, 1, 1) };

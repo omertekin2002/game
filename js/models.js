@@ -25,19 +25,20 @@ function face(b, o) {
 const dome = (b, r, color, o = {}) => b.sphere(r, color, { ...o, rx: Math.PI / 2, sx: o.sx ?? 1, sz: o.sy ?? 1, sy: (o.deep ?? r * 0.5) / r, ws: o.ws ?? 8, hs: o.hs ?? 2, t1: Math.PI / 2, outline: false });
 
 export function buildRig(spec) {
-  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.b.build(), noShadow: p.noShadow, transparent: p.transparent }));
+  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.b.build(), noShadow: p.noShadow, transparent: p.transparent, own: p.own }));
   const byName = {};
   parts.forEach((p) => (byName[p.name] = p));
   return { parts, byName };
 }
 
-/** Create meshes for a rig def. Returns { root, nodes, mat, matT } */
+/** Create meshes for a rig def. Returns { root, nodes, mat, matT, mats }. A part with `own` gets a material to itself (S-089:
+ *  a belly whose glow is driven alone; the same program) */
 export function instRig(def, o = {}) {
   const mat = toonMat({ glow: true, rim: o.rim ?? 1 });
   let matT = null;
   const ol = sharedOutline(o.outline || 'char');
   const root = new THREE.Group();
-  const nodes = { root };
+  const nodes = { root }, own = [];
   for (const p of def.parts) {
     const parent = p.parent ? nodes[p.parent] : root;
     const pp = p.parent ? def.byName[p.parent].pivot : [0, 0, 0];
@@ -49,7 +50,8 @@ export function instRig(def, o = {}) {
       if (p.transparent) {
         matT = matT || toonMat({ glow: true, transparent: true, opacity: p.transparent === true ? 0.82 : p.transparent, rim: 1.4 });   // true, or the opacity itself
         m = new THREE.Mesh(p.built.geo, matT);
-      } else m = new THREE.Mesh(p.built.geo, mat);
+      } else if (p.own) { own.push(toonMat({ glow: true, rim: o.rim ?? 1 })); m = new THREE.Mesh(p.built.geo, own[own.length - 1]); }
+      else m = new THREE.Mesh(p.built.geo, mat);
       m.position.set(-p.pivot[0], -p.pivot[1], -p.pivot[2]);
       m.castShadow = !p.noShadow;
       g.add(m);
@@ -63,7 +65,7 @@ export function instRig(def, o = {}) {
     parent.add(g);
     nodes[p.name] = g;
   }
-  return { root, nodes, mat, matT, mats: matT ? [mat, matT] : [mat] };
+  return { root, nodes, mat, matT, mats: [mat, ...(matT ? [matT] : []), ...own] };
 }
 
 const defCache = {};
@@ -264,6 +266,82 @@ export function enemyDef(type) {
           { name: 'body', pivot: [0, CY, 0], b: body, transparent: 0.85, noShadow: true },
           { name: 'tail', parent: 'body', pivot: [0, jy, 0], b: tail, transparent: 0.85, noShadow: true },
           { name: 'wick', parent: 'body', pivot: [0, CY + R * SY, 0], b: wick, noShadow: true },
+        ]);
+      }
+      // S-089, creatures.md#enemy-sizzle-beetle: a dome shell with a gold rim and seam, a small round head with big eyes, six
+      // stubby legs in two sets of three, a belly that glows by itself (js/ai/charger.js poses it, by its nodes); 0.55 m tall, 0.9 m long
+      case 'enemy_sizzle_beetle': {
+        const shell = new GB(), belly = new GB(), head = new GB(), A = new GB(), B = new GB();
+        const V = 0x2b2238, GOLD = 0xf2b45a, LEG = 0x4a3a50, R = 0.36, Y = 0.205, SZ = 1, H = 0.95;
+        // the shell: black-violet, a sheen of dusk toward the top so its round reads against black sand
+        const lo = new THREE.Color(V), hi = new THREE.Color(0x65528a), t = new THREE.Color();
+        shell.sphere(R, 0, { y: Y, sy: H, sz: SZ, ws: 18, hs: 6, t1: Math.PI / 2, colorFn: (x, y, z, nx, ny) => t.copy(lo).lerp(hi, 0.12 + 0.6 * clamp(ny, 0, 1) ** 3).getHex() });
+        shell.torus(R + 0.008, 0.032, GOLD, { y: Y + 0.012, rx: Math.PI / 2, sy: SZ, ts: 20, rs: 4, glow: 0.12 });
+        const seam = [];
+        for (let i = 0; i <= 5; i++) { const a = 0.32 + (i / 5) * 2.35; seam.push([0, Y + Math.sin(a) * (R * H + 0.002), Math.cos(a) * R * SZ * 1.004]); }
+        shell.tube(seam, 0.011, GOLD, { tseg: 7, rs: 3, outline: false, glow: 0.12 });
+        // the belly: a warm round lamp under it, seen as a glowing band below the rim and whole when it is on its back
+        belly.lathe([[0, Y - 0.17], [0.19, Y - 0.16], [0.313, Y - 0.115], [0.351, Y - 0.055], [0.346, Y]], 0xec5c20, { sz: SZ, seg: 12, glow: 0.55, outline: false });
+        // the head
+        const hy = 0.245, hz = 0.33, C = 0x5d4a68;
+        head.sphere(0.158, C, { y: hy, z: hz, sy: 0.94, ws: 12, hs: 7 });
+        for (const sd of [-1, 1]) {
+          dome(head, 0.055, 0xfff3d8, { x: sd * 0.071, y: hy + 0.02, z: hz + 0.108, sy: 1.12, deep: 0.05, ws: 9, glow: 0.25 });
+          dome(head, 0.036, 0x1d1626, { x: sd * 0.066, y: hy + 0.016, z: hz + 0.135, sy: 1.16, deep: 0.034 });
+          head.add(new THREE.CircleGeometry(0.013, 6), 0xffffff, { x: sd * 0.066 + 0.011, y: hy + 0.034, z: hz + 0.1675, glow: 1, outline: false });
+          dome(head, 0.032, 0xff9f8a, { x: sd * 0.112, y: hy - 0.042, z: hz + 0.098, ry: sd * 0.7, sy: 0.65, deep: 0.02, ws: 6, hs: 1 });
+          head.tube([[sd * 0.05, hy + 0.13, hz + 0.03], [sd * 0.09, hy + 0.205, hz + 0.06], [sd * 0.14, hy + 0.23, hz + 0.105]], 0.013, LEG, { tseg: 3, rs: 3, outline: false });
+          head.sphere(0.028, GOLD, { x: sd * 0.143, y: hy + 0.232, z: hz + 0.108, ws: 5, hs: 3, glow: 0.2 });
+        }
+        head.torus(0.026, 0.007, 0x1d1626, { y: hy - 0.05, z: hz + 0.148, rx: 0.3, arc: Math.PI, rz: Math.PI, ts: 5, rs: 3, outline: false });
+        // the legs: front and back of one side go with the middle of the other
+        for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) {
+          const b = (sd > 0) === (k !== 1) ? A : B, z = 0.21 - k * 0.21;
+          b.add(new THREE.CapsuleGeometry(0.046, 0.1, 2, 5), LEG, { x: sd * 0.315, y: 0.092, z, rz: sd * 0.55, rx: k === 0 ? -0.3 : k === 2 ? 0.3 : 0 });
+        }
+        return buildRig([
+          { name: 'body', pivot: [0, 0, 0], b: shell }, { name: 'belly', parent: 'body', pivot: [0, Y, 0], b: belly, own: true, noShadow: true },
+          { name: 'head', parent: 'body', pivot: [0, 0.23, 0.25], b: head },
+          { name: 'legsA', parent: 'body', pivot: [0, 0.16, 0], b: A, noShadow: true }, { name: 'legsB', parent: 'body', pivot: [0, 0.16, 0], b: B, noShadow: true },
+        ]);
+      }
+      // S-089, creatures.md#enemy-coco-clonk: a ball of a monkey, cream-faced, round-eared, under half a coconut with a teal
+      // leaf tuft; 0.7 m (js/ai/lobber.js poses its arms and puts the coconut in them)
+      case 'enemy_coco_clonk': {
+        const body = new GB(), hat = new GB(), aL = new GB(), aR = new GB(), tail = new GB();
+        const FUR = 0xb07a4a, FACE = 0xf3d7b0, EYE = 0x2a2440, SHELL = 0x6b4a2e, LEAF = 0x3fa79a;
+        const dark = new THREE.Color(0x9a6638), light = new THREE.Color(0xc48c58), t = new THREE.Color();
+        const fur = (x, y, z, nx, ny) => t.copy(dark).lerp(light, clamp(ny * 0.5 + 0.55, 0, 1)).getHex();
+        body.sphere(0.225, 0, { y: 0.225, sy: 0.94, ws: 12, hs: 7, colorFn: fur });                          // the round belly
+        body.sphere(0.215, 0, { y: 0.43, sx: 1.08, sy: 0.92, ws: 12, hs: 7, colorFn: fur });                  // the head sits right on it
+        dome(body, 0.13, 0xd9a878, { y: 0.2, z: 0.12, deep: 0.115 });                                 // a paler tummy
+        // the face: two cream rounds and a muzzle, big dark eyes (a little light of its own, to be seen by at night)
+        for (const sd of [-1, 1]) {
+          dome(body, 0.112, FACE, { x: sd * 0.06, y: 0.428, z: 0.132, deep: 0.09, ws: 9, glow: 0.28 });
+          dome(body, 0.037, EYE, { x: sd * 0.076, y: 0.437, z: 0.202, sy: 1.25, deep: 0.024 });
+          body.add(new THREE.CircleGeometry(0.0135, 6), 0xffffff, { x: sd * 0.076 + 0.011, y: 0.456, z: 0.2255, glow: 1, outline: false });
+          dome(body, 0.033, 0xff9f8a, { x: sd * 0.13, y: 0.39, z: 0.18, ry: sd * 0.5, sy: 0.65, deep: 0.02, ws: 6, hs: 1 });
+          body.sphere(0.074, FUR, { x: sd * 0.24, y: 0.425, z: 0.01, sz: 0.55, ws: 7, hs: 4 });                 // round ears
+          dome(body, 0.046, FACE, { x: sd * 0.246, y: 0.425, z: 0.044, deep: 0.014, ws: 7, hs: 1 });
+          body.sphere(0.075, 0x9a6638, { x: sd * 0.105, y: 0.045, z: 0.055, sy: 0.62, sz: 1.3, ws: 6, hs: 4 });      // feet
+        }
+        dome(body, 0.09, FACE, { y: 0.376, z: 0.16, sx: 1.08, sy: 0.7, deep: 0.066, ws: 9, glow: 0.28 });
+        body.torus(0.024, 0.007, 0x5a3420, { y: 0.38, z: 0.227, arc: Math.PI, rz: Math.PI, ts: 5, rs: 3, outline: false });
+        // the hat: half a coconut, its white rim, a tuft of three leaves
+        hat.sphere(0.226, 0, { y: 0.485, sx: 1.06, sy: 0.8, ws: 12, hs: 4, t1: Math.PI / 2, colorFn: (x, y, z) => (Math.sin(Math.atan2(x, z) * 7) > 0.4 ? 0x82603e : SHELL) });
+        hat.torus(0.226, 0.02, 0xf6ead6, { y: 0.485, rx: Math.PI / 2, sx: 1.06, ts: 12, rs: 3, outline: false, glow: 0.2 });
+        for (const [a, l] of [[0, 1], [2.2, 0.85], [-2.2, 0.85]]) hat.sphere(0.07, LEAF, { x: Math.sin(a) * 0.055, y: 0.7, z: Math.cos(a) * 0.045, sx: 0.4, sy: l, sz: 0.24, rz: -Math.sin(a) * 0.75, rx: Math.cos(a) * 0.25, ws: 5, hs: 4, glow: 0.08 });
+        for (const [b, sd] of [[aL, 1], [aR, -1]]) {
+          b.add(new THREE.CapsuleGeometry(0.046, 0.17, 2, 5), 0, { x: sd * 0.225, y: 0.255, colorFn: fur });
+          b.sphere(0.056, FACE, { x: sd * 0.225, y: 0.13, ws: 6, hs: 4 });
+        }
+        tail.tube([[0, 0.12, -0.19], [0.02, 0.1, -0.31], [0.05, 0.2, -0.38], [0.03, 0.3, -0.34], [0.0, 0.29, -0.28]], 0.024, FUR, { tseg: 6, rs: 4 });
+        // drawn 0.77 m tall to the tip of its leaves: K makes it 0.7 m, as its GLB will be
+        const K = 0.91, sm = (b) => new GB().merge(b, { s: K });
+        return buildRig([
+          { name: 'body', pivot: [0, 0, 0], b: sm(body) }, { name: 'hat', parent: 'body', pivot: [0, 0.485 * K, 0], b: sm(hat) },
+          { name: 'armL', parent: 'body', pivot: [0.205 * K, 0.35 * K, 0.02], b: sm(aL) }, { name: 'armR', parent: 'body', pivot: [-0.205 * K, 0.35 * K, 0.02], b: sm(aR) },
+          { name: 'tail', parent: 'body', pivot: [0, 0.12 * K, -0.19 * K], b: sm(tail), noShadow: true },
         ]);
       }
     }
@@ -964,6 +1042,150 @@ export function bossDef(id) {
   });
 }
 
+// ---------------------------------------------------------------- the Starkin (S-090)
+/** a sheet laid on the surface at(u, v) → [x, y, z], u and v 0-1, u running anticlockwise seen from outside and v downward: nu × nv
+ *  quads over the window `u`, `v`; `off` m proud of it, `flip` faces inward. The colour is one for each face, so an edge stays an edge */
+function layOver(b, at, color, { u = [0, 1], v = [0, 1], nu = 12, nv = 3, off = 0, flip = false, colorFn = null, ...o } = {}) {
+  const P = [], E = 1e-3, a = new THREE.Vector3(), d = new THREE.Vector3(), e = new THREE.Vector3(), n = new THREE.Vector3();
+  const pos = [], nor = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const x = u[0] + ((u[1] - u[0]) * i) / nu, y = v[0] + ((v[1] - v[0]) * j) / nv, y0 = Math.min(y, v[1] - E), y1 = Math.min(Math.max(y0, v[0] + E), 1 - E);
+    a.set(...at(x, y));
+    d.set(...at(x + E, y1)).sub(e.set(...at(x - E, y1)));
+    e.set(...at(x, y1 + E)).sub(n.set(...at(x, y1 - E)));
+    n.crossVectors(e, d).normalize();
+    a.addScaledVector(n, off);
+    P.push(a.clone()); pos.push(a.x, a.y, a.z);
+    if (flip) n.negate();
+    nor.push(n.x, n.y, n.z);
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const p = j * (nu + 1) + i, q = p + 1, r = p + nu + 1, s = r + 1;
+    for (const [k, l, m] of [[p, r, q], [q, r, s]]) {
+      if (P[k].distanceToSquared(P[l]) < 1e-9 || P[l].distanceToSquared(P[m]) < 1e-9 || P[m].distanceToSquared(P[k]) < 1e-9) continue;   // (a pole)
+      idx.push(...(flip ? [k, m, l] : [k, l, m]));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return b.add(g, color, { ...o, colorFn });
+}
+
+/** the starkin rig family (cast.md "Rig families", #mote): a small light with a round face, made of light and never lit: no feet (it
+ *  trails into a wisp), no shadow. `look`: a js/content/looks.js record, `acc` what it wears: a patched cloak (its lining is drawn too),
+ *  a hood with the face in its shade, three firefly jars at the hem, a cracked lens for a brooch or a star for a pendant. 1 m from the
+ *  wisp's tip (y 0) to the top; scale it by h. Nodes: body > cloak, light (what shows under the cloak), wisp, jars, brooch, pendant, head >
+ *  skull, face, eyes, brows, mouth, glints (the eyes in the hood's shade), hood, cowl (the hood laid back). js/starkin.js shows, lights and moves them */
+export function starkinDef(look) {
+  return cached('starkin_' + JSON.stringify([look.pal, look.acc]), () => {
+    const C = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, Array.isArray(c) ? c.map((x) => new THREE.Color(x).getHex()) : new THREE.Color(c).getHex()]));
+    const wears = (x) => look.acc.includes(x), G = {}, part = (name) => (G[name] = new GB()), mix = new THREE.Color(), mix2 = new THREE.Color();
+    const blend = (a, b, k) => mix.set(a).lerp(mix2.set(b), clamp(k, 0, 1)).getHex();
+    const HY = 0.765, NECK = 0.6;                          // the head's middle, and where it turns
+    const EDGE = 0x3d2416, BRASS = 0xb9833f;
+    // ---- the light: a wisp that swings twice as it thins out, what shows under the cloak, the head with its little curl
+    const wispX = (v) => 0.075 * Math.sin(v * 4.6) * (0.25 + v), wispR = (v) => 0.115 * (1 - v) ** 0.8 * (1 + 0.3 * Math.sin(v * 5)) + 0.004;
+    const wisp = (u, v) => [wispX(v) + Math.sin(u * TAU) * wispR(v), 0.32 * (1 - v), Math.cos(u * TAU) * wispR(v) - 0.05 * v * v];
+    layOver(part('wisp'), wisp, 0, { nu: 7, nv: 7, glow: 1, colorFn: (x, y) => blend(C.core, C.glow, 0.25 + (y - 0.06) / 0.14) });
+    part('light').add(new THREE.CapsuleGeometry(0.125, 0.16, 2, 8), C.core, { y: 0.44, glow: 1, outline: false });
+    const round = new THREE.SphereGeometry(0.192, 13, 9), RP = round.attributes.position, tip = new THREE.Vector3(-0.42, 0.88, -0.22).normalize(), q = new THREE.Vector3();
+    for (let i = 0; i < RP.count; i++) {
+      q.fromBufferAttribute(RP, i);
+      const k = Math.max(0, q.clone().normalize().dot(tip)) ** 9;
+      q.y *= 0.97; q.addScaledVector(tip, 0.075 * k);
+      RP.setXYZ(i, q.x, q.y, q.z);
+    }
+    round.computeVertexNormals();
+    part('skull').add(round, 0, { y: HY, glow: 1, colorFn: (x, y, z) => blend(C.core, C.glow, 0.95 - z * 4.2 + (0.72 - y) * 1.2) });
+    // the face: a soft disc with two dot eyes, brows up in the middle (worried) and a small mouth; in the hood's shade only its glints
+    dome(part('face'), 0.142, C.face, { y: HY - 0.005, z: 0.148, deep: 0.05, ws: 12, glow: 1 });
+    const eyes = part('eyes'), glints = part('glints'), on = (x, y) => 0.148 + 0.05 * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.142 ** 2));
+    for (const sd of [-1, 1]) {
+      dome(eyes, 0.022, C.ink, { x: sd * 0.06, y: HY + 0.012, z: on(0.06, 0.02) - 0.002, sy: 1.4, deep: 0.014, ws: 8 });
+      eyes.add(new THREE.CircleGeometry(0.0065, 5), 0xffffff, { x: sd * 0.06 + 0.007, y: HY + 0.026, z: on(0.06, 0.02) + 0.0125, glow: 1, outline: false });
+      eyes.add(new THREE.CircleGeometry(0.021, 7), 0xffb98a, { x: sd * 0.096, y: HY - 0.034, z: on(0.098, 0.034) + 0.007, ry: sd * 0.55, sy: 0.7, glow: 0.7, outline: false });
+      dome(glints, 0.021, 0xffe08a, { x: sd * 0.058, y: HY + 0.004, z: 0.2, sy: 1.5, deep: 0.012, ws: 8, glow: 1 });
+    }
+    const mouth = part('mouth'), brows = part('brows');
+    for (const sd of [-1, 1]) brows.box(0.036, 0.0075, 0.006, C.mouth, { x: sd * 0.064, y: HY + 0.064, z: on(0.064, 0.064) + 0.002, rz: -sd * 0.42, outline: false });
+    mouth.torus(0.021, 0.0052, C.mouth, { y: HY - 0.052, z: on(0, 0.05) + 0.001, arc: Math.PI, ts: 6, rs: 3, outline: false });
+    if (wears('cloak')) {
+      const cloak = part('cloak');
+      // a bell of cloth, its hem in soft scallops, lifted in front where the jars hang
+      const hem = (a, v) => (0.05 * Math.max(0, Math.cos(a)) ** 2 - 0.012 * Math.cos(a * 6)) * v ** 5;
+      const at = (u, v) => { const a = u * TAU, r = 0.1 + 0.215 * (0.62 * v + 0.38 * v * v) + 0.03 * v ** 6; return [Math.sin(a) * r, 0.635 - 0.375 * v + hem(a, v), Math.cos(a) * r]; };
+      const dark = blend(C.cloth, 0x1d1430, 0.45), light = blend(C.cloth, 0x7d6aa8, 0.4);
+      layOver(cloak, at, 0, { nu: 18, nv: 4, glow: 0.3, colorFn: (x, y, z, nx, ny) => blend(dark, light, 0.25 + (y - 0.26) * 1.1 + ny * 0.3) });
+      // the lining, warm with the light inside it toward the hem
+      layOver(cloak, at, 0, { nu: 18, nv: 2, off: -0.008, flip: true, glow: 0.55, outline: false, colorFn: (x, y) => blend(0xb98a55, dark, (y - 0.26) / 0.2) });
+      // what he has sewn on, each on its dark edge: sea-glass at his right hip, sailcloth in front, moth wing over the left shoulder
+      const patch = (u0, u1, v0, v1, c, nu = 2) => {
+        layOver(cloak, at, EDGE, { u: [u0 - 0.009, u1 + 0.009], v: [v0 - 0.028, v1 + 0.028], nu, nv: 1, off: 0.004, outline: false });
+        layOver(cloak, at, c, { u: [u0, u1], v: [v0, v1], nu, nv: 1, off: 0.008, glow: 0.4, outline: false });
+      };
+      patch(-0.21, -0.1, 0.5, 0.82, C.patches[0]);
+      patch(-0.035, 0.065, 0.6, 0.86, C.patches[1]);
+      patch(0.11, 0.24, 0.26, 0.5, C.patches[3]);
+      patch(0.13, 0.225, 0.56, 0.76, C.patches[2]);
+      patch(0.42, 0.56, 0.42, 0.7, C.patches[1]);
+      for (let k = 0; k < 14; k++) layOver(cloak, at, C.stitch, { u: [k / 14 + 0.012, k / 14 + 0.05], v: [0.91, 0.94], nu: 1, nv: 1, off: 0.007, glow: 0.5, outline: false });
+      cloak.torus(0.115, 0.034, light, { y: NECK + 0.015, z: 0.005, rx: Math.PI / 2, sz: 1.15, rs: 4, ts: 10, glow: 0.3 });
+    }
+    if (wears('hood')) {
+      // most of a ball, open to the front, its brow over his eyes and its point sagging back
+      const R = 0.242, OPEN = 1.06, back = new THREE.Vector3(0.22, 0.86, -0.46).normalize(), hood = part('hood'), h = new THREE.Vector3();
+      const at = (u, v) => {
+        const a = -u * TAU, p = OPEN + (Math.PI - OPEN) * v;   // (v runs from the opening to the back)
+        h.set(Math.sin(p) * Math.sin(a) * 1.04, Math.sin(p) * Math.cos(a), Math.cos(p));
+        const k = Math.max(0, h.dot(back)) ** 8;
+        h.multiplyScalar(R).addScaledVector(back, 0.13 * k); h.x += 0.05 * k * k; h.z -= 0.05 * k * k;
+        return [h.x, HY + h.y, h.z - 0.012 + h.y * 0.2 * (1 - v)];
+      };
+      const dark = blend(C.cloth, 0x1d1430, 0.45), light = blend(C.cloth, 0x7d6aa8, 0.4);
+      layOver(hood, at, 0, { nu: 16, nv: 5, glow: 0.3, colorFn: (x, y, z, nx, ny) => blend(dark, light, 0.35 + ny * 0.45) });
+      layOver(hood, at, 0x241a35, { nu: 14, nv: 2, off: -0.012, flip: true, outline: false });
+      const rim = new THREE.CatmullRomCurve3(Array.from({ length: 14 }, (_, i) => new THREE.Vector3(...at(i / 14, 0))), true);
+      hood.add(new THREE.TubeGeometry(rim, 14, 0.021, 4, true), light, { glow: 0.3 });
+      const patch = (u0, u1, v0, v1, c) => {
+        layOver(hood, at, EDGE, { u: [u0 - 0.012, u1 + 0.012], v: [v0 - 0.03, v1 + 0.03], nu: 2, nv: 1, off: 0.005, outline: false });
+        layOver(hood, at, c, { u: [u0, u1], v: [v0, v1], nu: 2, nv: 1, off: 0.009, glow: 0.4, outline: false });
+      };
+      patch(0.86, 0.99, 0.22, 0.46, C.patches[0]);
+      patch(0.7, 0.82, 0.2, 0.44, C.patches[1]);
+      for (let k = 0; k < 12; k++) layOver(hood, at, C.stitch, { u: [k / 12 + 0.012, k / 12 + 0.055], v: [0.1, 0.125], nu: 1, nv: 1, off: 0.007, glow: 0.5, outline: false });
+      // laid back: a thick roll round his neck, higher behind
+      part('cowl').torus(0.15, 0.052, light, { y: NECK + 0.045, z: -0.03, rx: Math.PI / 2 + 0.32, sz: 0.9, rs: 5, ts: 12, glow: 0.3 });
+    }
+    if (wears('jars')) {
+      const jars = part('jars');
+      for (const [a, y] of [[-0.62, 0.225], [0.1, 0.2], [0.78, 0.235]]) {
+        const x = Math.sin(a) * 0.325, z = Math.cos(a) * 0.325;
+        jars.cyl(0.034, 0.038, 0.062, C.jar, { x, y: y - 0.02, z, seg: 7, glow: 1 });
+        jars.cyl(0.026, 0.03, 0.016, BRASS, { x, y: y + 0.019, z, seg: 6, glow: 0.2, outline: false });
+        jars.box(0.006, 0.05, 0.006, BRASS, { x, y: y + 0.045, z, outline: false });
+      }
+    }
+    if (wears('brooch')) {
+      const b = part('brooch'), at = { y: NECK + 0.002, z: 0.158, rx: Math.PI / 2 - 0.12 };
+      b.cyl(0.05, 0.05, 0.016, BRASS, { ...at, seg: 10, glow: 0.25 });
+      b.cyl(0.037, 0.037, 0.022, C.lens, { ...at, seg: 10, glow: 0.6, outline: false });
+      for (const [a, l] of [[0.4, 0.03], [1.5, 0.022], [2.9, 0.036], [4.1, 0.024], [5.2, 0.04]]) b.box(0.0045, l, 0.005, C.crack, { x: 0.006 + Math.sin(a) * l / 2, y: at.y + 0.007 + Math.cos(a) * l / 2, z: 0.1705, rz: -a, outline: false });
+    }
+    if (wears('pendant')) part('pendant').shape(starShape(0.052, 0.026), 0.016, C.jar, { y: NECK - 0.005, z: 0.165, glow: 0.9, bevel: 0.004 });
+    const N = [0, NECK, 0], node = (name, parent, pivot) => (G[name] ? [{ name, parent, pivot, b: G[name], noShadow: true }] : []);
+    return buildRig([
+      { name: 'body', pivot: [0, 0.45, 0], b: new GB(), noShadow: true },
+      ...node('cloak', 'body', [0, 0.635, 0]), ...node('light', 'body', [0, 0.45, 0]), ...node('wisp', 'body', [0, 0.32, 0]), ...node('jars', 'body', [0, 0.28, 0]),
+      ...node('brooch', 'body', N), ...node('pendant', 'body', N), ...node('cowl', 'body', N),
+      { name: 'head', parent: 'body', pivot: N, b: new GB(), noShadow: true },
+      ...node('skull', 'head', [0, HY, 0]), ...node('face', 'head', [0, HY, 0]), ...node('eyes', 'head', [0, HY, 0]), ...node('mouth', 'head', [0, HY - 0.052, 0]), ...node('brows', 'head', [0, HY, 0]),
+      ...node('glints', 'head', [0, HY, 0]), ...node('hood', 'head', N),
+    ]);
+  });
+}
+
 // ---------------------------------------------------------------- pickups & small things
 export function gemBuilt() {
   return cached('gem', () => {
@@ -1093,6 +1315,15 @@ export function projectileBuilt(kind) {
       b.sphere(0.07, 0xffffff, { x: -0.09, y: 0.1, z: 0.15, glow: 1, ws: 6, hs: 4, outline: false });
     } else if (kind === 'pebble') {   // S-061a: a round stone out of the roots
       b.sphere(0.3, 0x9c8468, { ws: 9, hs: 6, sy: 0.82, colorFn: (x, y, z, nx, ny) => (ny > 0.25 ? 0xb8a184 : 0x8a7258) });
+    } else if (kind === 'coconut') {
+      // S-089: brown husk with paler fibres and its three dark dots, bright enough to follow against black sand
+      b.sphere(0.18, 0, { ws: 12, hs: 9, sy: 1.06, glow: 0.12, colorFn: (x, y, z) => (Math.sin(Math.atan2(x, z) * 8) > 0.5 ? 0xb98a58 : 0x8f6238) });
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; b.sphere(0.026, 0x3a2618, { x: Math.sin(a) * 0.05, y: Math.cos(a) * 0.05 + 0.03, z: 0.172, sz: 0.4, ws: 6, hs: 4, outline: false }); }
+    } else if (kind === 'coconut_half') {
+      // cut side up: the husk below, white flesh and the hollow in it (its rim's middle at the origin)
+      b.sphere(0.17, 0x8f6238, { ws: 12, hs: 4, t0: Math.PI / 2, t1: Math.PI / 2, glow: 0.08 });
+      b.add(new THREE.CircleGeometry(0.17, 12), 0xfff6e6, { rx: -Math.PI / 2, y: 0.002, glow: 0.25, outline: false });
+      b.add(new THREE.CircleGeometry(0.105, 12), 0xe2cda8, { rx: -Math.PI / 2, y: 0.006, glow: 0.1, outline: false });
     } else {
       b.sphere(0.2, 0xffffff, { glow: 0.5 });
     }

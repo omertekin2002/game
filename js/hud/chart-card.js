@@ -1,14 +1,16 @@
 // The sea chart on a canvas (S-080, the map card's World tab; js/chart.js has its rules). A view, not a card: whoever shows it
 // owns the frame and the buttons (S-068b's card at the jetty, S-081's sailing) and hears of a picked land through onPick.
-//  open({ S, realms, here }), draw(), move(dx, dy) (the nearest land that way), pick(), click(event); sel: the chosen node's id;
+//  open({ S, realms, here, at }), draw(), move(dx, dy) (the nearest land that way), pick(), click(event); sel: the chosen node's id;
 //  view: chartView's. Node positions are chart units, everything drawn on them CSS pixels, so a phone's small chart reads as
 //  well. With item:chart the painting ui_chart_world lies under the lands once it has loaded; without it, drawn parchment.
 import { Assets } from '../assets.js';
-import { CHART, chartView, landProgress } from '../chart.js';
+import { CHART, chartView, landFinds, landProgress } from '../chart.js';
 import { drawIcon, sheetReady } from './icons.js';
 
 const TAU = Math.PI * 2;
 const C = { paper: '#efe3c8', edge: '#d9c49a', lane: '#b8a07a', isle: '#9cc79a', tree: '#6f8f3a', cream: '#fff6e2', ink: '#5a3a24', fog: '#c9c3d6', ring: '#8aa83c', gold: '#f5c040', here: '#e0607a' };
+/** the puffs of a bank over an isle, back to front: their middles in its box, their width in isle widths */
+const BANK = [[0.34, 0.24, 0.62], [0.68, 0.28, 0.6], [0.14, 0.56, 0.52], [0.88, 0.58, 0.52], [0.5, 0.5, 0.74], [0.27, 0.76, 0.6], [0.75, 0.78, 0.62]];
 const HIT = 24;   // px: how far from a land a click or a tap still means it
 let painting = null;   // { im, ok }: loaded once a page, on the first chart opened with the item
 
@@ -19,7 +21,7 @@ export class ChartCard {
   }
   open(ctx) {
     this.ctx = ctx;
-    this.view = chartView(ctx.S, ctx.realms);
+    this.view = chartView(ctx.S, ctx.realms, ctx.at);
     if (!this.node()) this.sel = (this.view.nodes.find((n) => n.id === ctx.here) || this.view.nodes[0]).id;
     this.cw = this.cv.clientWidth || 800; this.s = this.cw / CHART.w; this.ch = CHART.h * this.s;
     const d = Math.min(2, window.devicePixelRatio || 1);
@@ -32,12 +34,15 @@ export class ChartCard {
   close() { this.ctx = null; }
   node(id = this.sel) { return (this.view && this.view.nodes.find((n) => n.id === id)) || null; }
   paint() {
-    if (painting) return;
-    const u = Assets.url('ui', 'ui_chart_world');
-    if (!u) return;
-    painting = { im: new Image(), ok: false };
-    painting.im.onload = () => { painting.ok = true; if (this.ctx) this.draw(); };
-    painting.im.src = u;
+    if (painting && painting.ok) return;
+    if (!painting) {
+      const u = Assets.url('ui', 'ui_chart_world');
+      if (!u) return;
+      painting = { im: new Image(), ok: false };
+      painting.im.onload = () => { painting.ok = true; };
+      painting.im.src = u;
+    }
+    painting.im.addEventListener('load', () => { if (this.ctx) this.draw(); }, { once: true });   // (each card that waits for it: the map's and the jetty's)
   }
   /** the picture under the lands: 'art' (the painting) or 'drawn' (tests) */
   get ground() { return this.view && this.view.mode === 'chart' && painting && painting.ok ? 'art' : 'drawn'; }
@@ -83,6 +88,7 @@ export class ChartCard {
     for (const n of V.nodes) if (n.lane === 'sail') { x.beginPath(); x.moveTo(...at(home)); x.lineTo(...at(n)); x.stroke(); }
     x.setLineDash([]);
     this.labels = [];
+    if (art) for (const v of V.veiled) this.bank(v.isle.map((q) => q * s));
     for (const n of V.nodes) this.land(n, ...at(n), r);
     for (const n of [...V.nodes].sort((a, b) => (b.id === this.sel) - (a.id === this.sel))) this.name(n, ...at(n), r);
   }
@@ -92,6 +98,18 @@ export class ChartCard {
     x.beginPath();
     for (let i = 0; i <= 40; i++) { const a = (i / 40) * TAU, q = r * (1 + 0.08 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 5)); x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q * 0.86); }
     x.fillStyle = C.isle; x.fill(); x.strokeStyle = C.tree; x.lineWidth = Math.max(1, r * 0.05); x.stroke();
+  }
+  /** the fog over a painted isle nobody has named yet: puffs that together hide the whole box [x, y, w, h] (px) */
+  bank([bx, by, w, h]) {
+    const x = this.x, flat = Math.max(0.6, Math.min(1, h / (w * 0.55)));   // (a low isle has a low bank)
+    for (const [u, v, k] of BANK) { x.save(); x.translate(bx + u * w, by + v * h); x.scale(1, flat); this.puff(0, 0, k * w); x.restore(); }
+  }
+  /** one puff of fog round (cx, cy), q wide */
+  puff(cx, cy, q) {
+    const x = this.x;
+    if (drawIcon(x, 'icons_hud:fog', cx, cy, q)) return;
+    x.fillStyle = C.fog;
+    for (const [dx, dy, k] of [[-0.24, 0.1, 0.38], [0.23, 0.15, 0.33], [0, -0.1, 0.3]]) { x.beginPath(); x.arc(cx + dx * q, cy + dy * q, k * q, 0, TAU); x.fill(); }
   }
   /** a land's roundel (or its coloured dot), the ring of what is found there, the fog over one that cannot be sailed to */
   land(n, cx, cy, r) {
@@ -105,16 +123,24 @@ export class ChartCard {
     x.lineWidth = Math.max(2.5, r * 0.22);
     x.beginPath(); x.arc(cx, cy, r + 2.5, 0, TAU); x.strokeStyle = on ? C.gold : '#c79a64'; x.stroke();
     if (p != null && p > 0) { x.beginPath(); x.arc(cx, cy, r + 2.5, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, p)); x.strokeStyle = C.ring; x.stroke(); }
-    // (on the painting the bank is as wide as an isle)
-    if (n.state === 'fog' && !drawIcon(x, 'icons_hud:fog', cx, cy + r * 0.3, Math.max(r * 3, this.ground === 'art' ? 170 * this.s : 0))) {
-      x.globalAlpha = 0.85; x.fillStyle = C.fog;
-      for (const [dx, dy, q] of [[-0.75, 0.3, 1.15], [0.7, 0.45, 1], [0, -0.3, 0.9]]) { x.beginPath(); x.arc(cx + dx * r, cy + dy * r, q * r, 0, TAU); x.fill(); }
-      x.globalAlpha = 1;
-    }
+    // (on the painting the isle he has heard of looks out of its bank)
+    if (n.state === 'fog') this.puff(cx, cy + r * 0.3, Math.max(r * 3, this.ground === 'art' ? 170 * this.s : 0));
     if (on) { x.beginPath(); x.arc(cx, cy, n.state === 'fog' && this.ground === 'art' ? Math.max(r + 7, 66 * this.s) : r + 7, 0, TAU); x.strokeStyle = C.gold; x.lineWidth = 3; x.stroke(); }
+    if (n.state !== 'fog') this.finds(n, cx, cy, r);
     if (this.ctx.here === n.id) {   // Pip is here
       const y = cy - r - 9;
       x.beginPath(); x.moveTo(cx, y + 6); x.lineTo(cx - 6, y - 4); x.lineTo(cx + 6, y - 4); x.closePath(); x.fillStyle = C.here; x.fill(); x.strokeStyle = C.cream; x.lineWidth = 1.5; x.stroke();
+    }
+  }
+  /** what he has found there to travel by, beside the land: a bench on its right, its root-gate on its left */
+  finds(n, cx, cy, r) {
+    const x = this.x, F = landFinds(this.ctx.S, n.id), q = Math.max(9, r * 0.85);
+    for (const [on, side, icon, glyph] of [[F.bench, 1, 'marker_bench', '@'], [F.gate, -1, 'marker_rootgate', '∩']]) {
+      if (!on) continue;
+      const px = cx + side * (r + q + 4), py = cy - r * 0.8;
+      x.beginPath(); x.arc(px, py, q, 0, TAU); x.fillStyle = C.cream; x.fill(); x.strokeStyle = C.ink; x.lineWidth = 1.5; x.stroke();
+      if (drawIcon(x, 'icons_hud:' + icon, px, py, q * 1.7)) continue;
+      x.font = `700 ${Math.round(q * 1.2)}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.ink; x.fillText(glyph, px, py);
     }
   }
   /** a land's name under it, else over or beside it: never on another land or name, never off the chart */

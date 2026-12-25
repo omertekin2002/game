@@ -2,7 +2,13 @@
 // point at them. Placement is tests/world.test.js; reading one in the game is tests/playthrough.mjs. Run with `bun test`.
 import { expect, test } from 'bun:test';
 import { CFG, NPCS, SECRETS, SEED_ORDER, secrets } from '../js/data.js';
-import { freshState } from '../js/save.js';
+import { KEEPSAKES, keepsakeRealm } from '../js/content/keepsakes.js';
+import { SECRET_IDS } from '../js/content/registry.js';
+import { KEEPSAKE_SHELVES } from '../js/content/nook.js';
+import { REALMS } from '../js/realms/index.js';
+import { test as cond } from '../js/cond.js';
+import { freshState, loadSave } from '../js/save.js';
+import { has } from '../js/text/index.js';
 
 const IDS = SECRETS.map((s) => s.id);
 const say = (id, S) => NPCS.find((n) => n.id === id).lines(S);
@@ -90,4 +96,47 @@ test("Ribbit's lines are the same whatever keepsakes are found", () => {
     const base = say('ribbit', save(n)), all = say('ribbit', save(n, IDS));
     expect(all).toEqual(base);
   }
+});
+
+// ---------------------------------------------------------------- S-082b: the keepsakes of the other lands (js/content/keepsakes.js)
+test('KEEPSAKES: ids <realm>:k1-k4 of realms there are, registered, 25 gems, a prompt and one or two lines from the text tables; on their shelf', () => {
+  expect(KEEPSAKES.length).toBeGreaterThan(0);
+  expect(new Set(KEEPSAKES.map((k) => k.id)).size).toBe(KEEPSAKES.length);
+  expect([...SECRET_IDS].sort()).toEqual(KEEPSAKES.map((k) => k.id).sort());
+  for (const k of KEEPSAKES) {
+    const realm = keepsakeRealm(k.id);
+    expect(k.id).toMatch(/^[a-z_]+:k[1-4]$/);
+    expect(Object.hasOwn(REALMS, realm)).toBe(true);
+    expect([k.gems, ['Look', 'Open'].includes(k.verb), k.lines.length === 1 || k.lines.length === 2]).toEqual([25, true, true]);
+    for (const s of [k.name, k.label, ...k.lines]) expect({ s, has: has(s) }).toEqual({ s, has: true });
+    if (!REALMS[realm].debug) expect(KEEPSAKE_SHELVES.find((s) => s.land === realm).ids).toContain(k.id);
+  }
+});
+
+test('another land\'s keepsake: found once for 25 gems, kept by a save and its load; home\'s tracker row does not count it', () => {
+  const S = save(1, ['acorn']);
+  expect(secrets.find(S, 'sandbox:k1')).toBe(25);
+  expect(secrets.find(S, 'sandbox:k1')).toBe(0);
+  expect(S.coins).toBe(25);
+  const L = loadSave(JSON.parse(JSON.stringify(S)), CFG.seed);
+  expect(L.secrets).toEqual({ acorn: true, 'sandbox:k1': true });
+  for (const id of SECRET_IDS) expect(loadSave(JSON.parse(JSON.stringify({ ...S, secrets: { [id]: true } })), CFG.seed).secrets).toEqual({ [id]: true });
+  expect(secrets.count(L)).toBe(1);
+});
+
+test('"Secret found n/N": home alone is n/4 as shipped; a land counts once it is open or Pip is in it, and a found one always', () => {
+  const S = save();
+  expect(secrets.tally(S)).toEqual({ n: 0, total: 4 });
+  secrets.find(S, 'stone');
+  expect(secrets.tally(S, (id) => !REALMS[id].hidden)).toEqual({ n: 1, total: 4 });   // (nobody can go to the sandbox: it is not in the count)
+  expect(secrets.tally(S, (id) => id === 'sandbox')).toEqual({ n: 1, total: 5 });
+  secrets.find(S, 'sandbox:k1');
+  expect(secrets.tally(S, (id) => id === 'sandbox')).toEqual({ n: 2, total: 5 });
+  expect(secrets.tally(S)).toEqual({ n: 2, total: 5 });
+});
+
+test('Digby thanks Pip for home\'s four, not for any four: secretsHome>=4', () => {
+  const S = save(1, ['acorn', 'stone', 'sandbox:k1', 'duskwick:k1', 'duskwick:k2']);
+  expect([cond(S, 'secrets>=4'), cond(S, 'secretsHome>=4'), cond(S, 'secretsHome>=2')]).toEqual([true, false, true]);
+  expect(cond(save(1, IDS), 'secretsHome>=4')).toBe(true);
 });

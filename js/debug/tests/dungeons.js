@@ -456,7 +456,7 @@ export default function register(suite) {
       const { game, D } = t;
       let W = await enter(t);
       if (!W) return;
-      const r0 = await D.realm('sandbox');
+      const r0 = await D.realm('sandbox', 'centre');
       if (!t.ok(r0 && r0.ok !== false && game.realms.id === 'sandbox', 'out to the sandbox', r0)) return;
       t.frames(2, { draw: true });
       // the snapshot is taken straight after the swap (its warm-up compiled the kit), before any normal draw: a program
@@ -678,7 +678,7 @@ export default function register(suite) {
       D.dungeon.warp('r4'); t.frames(5);
       t.ok(!D.dungeon.waves().live.r4 && !game.enemies.some((x) => x.alive), 'back into r4 this visit: no new wave');
       // a new visit: out to the sandbox and in again
-      const r = await D.realm('sandbox');
+      const r = await D.realm('sandbox', 'centre');
       t.ok(r && r.ok !== false && game.realms.id === 'sandbox', 'out to the sandbox');
       t.frames(2);
       W = await enter(t);
@@ -999,7 +999,7 @@ export default function register(suite) {
     ['full solution: the map\'s own solution, played with real swings and walking, reaches r4 and clears it', async (t) => {
       const { game, D } = t;
       // a new visit, so r4's wave is still to come
-      await D.realm('sandbox');
+      await D.realm('sandbox', 'centre');
       t.frames(2);
       const W = await enter(t);
       if (!W) return;
@@ -1053,7 +1053,7 @@ export default function register(suite) {
     // ---------------------------------------------------------------- S-054: home interiors
     ['sandbox door enters the cottage and back in under 100 ms, into the same resident sandbox', async (t) => {
       const { game, D } = t, events = [];
-      if (game.realms.id !== 'sandbox') await D.realm('sandbox');
+      if (game.realms.id !== 'sandbox') await D.realm('sandbox', 'centre');
       const S = game.world, door = S.portals.find((p) => p.id === 'sandbox:cottage'), out = S.spawns.cottage;
       if (!t.ok(!!door && S.props.some((p) => p.type === 'house_front'), 'the sandbox has the house front and its door')) return;
       const off = game.events.on(EV.REALM, (e) => events.push({ ...e, at: performance.now() }));
@@ -1104,8 +1104,8 @@ export default function register(suite) {
       t.ok(H.regions.every((r) => r.max === 0 && !r.enemies.length) && !Object.keys(H.dungeon.waves).length, 'every room: max 0, no table, no wave', H.regions);
       t.frames(180);
       t.eq(game.enemies.length, 0, 'none after 3 s of play');
-      // the rolls themselves, in home's woods: a house is smaller than the 38 m round a world's middle where none ever lands,
-      // so rolling inside it would show nothing
+      // the rolls themselves, in home's woods: a house is smaller than the 16 m round Pip where none ever lands, so rolling
+      // inside it would show nothing
       await D.realm('home');
       D.pose('woods'); t.frames(2);
       const W = game.world, reg = W.regionAt(game.player.pos.x, game.player.pos.z), own = W.regions[reg];
@@ -1625,7 +1625,7 @@ export default function register(suite) {
     ['the Nook\'s windows: the painted Woods path by day and by night (the drawn sky under ?noassets)', async (t) => {
       const { game, D } = t;
       await D.realm('nook'); t.frames(3);
-      const kit = mod(game).view.kit, has = Assets.has('billboards', 'nook_window') && Assets.has('billboards', 'nook_window_night');
+      const kit = mod(game).view.kit, has = !!Assets.entry('billboards', 'nook_window') && !!Assets.entry('billboards', 'nook_window_night');   // (S-087: they come with the Nook's bundle, before its room is built)
       D.setTime(12); t.frames(3);
       const map = () => kit.mats.window.map;
       t.eq(map().image.width, has ? 1024 : 384, has ? 'both paintings on the card' : 'the drawn card');
@@ -1637,10 +1637,13 @@ export default function register(suite) {
       D.setTime(22); t.frames(3);
       t.eq(map().offset.x, 0.5, 'night at 22:00');
       D.setTime(12); t.frames(3);
-      if (has) {   // the paintings are deferred art: one that lands after the room was built takes the drawn card's place
+      if (has) {   // one that lands after the room was built (its file failed the first time) takes the drawn card's place
         for (const k of ['nook_window', 'nook_window_night']) delete Assets.billboards[k];
         const off = Assets.onTex((k, tex, sec) => { if (sec === 'billboards') Assets.billboards[k] = tex; });   // (the loader keeps a file it has had: it announces it again, the slot is ours to fill)
-        await D.realm('home'); await D.realm('nook'); D.setTime(22); t.frames(3);
+        const load = Assets.loadRealm;
+        Assets.loadRealm = async () => ({ loaded: [], failed: ['nook_window', 'nook_window_night'] });
+        try { await D.realm('home'); await D.realm('nook'); } finally { Assets.loadRealm = load; }
+        D.setTime(22); t.frames(3);
         const late = mod(game).view.kit.mats.window;
         t.eq(late.map.image.width, 384, 'not here yet: the drawn card');
         await Assets.loadDeferred(['nook_window', 'nook_window_night']); off(); t.frames(3);

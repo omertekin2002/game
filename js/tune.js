@@ -299,13 +299,18 @@ export const combat = {
   fxNear: 0.6,                // FP: sparks never spawn inside this distance of the eye
   // crosshair interaction (feel §9.1): aim point height (NPC: fraction of its height) and radius per kind
   // guardian: a napping rematch guardian, [fraction of its height, m] (the others: [m above the base, m])
-  aimPts: { shelfbottle: [0.2, 0.17], plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], bottle: [0.12, 0.45], log: [0.28, 0.4], hootsboard: [1.15, 0.9] },
+  aimPts: { shelfbottle: [0.2, 0.17], plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], bench: [0.6, 0.7], bottle: [0.12, 0.45], log: [0.28, 0.4], hootsboard: [1.15, 0.9],
+    // a curio by its prop ([m up, radius, prompt m up]): anything else at knee height (S-082b)
+    curio: [0.35, 0.5, 0.9], 'curio:kit_ruin_lampstump': [0.8, 0.45, 1.4], 'curio:kit_ruin_pillar': [1.0, 0.5, 1.5], 'curio:kit_ruin_arch': [1.0, 0.5, 1.5], 'curio:sign': [1.05, 0.45, 1.5], 'curio:pot': [0.4, 0.4, 0.9] },
   shellRange: 1.6,            // a rainbow shell (Clover's errand) is offered within this + rangeAdd (XZ)
   secretRange: 1.6,           // a landmark keepsake (data.js SECRETS), a chain bottle or a Lamp Log (S-075a) is offered within this + rangeAdd (XZ)
+  curioRange: 1.3,            // a curio (W.curios, S-082b) within this of its solid's edge, + rangeAdd (XZ)
   pouchRange: 1.6,            // a thornvine ring's gem pouch (S-013) is offered within this + rangeAdd (XZ)
   boardRange: 1.8,            // Hoot's Board (S-076) is offered within this + rangeAdd (XZ)
   portalRange: 1.6,           // a use portal on no interactable (the lighthouse door, the root-gate; S-026) is offered within this + rangeAdd (XZ)
   secretFx: 6,                // a keepsake not found yet twinkles only while Pip is within this many m (XZ): a secret from afar
+  secretRearm: 2,             // …and one of another land shimmers (keepShimmer) once as he comes that near; again after he was this much farther off (S-082b)
+  reachY: 3,                  // nothing whose foot is this far (m) above or below Pip's feet is offered (the Tower's door, from the balcony over it: S-084b)
   guardianRange: 1.6,         // a napping rematch guardian is offered within its radius + this + rangeAdd (XZ, from its centre)
   // accept: angle ≤ clamp(atan(R/d) + add, min, cap) (touch × touchTol), XZ distance to the aim point ≤ range + 0.6
   npcRange: 1.9, rangeAdd: 0.6, tolAdd: 6, tolMin: 8, tolCap: 25, touchTol: 1.6,
@@ -338,9 +343,12 @@ export const combat = {
   // closer than spawnClear; in-cone spawns go spawnClear..spawnFar and emerge(); 2:1 weighting toward the forward cone
   // (±spawnFwdDeg of the movement direction, else the look); despawn only out of the cone (+despawnCone) beyond
   // CFG.despawnDist, or anywhere beyond despawnFar; regrow only out of the cone beyond regrowNear (or anywhere beyond
-  // regrowFar); a ground spawn next to a bush pops out of it (bushSnap m)
+  // regrowFar); a ground spawn next to a bush pops out of it (bushSnap m). S-089: a spawn stays townGap m from a land's
+  // town regions; a species that perches (the Coco Clonk's palms) comes at the foot of one within perchSnap m of the spot
+  // and perchNear m or more from Pip; a dark zone's own at least darkNear m from Pip
   spawnClear: 24, spawnFar: 30, spawnNear: 16, spawnRing: 28, coneAdd: 15, spawnFwdDeg: 70, spawnFwdW: 2,
   despawnCone: 10, despawnFar: 70, regrowNear: 20, regrowFar: 90, bushSnap: 3.0,
+  townGap: 12, perchSnap: 12, perchNear: 8, darkNear: 6,
 };
 
 // WP5 enemies, bosses, NPCs, audio
@@ -362,14 +370,17 @@ export const actors = {
   announce: 0.7, announceAdd: 0.25, // … this long before its wind-up, which is then this much longer
   batWait: 1.5,               // a bat waits up to this long to come into view before it announces and swoops
   notice: 13, forget: 17, forgetT: 3, // alert ('!' + chirp) at this range; it forgets Pip beyond `forget` after forgetT s
+  aloft: 2.5, aloftSlack: 0.5, // Pip up on a high deck (W.highDecks) more than this over or under its feet (m) is neither noticed nor reached; it
+                              // forgets him at once, and notices him again only this much nearer
   alertLife: 0.7, alertH: 0.4, alertSize: 0.42, // '!' pop above the head (art §8): life, height over the top, size
   glintLife: 0.18, glintSize: 0.5,
   rimFlash: 0.35, rimHz: 7,   // body flash for the whole wind-up (toon flash amount, pulse Hz) toward a light coral …
   rimCalm: 0.6, dieCalm: 0.5, // motion comfort: the wind-up rim holds at rimFlash × this (about the pulse's mean) and a
                               // dying boss at this flash, instead of pulsing at rimHz / flickering at 5 Hz (WCAG 2.3.1)
   rimColor: 0xffa985,         // … or, for the olive slime and the yellow bee, a vivid version of their own hue (coral or
-  rimColors: { slime: 0xd8ff4a, bee: 0xfff36a, dimling: 0xfff2dc }, // cream turn them muddy / grey; the coral halo
-                              // carries the colour code); the Dimling brightens to a warm white (creatures.md)
+  rimColors: { slime: 0xd8ff4a, bee: 0xfff36a, dimling: 0xfff2dc, sizzle_beetle: 0xff7a34 }, // cream turn them muddy / grey; the coral halo
+                              // carries the colour code); the Dimling brightens to a warm white (creatures.md),
+                              // the black beetle heats up ember-red
   passiveContact: false,      // difficulty knob: true = touching an idle enemy hurts (the old rule); false = a bump
   bodyH: 1.0,                 // Pip's body height for the vertical contact overlap
   emerge: 0.7,                // emerge animation (s), harmless while it runs (C16)
@@ -417,6 +428,7 @@ export const actors = {
   // NPCs (art §10)
   npcLook: 4.0, npcWave: 2.6, npcBackHop: 1.1,
   npcFar: 100,                // a villager is drawn this near the camera (m)
+  still: [27, 30],            // S-087: past the second distance from the camera (m) a villager is one still shape (js/still.js), nearer than the first his parts again
   npcHome: 0.9,               // a stay-at-home villager the back-hop moved walks back to her spot at this speed (m/s)
   // Mayor Ribbit's parade (npcs.js follow mode, interact.js tickErrands): he trails followGap m behind Pip (past the TP
   // camera's 2.6 m boom) and stops inside followStop m, at followK × (distance − gap) m/s up to followSpeed (faster than

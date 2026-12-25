@@ -548,7 +548,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Spots:** `home.jetty` Nell's Jetty, anchor (−14, 126) · `home.nell_door` (13.3, −14.1) · `home.nell_tank` (cottage
   2 interior: the fish tank, her logbook) · aboard the *Dandelion* at every jetty while chart-sailing and at the tiller
   while free-sailing the Glassway (seen in third person; in first person her hat and bill show at the bottom-right of
-  the view while sailing) · each land's jetty (`<realm>.jetty`) whenever Pip arrived there by boat.
+  the view while sailing) · each land's jetty (spot `<realm>:spot-nell`, S-081) while Pip is in that land.
 - **Schedule (after `nellHome`):** `[[5,'home.jetty','work'],[18,'home.nell_tank','indoors'],[22,'home.nell_tank','sleep']]`.
   `[E] Sail · the Dandelion` works at any hour from any jetty: Nell is "always aboard when you need her".
 - **Arc:** out past the reef when Wenna wilted; Captain Pinch kept the lighthouse lamp lit for her; she comes home at I.6
@@ -958,7 +958,7 @@ Wicklings are moon-moth folk; all use the `moth` rig (S-088) and realm tag `dusk
   epilogue (the first apprentice in a century).
 - **Owns:** [ss-16 Granny Wick's Library](./side-content.md#ss-16) (the Lamp Logs: shelf of 30). Appears in: ss-17,
   ss-43 (her nameplate, Roll Call), ch8, ch12, ch21, ch22.
-- **Portrait:** `portrait_wick` (realm `duskwick`). *"A tiny, very old moon moth grandmother with large pale mint
+- **Portrait:** `portrait_wick` (core, no realm tag: she comes to home in ch22; R36, reconciled S-087). *"A tiny, very old moon moth grandmother with large pale mint
   wings with lilac eyespots ringed in gold folded around her like a cloak, a fluffy white collar, feathery antennae,
   round gold spectacles, a plum shawl, holding a tall brass lamplighter's pole with a tiny glowing lamp, a dry fond
   smile."*
@@ -1987,15 +1987,20 @@ CANON leaves these open; this file decides them. A later owner decision override
 32. **Wenna's hum as built** (2026-12-23, S-065). Its visual twin is the three sockets of the pedestal and not her face: no face decal exists
     before ch12 (steps/M09-M12.md R18). A placed Starseed is already near white, so 0.3 more glow on it cannot be seen: behind it the
     socket's own star of light swells to the rim and back.
-33. **The bird rig as built** (2026-12-23, S-068a). `birdDef` in `js/models.js` builds Nell and the ducks from `NPC_LOOKS`; `tall` (how high the pear is for
+33. **Mote's figure as built** (2026-12-23, S-090; number 32 is S-065's). At most 1,500 triangles are drawn in any form (1,296 cloaked, 1,370 open). Light is
+    drawn unlit in its own colours, its outline gold instead of ink; the cloak is cloth, so it is shaded, with a little light of its own
+    (0.3). The 0.3 m bob goes round the 0.2 m hover (0.05-0.35 m). The hooded face is at 0.15 as the eye sees it. `bright` turns his mouth into a smile, drops the
+    worried brows and wears the star for the brooch, as the painted portrait has it. Dimmer light turns redder, like an ember. With motion comfort the 9 Hz
+    flicker is one slow dip.
+34. **Nell's own lines round the chapter's** (2026-12-23, S-068a). With the Lantern in his paws but the chapter not there yet she says only her first line: she
+    must not say that she has no lamp, nor what the step is for. After "Now that's a lamp" and until the jetty stands (S-068b) she says her second line of
+    that Talk again. `met:nell` is set by her first Talk, whichever entry it is.
+36. **The bird rig as built** (2026-12-23, S-068a). `birdDef` in `js/models.js` builds Nell and the ducks from `NPC_LOOKS`; `tall` (how high the pear is for
     its width) and `neck` are records' fields beside `beak`, for the ducks, Goody Gander and Rook. The wings are flattened balls and not `rbox` plates,
     the feet a webbed fan and not cones: both looked like boards beside the painted villagers. The pouch hangs on its own node and wobbles as she
     talks; the rod's last third is the node `tip`, which her reel twitches. Her bill's end is 0.74 m
     in front of her, so Pip is kept 1.22 m off (`berth` 0.9 in `js/content/folk.js` and his own 0.32): nearer, the bill was in his hood in third person, and in first person it and her face
     dissolved in the near fade. She does not step back in a Talk as the wandering villagers do. On the jetty this leaves him 9 cm to walk past her: enough, he slides along, but no more.
-34. **Nell's own lines round the chapter's** (2026-12-23, S-068a). With the Lantern in his paws but the chapter not there yet she says only her first line: she
-    must not say that she has no lamp, nor what the step is for. After "Now that's a lamp" and until the jetty stands (S-068b) she says her second line of
-    that Talk again. `met:nell` is set by her first Talk, whichever entry it is.
 35. **Puddle as built** (2026-12-24, S-077): the rig family `frog` (`js/models.js` `frogDef`), 12 cm to the stem of his acorn cap, 1,432 triangles and his pad 568. Somebody of less than half a metre (`tiny`, `js/npcs.js`) has a
     thinner ink line, a smaller hop, and is found by a level look over him; in a Talk the camera **dips**: in first person Pip's eye goes 0.55 m down and up to 0.85 m from him, in third person the two-shot comes closer and lower, and on an upright
     phone he has the picture to himself (`TUNE.view.talk` `tiny*`): Pip, who may stand right before the camera, is not drawn there. A small glowcap by his stool is his lamp. The frog in the well has his acorn cap too, on the lily pad it always had; in the grotto he sits on the bare stool until Pip brings his own pad.

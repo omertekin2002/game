@@ -10,7 +10,8 @@
 //     offline (context offline and the server down) a reload, Continue and G.debug.realm('sandbox') load the texture
 //     from the cache with no failed request, and the play that follows boots offline with a query string (the cache
 //     ignores query strings). So too the first dungeon's (S-062): Pip's Nook asks for it online, offline Under the Roots has
-//     its paintings;
+//     its paintings. And the first land's (S-085): online Duskwick has the worker cache its whole bundle, offline it has its
+//     painted ground, cards, loading card and map;
 //  3. an update: one file changes and the site is re-finished; the next load installs the new version, downloading only
 //     the changed file (the cached bundle is copied forward, not downloaded), the old version's cache is deleted, the
 //     page that was open keeps working, and the load after serves the new file;
@@ -19,7 +20,7 @@
 // Usage: node tests/pwa.mjs   (or `bun run test:pwa`). On failure a screenshot lands in test-results/.
 import { appendFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { buildPages, SW_FILE } from '../tools/build-pages.mjs';
@@ -150,6 +151,10 @@ async function main() {
     const bundleUrl = url + BUNDLE_FILE;
     const inCache = (version) => page.evaluate(async ([u, name]) => !!(await caches.match(u, { cacheName: name })), [bundleUrl, PREFIX + version]);
     if (await inCache(v1.version)) fail(`${BUNDLE_FILE} is in the cache after the install: the sandbox bundle must wait until it is asked for`);
+    // S-087: the in-page tests and the spare art ship, and nobody's first download has them
+    const extra = await page.evaluate(async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).map(Boolean), [v1.online.map((f) => url + f), PREFIX + v1.version]);
+    if (extra.length < 12 || extra.some(Boolean) || !v1.online.some((f) => /^js\/chunk-/.test(f))) fail(`left out of the first download: ${v1.online.filter((f, i) => extra[i]).join(', ') || v1.online.length + ' files'} (expected 12 or more, a chunk among them, none cached)`);
+    if (v1.online.some((f) => site.requests.includes(BASE + f))) fail(`the first visit asked for ${v1.online.filter((f) => site.requests.includes(BASE + f)).join(', ')}, which only a failure or a test should`);
     step(`service worker controls the page, ${cached - 1} core files precached (${ms} ms after the title); the sandbox bundle is not`);
     const man = await page.evaluate(async () => {
       const link = document.querySelector('link[rel=manifest]');
@@ -195,6 +200,12 @@ async function main() {
     if (roots.length < 8) fail(`the under_roots bundle has ${roots.length} files`);
     await enterRealm('nook');
     await waitFor('the worker to cache the under_roots bundle', async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).every(Boolean), STEP_TIMEOUT, [roots, PREFIX + v1.version]);
+    // S-085: a land's whole bundle, the paintings the DOM shows too
+    const land = (await readdir(join(OUT, 'assets/realms/duskwick'), { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => url + relative(OUT, join(f.parentPath, f.name)));   // (its cards for the Bestiary in ui/)
+    if (land.length < 28) fail(`the duskwick bundle has ${land.length} files`);
+    await enterRealm('duskwick');
+    await waitFor('the worker to cache the duskwick bundle', async ([us, name]) => (await Promise.all(us.map((u) => caches.match(u, { cacheName: name })))).every(Boolean), STEP_TIMEOUT, [land, PREFIX + v1.version]);
+    step(`online: Duskwick had the worker cache its ${land.length} files`);
     await enterRealm('home');
     await page.evaluate(() => window.G.game.save(true));
     step(`online: G.debug.realm('sandbox') loaded sandbox_lilac_hd and the worker cached the bundle (${cachedMs} ms); the Nook had it cache under_roots' ${roots.length} files`);
@@ -208,11 +219,18 @@ async function main() {
     await enterRealm('sandbox');
     if (!(await lilac())) fail('offline: the sandbox entered without its sandbox_lilac_hd texture');
     await enterRealm('under_roots');
-    const bare = await page.evaluate(() => { const A = window.G.assets; return ['wall_rootwood_hd', 'wall_glowroot_hd'].filter((k) => !A.textures[k]).concat(['decal_glowbud_door', 'fx_drip'].filter((k) => !A.billboards[k])); });
-    if (bare.length) fail(`offline: Under the Roots entered without ${bare.join(', ')}`);
+    const unlit = await page.evaluate(() => { const A = window.G.assets; return ['wall_rootwood_hd', 'wall_glowroot_hd'].filter((k) => !A.textures[k]).concat(['decal_glowbud_door', 'fx_drip', 'nook_window', 'nook_window_night'].filter((k) => !A.billboards[k])); });
+    if (unlit.length) fail(`offline: Under the Roots entered without ${unlit.join(', ')}`);
+    await enterRealm('duskwick');
+    const bare = await page.evaluate(async () => {
+      const A = window.G.assets, M = window.ASSET_MANIFEST, mine = (sec) => Object.keys(M[sec]).filter((k) => M[sec][k].realm === 'duskwick');
+      const ui = await Promise.all(mine('ui').map(async (k) => { const im = new Image(); im.src = M.ui[k].src; try { await im.decode(); return null; } catch (e) { return k; } }));
+      return [...mine('textures').filter((k) => !A.textures[k]), ...mine('billboards').filter((k) => !A.billboards[k]), ...ui.filter(Boolean)];
+    });
+    if (bare.length) fail(`offline: Duskwick entered without ${bare.join(', ')}`);
     await page.waitForTimeout(1000);
-    if (problems.length) fail('errors in the sandbox or Under the Roots offline');
-    step('offline: reload, Continue, G.debug.realm(\'sandbox\') loaded sandbox_lilac_hd from the cache, then Under the Roots its paintings, no failed request');
+    if (problems.length) fail('errors in the sandbox, Under the Roots or Duskwick offline');
+    step('offline: reload, Continue, G.debug.realm(\'sandbox\') loaded sandbox_lilac_hd from the cache, then Under the Roots its paintings and Duskwick its whole bundle, no failed request');
     // the next part starts with no save (Enter is New Game there): clear it from a page that does not save on unload
     await idle(page);
     await page.goto(`${origin}${BASE}manifest.webmanifest`, { waitUntil: 'load', timeout: BOOT_TIMEOUT });

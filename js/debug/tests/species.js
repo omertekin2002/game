@@ -3,13 +3,14 @@
 // sandbox realm. Every test enters the
 // sandbox with G.debug.realm('sandbox') (prepare() brings Pip home again before the next one) and stands Pip at SPOT,
 // clear of the sign, the portal home and the rock ring. S-058: the Dimling, a real species, in the dark test dungeon's r3
-// (sandbox_dark; G.debug.dungeon.species swaps its wave) and over the test dungeon's pit. Bible: docs/roadmap/bible/creatures.md#archetype-table
+// (sandbox_dark; G.debug.dungeon.species swaps its wave) and over the test dungeon's pit. S-089: Duskwick's two (duskwick-species.js), in the sandbox. Bible: docs/roadmap/bible/creatures.md#archetype-table
 import { EV } from '../../events.js';
 import { CFG, ENEMY } from '../../data.js';
 import { yawOf } from '../../util.js';
 import { shapeDist } from '../../world-collide.js';
 import { leadRun, rec, stubHurt, noSpawns } from './wp5.js';
 import { SHAPE } from '../../fx.js';
+import { duskwickSpecies, littleDuskwick, spawnRules } from './duskwick-species.js';
 
 const SPOT = [0, -6, Math.PI];   // x, z, yaw: looking toward −z, away from the sign and the portal home
 const TYPES = ['test_burrower', 'test_shield', 'test_splitter', 'test_kiter', 'test_swarm', 'test_turret', 'test_mimic', 'test_ghost'];
@@ -20,7 +21,7 @@ const LEAD_DIST = { test_burrower: 5, test_shield: 3.5, test_splitter: 3.5, test
 /** into the sandbox, the test species installed, Pip at SPOT with no enemies and no spawns */
 async function enter(t) {
   const { game, D } = t;
-  const r = await D.realm('sandbox');
+  const r = await D.realm('sandbox', 'centre');
   const ids = await D.testSpecies;
   t.ok(r && r.id === 'sandbox', "G.debug.realm('sandbox')", r);
   t.ok(Array.isArray(ids) && TYPES.every((id) => ids.includes(id)), 'the test species are installed (?debug=1)', ids);
@@ -665,5 +666,16 @@ export default function register(suite) {
         t.ok(wall > -0.02 && wall < 0.3 && f.pos.x > wx, 'it reaches the wall and stays on its side', { wall, x: f.pos.x });
       } finally { Math.random = rnd; if (H) H.restore(); D.freezeAI(false); if (game.realms.id !== 'home') await D.realm('home'); }
     }],
-  ], { desc: 'S-041 / S-042: burrower, shield, splitter, kiter, swarm, turret, mimic and ghost on the debug test species in the sandbox; S-058: the Dimling in the test dungeons', prepare: { view: 'fp' } });
+    ...duskwickSpecies(async (t) => { await enter(t); return SPOT; }),
+    ['S-089 spawning: each region rolls its own two, monkeys at palms; nothing in a town or within 12 m of it, Dimlings only in the dark and there to stay', async (t) => {
+      await enter(t);
+      const L = littleDuskwick(t), H = stubHurt(t.game);
+      let r;
+      try { r = await spawnRules(t, { secs: 32, spots: L.spots }); } finally { H.restore(); t.clearEnemies(); L.off(); }
+      t.note('spawned', r.seen);
+      t.eq(r.bad.join('; '), '', 'every rule holds, at the spawn and for the second after it');
+      for (const k of ['embersands:sizzle_beetle', 'embersands:coco_clonk', 'coralsteps:sizzle_beetle', 'coralsteps:coco_clonk']) t.ok(r.seen[k] > 0, k, r.seen);
+      t.ok(Object.keys(r.seen).some((k) => k.endsWith(':dimling')), 'Dimlings in the dark corner', r.seen);
+    }],
+  ], { desc: 'S-041 / S-042: burrower, shield, splitter, kiter, swarm, turret, mimic and ghost on the debug test species in the sandbox; S-058: the Dimling in the test dungeons; S-089: the Sizzle Beetle and the Coco Clonk', prepare: { view: 'fp' } });
 }

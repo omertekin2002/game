@@ -162,8 +162,13 @@ describe('the models', () => {
     expect([n.plank <= 60, n.post <= 40, n.bollard <= 80]).toEqual([true, true, true]);
     const J = W.jetty.items, posts = J.filter((i) => i.kind === 'pile' || i.kind === 'mooring').length, planks = J.filter((i) => i.deck).reduce((s, i) => s + Math.max(1, Math.round((i.deck.bz - i.deck.az) / 1.8)), 0);
     const ropes = J.filter((i) => i.kind === 'pile').length - 2 + 1;   // between the posts of a side, and the boat's
-    const all = planks * n.plank + posts * n.post + 2 * n.bollard + n.crate + n.hook + ropes * 24;
-    expect({ all, ok: all <= 2400 }).toEqual({ all, ok: true });
+    const all = planks * n.plank + 4 + posts * n.post + 2 * n.bollard + n.crate + n.hook + ropes * 24;
+    expect({ all, ok: all <= 2400 }).toEqual({ all, ok: true });   // (4: the T-head's board is shut at both ends)
+    for (const end of [1, -1]) {
+      const g = kitJettyPlank(end).build().geo, N = g.attributes.normal, P = g.attributes.position;
+      expect(triangles(g)).toBe(n.plank + 2);
+      expect(Array.from({ length: N.count }, (_, i) => i).filter((i) => Math.abs(Math.abs(P.getX(i)) - 1.12) < 1e-3 && Math.abs(N.getZ(i)) > 0.9).map((i) => Math.sign(N.getZ(i)))).toEqual(Array(6).fill(end));
+    }
   });
   test('the planks have no ink of their own, only the deck\'s outer edge has: a line round each made one black slab of it from 8 m on', () => {
     expect(kitJettyPlank().ol).toEqual([]);

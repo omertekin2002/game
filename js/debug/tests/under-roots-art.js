@@ -75,7 +75,7 @@ const tests = [
       t.ok(game.realms.id === 'nook' && kit().mats.wall.map === Assets.textures.wall_rootwood_hd && Assets.realms.has(ID), 'the Nook wears the same root walls');
       t.ok(!Assets.realms.has('nook'), 'from the same bundle');
     } else { await D.realm('nook'); t.frames(2); t.ok(kit().mats.wall.map.userData.fallback, 'the Nook: flat too'); }
-    await D.realm('home'); await D.realm('sandbox'); t.frames(2);
+    await D.realm('home'); await D.realm('sandbox', 'centre'); t.frames(2);
     t.ok(!KEYS.some((k) => Assets.textures[k]) && !Assets.realms.has(ID), 'gone from memory two realms on');
   }],
 
