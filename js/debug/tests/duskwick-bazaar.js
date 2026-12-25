@@ -69,6 +69,7 @@ export function bazaarTests({ enter, put }) {
       });
       // in another land today (M13's round; and a save that has never been here): neither of them, and no bell
       put(t, 0, 88, -8, 60); delete S.travel['chart:duskwick']; const was = { ...S.visited }, r0 = S.realm; for (const k in S.visited) if (k.startsWith('duskwick:')) delete S.visited[k]; S.realm = { id: 'home', spawn: null };
+      game.autosaveT = 0;   // (every 30 s of play; one in here would write down that he is in Duskwick, and bring them back)
       t.frames(40); t.ok(!him() && !info().docked && !B.group.visible && B.solid[0].active === false, 'not in: nobody at the pier, and nothing for the camera to meet'); const r = info().rings; B.wait = 0.01; t.frames(30); t.eq(info().rings, r, 'and no bell');
       S.travel['chart:duskwick'] = true; S.visited = was; S.realm = r0; t.frames(40); t.ok(!!him() && info().docked && B.group.visible, 'and back');
     })],

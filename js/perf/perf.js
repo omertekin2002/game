@@ -791,6 +791,7 @@ const perf = {
     const NEXT = true;   // (yielded: this frame has had its share. Nothing yielded: it may go on while its budget lasts, so a long piece ends the slice it is in)
     function* run() {
       for (; ctl.at < steps.length; ctl.at++) {
+        if (steps[ctl.at].veiled && !(ctl.at && steps[ctl.at - 1].veiled)) yield NEXT;   // (the first that waits for a still picture: whoever drives this looks before it is begun, js/land-ahead.js ready())
         holder = [];
         const it = steps[ctl.at](put, own);
         if (it && typeof it.next === 'function') while (!it.next().done) yield;
