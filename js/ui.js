@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
 import { FACES, isFace, faceHtml } from './hud/portraits.js';
-import { SEED_ORDER, SEEDS, CFG, shop } from './data.js';
+import { SEED_ORDER, SEEDS, CFG } from './data.js';
+import { SHOPS, check as checkBuy } from './shops.js';
 import { PETALS_PER_HEART, petalsHeld } from './content/collect.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
@@ -61,6 +62,8 @@ const gemFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const potFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4l4 5v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7l4-5Z" fill="#ff9fb6" stroke="#4a2c1a" stroke-width="2" stroke-linejoin="round"/></svg>';
 const cimg = (key, fb) => { const u = spriteUrl(key); return u ? `<span class="ci">${fb}<img src="${u}" alt="" draggable="false" onerror="this.remove()"></span>` : `<span class="ci">${fb}</span>`; };
 const NAME_COL = { npc_turtle: '#7a9a4a', npc_frog: '#d84a3a', npc_cat: '#f59a50', npc_bunny: '#f08aa0', npc_owl: '#8a5a7a', npc_mole: '#8a5a3a', ...Object.fromEntries(Object.entries(FACES).map(([k, f]) => [k, f[0]])) };
+/** a shop row's picture without the art (S-092; a plushie's is a ♡, an atlas cell has its own) */
+const SHOP_GLYPH = { potion: '◉', heart_container: '♥', sword_shiny: '⚔' };
 const TIPS = ['Look at something and press {interact} to talk or read.', 'Your compass knows where the next guardian is.', 'Hop over shockwave rings!',
   'Pip\'s shadow has fox ears. Look down on a sunny day.', 'Keep swinging: the third hit of a combo is a big chop.', 'Lost? Open the map with {map} and drop a marker.'];
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector3(), _scr = {};
@@ -1145,9 +1148,10 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- shop
-  openShop(S, onBuy, onClose) {
+  /** the counter of `seller` (js/shops.js: 'miso', 'kinako') */
+  openShop(S, onBuy, onClose, seller = 'miso') {
     if (!this.ptrOn) { this.ptrOn = true; document.addEventListener('mousemove', this.onPtr, { passive: true }); }
-    this.shop = { S, onBuy, onClose, sel: 0, msg: 'What catches your eye?', mx: this.ptrX, my: this.ptrY };
+    this.shop = { S, onBuy, onClose, seller, sel: 0, msg: SHOPS[seller].open, mx: this.ptrX, my: this.ptrY };
     this.renderShop();
     this.showOverlay(this.shopWrap, true);
     uiSfx('uiOpen');
@@ -1155,16 +1159,17 @@ export class UI {
   renderShop() {
     const sh = this.shop;
     if (!sh) return;
-    const S = sh.S, dev = deviceKind(), items = shop.items(S);   // data.js: the plushies join once the shop is bought out
+    const S = sh.S, dev = deviceKind(), who = SHOPS[sh.seller], items = who.items(S);
     sh.sel = Math.min(Math.max(0, sh.sel), items.length - 1);
     const hint = dev === 'touch' ? 'Tap an item to buy it' : dev === 'pad' ? '↑↓ choose · {ok} buy · {back} leave' : '↑↓ choose · {interact} or click to buy · {pause} leave';
-    this.shopEl.innerHTML = `<div class="shead"><h2>${img('npc_cat')}<span>Miso's Shop</span></h2><div class="counter wallet">${cimg('coin', gemFb)}<b>${S.coins}</b></div></div>
+    this.shopEl.innerHTML = `<div class="shead"><h2>${isFace(who.face) ? `<span class="sface">${faceHtml(who.face)}</span>` : img(who.face)}<span>${esc(who.title)}</span></h2><div class="counter wallet">${cimg('coin', gemFb)}<b>${S.coins}</b></div></div>
       <div class="items${items.length > 3 ? ' many' : ''}${items.length > 6 ? ' more' : ''}">${items.map((it, i) => {
-        const st = shop.state(it, S);
+        const st = who.state(it, S), cell = it.icon.includes(':');
         const pr = st === 'sold' ? 'SOLD OUT' : st === 'full' ? 'FULL' : `${cimg('coin', gemFb)}${it.price}`;
-        return `<div class="shop-item ${i === sh.sel ? 'sel' : ''} ${st !== 'ok' ? 'out' : ''} ${st === 'ok' && S.coins < it.price ? 'poor' : ''}" data-i="${i}">${img(it.icon) || (it.key ? iconHtml(it.icon, '♡', 'sico') : '')}<div class="info"><div class="nm">${esc(it.name)}</div><div class="ds">${esc(it.desc)}</div></div><div class="pr">${pr}</div></div>`;
+        return `<div class="shop-item ${i === sh.sel ? 'sel' : ''} ${st !== 'ok' ? 'out' : ''} ${st === 'ok' && S.coins < it.price ? 'poor' : ''}" data-i="${i}">${cell ? iconHtml(it.icon, CELL_GLYPH[it.icon] || '✦', 'sico') : img(it.icon) || iconHtml(it.icon, it.key ? '♡' : SHOP_GLYPH[it.icon] || '✦', 'sico')}<div class="info"><div class="nm">${esc(it.name)}</div><div class="ds">${esc(it.desc)}</div></div><div class="pr">${pr}</div></div>`;
       }).join('')}</div><div class="sfoot"><div class="msg">${esc(fmtKeys(sh.msg))}</div><div class="hint">${fmtKeys(hint, { html: true })}</div>
-      <button class="btn sm" data-leave>Bye, Miso!</button></div>`;
+      <button class="btn sm" data-leave>${esc(who.bye)}</button></div>`;
+    this.shopEl.dataset.seller = sh.seller;
     this.shopEl.querySelectorAll('.shop-item').forEach((e) => {
       e.addEventListener('click', () => { sh.sel = +e.dataset.i; this.buySelected(); });
       // hover selects only when the pointer really moved: re-rendered rows appearing under a resting cursor (arrow keys,
@@ -1180,12 +1185,10 @@ export class UI {
   buySelected() {
     const sh = this.shop;
     if (!sh) return;
-    const it = shop.items(sh.S)[sh.sel];
+    const who = SHOPS[sh.seller], it = who.items(sh.S)[sh.sel];
     if (!it) return;
-    const st = shop.check(it, sh.S);
-    if (st === 'sold') { sh.msg = 'Sold out! Only one of those, sorry~'; sfx('error'); }
-    else if (st === 'full') { sh.msg = 'Your pockets are full of potions already!'; sfx('error'); }
-    else if (st === 'poor') { sh.msg = 'Not enough gems, little sprout. Mrrow...'; sfx('error'); }
+    const st = checkBuy(sh.seller, it, sh.S);
+    if (st !== 'ok') { sh.msg = who[st]; sfx('error'); }
     else { sh.msg = sh.onBuy(it); sfx('buy'); }
     this.renderShop();
     $('.msg', this.shopEl).scrollIntoView({ block: 'nearest' });   // (a tall list on a small phone: her answer is under it)
@@ -1194,7 +1197,7 @@ export class UI {
     const sh = this.shop;
     if (!sh) return;
     const nav = input.menuNav();
-    if (nav) { const n = shop.items(sh.S).length; sh.sel = (((sh.sel + nav) % n) + n) % n; uiSfx('uiMove'); this.renderShop(); const r = this.shopEl.querySelector('.shop-item.sel'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); }   // wraps over the rows on show; a tall list scrolls to the row
+    if (nav) { const n = SHOPS[sh.seller].items(sh.S).length; sh.sel = (((sh.sel + nav) % n) + n) % n; uiSfx('uiMove'); this.renderShop(); const r = this.shopEl.querySelector('.shop-item.sel'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); }   // wraps over the rows on show; a tall list scrolls to the row
     if (input.menuPressed('attack') || input.menuPressed('interact') || input.menuPressed('jump')) this.buySelected(); // keys/pad; canvas clicks never reach here
     else if (input.cancel()) this.closeShop();
   }

@@ -7,6 +7,7 @@ import { TAU, clamp } from './util.js';
 import { ENEMY } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
 import { mothParts } from './moth.js';
+import { MISO, catParts } from './cat.js';
 
 const INK = 0x2a1a12;
 
@@ -632,11 +633,11 @@ export function frogDef(look) {
   return { ...buildRig(all.map(([name, parent, pivot, b]) => ({ name, parent, pivot, b }))), scale: look.h / top };
 }
 /** rig family → (look) → a rig def; npcDef builds every id in NPC_LOOKS with one of these */
-const LOOK_RIGS = { bird: birdDef, frog: frogDef, moth: (look) => buildRig(mothParts(look)) };
+const LOOK_RIGS = { bird: birdDef, frog: frogDef, moth: (look) => buildRig(mothParts(look)), cat: (look) => buildRig(catParts(look)) };
 
 export function npcDef(id) {
   return cached('npc_' + id, () => {
-    const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : null;
+    const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : id === 'miso' ? MISO : null;
     if (look && LOOK_RIGS[look.rig]) return LOOK_RIGS[look.rig](look);
     const body = new GB(), head = new GB(), armL = new GB(), armR = new GB(), extra = new GB();
     let headPivot = [0, 0.55, 0];
@@ -719,32 +720,6 @@ export function npcDef(id) {
         extra.torus(0.08, 0.025, 0x8a5a30, { x: -0.36, y: 1.06, z: 0.15, arc: Math.PI * 1.4, ts: 10, rs: 5 });
         extra.sphere(0.05, 0x7cc048, { x: -0.26, y: 0.95, z: 0.15, sx: 1.5, sy: 0.4, rz: 0.4, ws: 8, hs: 5 });
         for (const [b, sd] of [[armL, 1], [armR, -1]]) { b.capsule(0.05, 0.1, 0xf0e2c0, { x: sd * 0.24, y: 0.3, rz: sd * 0.3 }); b.sphere(0.05, SK, { x: sd * 0.28, y: 0.21, ws: 10, hs: 8 }); }
-        break;
-      }
-      case 'miso': { // cat shopkeeper
-        const OR = 0xf5a050, ST = 0xd9783a;
-        body.lathe([[0, 0.05], [0.24, 0.05], [0.25, 0.2], [0.2, 0.45], [0, 0.5]], 0xfff0d8, { seg: 16 });
-        body.lathe([[0, 0.06], [0.255, 0.06], [0.26, 0.2], [0.22, 0.36], [0, 0.37]], 0x6f8f3a, { seg: 16, sz: 0.85 });
-        body.sphere(0.06, 0xf5c040, { x: 0.1, y: 0.2, z: 0.2, ws: 8, hs: 6, glow: 0.15 });
-        for (const sd of [-1, 1]) body.sphere(0.08, OR, { x: sd * 0.12, y: 0.05, z: 0.08, sy: 0.6, sz: 1.3, ws: 10, hs: 6 });
-        body.tube([[0, 0.15, -0.2], [0.12, 0.2, -0.35], [0.22, 0.45, -0.32], [0.18, 0.62, -0.25]], 0.05, 0, { tseg: 16, rs: 6, colorFn: (x, y) => (Math.floor(y * 14) % 2 ? OR : ST) });
-        head.sphere(0.25, 0, { y: 0.7, sy: 0.88, sx: 1.08, ws: 20, hs: 14, colorFn: (x, y, z) => (z < 0.1 && Math.abs(x) < 0.12 && y > 0.78 && Math.floor(x * 30 + 10) % 2 ? ST : OR) });
-        head.sphere(0.13, 0xfff0d8, { y: 0.63, z: 0.13, sy: 0.6, sz: 0.7, outline: false });
-        for (const sd of [-1, 1]) {
-          head.cone(0.1, 0.17, OR, { x: sd * 0.16, y: 0.92, rz: -sd * 0.35, seg: 8 });
-          head.cone(0.06, 0.11, 0xffb8c0, { x: sd * 0.155, y: 0.91, z: 0.03, rz: -sd * 0.35, seg: 8, sz: 0.4, outline: false });
-          for (let k = 0; k < 2; k++) head.box(0.12, 0.008, 0.008, INK, { x: sd * 0.24, y: 0.63 - k * 0.03, z: 0.18, rz: sd * (0.15 - k * 0.25), outline: false });
-        }
-        // happy closed eyes ^^
-        for (const sd of [-1, 1]) head.torus(0.035, 0.011, INK, { x: sd * 0.085, y: 0.7, z: 0.235, arc: Math.PI, ts: 8, rs: 4, outline: false });
-        for (const sd of [-1, 1]) head.sphere(0.04, 0xff9f9f, { x: sd * 0.15, y: 0.64, z: 0.21, sz: 0.3, sy: 0.6, ws: 8, hs: 5, outline: false });
-        head.sphere(0.022, 0xff8a9a, { y: 0.655, z: 0.255, ws: 8, hs: 6, outline: false });
-        head.torus(0.035, 0.01, INK, { y: 0.61, z: 0.245, arc: Math.PI, rz: Math.PI, ts: 8, rs: 4, outline: false });
-        // bandana
-        head.sphere(0.255, 0xfff3e0, { y: 0.74, sy: 0.88, sx: 1.09, t1: Math.PI * 0.32, ws: 20, hs: 6, rx: -0.25 });
-        head.sphere(0.06, 0xfff3e0, { x: 0.25, y: 0.75, z: -0.08, sx: 1.4, sy: 0.7, ws: 8, hs: 6 });
-        headPivot = [0, 0.5, 0];
-        for (const [b, sd] of [[armL, 1], [armR, -1]]) { b.capsule(0.05, 0.1, 0xfff0d8, { x: sd * 0.25, y: 0.33, rz: sd * 0.4 }); b.sphere(0.055, OR, { x: sd * 0.29, y: 0.24, ws: 10, hs: 8 }); }
         break;
       }
       case 'hoot': { // owl professor

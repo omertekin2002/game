@@ -8,6 +8,7 @@
 //    is for its width), neck (m of neck between the shoulders and the head at rig scale, 0); acc: 'rainhat', 'scarf', 'jumper', 'patch', 'rod'.
 //    pal: body, bill, feet, and where it has them wingtip, pouch, hat, scarf, jumper, patch, rod.
 //  rig 'frog' (S-077, js/models.js frogDef): acc: 'acornCap', 'lilyPad' (the node `pad` under him). pal: skin, belly, cap, pad, flower.
+//  rig 'cat' (S-092, js/cat.js catParts, which lists the fields and the pieces): eyes 'shut' | 'open', head, ears, tail, acc, pal. Miso's own is there, no row here.
 //  rig 'moth' (S-088, js/moth.js mothParts, which lists the fields and the pieces): wings 'cloak' | 'spread', drowsy, tails, acc, pal.
 export const NPC_LOOKS = {
   // bible/cast.md#nell: the pelican of the "Gone fishing" cottage, skipper of the Dandelion
@@ -42,6 +43,13 @@ export const NPC_LOOKS = {
   wickling_1: { rig: 'moth', h: 0.72, realm: 'duskwick', wings: 'spread', drowsy: true, acc: ['apron'], pal: { wing: '#d9a0a0', fluff: '#f3e6d0', apron: '#2b2238' } },
   wickling_2: { rig: 'moth', h: 0.85, realm: 'duskwick', wings: 'spread', drowsy: true, acc: ['cap'], pal: { wing: '#8f7aa8', fluff: '#f3e6d0', cap: '#3fa79a', badge: '#c99a4a' } },
   wickling_3: { rig: 'moth', h: 0.62, realm: 'duskwick', wings: 'spread', drowsy: true, girth: 1.06, mouth: 'yawn', acc: ['apron'], pal: { wing: '#c9a46b', fluff: '#f3e6d0', apron: '#2b2238' } },
+  // bible/cast.md#kinako: Miso's twin brother, of the Floating Bazaar (S-092)
+  kinako: {
+    rig: 'cat', h: 1.1, eyes: 'open', head: 1.2, ears: 'big', tail: 0.068, acc: ['waistcoat', 'pins', 'neckerchief', 'captainCap', 'spoon'],
+    pal: {
+      fur: '#e2c79a', stripes: '#b8894a', muzzle: '#fff0d8', waistcoat: '#6b4a8c', trim: '#f5c040', neckerchief: '#3fa79a', cap: '#2b2238', badge: '#f2c94c', pins: ['#ff8f7a', '#7fd3d0', '#f2c94c'], spoon: '#f2c94c',
+    },
+  },
   // bible/cast.md#mote: Wenna's little brother, called the Lamp Thief until he says his name (flag moteNamed). Nobody ever hits him
   // (charter.md A5): js/starkin.js makes no Starkin hittable or lockable
   mote: {

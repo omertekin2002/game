@@ -13,6 +13,7 @@
 // shorter than Pip looks up at him.
 // S-091b: a drowsy moth wakes in the picture (wake: her head comes up, she stretches, a hop and a flutter); any of them can open her wings for a moment (spread); and one with wings that bear
 // her flies (`flight`: Flick, ahead of Pip on the Lamp Round; js/lamps-mod.js says where to).
+// S-092: Kinako (js/cat.js) keeps his spoon up; his arm never swings down with it.
 // A `cue` is a sound of their own and its visual twin (tickCue): Nell's reel clicks, and the tip of her rod twitches with it.
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
@@ -82,6 +83,7 @@ export class NPC {
     const look = Object.hasOwn(NPC_LOOKS, def.id) ? NPC_LOOKS[def.id] : null;
     this.wings = !!look && look.rig === 'bird';
     this.tiny = !!look && look.h < 0.5;
+    this.shows = !!look && look.acc.includes('spoon');   // S-092: Kinako's right arm is built raised: he holds what he sells up to the light
     this.moth = !!look && look.rig === 'moth' ? look : null;
     this.drowse = this.moth && look.drowsy ? 1 : 0;   // S-088: 1 drowsy, 0 awake; whoever wakes a Wickling sets it (S-091b, S-165)
     this.wakeT = this.spreadT = Infinity;             // S-091b: s since she began to wake; since her wings began to open (under 0: not yet)
@@ -418,6 +420,11 @@ export class NPC {
       n.armL.rotation.z = this.talking ? gesture * (1 + Math.abs(Math.sin(time * 6))) : 0;
       // The painted sleeves already flare out. Keep the wave beside the cheek.
       if (this.painted) n.armR.rotation.x += wave * 0.32;
+      if (this.shows) {   // (every few seconds, and as he talks of it, a little higher, and it turns to the light; a hello shakes it)
+        const up = this.talking ? 0.5 + 0.5 * Math.sin(time * 5) : Math.max(0, Math.sin(time * 1.1 + this.ph)) ** 3;
+        n.armR.rotation.set(-0.1 * up, 0.25 * up, -0.16 * up - wave * (0.14 + 0.16 * Math.sin(time * 13)));
+        return;
+      }
       n.armR.rotation.z = wave > 0 ? -wave * ((this.painted ? 1.64 : this.wings ? 1.9 : 2.3) + Math.sin(time * 14) * 0.35) : 0;
     }
   }

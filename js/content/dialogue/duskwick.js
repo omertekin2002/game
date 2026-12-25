@@ -23,6 +23,10 @@ export default [
   { id: 'cc.flick.hello', npc: 'flick', when: '!met:wick', once: true, priority: 80, set: ['set:met:flick'], lines: [W('flick.hello')] },
   { id: 'cc.flick.idle', npc: 'flick', when: null, idle: true, priority: 10, set: ['set:met:flick'], lines: [[W('flick.idle.1')], [W('flick.idle.2')]] },
 
+  // ---- Kinako, on the bazaar pier (S-092): his hello, then his one line, and the counter opens (js/interact.js talkTo)
+  { id: 'cc.kinako.hello', npc: 'kinako', when: null, once: true, priority: 80, set: ['set:met:kinako'], lines: [W('kinako.hello.1'), W('kinako.hello.2')] },
+  { id: 'cc.kinako.idle', npc: 'kinako', when: null, priority: 10, lines: [W('kinako.idle')] },
+
   // ---- the Wicklings, drowsy until a stilt lamp of theirs burns (S-091b; the Tower's great lamp gives them their next word)
   ...['taper', 'mallow', 'dimmity'].map((id) => ({ id: `cc.${id}.awake`, npc: 'wickling_' + id, when: awake(id), priority: 20, lines: [W(id + '.awake')] })),
   { id: 'cc.taper.idle', npc: 'wickling_taper', when: null, priority: 10, lines: [W('taper.idle')] },

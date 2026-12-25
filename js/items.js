@@ -73,6 +73,9 @@ addItems([
   { id: 'log:1', kind: 'key', beat: true, name: 'item.log_1.name', desc: 'item.log_1.desc', icon: 'icons_collect:lamp_log', collect: ['log', 'duskwick:1'] },
   { id: 'log:2', kind: 'key', name: 'item.log_2.name', desc: 'item.log_2.desc', icon: 'icons_collect:lamp_log', collect: ['log', 'duskwick:2'] },
   { id: 'lily_pad', kind: 'delivery', stack: 1 },   // S-077: Puddle's, until he has it back
+  // S-092: what Kinako sells for good (js/content/shops/kinako.js): the Lantern reads the wick (js/tools/lantern.js), the Glider will read the fluff (S-102), the Sling the quick-draw (S-227)
+  { id: 'kinako_heart', kind: 'upgrade', stack: 1, icon: 'sprites:heart_container' },
+  ...['bright_wick', 'swift_fluff', 'quick_draw'].map((id) => ({ id, kind: 'upgrade', stack: 1, icon: 'icons_items:' + id })),
   { id: 'nook_gift_sled_plaque', kind: 'furnishing', stack: 1, beat: true, gift: true },   // S-158a: for the Nook's trophy stand (S-302a)
   ...PRIZE_ITEMS,   // S-086a: what the lands' prize chests hold (js/content/prizes.js)
 ]);
@@ -80,12 +83,12 @@ addItems([
 /** the registry entry of id, or null */
 export const item = (id) => (typeof id === 'string' && Object.hasOwn(ITEMS, id) ? ITEMS[id] : null);
 
-/** the text id of an item's 'name' | 'desc' | 'stat' for save S (the sword at level 2 reads the `.2` ids) → the text
+/** the text id of an item's 'name' | 'desc' | 'stat' for save S (the sword at level 2 reads the `.2` ids, the Lantern's stat with the Bright Wick in it) → the text
  *  id, or null when the item has none */
 export function itemText(S, id, part) {
   const it = item(id), base = it && it[part];
   if (!base) return null;
-  return id === 'sword' && count(S, 'sword') >= 2 ? base + '.2' : base;
+  return (id === 'sword' && count(S, 'sword') >= 2) || (id === 'lantern' && part === 'stat' && has(S, 'bright_wick')) ? base + '.2' : base;
 }
 
 /** a v6 field's count for a view item */

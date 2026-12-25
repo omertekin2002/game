@@ -2,7 +2,7 @@
 // stand in Sprout Village from the first day (those keep their generator spots, W.npcSpots). Pure data and rules.
 //  A row: { id, name, key (the npc_<id> model slot in assets/manifest.js; without a GLB the js/content/looks.js record of that id is built),
 //    model (S-088: the slot, where several share one: `key` stays each one's own), portrait (a painted face, js/hud/portraits.js), r (her body, m; 0.38), berth (m round her that Pip's own body keeps out of, where
-//    something of hers reaches past r, as Nell's bill does; r), wander, talk (the dialogue table she speaks from), realm, spot (an id of W.spots; without one it is
+//    something of hers reaches past r, as Nell's bill does; r), wander, talk (the dialogue table she speaks from), realm, shop (S-092: the seller whose counter opens after the lines, js/shops.js), spot (an id of W.spots; without one it is
 //    W.npcSpots[id], where the people of a land stand: S-088, js/realms/duskwick/people.js),
 //    when (a js/cond.js condition: she is in the world while it holds), cue,
 //    ferry (S-081: she takes Pip to the other lands, so in any that has a spot `<land>:spot-<id>` she stands there while he is about) }
@@ -16,6 +16,7 @@
 import { NPCS } from '../data.js';
 import { test } from '../cond.js';
 import { HOME_REALM } from '../save.js';
+import { DOCKS } from './bazaar.js';
 import { atStep } from './quests/duskwick.js';
 
 export const FOLK = [
@@ -29,6 +30,8 @@ export const FOLK = [
   ...[['taper', 'Taper'], ['mallow', 'Mallow'], ['dimmity', 'Dimmity'], ['1', 'A drowsy Wickling'], ['2', 'A drowsy Wickling'], ['3', 'A drowsy Wickling']].map(([k, name]) => ({
     id: 'wickling_' + k, name, key: 'npc_wickling_' + k, model: 'npc_wickling', r: 0.36, berth: 0.5, wander: 0, talk: 'duskwick', realm: 'duskwick', when: null, cue: { sfx: 'ambMoth', every: 9, r: 8, stir: 0.35, glints: 5 },
   })),
+  // Miso's twin, before his boat while it is in (S-092; js/content/bazaar.js). `shop`: the counter that opens after his line (js/shops.js)
+  { id: 'kinako', name: 'Kinako', key: 'npc_kinako', portrait: 'portrait_kinako', r: 0.42, berth: 0.6, wander: 0, shop: 'kinako', talk: 'duskwick', realm: 'duskwick', spot: 'duskwick:spot-kinako', when: DOCKS.duskwick },
   // the frog in the well, at home (S-077): on his stool, and once Pip has brought it back on his lily pad (js/grotto-mod.js)
   { id: 'puddle', name: 'Puddle', key: 'npc_puddle', portrait: 'portrait_puddle', r: 0.28, berth: 0.34, wander: 0, talk: 'home', realm: 'puddles_grotto', spot: 'puddles_grotto:puddle', when: null },
 ];

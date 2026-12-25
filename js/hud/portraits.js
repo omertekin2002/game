@@ -9,6 +9,7 @@ export const FACES = {
   portrait_puddle: ['#8a5a30', 'P'],   // (S-077: his acorn cap: his name reads on it, and not on the green of his skin)
   portrait_wick: ['#5a3d6b', 'W'],   // (S-088: her shawl; Flick's is her cap)
   portrait_flick: ['#2b2238', 'F'],
+  portrait_kinako: ['#6b4a8c', 'K'],   // (S-092: his waistcoat)
   portrait_nell: ['#c2563f', 'N'],   // (her scarf: her name reads on it at 4.5:1, and her feathers are the box's own cream)
 };
 export const isFace = (key) => typeof key === 'string' && Object.hasOwn(FACES, key);

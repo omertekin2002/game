@@ -20,7 +20,7 @@ import { duskwickFinds } from '../duskwick/finds.js';
 import { duskwickPeople } from '../duskwick/people.js';
 import { LAMPS, LONG_DOOR } from '../duskwick/stories.js';
 import { isleFinds } from '../isle-finds.js';
-import { addBerth } from '../berth.js';
+import { addBazaar, addBerth } from '../berth.js';
 
 const D2R = Math.PI / 180;
 /** compass bearing (degrees) → the engine's facing (rad, 0 south, π north) */
@@ -145,8 +145,9 @@ export const TOWN = {
   strings: [[-22, 78], [-15, 78], [-1, 78], [6, 78], [6, 98], [-1.5, 98], [-14.5, 98], [-22, 94]],
   walks: { north: 4.5, west: 4, east: 4, jetty: 2.5, pier: 5 }, lampEvery: 8,
   lamp: { x: -10.3, z: 97.45 },
-  /** the bazaar pier's empty mooring: a bollard on its end, two striped poles in the water beyond */
-  mooring: { bollard: [20.7, 111.0], poles: [[21.4, 117.2], [28.2, 112.6]] },
+  /** the bazaar pier's mooring: a bollard on its end, two striped poles in the water, before the bow and behind the stern of Kinako's boat (S-092: she lies across the pier's end, bow to the jetty: x, z,
+   *  bearing) */
+  mooring: { bollard: [20.7, 111.0], poles: [[17.5, 117.6], [30.6, 111.1]], boat: [24, 114, 243.435] },
   /** the shore heads: ground raised to the planks where a boardwalk lands */
   heads: [[-8, 27.6], [-86.4, 92.1], [70.4, 87.9]],
 };
@@ -802,6 +803,7 @@ export class LagoonWorld extends RealmWorld {
    *  (S-091b: js/realms/duskwick/stories.js). Nothing above moves for it */
   postPasses(o) {
     addBerth(this, { boat: TOWN.boat, bollard: [TOWN.bollard.x, TOWN.bollard.z], y: DECK_H, nell: TOWN.nell });
+    addBazaar(this, { boat: TOWN.mooring.boat, tie: TOWN.mooring.bollard, y: DECK_H });
     isleFinds(this, { ...duskwickFinds(LAGOON), people: duskwickPeople(TOWN, LAGOON), stories: { lamps: LAMPS, longDoor: LONG_DOOR } }, o);
     if (this.waystones && this.waystones.length) this.scatterTypes = [...this.scatterTypes, 'kit_bench'];
     if (this.portals.some((p) => p.piece)) this.scatterTypes = [...this.scatterTypes, 'kit_hollow_door'];

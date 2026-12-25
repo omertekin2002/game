@@ -7,9 +7,9 @@
 // Nell's Jetty (W.jetty, S-068b) also has post-decks, `deck: { ax, az, bx, bz, w, h0, h1, rails? }`, and its parts come and go with the story: each has a `when` (a js/cond.js condition).
 // They wait in W.post = [{ when, decks: [a W.bridges record], solids: [collider] }], one group a condition; syncPost puts a group's decks on W.bridges and switches its solids on while
 // its condition holds. So what reads W.bridges (feet, cameras, the map) sees a deck only while it is there. No condition is read here: the world worker loads this file.
-export const POST_LISTS = ['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks', 'acorns', 'storyMarks', 'berth'];   // (the Board and the boat's berth are one record each, not a list)
+export const POST_LISTS = ['reasons', 'thorns', 'courses', 'vistas', 'hootsBoard', 'waystones', 'beacons', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'chests', 'rocks', 'acorns', 'storyMarks', 'berth', 'bazaar'];   // (the Board and the boat's berth are one record each, not a list)
 /** the collider kind (world-collide.js COLLIDER_H) of a list, or of a post-pass item kind; anything else is a 'post' (the scarf rock) */
-const LIST_KIND = { vistas: 'easel', hootsBoard: 'noticeboard', waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin', chests: 'chest', rocks: 'ruin', acorns: 'ruin', storyMarks: 'ruin', berth: 'jetty' };
+const LIST_KIND = { vistas: 'easel', hootsBoard: 'noticeboard', waystones: 'bench', beacons: 'beacon', ruins: 'ruin', curios: 'ruin', rootGates: 'ruin', portals: 'ruin', gates: 'ruin', chests: 'chest', rocks: 'ruin', acorns: 'ruin', storyMarks: 'ruin', berth: 'jetty', bazaar: 'jetty' };
 const POST_KIND = { thornvine: 'thornvine', sled: 'sledpost', sledboard: 'sledpost' };
 
 /** the solids of a post-pass item, in the world: circles { x, z, r } and boxes { shape: 'obb', x, z, hx, hz, rot, r }, each with

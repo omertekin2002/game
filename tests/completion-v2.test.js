@@ -165,7 +165,9 @@ describe('hidden until whole', () => {
 describe('hearts', () => {
   test('maxHp against the hearts there are: those Pip starts with, the chests, the shop, one for each six petals', () => {
     const at = (maxHp, stats = STATS, realms = REALMS) => { const S = fresh(); S.maxHp = maxHp; return rowOf(of(S, stats, realms).game, 'hearts'); };
-    const now = HEARTS.filter((h) => !h.step && h.id !== 'petals').reduce((n, h) => n + h.hearts, 0);
+    const now = HEARTS.filter((h) => !h.step && h.id !== 'petals' && !h.land).reduce((n, h) => n + h.hearts, 0);
+    // S-092: Kinako's joins them with his land, from chapter 7 on
+    { const S = fresh(); S.flags.ch7 = true; expect(rowOf(of(S).game, 'hearts').total - rowOf(of(fresh()).game, 'hearts').total).toBe(1); }
     expect(at(CFG.startHp)).toMatchObject({ found: 3, total: now, full: false });
     expect(at(now * 2 - 2)).toMatchObject({ found: now - 1, full: false });
     expect(at(now * 2)).toMatchObject({ found: now, full: true });

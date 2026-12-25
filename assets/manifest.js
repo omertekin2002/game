@@ -156,6 +156,7 @@ window.ASSET_MANIFEST = {
     // S-088, Wickhaven's moths: built in code until then (js/moth.js). One slot for every Wickling (js/content/folk.js `model`)
     // npc_wick: { src: 'assets/models/npc_wick.glb', height: 1.1 },
     // npc_flick: { src: 'assets/models/npc_flick.glb', height: 0.55 },
+    // npc_kinako: { src: 'assets/models/npc_kinako.glb', height: 1.1 },   // S-092: built in code until then (js/cat.js)
     // npc_wickling: { src: 'assets/models/npc_wickling.glb', height: 0.75 },
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
@@ -305,6 +306,7 @@ window.ASSET_MANIFEST = {
     // prop_duskwick_wick_mast: { src: 'assets/realms/duskwick/prop_duskwick_wick_mast.glb', height: 16, realm: 'duskwick' },
     // prop_duskwick_old_fan: { src: 'assets/realms/duskwick/prop_duskwick_old_fan.glb', height: 15, realm: 'duskwick' },
     // prop_duskwick_stilt_house: { src: 'assets/realms/duskwick/prop_duskwick_stilt_house.glb', height: 6.5, realm: 'duskwick' },
+    // prop_duskwick_bazaar_boat: { src: 'assets/realms/duskwick/prop_duskwick_bazaar_boat.glb', height: 7, realm: 'duskwick' },   // S-092: Kinako's (js/props-bazaar.js; bow at +x, the counter to +z, afloat at y 0)
     // prop_duskwick_long_house: { src: 'assets/realms/duskwick/prop_duskwick_long_house.glb', height: 9, realm: 'duskwick' },
     // S-076 Hoot's vista post and his Board (code-built in js/vista-models.js; ART BRIEFs: atlas-isles.md#kit-vista, atlas-home.md#vistas).
     // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place. In metres:
@@ -350,6 +352,7 @@ window.ASSET_MANIFEST = {
     portrait_nell: { src: 'assets/ui/portraits/portrait_nell.webp' },    // S-068a (js/hud/portraits.js)
     portrait_puddle: { src: 'assets/ui/portraits/portrait_puddle.webp' },   // S-077
     portrait_wick: { src: 'assets/ui/portraits/portrait_wick.webp' },   // S-088: core, for she comes to home's festival (steps/M09-M12.md R36)
+    portrait_kinako: { src: 'assets/ui/portraits/portrait_kinako.webp' },   // S-092: core, for the bazaar goes from land to land
     portrait_flick: { src: 'assets/realms/duskwick/ui/portrait_flick.webp', realm: 'duskwick' },
     ui_frame_wenna_corner: { src: 'assets/ui/ui_frame_wenna_corner.webp' },   // S-065: the curl of leaves on her frame's corner
     ui_cursor: { src: 'assets/ui/ui_cursor.png' },
@@ -389,7 +392,7 @@ window.ASSET_MANIFEST = {
     ui_letter_paper: { src: 'assets/ui/ui_letter_paper.webp' },
     ui_logpage: { src: 'assets/ui/ui_logpage.webp' },
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
-    // --append, so cells never move): row 4, keys and dungeon, came first, then row 1 (S-057) and row 2 (S-091). Read as 'icons_items:<cell>' (js/hud/icons.js)
+    // --append, so cells never move): row 4, keys and dungeon, came first, then row 1 (S-057), row 2 (S-091) and the first three of row 5 (S-092). Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
     // S-080 the map card: the World tab's painting (1600 × 1000: js/chart.js's node units; loaded on the first chart opened with
     // the item; fallback: drawn parchment), a roundel per land and the map markers (16 cells of 128² each)

@@ -2051,3 +2051,7 @@ CANON left these open; this file decides them. A later writer who needs a differ
     and `cc.lampRound`, which the scene sets. *With the Lantern down* a stilt lamp offers `Look · Lamp` and says what it
     wants, as a dungeon's lamp does without the Lantern; a hint names the tool key. *A save past Granny Wick* gets all of
     them on load (`settle`), silently. The chapter runner has a verb `lamps`.
+57. **Shops with a seller** (2026-12-25, S-092). `js/shops.js` has a seller each: title, face, words, rows, state, purchase; Miso's is `js/data.js` `shop` as it was. A row of Kinako's (`js/content/shops/kinako.js`) that is one of a kind is sold
+    out once its item is in `S.items` (`kinako_heart`, `bright_wick`, `swift_fluff`, `quick_draw`, kind `upgrade`, listed in the Items tab); a row whose tool Pip has not got yet does not show. His Heart Container and wick are in stock from
+    the first Talk on (steps/M09-M12.md R37), not from `flag:ch8`. The Lantern's line in the Items tab says 9 m with the wick in it. The ledger as built: 1,155 fixed and 130 of drops for 1,310 of goods, 98.1 %, a warning by R41, not a failure
+    (R41 expected about 103 %: the drops are counted on 8.7 built hours, not on M12's 10).

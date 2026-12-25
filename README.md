@@ -110,7 +110,7 @@ Rollo, who has rolled the tunnels flat for forty years because nobody told him t
 reef, and Mayor Ribbit has a speech to make about her jetty. An island that has already bloomed goes on from there: come to Sprout
 Village in the evening. With the Lantern in hand, look again at the door of Pinch's Lighthouse, at the fairy rings in the Woods and down the
 village well. Then ask Nell about **Duskwick**, chapter 8: the *Dandelion* takes Pip over the water to a sleepy town of moths on stilts, whose eight lamps want relighting before anybody wakes, to old
-Granny Wick and her chart of the Wide Blue, and up the outside of a tower whose door is locked from the inside. To be continued ✿
+Granny Wick and her chart of the Wide Blue, past the Floating Bazaar of Miso's twin brother ("limited edition!!"), and up the outside of a tower whose door is locked from the inside. To be continued ✿
 
 There is more to find on the way. Behind each fairy ring's door is a **Hollow**, one small dark puzzle with a **heart petal** at its
 end (six petals make a heart). Under the well lives Puddle, the smallest frog on the isle, who has lost something. Up in the lighthouse a shelf waits

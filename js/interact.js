@@ -16,6 +16,7 @@ import { GATES, thornCut } from './gates.js';
 import { prizeIn, prizeLines } from './content/prizes.js';
 import { builtFor, portraitOf } from './tool-run.js';
 import { give, item } from './items.js';
+import { SHOPS, sellerOf } from './shops.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
@@ -312,11 +313,12 @@ export const InteractMixin = {
     npc.talkStart();
     this.events.emit(EV.TALK_START, { npc });
     const S = this.S;
-    // after the last box: Miso's shop opens, or the talk ends; then an errand's villager starts or finishes it
+    // after the last box: his or her shop opens (js/shops.js), or the talk ends; then an errand's villager starts or finishes it
     const after = () => {
-      if (npc.def.shop) {
-        this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
-        this.events.emit(EV.SHOP_OPEN, {});
+      const seller = sellerOf(npc.def);
+      if (seller) {
+        this.ui.openShop(S, (it) => this.buy(it, seller), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); }, seller);
+        this.events.emit(EV.SHOP_OPEN, { seller });
       } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
       const e = picked && picked.main.errand === false ? null : errands.forNpc(npc.id);   // (S-068b: his call to the beach is no Talk about the parade)
       if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
@@ -515,10 +517,17 @@ export const InteractMixin = {
       if (Math.random() < (calm ? 0.25 : 0.7)) this.fx.sparkle(it.x + rand(-0.15, 0.15), it.y + rand(0.3, 0.6), it.z + rand(-0.15, 0.15), pick([0xfff4a0, 0xb8fff0]), 1, 0.25);
     }
   },
-  buy(it) {
+  /** row `it` of `seller`'s shop is bought: paid for, given → what he or she says. Kept by the save when the counter closes (talkTo) */
+  buy(it, seller = 'miso') {
     const S = this.S;
     S.coins -= it.price;
     let msg = '';
+    if (seller !== 'miso') {   // S-092 (js/shops.js)
+      const got = SHOPS[seller].buy(it, S);
+      if (got.fanfare) sfx('fanfare');
+      this.ui.updateHud(S);
+      return got.say;
+    }
     if (it.id === 'potion') { S.potions++; msg = 'A potion! Bottoms up, later.'; }
     if (it.id === 'heart') { S.shopHeart = true; S.maxHp = Math.min(CFG.maxHp, S.maxHp + 2); S.hp = S.maxHp; msg = 'Max hearts +1! Purr-fect.'; sfx('fanfare'); }
     if (it.id === 'sword') { S.swordLevel = 2; this.player.setSword(2); this._sceneDirty = true; msg = 'The Shiny Sword! Swish swish~'; sfx('fanfare'); }

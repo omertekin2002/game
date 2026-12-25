@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { HEARTS, HEART_GOAL, PETALS, PETALS_PER_HEART, addHeart, count, givePetal, petalsHeld } from '../js/content/collect.js';
 import { CFG, SHOP } from '../js/data.js';
+import { KINAKO } from '../js/content/shops/kinako.js';
 import { completion } from '../js/completion.js';
 import { petalBuilt } from '../js/models.js';
 import { compile } from '../js/realms/dungeon-compile.js';
@@ -76,7 +77,9 @@ describe('every heart of the game', () => {
     // the tracker's Heart containers row counts the chests and the shop's: a petal is not one of its rows
     const S = freshState(SEED);
     PETALS.forEach((k) => givePetal(S, k));
-    expect(completion(W, S).hearts).toMatchObject({ found: 0, total: now.filter((h) => h.chest || h.shop).length });
+    expect(completion(W, S).hearts).toMatchObject({ found: 0, total: now.filter((h) => h.chest || (h.shop && !h.land)).length });
+    // S-092: and what Kinako sells is one row of his, a whole heart of S.items' own
+    expect(KINAKO.filter((r) => r.heart).map((r) => r.id)).toEqual(now.filter((h) => h.shop === 'kinako').map((h) => h.id));
   }, 30_000);
   test('no realm but a debug one holds a heart chest or a petal pedestal the tables lack', () => {
     const chests = new Set(HEARTS.filter((h) => h.chest).map((h) => h.id)), odd = [];

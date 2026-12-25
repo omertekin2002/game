@@ -596,7 +596,7 @@ from there), the step that builds the code version and the batch that collects t
 | `horizon_isle_e`, `horizon_isle_f` (images) | Kettle Isle and the Saltglass Flats on the horizon, painted; listed for a redo | - | `./atlas-home.md#sky` | S-064 | 03 |
 | `npc_dormy`, `npc_hazel`, `npc_mochi`, `npc_primrose`, `npc_kit`, `npc_duck` | home cottagers | 0.6-1.1 | `./cast.md#home` | S-115, S-134-S-136, S-156 | 06-08 |
 | `npc_kinako` | Kinako (reuse `npc_cat` GLB recoloured until his own) | 1.1 | `./cast.md#kinako` | S-092 | 04 |
-| `prop_bazaar_boat` | Kinako's Floating Bazaar | 3.6 | `./cast.md#kinako` | S-092 | 04 |
+| `prop_duskwick_bazaar_boat` | Kinako's Floating Bazaar | 7 | `./atlas-isles.md#brief-duskwick-small` | S-092 | 04 |
 | `npc_rook` | Rook, crow | 0.9 | `./cast.md#rook` | S-113 | 06 |
 | `npc_mote` | Mote (emissive figure) | 1.0 | `./cast.md#mote` | S-090 | 04 |
 
@@ -2455,3 +2455,7 @@ file without touching anything else.
     marimba of the land's own theme), over a softer `lantern_pop`; `doorOld`, the Long House's latch and hinges. The glow is
     the kit's `fx_beacon_glow` with an amber tint (`Beacon.drive.warm`), not `horizon_window`, whose sprite is a lit window's
     and lies in the sky's sheet: so the lamps cost no draw call of their own. No new painting.
+53. **Kinako's portrait, his icons and his bell** (2026-12-25, S-092). `portrait_kinako` is painted with more pins than the model has, a star on the cap, and fills its round; its grain makes it large, so it is packed at quality 62 (55 KB).
+    The three icons are the first cells of row 5, the fourth row in the sheet (1024 × 512, 142 KB); the other five come with S-302. The fluff's petals are nearly paper-white: only the white that is reached from the edge through no gap under
+    5 px is keyed out. `bazaarBell` is the step's; it carries by two new options of `G.audio.sfx`, `ref` and `max` (10 and 190 m): every other sound is gone at 45 m. It rings every 20 s, not in a Talk, a menu or a scene; its twin is the
+    bell's swing with the flags of the mast snapping. The slot is `prop_duskwick_bazaar_boat`, 7 m (the table above said `prop_bazaar_boat`, 3.6: corrected). The turnaround `docs/art/ref/kinako.webp` was not painted.

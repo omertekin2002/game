@@ -19,7 +19,9 @@ export function duskwickPeople(T, L) {
       wickling_3: { at: [px - 1.9, pz - 1.2], faces: [px + 4, pz + 5], lift: -0.08 },
     },
     // (S-091b: asleep in the Long House until the stilt lamps burn)
-    also: { 'wick-tower': { at: [124, -104], faces: L.landmarks.towerhead }, 'wick-inside': { at: [-34, 104], faces: [-34, 90], inside: true } },
+    also: { 'wick-tower': { at: [124, -104], faces: L.landmarks.towerhead }, 'wick-inside': { at: [-34, 104], faces: [-34, 90], inside: true },
+      // (S-092: Kinako, on the planks nearest to the atlas's point, a step off the east rail, so that Pip can go by him to the pier's end; he looks to whoever comes)
+      kinako: { at: [18.95, 108.3], faces: [15.5, 103.5] } },
     doors: T.houses.map(([id, x, z, ax, az]) => ({ id, x, z, toward: [ax, az], out: 3.1 })),
   };
 }

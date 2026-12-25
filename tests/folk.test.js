@@ -40,7 +40,7 @@ describe('the newcomers', () => {
     const there = (n) => (n.spot ? world(n).spots.some((s) => s.id === n.spot) : !!world(n).npcSpots[n.id]);
     for (const n of FOLK) {
       expect({ id: n.id, spot: there(n), key: n.key, face: n.portrait ? portraits.includes(`  ${n.portrait}: [`) : n.id.startsWith('wickling_'), look: Object.hasOwn(NPC_LOOKS, n.id), talk: n.talk }).toEqual({ id: n.id, spot: true, key: 'npc_' + n.id, face: true, look: true, talk: n.realm === 'duskwick' ? 'duskwick' : 'home' });
-      if (n.when !== null) { const c = parse(n.when); expect(c.kind === 'flag' && !!matchFlag(c.key)).toBe(true); }   // (Puddle has always been there)
+      if (n.when !== null) { const c = parse(n.when); expect((c.kind === 'flag' && !!matchFlag(c.key)) || (c.kind === 'realm' && c.realm === n.realm)).toBe(true); }   // (Puddle has always been there; S-092: Kinako's boat is in once Pip has come)
       expect(allDialogue().some((e) => e.npc === n.id && !e.prepend && e.when === null)).toBe(true);   // she always has something to say
     }
   });

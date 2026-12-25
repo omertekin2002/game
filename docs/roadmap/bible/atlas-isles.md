@@ -679,7 +679,7 @@ Fill pool for `placeIsleFill` (if needed): empty lamp-stand, moth kite.
 **People** (S-088, S-092; looks in `./cast.md`): Granny Wick (`./cast.md#granny-wick`) day at the Long House door
 (−34, 101), dusk at the Tower foot (124, −104); Flick (`./cast.md#flick`) on Wick Square by the mast (−4, 84); six
 Wicklings at (−16, 82), (0, 94), (−50, 92), (40, 90), (−8, 50) and soaking in the hot pools (−116, −48); Kinako
-(`./cast.md#kinako`) on the bazaar pier (20, 108) when the Bazaar is docked. As built: decision 39.
+(`./cast.md#kinako`) on the bazaar pier (20, 108) when the Bazaar is docked. As built: decisions 39 and 43.
 
 **Activities and story marks:** Clover's Dash course start post at the north shore head (−2, 34) (route below);
 Lagoon Lights float point on Wick Square's north rail (−8, 79) (`./side-content.md#act-lagoon-lights`); fishing spots
@@ -2535,3 +2535,6 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     which makes 23 of 24 instanced types. *Light*: warm `#ffb765` rather than `#ffd27a`, which bleached the planks at dusk; a
     painted round of light on the deck under each, since only the four nearest get real light. The Long House's round door
     can stand open: a room behind it, painted in code (books, a lamp, a rug), until S-167 builds the inside.
+43. **The Bazaar's mooring as built** (2026-12-25, S-092; `js/props-bazaar.js`, about 3,500 triangles). The boat lies across the pier's end, 1.1 m off it, her bow to the jetty and her counter to whoever comes down the pier. S-084b's two
+    striped poles stood where her hull is: they moved to (17.5, 117.6) and (30.6, 111.1), before her bow and behind her stern (they are drawn only, and in no print). The hand-painted board stands on the awning and is painted on both sides, so
+    that it can be read from the jetty too. Hull plum with a cream line and a gold rail, for his waistcoat. The third-person camera keeps out of her hull (`solid` with `body: false`); no body meets it.

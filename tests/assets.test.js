@@ -91,14 +91,15 @@ describe('the manifest\'s ui atlases', () => {
     expect(cells('icons_hud')).toEqual(['chime', 'zpuff', 'marker_bench', 'marker_rootgate', 'marker_beacon', 'marker_stone', 'marker_dungeon', 'marker_jetty', 'marker_hollow', 'marker_memory', 'marker_star_door', 'marker_quest', 'boat', 'tool_ring', 'lock', 'fog']);
     expect(imageSize(join(ROOT, M.ui.ui_chart_world.src))).toEqual([1600, 1000]);
   });
-  test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools) and row 2 (S-091, the last tools, the swords, the rod and the charts), cells of 128² in a 1024 × 384 sheet, ≤ 6 KB a cell, core', () => {
+  test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools), row 2 (S-091, the last tools, the swords, the rod and the charts) and the first three of row 5 (S-092, Kinako\'s upgrades), cells of 128² in a 1024 × 512 sheet, ≤ 6 KB a cell, core', () => {
     // art-audio.md #ui 7.2: rows of 8 are appended with pack_atlas.py --append, so these cells keep their place
     const e = M.ui.icons_items, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8'));
     expect(e.realm).toBe(undefined);
     expect(Object.keys(j.cells)).toEqual(['key_small', 'key_boss', 'map_dungeon', 'compass', 'ships_bell', 'hanky_miso', 'hanky_shellby', 'bun',
       'lantern', 'glider', 'tide_bell', 'hook', 'sunglass', 'mitts', 'starsong', 'sling',
-      'gloves', 'cloudstep', 'sword_wood', 'sword_shiny', 'sword_starsteel', 'rod', 'chart', 'chart_clover']);
-    expect(j.size).toEqual([1024, 384]);
+      'gloves', 'cloudstep', 'sword_wood', 'sword_shiny', 'sword_starsteel', 'rod', 'chart', 'chart_clover',
+      'bright_wick', 'swift_fluff', 'quick_draw']);
+    expect(j.size).toEqual([1024, 512]);
     // no cell of the first rows moved
     expect(Object.values(j.cells).every((c, i) => c.w === 128 && c.h === 128 && c.x === (i % 8) * 128 && c.y === Math.floor(i / 8) * 128)).toBe(true);
     expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(Object.keys(j.cells).length * 6 * 1024);
@@ -165,6 +166,15 @@ test('S-088: Granny Wick\'s portrait is core and Flick\'s in Duskwick\'s bundle,
     expect(src).toContain(`    // ${k}: { src: 'assets/models/${k}.glb', height: ${h} },`);
     expect([M.models[k], FALLBACKS['models.' + k]]).toEqual([undefined, FALLBACKS['models.npc_cat']]);
   }
+});
+
+test('S-092: Kinako\'s portrait is core, 512², ≤ 60 KB, a drawn disc in its place, his prompt and his icons\' logged; his slot and his boat\'s wait, commented', () => {
+  const M = manifest(), src = readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8'), prompts = readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8'), e = M.ui.portrait_kinako;
+  expect([e.realm, imageSize(join(ROOT, e.src)), FALLBACKS['ui.portrait_kinako'].slice(0, 8), prompts.includes('<a id="portrait_kinako"></a>'), prompts.includes('<a id="icons_items-row5"></a>')]).toEqual([undefined, [512, 512], 'F-canvas', true, true]);
+  expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(60 * 1024);
+  expect(src).toContain(`    // npc_kinako: { src: 'assets/models/npc_kinako.glb', height: 1.1 },`);
+  expect(src).toContain(`    // prop_duskwick_bazaar_boat: { src: 'assets/realms/duskwick/prop_duskwick_bazaar_boat.glb', height: 7, realm: 'duskwick' },`);
+  for (const k of ['npc_kinako', 'prop_duskwick_bazaar_boat']) expect([k, M.models[k], FALLBACKS['models.' + k]]).toEqual([k, undefined, FALLBACKS['models.npc_cat']]);
 });
 
 test('S-075a: the letter card\'s two papers are core, 768 × 1024 each', () => {

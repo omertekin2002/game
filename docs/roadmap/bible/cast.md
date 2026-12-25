@@ -109,7 +109,7 @@ Every character entry uses these fields, in this order. A step copies the fields
 | `frog` | shipped | `npcDef('ribbit')` | lathe coat, sphere head with top eyes; hat, monocle optional | Mayor Ribbit, Puddle |
 | `bunny` | shipped | `npcDef('clover')` | lathe body, long capsule ears, scarf torus | Clover, Primrose, the four kits |
 | `turtle` | shipped | `npcDef('shellby')` | lathe robe, shell sphere, beard cone optional | Elder Shellby (code fallback), young Shellby |
-| `cat` | shipped | `npcDef('miso')` | lathe body + apron, striped tail tube, cone ears | Miso (fallback), Kinako, Granny Mochi |
+| `cat` | shipped; a record since S-092 | `js/cat.js` (`npcDef('miso')`, unchanged) | lathe body, striped tail tube, cone ears + apron and bandana; or open eyes, big ears, a round-tipped tail, waistcoat, pins, neckerchief, captain's cap, a spoon held up | Miso (fallback), Kinako, Granny Mochi |
 | `owl` | shipped | `npcDef('hoot')` | round body, gown cone, wing arms | Professor Hoot |
 | `mole` | shipped | `npcDef('digby')` | lathe overalls, round head, pink nose | Digby, Gran Burrows, the burrowers |
 | `moth` | S-088 | new (`js/moth.js`) | a bell of fluff in two flounces, a scalloped ruff, two pairs of soft cushioned wings on `armL/armR` (flap = arm rotation), hung round her like a cloak or spread to the sides, two feathers for feelers, wing tails optional; `drowsy`: lids (`lids`), droop, sway (decision 37) | Granny Wick, Flick, the Wicklings, the Lamplighters, young Granny Wick |
@@ -713,7 +713,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 
 - **id** `kinako`. **Cat · 1.1 m.** He. Miso's twin brother. Sails **Kinako's Floating Bazaar**.
 - **Palette:** fur sandy-beige `#e2c79a` with toffee stripes `#b8894a`, muzzle cream `#fff0d8`, waistcoat purple
-  `#6b4a8c` with gold trim `#f5c040`, neckerchief teal `#3fa79a`, captain's cap `#2b2238` with a gold "K" badge,
+  `#6b4a8c` with gold trim `#f5c040`, neckerchief teal `#3fa79a`, captain's cap `#2b2238` with a small gold star badge,
   badges (many) `#ff8f7a` / `#7fd3d0` / `#f2c94c`.
 - **Look:** Miso's shape in sandy beige, wide-open eyes (where Miso's are closed), a flashy purple waistcoat covered in
   pin badges, a teal neckerchief, a small dark captain's cap. Holds up one item at a time to the light.
@@ -734,7 +734,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 - **Owns:** [ss-18 Kinako's Limited Edition](./side-content.md#ss-18). Appears in: ss-03, ss-41.
 - **Portrait:** `portrait_kinako`, core. *"A sandy-beige tabby cat merchant with toffee stripes and wide sparkling eyes,
   a flashy purple waistcoat with gold trim covered in colourful pin badges, a teal neckerchief, a small dark captain's
-  cap with a gold K badge, holding up a shiny spoon like a treasure, huge salesman grin."*
+  cap with a small gold star badge, holding up a shiny spoon like a treasure, huge salesman grin."*
 - **ART BRIEF `npc_kinako` (owner GLB, batch 04):** silhouette: Miso's, with a cap and a waistcoat flare. 1.1 m.
   ≤ 6,000 tris. 3D: *"[3D preamble] a sandy-beige tabby cat merchant, wide eyes, purple waistcoat with gold trim and
   pin badges, teal neckerchief, small captain's cap, 1.1 m tall."* Fallback: `cat` rig, open eyes (`face()` helper),
@@ -2013,3 +2013,11 @@ CANON leaves these open; this file decides them. A later owner decision override
 38. **Wickhaven's people in play** (2026-12-24, S-088). Flick's hello waits only until Pip has met Granny Wick, but is said once, so her two everyday lines need no condition; Granny Wick's first line holds whenever no other does. The three unnamed Wicklings are one line apart, so all three
     are to be heard on any day. The drowsy ones do not wave, and turn to Pip slowly. Each Wickling has the town's moth sound at her own wings too, once in 9 s within 8 m, with dust off them: the bed's `ambMoth` alone comes from nowhere in particular, so its twin could not be found by ear.
     Flick strays up to 2.5 m from her place by the mast (the bible's `wander:8` would take her on to the boardwalks).
+39. **Kinako as built** (2026-12-25, S-092; `js/cat.js`, 5,370 triangles, four parts). The shipped `cat` case reads a record now, and Miso's own record gives her geometry back to the last bit (a unit test holds its print). Kinako
+    is no recoloured fallback, though: beside Miso, who is a painted model in play, that rig looked like a bowling pin. So the record also has `head`, `ears`, `tail` and an open face: big brown eyes with two lights, a laughing mouth,
+    tabby stripes. His feet and paws are cream, as in the portrait. In his right paw he always holds up the golden spoon of his portrait; every few seconds, and while he talks, it goes a little higher and turns to the light, and a hello
+    shakes it. The arm is built raised, so `js/npcs.js` moves it by a few degrees only. The card's sand and teal paled to grey and mint under this sun: they are laid a step deeper, as Duskwick's planks are; the records keep the card's
+    values. The cap has a star and no K (R26).
+40. **Where and how he sells** (2026-12-25, S-092). (20, 108) is over the water, 0.3 m beside the planks: he stands at (18.95, 108.3), on them, and Pip can go by to the pier's end. The prompt is `Shop · Kinako` from the first time on, as Miso's
+    is: Use, his lines, then the counter. He is in `W.spots`, not in `W.npcSpots`, for he comes and goes: `DOCKS` (`js/content/bazaar.js`) has one condition for him and his boat, where the daily round of M13 goes, and he is no proof that
+    Duskwick has something in every 40 m. Two lines were not in any table: what he says of a sold Swift Fluff ("Swift Fluff!! Hand-picked from the fluffiest dandelion!!") and quick-draw, from S-304's texts.

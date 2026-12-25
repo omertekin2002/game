@@ -36,7 +36,9 @@ export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dung
   // S-057, row 1: the tools (js/items.js icon)
   ['lantern', '✺'], ['glider', '❧'], ['tide_bell', '♩'], ['hook', '✾'], ['sunglass', '☼'], ['mitts', '◒'], ['starsong', '♬'], ['sling', '✹'],
   // S-091, row 2: the last tools, the swords, the rod and the two charts
-  ['gloves', '✋'], ['cloudstep', '☁'], ['sword_wood', '⚔'], ['sword_shiny', '⚔'], ['sword_starsteel', '⚔'], ['rod', '⚲'], ['chart', '⌖'], ['chart_clover', '⌖']];
+  ['gloves', '✋'], ['cloudstep', '☁'], ['sword_wood', '⚔'], ['sword_shiny', '⚔'], ['sword_starsteel', '⚔'], ['rod', '⚲'], ['chart', '⌖'], ['chart_clover', '⌖'],
+  // S-092, the first of row 5: Kinako's upgrades
+  ['bright_wick', '☀'], ['swift_fluff', '❋'], ['quick_draw', '✹']];
 /** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
  *  item-get portraits: js/ui.js say through js/hud/icons.js) */
 export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
@@ -184,6 +186,7 @@ export const FALLBACKS = {
   'models.npc_wick': MESH,                        // S-088 (js/moth.js)
   'models.npc_flick': MESH,
   'models.npc_wickling': MESH,
+  'models.npc_kinako': MESH,                      // S-092 (js/cat.js)
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -273,6 +276,7 @@ export const FALLBACKS = {
   'models.prop_duskwick_old_fan': MESH,
   'models.prop_duskwick_stilt_house': MESH,
   'models.prop_duskwick_long_house': MESH,
+  'models.prop_duskwick_bazaar_boat': MESH,       // S-092 (js/props-bazaar.js)
   'models.kit_ruin_pillar': MESH,                 // S-082b
   'models.kit_ruin_arch': MESH,
   'models.kit_ruin_lampstump': MESH,
@@ -353,13 +357,14 @@ export const FALLBACKS = {
   'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
   'ui.portrait_puddle': 'F-canvas:a #8a5a30 disc with a P in Fredoka (js/hud/portraits.js)',   // S-077
   'ui.portrait_nell': 'F-canvas:a #c2563f disc with an N in Fredoka (js/hud/portraits.js)',   // S-068a
+  'ui.portrait_kinako': 'F-canvas:a #6b4a8c disc with a K in Fredoka (js/hud/portraits.js)',   // S-092
   'ui.portrait_wick': 'F-canvas:a #5a3d6b disc with a W in Fredoka (js/hud/portraits.js)',   // S-088
   'ui.portrait_flick': 'F-canvas:a #2b2238 disc with an F in Fredoka (js/hud/portraits.js)',
   'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
   'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',
-  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1, S-091 row 2: one per cell (CELL_GLYPH)
+  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1, S-091 row 2, S-092 the first of row 5: one per cell (CELL_GLYPH)
   'ui.ui_chart_world': 'F-canvas:a parchment sheet with home as a green isle (js/hud/chart-card.js draw)',   // S-080
   'ui.icons_lands': 'F-canvas:a coloured dot per land (js/chart.js CHART_NODES dot)',
   'ui.icons_hud': 'F-glyph:♫ z @ ◍ ♨ ◈ ∩ ≈ ◉ ✺ ★ ❧ ≈ ○ ⚿ ☁',   // one per cell, each caller's glyph (the fog is drawn: js/hud/chart-card.js)

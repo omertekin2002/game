@@ -44,9 +44,10 @@ import grotto from './grotto-mod.js';         // S-077 Puddle's side story: the 
 import wenna from './wenna-mod.js';            // S-065 Wenna awake: the glow and the music while she speaks, her hum by the pedestal
 import jetty from './jetty-mod.js';            // S-068b Nell's Jetty and the Dandelion: what is left of the old one, the new one
 import sail from './sail-mod.js';              // S-081 sailing to another land from its jetty, and the Dandelion's berth in every land but home
+import bazaar from './bazaar-mod.js';            // S-092 Kinako's Floating Bazaar at its pier: the boat, her bell and her flags
 import stiltLamps from './lamps-mod.js';         // S-091b the Lamp Round: Wickhaven's stilt lamps, who wakes by them, Flick ahead of Pip, the Long House's door
 import storyHome from './story-home.js';       // S-066 the first dusk after the bloom (flag bloomDusk), which I.6 waits for
 
-export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, travel, kit, starkin, collect, vistas, letters, lighthouse, finds, acorns, hollow, grotto, wenna, stiltLamps, storyHome, jetty, sail];
+export const MODULES = [wp1, wp2, wp3, wp4, wp5, wp6, wp7, wp8, wp9, act1, quests, portals, lights, bestiary, skyride, cloudbell, market, abilities, gates, dungeon, shelves, lantern, sled, travel, kit, starkin, collect, vistas, letters, lighthouse, finds, acorns, hollow, grotto, wenna, stiltLamps, storyHome, jetty, sail, bazaar];
 
 export const HOOKS = ['attach', 'onSession', 'onTitle', 'onModal', 'onResize', 'frameInput', 'beforeStep', 'intent', 'afterStep', 'beforeCamera', 'afterCamera', 'afterRender', 'onWorld'];

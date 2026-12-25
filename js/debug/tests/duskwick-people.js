@@ -8,7 +8,7 @@ import { NPC_LOOKS } from '../../content/looks.js';
 import { REALMS } from '../../realms/index.js';
 import { t as text } from '../../text/index.js';
 
-const MOTHS = FOLK.filter((n) => n.realm === 'duskwick'), len = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const MOTHS = FOLK.filter((n) => n.realm === 'duskwick' && n.id !== 'kinako'), len = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), errsOf = (game) => JSON.stringify(Object.fromEntries(game.modErrs));
 
 export function peopleTests({ enter, put }) {
@@ -29,7 +29,7 @@ export function peopleTests({ enter, put }) {
   return [
     ['Wickhaven\'s people (S-088): all eight at their places, drawn, facing as they should; each offers a Talk in both cameras and says her line, with her name and, where one is painted, her face', async (t) => visit(t, async (W, npc, S) => {
       const { game, D, ui } = t;
-      t.eq(game.npcs.map((n) => n.id).sort().join(), ['nell', ...MOTHS.map((n) => n.id)].sort().join(), 'the eight and Nell');
+      t.eq(game.npcs.map((n) => n.id).sort().join(), ['nell', 'kinako', ...MOTHS.map((n) => n.id)].sort().join(), 'the eight, Nell, and Kinako at his pier (js/debug/tests/duskwick-bazaar.js)');
       const lines = { wick: 'wick.idle', flick: 'flick.hello', wickling_taper: 'taper.idle', wickling_mallow: 'mallow.idle', wickling_dimmity: 'dimmity.before' };
       for (const def of [...MOTHS].sort((a, b) => (b.id === 'flick') - (a.id === 'flick'))) {   // (Flick first: her hello is for whoever has not met Granny Wick)
         const n = npc(def.id), s = W.npcSpots[def.id], y = W.ground(s.x, s.z) + (s.lift || 0);

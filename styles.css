@@ -1011,6 +1011,10 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #shop .shead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #shop h2 { margin: 0; font-size: 28px; color: #d9783a; display: flex; align-items: center; gap: 10px; }
 #shop h2 img { width: 54px; height: 54px; object-fit: contain; }
+/* a seller's painted face in the title (S-092), over his disc */
+#shop h2 .sface { position: relative; flex: none; width: 58px; height: 58px; }
+#shop h2 .sface .pface { position: absolute; inset: 0; width: 100%; height: 100%; } #shop h2 .sface .pdisc { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; color: #fdf6e3; font-size: 28px; }
+#shop[data-seller="kinako"] h2 { color: #6b4a8c; }
 #shop .wallet { --u: 1; }
 #shop .items { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .shop-item { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 16px; border: 3px solid #d9b98a; background: #fffaf0; cursor: pointer; transition: transform 0.12s, border-color 0.12s, background 0.12s; pointer-events: auto; }
@@ -1236,7 +1240,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land #sailview .ccap { margin-top: 2px; }
 #ui.lay-land #shop { width: min(760px, calc(100vw - 24px)); display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; padding: 12px 16px; }
 #ui.lay-land #shop .shead { grid-column: 1; flex-direction: column; align-items: flex-start; }
-#ui.lay-land #shop h2 { font-size: 22px; } #ui.lay-land #shop h2 img { width: 40px; height: 40px; }
+#ui.lay-land #shop h2 { font-size: 22px; } #ui.lay-land #shop h2 :is(img, .sface) { width: 40px; height: 40px; }
 #ui.lay-land #shop .items { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; gap: 6px; }
 #ui.lay-land #shop .sfoot { grid-column: 1; grid-row: 2; text-align: left; }
 #ui.lay-land .shop-item { padding: 6px 10px; gap: 10px; }

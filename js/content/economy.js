@@ -22,9 +22,11 @@ import { QUESTS } from '../quests.js';
 import { REALMS } from '../realms/index.js';
 import { STATS } from '../realms/stats.js';
 import { freshState, isCollect } from '../save.js';
+import { t } from '../text/index.js';
 import { tierEffects } from './activities.js';
 import { HOLLOW_GEMS } from './collect.js';
 import { CHEST_PRIZES } from './prizes.js';
+import { KINAKO } from './shops/kinako.js';
 import { SKETCH_PAY } from './vistas.js';
 
 /** the ledger's rules: planned sources / sinks at least `planned`; shipped ones (with the drops) fail under `fail` and warn under
@@ -104,6 +106,7 @@ const misoItems = () => [
 ];
 export const SELLERS = [
   { id: 'miso', land: 'home', items: misoItems },
+  { id: 'kinako', land: 'duskwick', items: () => KINAKO.map((r) => ({ ...r, name: t(r.name), desc: t(r.desc) })) },
 ];
 
 /** can condition `when` hold in the game as built: it does when everything there is has been done (save S), or at the very start */

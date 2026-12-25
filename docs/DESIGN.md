@@ -639,7 +639,7 @@ docs/roadmap/bible/systems.md#collectibles). The kinds were built before the lan
 
 A thing is found once, for good, and in the save the moment it is, before its toast: a player who quits with the letter still open has it. Six petals are any six, wherever they come from.
 
-**Hearts.** Pip starts with 3 and the finished game takes him to **14**: four heart chests and Miso's Heart Container (8, all that can be had now), a chest in the Lamplighters' Tower, Kinako's Heart Container, and four
+**Hearts.** Pip starts with 3 and the finished game takes him to **14**: four heart chests and Miso's Heart Container (8), Kinako's, once he can sail to Duskwick (9, all that can be had now but for petals), a chest in the Lamplighters' Tower, and four
 out of the 24 petals. A new heart comes full and fills all the others. A petal floats 0.6 m over its spot, turning. Taking it is an item-get with one line, "You found a heart petal! Six petals make a whole heart."; it is taken on his feet, never
 in the middle of a hop, a line or a dizzy spell. The **petal ring**, a six-petal flower right of the last heart, has a petal filled for each one held; it is hidden with none, so a player without petals never sees it, and empties as the
 sixth becomes a heart. Hearts stand in rows of seven. A hit costs half a heart in every land: later lands are harder by how things move, never by how hard they hit.
@@ -838,6 +838,12 @@ soft gold light. Roots hang from the ceilings of four rooms and sway a little, i
 drop falls now and then and leaves a small gold ring. One thick root comes down behind the Lantern's chest and lies over its lid; another leaves the
 heartwood's foot, runs along the floor and goes out through the wall under a carved spiral (S-067: Wenna's light runs along both). A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
+
+**Kinako's Floating Bazaar** (S-092; bible: docs/roadmap/bible/cast.md#kinako). A brass bell clangs over the lagoon every 20 s, twice, and the flags on a mast snap in the wind with it: Miso's twin brother has tied up at Wickhaven's bazaar pier. His boat is a round-bellied plum-coloured
+barge with a striped awning, bunting, a counter full of jars, hats and one spoon on a cushion, and a board he painted himself: "Kinako's Floating Bazaar — limited edition!!" He is Miso's shape in sandy beige, wide awake where she is half asleep, in a purple waistcoat covered in pins, a teal neckerchief and
+a captain's cap, and he holds that spoon up to the light. "A CUSTOMER!!" (`!!` is his alone, as `~` is hers.) "You've met Miso? Don't tell her where I am!! ...Actually, do. No. Don't!!" `Shop · Kinako` opens the same counter as Miso's, with his name, his face and his words: a **Potion** (30, dearer than hers), a
+**Heart Container** (300, one whole heart more) and, for whoever has the Lantern, the **Bright Wick** (400): its light, and with it the reach in which a Dimling can be hit, goes from 6 to 9 m. Swift Fluff for the Leaf Glider and the quick-draw for the Sling come in stock with their tools. He stays at this pier
+until there is a second land to sail to; from then on he is in another one every day. The rules: `js/shops.js`.
 
 **Puddle's Grotto** (S-077; the first side story, for whoever has the Lantern at the end of chapter 7's dungeon). The frog in the well has waved since the first day. Now a tiny *plip* and a ring on the water come from the well every 20 s,
 and `Peek · Well` says "Puddle waves. Then he points down, very seriously." (by night the lily pad is empty: "A tiny light glows far below."). A bucket rope hangs in the well from then on: `Enter · The well`; who looks down into the water can still Peek.
