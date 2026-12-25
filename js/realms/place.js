@@ -25,6 +25,15 @@ export function savedRealm(S, realms, debugAllowed = false) {
   return { id: r.id, spawn, at };
 }
 
+/** whose loading painting (ui `load_<id>`) a swap to realm `id` shows: its own; a dungeon's or a Hollow's without one is its land's (art-audio.md 11.3);
+ *  over the sea (`how` 'sail', S-081) the Dandelion's; null: the shared one. has(id): is there such a painting? */
+export function cardOf(id, realms, has, how) {
+  if (how === 'sail') return 'sailing';
+  if (has(id)) return id;
+  const R = Object.hasOwn(realms, id) ? realms[id] : {};
+  return (R.kind === 'hollow' || R.kind === 'dungeon') && R.parent && has(R.parent) ? R.parent : null;
+}
+
 /** ?realm=<id>&spawn=<spawnId> (debug loads only) → { id, spawn | null } or null (absent, or not in `realms`) */
 export function bootRealm(search, realms) {
   const m = /[?&]realm=([a-z0-9_-]+)/.exec(search || '');

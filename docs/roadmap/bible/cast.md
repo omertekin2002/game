@@ -109,10 +109,10 @@ Every character entry uses these fields, in this order. A step copies the fields
 | `frog` | shipped | `npcDef('ribbit')` | lathe coat, sphere head with top eyes; hat, monocle optional | Mayor Ribbit, Puddle |
 | `bunny` | shipped | `npcDef('clover')` | lathe body, long capsule ears, scarf torus | Clover, Primrose, the four kits |
 | `turtle` | shipped | `npcDef('shellby')` | lathe robe, shell sphere, beard cone optional | Elder Shellby (code fallback), young Shellby |
-| `cat` | shipped | `npcDef('miso')` | lathe body + apron, striped tail tube, cone ears | Miso (fallback), Kinako, Granny Mochi |
+| `cat` | shipped; a record since S-092 | `js/cat.js` (`npcDef('miso')`, unchanged) | lathe body, striped tail tube, cone ears + apron and bandana; or open eyes, big ears, a round-tipped tail, waistcoat, pins, neckerchief, captain's cap, a spoon held up | Miso (fallback), Kinako, Granny Mochi |
 | `owl` | shipped | `npcDef('hoot')` | round body, gown cone, wing arms | Professor Hoot |
 | `mole` | shipped | `npcDef('digby')` | lathe overalls, round head, pink nose | Digby, Gran Burrows, the burrowers |
-| `moth` | S-088 | new | round fuzzy body, collar ruff torus, two wing pairs as thin `rbox` plates on `armL/armR` (flap = arm rotation), feathery antennae (two `tube`s with 5 cone barbs), wing tails optional | Granny Wick, Flick, the Wicklings, the Lamplighters, young Granny Wick |
+| `moth` | S-088 | new (`js/moth.js`) | a bell of fluff in two flounces, a scalloped ruff, two pairs of soft cushioned wings on `armL/armR` (flap = arm rotation), hung round her like a cloak or spread to the sides, two feathers for feelers, wing tails optional; `drowsy`: lids (`lids`), droop, sway (decision 37) | Granny Wick, Flick, the Wicklings, the Lamplighters, young Granny Wick |
 | `bird` | S-068 | new | pear body, head sphere, beak (cone or lathe pouch), wing arms, webbed or twig feet; params `beak: 'pouch'|'cone'|'chisel'|'flat'|'parrot'` | Nell (pouch), Pinfeather (chisel), Rook (cone), Postmistress Pell (parrot), the Quackenbushes and Goody Gander (flat) |
 | `rodent` | S-099 | new | lathe body, round head, round or long ears, tail `tube` with a fluff option; params `ears`, `tail: 'bush'|'thin'|'tuft'|'none'`, `spines` (cone shell for a hedgehog) | Elder Nutmeg and the Acornets, Grandpa Dormy, Hazel Thimble, the Hayburys, Sable, Soakley (no tail, wide body) |
 | `otter` | S-120 | new | long lathe body, small round ears, thick tapered tail tube, whisker boxes | Skipper Rafferty, the rafters, Bosun Snore's seals (no ears, flipper arms) |
@@ -172,7 +172,7 @@ first ships the character. Shipped markers are listed there already.
 | Rook | "Called it!" |
 | Granny Wick | "Hm. Hm." while she pinches out and relights a candle |
 | Flick | "Can I light it?" |
-| The Wicklings | yawns: "...mmh..." (drowsy until the Tower is lit, then "Bright, bright!") |
+| The Wicklings | yawns: "...mmh..." (drowsy until a stilt lamp of theirs burns, S-091b; once the Tower is lit "Bright, bright!") |
 | The Wickwork Moth | "Tik. Tik." before a line; recites rules by number ("Rule the first: keep the lamp.") until rewound |
 | Elder Nutmeg | "For safekeeping!" |
 | Professor Pinfeather | "Tok." before a correction |
@@ -713,7 +713,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 
 - **id** `kinako`. **Cat · 1.1 m.** He. Miso's twin brother. Sails **Kinako's Floating Bazaar**.
 - **Palette:** fur sandy-beige `#e2c79a` with toffee stripes `#b8894a`, muzzle cream `#fff0d8`, waistcoat purple
-  `#6b4a8c` with gold trim `#f5c040`, neckerchief teal `#3fa79a`, captain's cap `#2b2238` with a gold "K" badge,
+  `#6b4a8c` with gold trim `#f5c040`, neckerchief teal `#3fa79a`, captain's cap `#2b2238` with a small gold star badge (no letter: R26, reconciled S-094),
   badges (many) `#ff8f7a` / `#7fd3d0` / `#f2c94c`.
 - **Look:** Miso's shape in sandy beige, wide-open eyes (where Miso's are closed), a flashy purple waistcoat covered in
   pin badges, a teal neckerchief, a small dark captain's cap. Holds up one item at a time to the light.
@@ -725,16 +725,17 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
   the end of ss-03 and at the ending festival.
 - **Schedule:** the bazaar docks in one unlocked land per in-game day. Rule: on the first day a land is unlocked it docks
   there; afterwards it rotates through unlocked lands in chart order, one per day (06:00 change). Granny Mochi and the
-  journal map always show today's dock. While a quest needs him, he stays put.
+  journal map always show today's dock. While a quest needs him, he stays put. **Until the second land ships** (M13; R38, reconciled
+  S-094) he is moored at Duskwick's bazaar pier from Pip's first visit on: `DOCKS` in `js/content/bazaar.js` has the one condition, for him and his boat.
 - **Stock:** heart container 300; Bright Wick 400 (Lantern 6 → 9 m); Swift Fluff 400 (glide 6 → 7.5 m/s); Sling
-  quick-draw 300; "the same ordinary spoon from every isle" (ss-18). Ledger: [systems.md#economy](./systems.md#economy).
+  quick-draw 300; four Nook furnishings from S-302 on; "the same ordinary spoon from every isle" (ss-18). What shows when: R37, reconciled S-094. Ledger: [systems.md#economy](./systems.md#economy).
 - **Arc:** the brother who sailed off. Twenty years ago the twins argued over whose name went first on the shop sign;
   he took the bazaar and left. ss-03 ends with the joint sign; at the ending festival he docks at home for good on
   festival days.
 - **Owns:** [ss-18 Kinako's Limited Edition](./side-content.md#ss-18). Appears in: ss-03, ss-41.
 - **Portrait:** `portrait_kinako`, core. *"A sandy-beige tabby cat merchant with toffee stripes and wide sparkling eyes,
   a flashy purple waistcoat with gold trim covered in colourful pin badges, a teal neckerchief, a small dark captain's
-  cap with a gold K badge, holding up a shiny spoon like a treasure, huge salesman grin."*
+  cap with a small gold star badge, holding up a shiny spoon like a treasure, huge salesman grin."*
 - **ART BRIEF `npc_kinako` (owner GLB, batch 04):** silhouette: Miso's, with a cap and a waistcoat flare. 1.1 m.
   ≤ 6,000 tris. 3D: *"[3D preamble] a sandy-beige tabby cat merchant, wide eyes, purple waistcoat with gold trim and
   pin badges, teal neckerchief, small captain's cap, 1.1 m tall."* Fallback: `cat` rig, open eyes (`face()` helper),
@@ -945,12 +946,13 @@ Wicklings are moon-moth folk; all use the `moth` rig (S-088) and realm tag `dusk
   allowed for her. Calls Pip "young lamplighter" from the first beacon. Signature: "Light's not for keeping, dear.
   It's for passing on." / "Somebody is collecting them. Somebody who knows exactly where to look."
 - **Sound cue:** a match strike and a soft *fwup* of a candle every 30 s; a brightening glow in her window as the twin.
-- **Spots:** `duskwick.library` Granny Wick's Library, the ground floor of the Lamplighters' Tower on Tower Head (her
-  home; its window is "the tower window" she kept lit for a century; the stair door up is locked from inside until
-  `towerOpen`) · `duskwick.tower_step` the Tower Head step outside her door · the Tower's lamp room (ch12 scene) ·
+- **Spots** (R14, reconciled S-094): her home is the Long House on Wickhaven's stilts (door (−34, 101); inside, Granny Wick's Library, S-167),
+  and she stands before its door by day · the Tower's foot from 18:00 to 21:00, looking up at the window she kept lit for a century (its
+  door is the locked one of chapter 8, shut from inside until `towerOpen`) · the Tower's lamp room (ch12 scene) ·
   the Crown (ch21: the Firstlight returns to her first) · home plaza at the ending festival and ch22.
-- **Schedule:** `[[7,'duskwick.library','work'],[18,'duskwick.tower_step','watch'],[21,'duskwick.library','sit'],
-  [1,'duskwick.library','sleep']]`.
+- **Schedule:** until schedules ship (S-174) `PLACES.wick` in `js/content/folk.js` (S-088, S-091): asleep inside the Long House until the Lamp
+  Round, then at its door, from 18:00 to 21:00 at the Tower's foot, but at her door whenever a quest step sends Pip to her. From S-167 on she works in the
+  Library from 7, sits there from 21 and sleeps from 1.
 - **Arc:** the last lit window. ch8 explains the beacons, gives the Lamplighter's Chart and Lamp Log 1; reads Lamp Log
   2 over the chart after the first beacon; "Three lights. That's enough to wake the old lamp." In ch12 Mote takes the
   Firstlight from her hands while she says no; she does not blame him ("He cried. Thieves don't cry, dear. Lost
@@ -1003,10 +1005,11 @@ Wicklings are moon-moth folk; all use the `moth` rig (S-088) and realm tag `dusk
   in `#2b2238` / `#3fa79a`. Drowsy state: eyes half-closed, wings drooping 20°.
 - **Members:** **Taper** (0.8 m, lamp-oil seller, owns ss-15), **Mallow** (0.75 m, poles the stilt-town punt; owns Lagoon
   Lights), **Dimmity** (0.7 m, gossip; knows every rumour and tells Pip where the Thief was seen).
-- **Voice:** drowsy until the Tower is lit. Tic: yawns ("...mmh..."); after `beacon:duskwick`, "Bright, bright!"
+- **Voice:** drowsy until a stilt lamp of theirs burns (`cc.lamp<n>`, or `cc.lampRound`: the Lamp Round, S-091b), and as long
+  they yawn ("...mmh..."); awake, no yawn. After `beacon:duskwick`, "Bright, bright!"
 - **Sound cue:** soft moth hum in Wickhaven; dusty glints when a wing moves.
 - **Spots:** Wickhaven decks (`duskwick.wickhaven_*` from the atlas); Wickhaven is a town: no enemies ever.
-- **Schedule:** drowsy idle on decks 08-20; after `beacon:duskwick` they light lanterns at 19:00 and dance on the
+- **Schedule:** on the decks 08-20, drowsy until the Lamp Round, awake from then on; after `beacon:duskwick` they light lanterns at 19:00 and dance on the
   lagoon decks 20-22.
 - **Owns:** Taper: [ss-15 Moth to a Flame](./side-content.md#ss-15); Mallow:
   [act-lagoon-lights Lagoon Lights](./side-content.md#act-lagoon-lights).
@@ -1672,7 +1675,7 @@ so the per-view light budget is unchanged.
   cloak glowing softly."*
 - **Glow sprite:** `fx_mote_glow` (256² webp, alpha): *"a soft round pale-gold glow with a faint warm halo, additive,
   centred, transparent background"*. **Fallback** for every Mote key: a canvas radial gradient `#fff2c4` → transparent.
-- **ART BRIEF `npc_mote` (owner GLB, batch 14):** silhouette: a small rounded cone of cloak under a round glowing head,
+- **ART BRIEF `npc_mote` (owner GLB, batch 04: [briefs/batch-04.md](../briefs/batch-04.md) has the one to use, with the nodes the code really shows and hides; no arms):** silhouette: a small rounded cone of cloak under a round glowing head,
   hood optional, a trailing wisp instead of feet, three tiny jars at the hem. 1.0 m (+0.2 m hover). Materials: emissive
   body and face (unlit), cloak a painted patchwork texture (unlit-friendly, soft), jars emissive. Nodes `head`,
   `armL`, `armR`, `hood` (hideable). ≤ 5,000 tris. 2D: the turnaround with the house preamble. 3D: *"[3D preamble] a
@@ -1930,7 +1933,7 @@ CANON leaves these open; this file decides them. A later owner decision override
 10. **Digby's night planting** (22:00-23:00) is how the player discovers the "For Spring" gardener and starts ss-01.
 11. **Miso and Kinako's sulk** began twenty years ago over whose name goes first on the shop sign; it ends with
     "Miso & Kinako's — Nothing is refundable." Miso stitches and sells the 6 hood trims.
-12. **Kinako's bazaar rotation:** docks in a newly unlocked land on its first day, then one unlocked land per day in
+12. **Kinako's bazaar rotation** (from the second land on: R38, reconciled S-094): docks in a newly unlocked land on its first day, then one unlocked land per day in
     chart order; Granny Mochi and the journal map show where; it stays put while a quest needs it; at home every 7th day
     after the ending.
 13. **Named minor cast** (all original): the kits Bramble, Sorrel, Clem (the stowaway), Dot; the ducks Admiral Dabble,
@@ -1949,8 +1952,8 @@ CANON leaves these open; this file decides them. A later owner decision override
     grey-blue dish-cloth stands in until ss-25.
 16. **Pennywhistle woke** from a beacon spark a sheltering Lamplighter pressed into a brass button on the night of the
     Storm (given light); told as a happy memory, in daylight.
-17. **Granny Wick's Library is the ground floor of the Lamplighters' Tower** (her home; "the tower window"); the stair
-    door up is the locked one.
+17. **Granny Wick's Library is the Long House in Wickhaven**, not the ground floor of the Lamplighters' Tower as this said (atlas-isles.md
+    decision 15; R14, reconciled S-094): the Tower's own door has to be the locked one of chapter 8. Her window in the Tower stays "the tower window".
 18. **Plaza visitors:** Pinfeather (Pinewhistle), Rafferty (Archwater), Goody Gander (Threemills), Flick (the Tower),
     Pelagia (the Bell), Pitch (the Kettle), Sable (Saltglass), with the hours and anchors in
     [#plaza-visitors](#plaza-visitors). The Catchers' plaza anchors are (−9, −10), (13, −2) and (−6, 17).
@@ -2004,3 +2007,24 @@ CANON leaves these open; this file decides them. A later owner decision override
 35. **Puddle as built** (2026-12-24, S-077): the rig family `frog` (`js/models.js` `frogDef`), 12 cm to the stem of his acorn cap, 1,432 triangles and his pad 568. Somebody of less than half a metre (`tiny`, `js/npcs.js`) has a
     thinner ink line, a smaller hop, and is found by a level look over him; in a Talk the camera **dips**: in first person Pip's eye goes 0.55 m down and up to 0.85 m from him, in third person the two-shot comes closer and lower, and on an upright
     phone he has the picture to himself (`TUNE.view.talk` `tiny*`): Pip, who may stand right before the camera, is not drawn there. A small glowcap by his stool is his lamp. The frog in the well has his acorn cap too, on the lily pad it always had; in the grotto he sits on the bare stool until Pip brings his own pad.
+37. **The moth rig as built** (2026-12-24, S-088). `js/moth.js` builds all eight moths of Wickhaven from their records, 1,110-1,596 triangles each. The wings are soft cushions with a painted rim and eyespots, not `rbox` plates, and a feeler is one
+    feather, not a tube with cones: as with the bird's wings (36), plates and spikes looked like cardboard beside the painted villagers. Granny Wick's hang from her shoulders round her body down to the floor, as in her portrait, everybody else's stand out to the sides. Her shawl has the portrait's knot, gold leaves
+    and fringe; in her left paw she holds the candle of her palette. Heights are to the crown of the head or the cap, the feelers go higher (Granny Wick's to 1.1 m). A height the table gives as a range: Wicklings 1, 2, 3 are 0.72, 0.85 and 0.62 m.
+    They are shorter than Pip, so near him they put their heads back: else Flick's cap would hide her face from his eye. To anyone under 0.85 m his eye also bends down a little and leans in while they talk (`TUNE.view.talk` `low*`).
+    Fine gold rims wash out in the light of day: the spectacles are drawn a darker gold than the card's `#f2c94c`. No light of the scene's pool hangs on the two lamps: each has a soft round of light laid on, faint by day.
+    Beyond 23 m a moth is one still shape (two draw calls): eight rigs in the picture from the jetty cost 50.
+38. **Wickhaven's people in play** (2026-12-24, S-088). Flick's hello waits only until Pip has met Granny Wick, but is said once, so her two everyday lines need no condition; Granny Wick's first line holds whenever no other does. The three unnamed Wicklings are one line apart, so all three
+    are to be heard on any day. The drowsy ones do not wave, and turn to Pip slowly. Each Wickling has the town's moth sound at her own wings too, once in 9 s within 8 m, with dust off them: the bed's `ambMoth` alone comes from nowhere in particular, so its twin could not be found by ear.
+    Flick strays up to 2.5 m from her place by the mast (the bible's `wander:8` would take her on to the boardwalks).
+    (2026-12-25, its reviews) She never comes to a place while Pip is on it, but Continue, or a way out that ends there, may put him where she already stands: then it is he who is put a step aside, before her when he is right on her spot (`game.stepAside`), and she keeps her place.
+39. **Kinako as built** (2026-12-25, S-092; `js/cat.js`, 5,370 triangles, four parts). The shipped `cat` case reads a record now, and Miso's own record gives her geometry back to the last bit (a unit test holds its print). Kinako
+    is no recoloured fallback, though: beside Miso, who is a painted model in play, that rig looked like a bowling pin. So the record also has `head`, `ears`, `tail` and an open face: big brown eyes with two lights, a laughing mouth,
+    tabby stripes. His feet and paws are cream, as in the portrait. In his right paw he always holds up the golden spoon of his portrait; every few seconds, and while he talks, it goes a little higher and turns to the light, and a hello
+    shakes it. The arm is built raised, so `js/npcs.js` moves it by a few degrees only. The card's sand and teal paled to grey and mint under this sun: they are laid a step deeper, as Duskwick's planks are; the records keep the card's
+    values. The cap has a star and no K (R26).
+40. **Where and how he sells** (2026-12-25, S-092). (20, 108) is over the water, 0.3 m beside the planks: he stands at (18.95, 108.3), on them, and Pip can go by to the pier's end. The prompt is `Shop · Kinako` from the first time on, as Miso's
+    is: Use, his lines, then the counter. He is in `W.spots`, not in `W.npcSpots`, for he comes and goes: `DOCKS` (`js/content/bazaar.js`) has one condition for him and his boat, where the daily round of M13 goes, and he is no proof that
+    Duskwick has something in every 40 m. Two lines were not in any table: what he says of a sold Swift Fluff ("Swift Fluff!! Hand-picked from the fluffiest dandelion!!") and quick-draw, from S-304's texts.
+41. **The Wicklings wake with the stilt lamps** (2026-12-25, S-091b), not with the Tower: each by the first lamp of hers that burns (`awake(id)`, `js/realms/duskwick/stories.js`), all by `cc.lampRound`. What is left for `beacon:duskwick` to change (S-165):
+    "Bright, bright!" and their next lines, over the awake ones (priority 20 to 22), and the evenings: lanterns at 19:00, dancing 20-22. No drowsy idle is left to stop. Dimmity, awake, has the glimpse's news without a yawn ("A light went
+    straight UP off the Tower? I KNEW it. ...Knew what? Something! I'm telling everyone."); her old line is for a Pip who was up the stair before he lit a lamp.

@@ -137,16 +137,18 @@ function spotRound(W, x, z, dist, front = 0) {
  *    arena:<id>    outside the guardian arena's entrance (W.arenas[id].outside, as G.debug.toBoss), facing its middle
  *    portal:<id>   the portal's `back` spawn (where Pip lands coming back through it)
  *    tile:<col>,<row>  the middle of that tile of a dungeon's or a house's map (S-067)
+ *    site:<name>   a named spot of the land (W.sites), on its own floor (S-091: the top of a stair)
  *    <reason id> / <thornvine id>  beside that W.reasons / W.thorns entry, facing it */
 export function anchorSpot(W, id, realm = null) {
   if (typeof id !== 'string' || !id) return null;
   const S = W.spawns || {}, sp = (s) => (s ? { x: s.x, z: s.z, yaw: s.facing ?? null } : null);
   if (Object.hasOwn(S, id)) return sp(S[id]);
+  if (id.startsWith('site:')) { const q = (W.sites || {})[id.slice(5)]; return q ? { x: q.x, z: q.z, y: q.y, yaw: null } : null; }
   if (realm && Object.hasOwn(REALMS, realm) && REALMS[realm].arrive === id && W.spawn) return sp(W.spawn);
   if (id === 'jetty') return W.jetty ? { x: W.jetty.x, z: W.jetty.z, yaw: 0 } : null;
   const m = /^(npc|arena|portal):(.+)$/.exec(id);
   if (m && m[1] === 'npc') {
-    const n = FOLK.find((q) => q.id === m[2]), s = n ? (W.spots || []).find((q) => q.id === n.spot || q.id === (W.realm || 'home') + ':spot-' + n.id) : W.npcSpots && W.npcSpots[m[2]];
+    const n = FOLK.find((q) => q.id === m[2]), s = (n && (W.spots || []).find((q) => q.id === n.spot || q.id === (W.realm || 'home') + ':spot-' + n.id)) || (W.npcSpots && W.npcSpots[m[2]]);
     return s ? spotRound(W, s.x, s.z, STAND.npc, s.rot ?? 0) : null;
   }
   const q = /^tile:(\d+),(\d+)$/.exec(id);
@@ -170,6 +172,7 @@ function warpAnchor(game, id) {
   const s = anchorSpot(game.world, id, game.realms ? game.realms.id : null);
   if (!s) return null;
   G.debug.teleport(s.x, s.z, s.yaw, 0);
+  if (Number.isFinite(s.y)) { const p = game.player; p.pos.y = s.y; p.prev.copy(p.pos); p._sim.copy(p.pos); game.view.snap(); }
   return { x: r4(s.x), z: r4(s.z), anchor: id };
 }
 
@@ -359,7 +362,8 @@ export const DebugMixin = {
           pt = { x: it.x, y: it.y + (TC.aimPts[kind] || [0.8])[0], z: it.z };
           if (kind === 'sign' && it.prop) front = it.prop.rot;
           else if (kind === 'chest') front = it.chest.rot;   // chests open from the front (the lid hinges at the back)
-          else if (kind === 'door') { const h = W.houses.concat(W.shop ? [W.shop] : []).sort((a, b) => len2(a.x - it.x, a.z - it.z) - len2(b.x - it.x, b.z - it.z))[0]; front = yawOf(it.x - h.x, it.z - h.z); }
+          else if (it.front != null) front = it.front;
+          else if (kind === 'door') { const h = W.houses.concat(W.shop ? [W.shop] : []).sort((a, b) => len2(a.x - it.x, a.z - it.z) - len2(b.x - it.x, b.z - it.z))[0]; front = h ? yawOf(it.x - h.x, it.z - h.z) : yawOf(W.spawn.x - it.x, W.spawn.z - it.z); }
           else front = yawOf(W.spawn.x - it.x, W.spawn.z - it.z);
         }
         const dist = o.dist ?? STAND[kind] ?? 1.3;

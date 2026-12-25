@@ -59,11 +59,12 @@ describe('the texts', () => {
       if (s.sign) expect(md).toContain(s.sign);
     }
     expect(ids.filter((id) => !known.has(id))).toEqual([]);
-    expect(all.filter(hasLetter).map((r) => r.key)).toEqual(['duskwick:1', 'home:12', 'duskwick:4', 'duskwick:9', 'duskwick:10']);   // a step that ships a letter adds its key here
+    expect(all.filter(hasLetter).map((r) => r.key)).toEqual(['duskwick:1', 'home:12', 'duskwick:1', 'duskwick:4', 'duskwick:9', 'duskwick:10']);   // a step that ships a letter adds its key here
   });
   test('the first Lamp Log is the myth, one paragraph a line', () => {
     expect(letterIds(LOGS[0]).body).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => 'lore.myth.' + n));
-    expect(letterText(LOGS[0])).toBe(null);
+    const own = md.slice(md.indexOf('<a id="myth"></a>')).split('\n').filter((l) => l.startsWith('> ')).slice(0, 8).map((l) => l.slice(2));   // (S-091: word for word)
+    expect(letterText(LOGS[0])).toEqual({ head: 'The Song of the Sea-Caught Star', body: own, sign: '— copied from the old song by Keeper Taper' });
   });
   test('every shipped letter has its writer\'s hand in styles.css, and the ink passes 4.5:1 on its paper; so does the print on the log page', () => {
     const css = read('styles.css'), lin = (v) => (v /= 255, v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -103,7 +104,7 @@ test('the models: a corked bottle without its sand when afloat, and the arched n
 describe('found and counted', () => {
   test('n of the letters there are to find; one whose text is not in the game yet counts once it is found', () => {
     const S = save();
-    expect([letterCount(S, 'bottle'), letterCount(S, 'log')]).toEqual([{ n: 0, total: 2 }, { n: 0, total: 3 }]);
+    expect([letterCount(S, 'bottle'), letterCount(S, 'log')]).toEqual([{ n: 0, total: 2 }, { n: 0, total: 4 }]);
     mark(S, 'bottle', 'home:12');
     expect([foundLetter(S, BOTTLES[11]), foundLetter(S, BOTTLES[0]), letterCount(S, 'bottle')]).toEqual([true, false, { n: 1, total: 2 }]);
     const T = { 'lore.bottle.2.head': 'A test', 'lore.bottle.2.body': 'A test.' };

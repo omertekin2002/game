@@ -13,12 +13,15 @@
 //           is solid) and walked under, by creatures too; the Hollow door's prompt (its front only) and lamp, a log niche, the star door
 //           by day, through the dusk and by night.
 //           S-081: sailing to another land and back (js/debug/tests/travel-sail.js).
+//           S-087b: what is made ready at the jetty for the first voyage (js/debug/tests/travel-ahead.js), first of all: its page has to be a fresh one.
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
-//           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone.
+//           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone; the shops'
+//           counters (S-092; at 320x568 and 667x375 too)
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { EV } from '../../events.js';
 import { audit } from '../../hud/hud.js';
+import { counterLayout } from './duskwick-bazaar.js';
 import { sheetReady } from '../../hud/icons.js';
 import { REALMS } from '../../realms/index.js';
 import { benchFront } from '../../travel.js';
@@ -31,6 +34,7 @@ import { POST_LISTS, attachPost } from '../../world-post.js';
 import { SIT, TRAVEL_T } from '../../travel-mod.js';
 import { INLAY, KINDLE, LIGHT } from '../../kit-mod.js';
 import { angDiff } from '../../util.js';
+import { aheadTests } from './travel-ahead.js';
 import { sailTests } from './travel-sail.js';
 
 const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -122,6 +126,7 @@ function arrived(t, b, msg) {
 
 export default function register(suite) {
   suite('travel', [
+    ...aheadTests,   // S-087b (its first test wants a page that has never been to Duskwick)
     ['Use on a bench: Pip sits, hearts full, potions kept, the bench marked with its toast once, the wake spot and the save; Esc gets him up on his feet', async (t) => {
       const { game, ui, pl } = t, { S, b1, T } = await sandbox(t), W = game.world;
       S.hp = 1;
@@ -411,7 +416,7 @@ export default function register(suite) {
     }],
     ['the World tab: a sketch without the chart, the chart with it; hidden lands are fog and say why; arrows and clicks choose', async (t) => {
       const { ui } = t, { S } = await sandbox(t), F = S.flags, C = ui.chart;
-      F.jettyOpen = F.ch7 = true;
+      F.jettyOpen = true;   // (before chapter 7 is done: the fog has not lifted from Duskwick yet, S-091)
       openMap(t); key(t, 'KeyQ');
       const st = () => C.view.nodes.map((n) => n.id + ':' + n.state).join();
       t.eq([C.view.mode, st()].join(' '), 'sketch home:home,duskwick:fog', 'home and a fogged Duskwick');
@@ -427,7 +432,7 @@ export default function register(suite) {
       key(t, 'Enter'); t.frames(5);
       t.ok(ui.menu === 'map' && t.game.world === world && !t.game.trans, 'nobody sails into the fog');
       ui.closeMenu(true); t.frames(1);
-      for (const k of ['ch8', 'ch13', 'ch14']) F[k] = true;
+      for (const k of ['ch7', 'ch8', 'ch13', 'ch14']) F[k] = true;
       S.items.chart = 1;
       openMap(t); key(t, 'KeyQ');
       t.eq(C.view.mode + ' ' + C.view.nodes.length, 'chart 8', 'the chart with every listed land');
@@ -1082,5 +1087,6 @@ export default function register(suite) {
       const bad = out.filter((x) => x[1]);
       t.eq(JSON.stringify(bad), '[]', 'forbidden overlaps (' + innerWidth + '×' + innerHeight + ')');
     }],
+    ...counterLayout,   // S-092
   ], { desc: 'the benches\' card, the map with a bench chosen and the chart at this viewport (S-080)', prepare: { view: 'fp', pose: 'spawn' }, heavy: true });
 }

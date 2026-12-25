@@ -3,12 +3,13 @@
  *   G.audio.init()                      unlock / resume (user gesture; idempotent)
  *   G.audio.sfx(name, o?)               a sound; o = { x, y, z (world point: pan, distance gain, behind-you low-pass from
  *                                       the listener), vol, rate (pitch ×), pan (−1..1 without a position), dur, bus,
- *                                       at (start on the audio clock, ≤ 1 s ahead; default now) }.
+ *                                       at (start on the audio clock, ≤ 1 s ahead; default now), ref and max (S-092: at full
+ *                                       loudness within ref m, gone at max m, for a bell that carries further than the rest) }.
  *                                       Unknown names are silent. A name the event layer claimed this frame or the
  *                                       next is dropped (so an old direct call never doubles an event-driven sound)
  *   G.audio.play(name, o?)              the same without the claim filter (the event layer, js/audio-bus.js)
  *   G.audio.listener(x, y, z, yaw)      the ear (WP5 module, every render frame): Pip's eye + the look yaw
- *   G.audio.place(x, y, z)              → { pan, gain, lp, dist, front, behind } (the positional maths; tests)
+ *   G.audio.place(x, y, z, ref?, max?)  → { pan, gain, lp, dist, front, behind } (the positional maths; tests)
  *   G.audio.emitter(name, o)            → { set(x, y, z), stop(), alive } a moving / long sound (≤ 6 live)
  *   G.audio.ambience(id | null, o?)     region bed crossfade (village / woods / peaks / shores / meadow, or an added
  *                                       bed); o.night 0..1, o.dim true / false (the land is dim: the beds' `dim` rows)
@@ -269,13 +270,14 @@
   /* -------------------------------------------------------------- positional */
   /** where a world point sits for the ear: pan (−1 left … +1 right of the view), distance gain (inverse from ref,
    *  smoothly 0 at max), a low-pass that closes as the source goes behind (and a little with distance) */
-  function place(x, y, z) {
+  function place(x, y, z, ref, max) {
+    ref = ref || CFG.ref; max = max || CFG.max;
     var dx = x - lis.x, dy = (fin(y) ? y : lis.y) - lis.y, dz = z - lis.z;
     var dh = Math.sqrt(dx * dx + dz * dz), dist = Math.sqrt(dh * dh + dy * dy);
     var fx = Math.sin(lis.yaw), fz = Math.cos(lis.yaw), rx = -Math.cos(lis.yaw), rz = Math.sin(lis.yaw);
     var side = dx * rx + dz * rz, front = dx * fx + dz * fz;
     var pan = dh > 0.05 ? clamp(side / Math.max(dh, 1), -1, 1) * CFG.panK : 0;
-    var gain = (CFG.ref / Math.max(CFG.ref, dist)) * (1 - smooth(CFG.max * 0.7, CFG.max, dist));
+    var gain = (ref / Math.max(ref, dist)) * (1 - smooth(max * 0.7, max, dist));
     var behind = dh > 0.3 ? clamp(-front / dh, 0, 1) : 0;
     var lp = CFG.lpFront * Math.pow(CFG.lpBehind / CFG.lpFront, behind) * clamp(1 - dist / 120, 0.45, 1);
     gain *= 1 - 0.15 * behind;
@@ -624,9 +626,16 @@
     // S-082b (systems.md #collectibles): a keepsake of another land, not found yet, as Pip comes near it
     keepShimmer: function (t) { bell(t, 1047, 0.7, 0.3); bell(t + 0.12, 1568, 0.9, 0.28); return 1.05; },
     lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
+    // S-091b, the Lamp Round: a stilt lamp of Wickhaven catches, on Duskwick's own marimba (o.n 1-8: a step of the scale of B flat each, so that the eight are a tune), and the Long House's round door,
+    // which has not been opened in a while: its latch, a creak of old hinges
+    lampNote: function (t, o) { var f = [466.2, 523.3, 587.3, 698.5, 784, 932.3, 1174.7, 1396.9][Math.max(1, Math.min(8, (o && o.n) || 1)) - 1]; T({ t: t, f: f, d: 0.5, v: 0.2, a: 0.002, rev: 0.35 }); T({ t: t, f: f * 4, d: 0.08, v: 0.045, a: 0.001 }); T({ t: t + 0.01, f: f / 2, d: 0.6, v: 0.08, a: 0.004, rev: 0.3 }); return 0.7; },
+    doorOld: function (t) { N({ t: t, d: 0.04, v: 0.2, a: 0.001, type: 'bandpass', f: 1900, q: 2 }); T({ t: t + 0.02, f: 240, f1: 150, d: 0.09, v: 0.16, type: 'triangle', a: 0.002 }); for (var i = 0; i < 5; i++) T({ t: t + 0.3 + i * 0.17, f: 250 + 32 * i, f1: 300 + 34 * i, d: 0.13, v: 0.035, a: 0.03, type: 'triangle', vib: [19, 22] }); return 1.3; },
     springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
     wennaHum: function (t) { T({ t: t, f: 196, d: 0.9, v: 0.05 }); T({ t: t + 0.9, f: 262, d: 1.1, v: 0.05 }); return 2.0; },   // S-065: Wenna, near the pedestal
     plip: function (t) { T({ t: t, f: 1800, f1: 900, d: 0.08, v: 0.05 }); return 0.1; },   // S-077: the tiny frog in the well
+    // S-088: Granny Wick's match and the soft fwup of her candle; Flick's wings, going very fast
+    candleFwup: function (t) { N({ t: t, d: 0.08, v: 0.08, type: 'highpass', f: 3000 }); N({ t: t + 0.1, d: 0.35, v: 0.05, type: 'lowpass', f: 600 }); return 0.45; },
+    wingBuzz: function (t) { for (var i = 0; i < 9; i++) N({ t: t + i * 0.055, d: 0.05, v: 0.022 + 0.012 * Math.sin(i / 8 * Math.PI), a: 0.012, type: 'bandpass', f: 520 + 30 * i, q: 2.2 }); return 0.55; },
     reel: function (t) { for (var i = 0; i < 4; i++) N({ t: t + i * 0.07, d: 0.35, v: 0.05, type: 'highpass', f: 2600 }); return 0.56; },   // S-068a: the reel on Nell's back
     // S-066, I.6: the Tree's leaves as she wakes, a window going out, a light flying up, a bell out on the water, the root door
     leafRustle: function (t) { N({ t: t, d: 0.5, v: 0.06, type: 'bandpass', f: 2400, f1: 4200 }); return 0.5; },
@@ -634,6 +643,7 @@
     // the Lamp Thief (S-066, S-090): a rising glass trill, and the music box where he is, higher the nearer (o.k 0-1)
     mote: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.06, f: 1320, f1: 2640, d: 0.5, v: 0.04, type: 'triangle' }); return 0.62; },
     moteTinkle: function (t, o) { bell(t, 1568 + 400 * (o && o.k > 0 ? Math.min(1, o.k) : 0), 0.4, 0.2); return 0.4; },
+    bazaarBell: function (t) { bell(t, 1175, 0.8, 0.5); bell(t + 0.25, 1175, 0.8, 0.4); return 1.2; },   // S-092: Kinako's in
     boatBell: function (t) { bell(t, 660, 1.6, 0.4); return 1.6; },
     // S-068b, the speech on the beach: Mayor Ribbit's croak, and the five ducks one after the other
     croak: function (t) { T({ t: t, f: 180, f1: 120, d: 0.25, v: 0.12, type: 'sawtooth', lp: 900 }); return 0.3; },
@@ -687,6 +697,8 @@
     // flip changed), and a stone bar lifted off a door, somewhere (a scrape and a deep double knock)
     oil_run: function (t) { for (var i = 0; i < 5; i++) { var f = [330, 280, 300, 240, 210][i]; T({ t: t + i * 0.08, f: f * 0.62, f1: f * 1.35, d: 0.09, v: 0.15, a: 0.008, rev: 0.2 }); } N({ t: t, d: 0.42, v: 0.05, a: 0.05, type: 'lowpass', f: 700, f1: 380 }); return 0.5; },
     latch_clunk: function (t) { N({ t: t, d: 0.3, v: 0.12, a: 0.05, type: 'bandpass', f: 260, f1: 420, q: 1 }); for (var i = 0; i < 2; i++) { T({ t: t + 0.3 + i * 0.13, f: [120, 92][i], f1: [74, 56][i], d: 0.2, v: 0.18, a: 0.003, rev: 0.25 }); N({ t: t + 0.3 + i * 0.13, d: 0.06, v: 0.12, a: 0.002, type: 'lowpass', f: 900 }); } return 0.7; },
+    // S-093b (dungeons.md#rules R7): a reliquary opens: a soft creak of roots, and five notes up as they fold back
+    chime_up: function (t) { T({ t: t, f: 150, f1: 215, d: 0.7, v: 0.05, type: 'sawtooth', lp: 480, vib: [8, 6], a: 0.1 }); for (var i = 0; i < 5; i++) bell(t + 0.08 + i * 0.13, [523, 659, 784, 1047, 1319][i], 0.7 + i * 0.12, 0.34 + i * 0.04, null, 0.25); return 1.9; },
     // S-072: a heart petal near by (js/collect-mod.js, once per approach within 8 m)
     petalChime: function (t) { bell(t, 1319, 0.9, 0.5); bell(t + 0.1, 1760, 1.1, 0.45); return 1.3; },
     sketch: function (t) { N({ t: t, d: 1.2, v: 0.04, type: 'bandpass', f: 3200, f1: 2600 }); return 1.3; },   // S-076: Pip's pencil on Hoot's paper
@@ -776,7 +788,7 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], wennaHum: [1, 3], reel: [1, 3], plip: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
+    cairnHum: [1, 3], wennaHum: [1, 3], reel: [1, 3], candleFwup: [1, 3], wingBuzz: [2, 0.25], bazaarBell: [1, 1], lampNote: [8, 0.05], doorOld: [1, 0.5], plip: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3], chime_up: [1, 0.3],
     lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5], bottleClink: [1, 0.5], logChime: [1, 0.5], snore: [2, 0.6]
   };
   var DEF_LIM = [6, 0.02];
@@ -785,7 +797,7 @@
   ['ambMoth', 'ambSaw', 'ambDrip', 'ambBubble', 'ambSteam', 'ambAnvil', 'ambGlassChime', 'ambBuoyBell', 'ambMill', 'ambBaa', 'ambQuack',
     'ambWhale', 'ambCreak', 'ambCloud', 'ambTwinkle', 'ambPencil', 'ambPage', 'ambFrog', 'ambWaterfall'].forEach(function (n) { LIM[n] = [2, 0.4]; LOW_PRI[n] = 1; });
 
-  /** one sound now. o.x/z → positional chain (cut below CFG.minGain); o.vol / o.pan / o.rate / o.dur / o.bus */
+  /** one sound now. o.x/z → positional chain (cut below CFG.minGain); o.ref / o.max: at full loudness within, gone at (m; a bell that carries, S-092); o.vol / o.pan / o.rate / o.dur / o.bus */
   function play(name, o) {
     try {
       if (!ctx || (muted && !offline)) return false;
@@ -802,7 +814,7 @@
       if (liveAll.length >= 40) return false;
       o = o && typeof o === 'object' ? o : null;
       var P = null, vol = o && fin(o.vol) ? Math.max(0, o.vol) : 1;
-      if (o && fin(o.x) && fin(o.z)) { P = place(o.x, o.y, o.z); if (P.gain * vol < CFG.minGain) return false; }
+      if (o && fin(o.x) && fin(o.z)) { P = place(o.x, o.y, o.z, o.ref, o.max); if (P.gain * vol < CFG.minGain) return false; }
       var bus = o && o.bus === 'amb' ? ambBus : sfxBus, ch = null;
       if (P) ch = chain(ctx, { pan: P.pan, gain: P.gain * vol, lp: P.lp }, bus);
       else if (vol !== 1 || (o && fin(o.pan)) || bus !== sfxBus) ch = chain(ctx, { pan: o && fin(o.pan) ? o.pan : 0, gain: vol, lp: 20000 }, bus);
@@ -1997,7 +2009,7 @@
     music: music,
     layer: layer,
     listener: listener,
-    place: function (x, y, z) { try { return place(x, y, z); } catch (e) { return null; } },
+    place: function (x, y, z, ref, max) { try { return place(x, y, z, ref, max); } catch (e) { return null; } },
     emitter: emitter,
     ambience: ambience,
     heartbeat: heartbeat,

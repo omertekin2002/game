@@ -6,10 +6,10 @@
 //    one: a painted face in the row, the card, where, and Hoot's note. No counts, and none in the header's.
 //  List: the header counter "{n} of {total}" (entries poofed or calmed at least once), then Creatures and Guardians in
 //    entries() order. An unseen entry reads "???".
-//  Detail: the painted card (card_<id>, 256 px in a CSS frame: cream mat, 3 px #5a3e2b rounded border); unseen, the card
-//    is a silhouette (filter: brightness(0) opacity(.25)) and "???" with nothing else. Seen: the name, the land chips,
-//    Hoot's note, Clover's crayon (only after the first poof or calm: steps/M05-M08.md R18) and the counts ("Seen",
-//    "Poofed × n" for a creature, "Calmed × n" for a guardian).
+//  Detail: the painted card (card_<id>, in a CSS frame: cream mat, 3 px #5a3e2b rounded border) as large as leaves its page room for
+//    the words (styles.css .jbtop: 256 px at most); unseen, the card is a silhouette (filter: brightness(0) opacity(.25)) and
+//    "???" with nothing else. Seen: beside it the name, the land chips and the counts ("Seen", "Poofed × n" for a creature,
+//    "Calmed × n" for a guardian), under it Hoot's note and Clover's crayon (only after the first poof or calm: steps/M05-M08.md R18).
 //  Card fallback (F-canvas; ?noassets, a 404): a #f4e9c4 cream disc (home has no land swatch: js/realms/palettes.js) with
 //    the creature's shipped sprite (sprites.<id>, a boss its def's model sprite), a small drawing for a species the 2D game
 //    never had (DRAWN, S-058, by its Bestiary key), or its initial ("?" unseen) without either.
@@ -89,13 +89,13 @@ registerTab({
   },
   select(r, el, S) {
     const known = r.known, n = count(S, r.key);
-    if (!known) { el.innerHTML = `${cardHtml(r, false)}<h3 class="jdt">${esc(t('ui.best.unknown'))}</h3>`; return; }
+    if (!known) { el.innerHTML = `<div class="jbtop">${cardHtml(r, false)}<h3 class="jdt">${esc(t('ui.best.unknown'))}</h3></div>`; return; }
     const chips = r.lands.map((l) => `<span class="jchip realm">${esc(REALM_TEXT(l))}</span>`).join('');
     const hoot = text(r.hoot), clover = n > 0 ? text(r.clover) : '';
     const counts = r.kind === 'friend' ? [] : [t('ui.best.seen')].concat(n > 0 ? [t(r.kind === 'boss' ? 'ui.best.calmed' : 'ui.best.poofed', { n })] : []);
-    el.innerHTML = `${cardHtml(r, true)}<h3 class="jdt">${esc(r.name)}</h3><div class="jchips jblands">${chips}</div>`
+    el.innerHTML = `<div class="jbtop">${cardHtml(r, true)}<div class="jbtxt"><h3 class="jdt">${esc(r.name)}</h3><div class="jchips jblands">${chips}</div>`
+      + (counts.length ? `<p class="jstat jbcounts">${counts.map(esc).join(' · ')}</p>` : '') + '</div></div>'
       + (hoot ? `<p class="jstep jhoot">${esc(hoot)}</p>` : '')
-      + (clover ? `<p class="crayon jclover">${esc(clover)}</p>` : '')
-      + (counts.length ? `<p class="jstat jbcounts">${counts.map(esc).join(' · ')}</p>` : '');
+      + (clover ? `<p class="crayon jclover">${esc(clover)}</p>` : '');
   },
 });

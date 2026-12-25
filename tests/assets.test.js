@@ -91,14 +91,16 @@ describe('the manifest\'s ui atlases', () => {
     expect(cells('icons_hud')).toEqual(['chime', 'zpuff', 'marker_bench', 'marker_rootgate', 'marker_beacon', 'marker_stone', 'marker_dungeon', 'marker_jetty', 'marker_hollow', 'marker_memory', 'marker_star_door', 'marker_quest', 'boat', 'tool_ring', 'lock', 'fog']);
     expect(imageSize(join(ROOT, M.ui.ui_chart_world.src))).toEqual([1600, 1000]);
   });
-  test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools), cells of 128² in a 1024 × 256 sheet, ≤ 6 KB a cell, core', () => {
+  test('icons_items: row 4 (S-052b, the eight keys-and-dungeon cells), then row 1 (S-057, the eight tools), row 2 (S-091, the last tools, the swords, the rod and the charts) and the first three of row 5 (S-092, Kinako\'s upgrades), cells of 128² in a 1024 × 512 sheet, ≤ 6 KB a cell, core', () => {
     // art-audio.md #ui 7.2: rows of 8 are appended with pack_atlas.py --append, so these cells keep their place
     const e = M.ui.icons_items, j = JSON.parse(readFileSync(join(ROOT, e.atlas), 'utf8'));
     expect(e.realm).toBe(undefined);
     expect(Object.keys(j.cells)).toEqual(['key_small', 'key_boss', 'map_dungeon', 'compass', 'ships_bell', 'hanky_miso', 'hanky_shellby', 'bun',
-      'lantern', 'glider', 'tide_bell', 'hook', 'sunglass', 'mitts', 'starsong', 'sling']);
-    expect(j.size).toEqual([1024, 256]);
-    // no cell of the first row moved
+      'lantern', 'glider', 'tide_bell', 'hook', 'sunglass', 'mitts', 'starsong', 'sling',
+      'gloves', 'cloudstep', 'sword_wood', 'sword_shiny', 'sword_starsteel', 'rod', 'chart', 'chart_clover',
+      'bright_wick', 'swift_fluff', 'quick_draw']);
+    expect(j.size).toEqual([1024, 512]);
+    // no cell of the first rows moved
     expect(Object.values(j.cells).every((c, i) => c.w === 128 && c.h === 128 && c.x === (i % 8) * 128 && c.y === Math.floor(i / 8) * 128)).toBe(true);
     expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(Object.keys(j.cells).length * 6 * 1024);
     // the glyphs, in cell order, are the ones js/hud/icons.js CELL_GLYPH gives the item-get portraits
@@ -151,6 +153,28 @@ test('S-068a: Nell\'s portrait: core, 512², ≤ 60 KB, a drawn disc in its plac
   expect(readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8')).toContain('<a id="portrait_nell"></a>');
   expect(readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8')).toMatch(/^ {4}\/\/ npc_nell: \{ src: 'assets\/models\/npc_nell\.glb', height: 1\.35 \},/m);
   expect(M.models.npc_nell).toBeUndefined();
+});
+
+test('S-088: Granny Wick\'s portrait is core and Flick\'s in Duskwick\'s bundle, 512², ≤ 60 KB each, a drawn disc in their place, their prompts logged; three model slots wait, commented', () => {
+  const M = manifest(), src = readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8'), prompts = readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8');
+  for (const [k, realm] of [['portrait_wick', undefined], ['portrait_flick', 'duskwick']]) {
+    const e = M.ui[k];
+    expect([k, e.realm, imageSize(join(ROOT, e.src)), FALLBACKS['ui.' + k].slice(0, 8), prompts.includes(`<a id="${k}"></a>`)]).toEqual([k, realm, [512, 512], 'F-canvas', true]);
+    expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(60 * 1024);
+  }
+  for (const [k, h] of [['npc_wick', '1.1'], ['npc_flick', '0.55'], ['npc_wickling', '0.75']]) {
+    expect(src).toContain(`    // ${k}: { src: 'assets/models/${k}.glb', height: ${h} },`);
+    expect([M.models[k], FALLBACKS['models.' + k]]).toEqual([undefined, FALLBACKS['models.npc_cat']]);
+  }
+});
+
+test('S-092: Kinako\'s portrait is core, 512², ≤ 60 KB, a drawn disc in its place, his prompt and his icons\' logged; his slot and his boat\'s wait, commented', () => {
+  const M = manifest(), src = readFileSync(join(ROOT, 'assets', 'manifest.js'), 'utf8'), prompts = readFileSync(join(ROOT, 'docs', 'art', 'prompts.md'), 'utf8'), e = M.ui.portrait_kinako;
+  expect([e.realm, imageSize(join(ROOT, e.src)), FALLBACKS['ui.portrait_kinako'].slice(0, 8), prompts.includes('<a id="portrait_kinako"></a>'), prompts.includes('<a id="icons_items-row5"></a>')]).toEqual([undefined, [512, 512], 'F-canvas', true, true]);
+  expect(statSync(join(ROOT, e.src)).size).toBeLessThanOrEqual(60 * 1024);
+  expect(src).toContain(`    // npc_kinako: { src: 'assets/models/npc_kinako.glb', height: 1.1 },`);
+  expect(src).toContain(`    // prop_duskwick_bazaar_boat: { src: 'assets/realms/duskwick/prop_duskwick_bazaar_boat.glb', height: 7, realm: 'duskwick' },`);
+  for (const k of ['npc_kinako', 'prop_duskwick_bazaar_boat']) expect([k, M.models[k], FALLBACKS['models.' + k]]).toEqual([k, undefined, FALLBACKS['models.npc_cat']]);
 });
 
 test('S-075a: the letter card\'s two papers are core, 768 × 1024 each', () => {
@@ -251,6 +275,16 @@ test('S-081: the sailing card and its lo are core, at their sizes, at most 270 K
   expect([size[0] <= 200 * 1024, size[1] <= 70 * 1024]).toEqual([true, true]);
   const row = readFileSync(join(ROOT, 'docs/art/prompts.md'), 'utf8').split('\n').find((l) => l.startsWith('| <a id="load_sailing"></a>`load_sailing`'));
   expect(!!row && /S-081/.test(row) && row.includes('A little sailing boat with a dandelion-yellow sail and a pelican at the tiller') && /webp/.test(row)).toBe(true);
+});
+test('the sailing card for an upright screen (the playtest of M12) is the same painting: the boat, Nell, Pip and the sail in the places js/debug/tests/travel-sail.js looks for them', async () => {
+  const e = manifest().ui.load_sailing, f = join(ROOT, e.tall), wide = sharp(join(ROOT, e.src)).removeAlpha(), up = sharp(f).removeAlpha();
+  expect([e.realm, imageSize(f), statSync(f).size <= 130 * 1024]).toEqual([undefined, [828, 1840], true]);
+  expect(readFileSync(join(ROOT, 'docs/art/prompts.md'), 'utf8')).toContain('<a id="load-sailing-tall-command"></a>');
+  const mean = async (im, x, y, r) => { const { data, info } = await im.clone().extract({ left: Math.round(x - r), top: Math.round(y - r), width: Math.round(2 * r), height: Math.round(2 * r) }).raw().toBuffer({ resolveWithObject: true }); const s = [0, 0, 0]; for (let i = 0; i < data.length; i++) s[i % 3] += data[i]; return s.map((v) => v / (info.width * info.height)); };
+  for (const [what, x, y] of [['Nell\'s hat', 173, 375], ['her scarf', 250, 425], ['the sail', 640, 170], ['Pip\'s hood', 690, 420], ['his face', 742, 413], ['the hull', 480, 660]]) {
+    const a = await mean(wide, x, y, 8), b = await mean(up, ((x - 46) / 890) * 828, ((y + 520) / 1978) * 1840, 8 * 0.93);
+    expect([what, Math.max(...a.map((v, i) => Math.abs(v - b[i]))) < 12]).toEqual([what, true]);
+  }
 });
 
 // ------------------------------------------------------------------ S-085: Duskwick's paintings (art-audio.md #duskwick)
@@ -373,8 +407,8 @@ describe('S-085 Duskwick', () => {
 // ------------------------------------------------------------------ S-029b: the manifest audit
 const KB = 1024;   // the limits below are in KiB (× 1024 bytes), like LIMITS above
 const SECTIONS = ['sprites', 'textures', 'billboards', 'models', 'ui'];
-/** the files an entry points at: src, lo, atlas, loAtlas */
-const FILE_FIELDS = ['src', 'lo', 'atlas', 'loAtlas'];
+/** the files an entry points at: src, lo, tall, atlas, loAtlas */
+const FILE_FIELDS = ['src', 'lo', 'tall', 'atlas', 'loAtlas'];
 const entryOf = (v) => (v ? (typeof v === 'string' ? { src: v } : v) : null);
 /** every manifest entry as [section, key, entry] */
 function entries(M) {
@@ -512,7 +546,7 @@ describe('the manifest audit (S-029b, art-audio.md #bundles)', () => {
     }
   })('assets');
 
-  test('every uncommented entry\'s files exist (src, lo, atlas, loAtlas)', () => {
+  test('every uncommented entry\'s files exist (src, lo, tall, atlas, loAtlas)', () => {
     const missing = [];
     for (const [sec, k, e] of all) {
       if (typeof e.src !== 'string' || !e.src) missing.push(`${sec}.${k}: no src`);

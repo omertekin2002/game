@@ -16,18 +16,19 @@ import { GATES, thornCut } from './gates.js';
 import { prizeIn, prizeLines } from './content/prizes.js';
 import { builtFor, portraitOf } from './tool-run.js';
 import { give, item } from './items.js';
+import { SHOPS, sellerOf } from './shops.js';
 import { portalState, doorPortal, doorSeen } from './portals.js';
 import { HOME_REALM } from './save.js';
 import { plaqueOf } from './shelves.js';
 import { mark } from './content/collect.js';
 import { PEEKED, QUEST, peek } from './content/grotto.js';
-import { tbc } from './chart.js';
 import { wennaName, wennaNight, wennaPick, wennaText, wennaTold } from './content/wenna.js';
 import { afterTalk, introLines, pick as pickDialogue, textOf } from './dialogue.js';
 import { t as text, txt } from './text/index.js';
 import { keepsakeRealm } from './content/keepsakes.js';
 import { REALMS } from './realms/index.js';
-import { combat as TC, actors as TA } from './tune.js';
+import { reachable } from './completion.js';
+import { combat as TC, actors as TA, vm as TV } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), D2R = Math.PI / 180;
 /** degrees: how far round the pedestal from her front, and how far a turn, the look still goes up to Wenna's face (S-065); how
@@ -157,7 +158,7 @@ export const InteractMixin = {
     pl.vel.set(0, 0);
     if (this.view.mode === 'tp') pl.turnTo(this.view.yaw + Math.PI); // TP: show the item to the camera
     this.clearHeldItem();
-    const mat = toonMat({ glow: true, glowBase: 0.4, rim: 0.6 });
+    const mat = toonMat({ glow: true, glowBase: 0.4, rim: 0.6, lightMin: TV.heldLight });
     const g = meshWithOutline(built, mat, sharedOutline('char'));
     g.traverse((m) => { m.castShadow = false; });
     g.scale.setScalar(1.3);
@@ -231,7 +232,7 @@ export const InteractMixin = {
       case 'sign': sfx('talk'); this.ui.say(o.lines, { name: 'Sign' }); break;
       case 'door':
         // a door with a name of its own (S-090, js/realms/duskwick/tower.js): its line by text id, its effects once the line is read
-        sfx('door'); this.ui.say(o.say ? [text(o.say)] : this.doorLines(o), o.set ? { onDone: () => { apply(this.S, o.set); this.events.emit(EV.TALK_END, { npc: null }); this.save(true); } } : {});
+        sfx('door'); this.ui.say(this.doorLines(o), o.set ? { onDone: () => { apply(this.S, o.set); this.events.emit(EV.TALK_END, { npc: null }); this.save(true); } } : {});
         // S-054: a house door whose portal is offered: its line was heard, so from the next Use on it is the portal
         if (doorPortal(o, this.S, this.talkCtx())) { this.S.flags[doorSeen(o.n)] = true; this.save(true); }
         break;
@@ -254,6 +255,8 @@ export const InteractMixin = {
       case 'curio': sfx('talk'); this.ui.say(o.lines.map((l) => txt(l)), {}); break;   // S-082b: its line or two; no reward, nothing saved
       case 'bottle':
       case 'log': if (this.openLetter) this.openLetter(o); break;   // the Bottle Chain, a Lamp Log (S-075a, js/letters-mod.js)
+      case 'scraplamp': this.moteTraces.read(o); break;   // a note signed M (S-090b, js/mote-traces.js)
+      case 'scorch': sfx('talk'); this.ui.say([text('mote.scorch')], {}); break;
       case 'shelfbottle': this.ui.openLetter('bottle', o.n); break;   // on the shelf in Pinch's Lamp Room (S-075b): read again, no more
       case 'pouch': this.openPouch(o); break;     // the gem pouch in a cut thornvine ring (S-013)
       default: { const e = errands.forItem(o.kind); if (e && e.how === 'use') this.findErrandItem(e, o); }   // a rainbow shell
@@ -273,8 +276,11 @@ export const InteractMixin = {
       this.save(true);
     } });
   },
-  /** a door's line: its own (js/data.js DOOR_LINES at home), but the second cottage's note is Nell's new one once she is home (I.6, S-066) */
-  doorLines(o) { return o.n === 1 && this.S.flags.nellHome && (this.world.realm || HOME_REALM) === HOME_REALM ? [text('home.door.nell.back')] : o.lines; },
+  /** a door's line: its own by text id, `later.say` once `later.when` holds (S-088, Wickhaven's); at home js/data.js DOOR_LINES, but the second cottage's note is Nell's new one once she is home (I.6, S-066) */
+  doorLines(o) {
+    if (o.say) return [text(o.later && condTest(this.S, o.later.when) ? o.later.say : o.say)];
+    return o.n === 1 && this.S.flags.nellHome && (this.world.realm || HOME_REALM) === HOME_REALM ? [text('home.door.nell.back')] : o.lines;
+  },
   /** Use on a portal (S-026, js/portals.js): an open one goes straight into the realm swap (no look assist: the swap sets
    *  the look); a jetty's opens the sea chart (S-068b); a locked one says its locked.say line; one hidden since it was targeted does nothing */
   usePortal(p) {
@@ -296,22 +302,25 @@ export const InteractMixin = {
   /** the ctx dialogue conditions read (js/cond.js in:, tod:, hour): the realm Pip is in (the save says so only from its next
    *  save on: ?realm=, a save from a realm this build lacks), the current region (at home a
    *  REGIONS index, -1 before the first region check; elsewhere the region's id in the world's own table, S-027, or null)
-   *  and the game hour; and tbc (S-068b), asked only by a line that reads it */
+   *  and the game hour */
   talkCtx() {
     const S = this.S, realm = (this.world && this.world.realm) || HOME_REALM;
     const RS = (this.world && this.world.regions) || [], R = RS[this.curRegion];
-    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24, get tbc() { return tbc(S, REALMS); } };
+    return { realm, region: realm === HOME_REALM ? this.curRegion : R ? R.id : null, hour: ((S && S.tod) || 0) * 24 };
   },
   talkTo(npc) {
     sfx('talk');
+    const scene = this.talkScene(npc.id);
+    if (scene && this.startNow(scene)) return;   // (S-091: what somebody has to say first is a scene)
     npc.talkStart();
     this.events.emit(EV.TALK_START, { npc });
     const S = this.S;
-    // after the last box: Miso's shop opens, or the talk ends; then an errand's villager starts or finishes it
+    // after the last box: his or her shop opens (js/shops.js), or the talk ends; then an errand's villager starts or finishes it
     const after = () => {
-      if (npc.def.shop) {
-        this.ui.openShop(S, (it) => this.buy(it), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); });
-        this.events.emit(EV.SHOP_OPEN, {});
+      const seller = sellerOf(npc.def);
+      if (seller) {
+        this.ui.openShop(S, (it) => this.buy(it, seller), () => { npc.talkEnd(); this.events.emit(EV.SHOP_CLOSE, {}); this.events.emit(EV.TALK_END, { npc }); this.ui.updateHud(S); this.save(true); }, seller);
+        this.events.emit(EV.SHOP_OPEN, { seller });
       } else { npc.talkEnd(); this.events.emit(EV.TALK_END, { npc }); }
       const e = picked && picked.main.errand === false ? null : errands.forNpc(npc.id);   // (S-068b: his call to the beach is no Talk about the parade)
       if (e && this.state === 'play' && !this.leaving) this.errandTalk(npc, e);
@@ -468,7 +477,7 @@ export const InteractMixin = {
     const k = this.calmFx() ? 3 : 8;
     for (let i = 0; i < k; i++) this.fx.sparkle(it.x + rand(-0.15, 0.15), it.y + rand(0.15, 0.45), it.z + rand(-0.15, 0.15), pick([0xfff4a0, 0xb8fff0, 0xffc8f0]), 1, 0.5);
     this.events.emit(EV.COLLECT, { kind: 'gem', value: gems });   // the feed's "+25 gems" line and the gem sound
-    const here = this.world.realm || HOME_REALM, { n, total } = secrets.tally(S, (id) => id === here || (Object.hasOwn(REALMS, id) && !REALMS[id].hidden));
+    const here = this.world.realm || HOME_REALM, { n, total } = secrets.tally(S, (id) => id === here || reachable(S, REALMS, id));   // (S-091: a land across the sea once he may sail there)
     this.ui.selfFloater('Secret found ' + n + '/' + total, '#c8fbff');   // the gems are the feed's (EV.COLLECT)
     this.ui.updateHud(S);
     this.save(true);
@@ -510,10 +519,17 @@ export const InteractMixin = {
       if (Math.random() < (calm ? 0.25 : 0.7)) this.fx.sparkle(it.x + rand(-0.15, 0.15), it.y + rand(0.3, 0.6), it.z + rand(-0.15, 0.15), pick([0xfff4a0, 0xb8fff0]), 1, 0.25);
     }
   },
-  buy(it) {
+  /** row `it` of `seller`'s shop is bought: paid for, given → what he or she says. Kept by the save when the counter closes (talkTo) */
+  buy(it, seller = 'miso') {
     const S = this.S;
     S.coins -= it.price;
     let msg = '';
+    if (seller !== 'miso') {   // S-092 (js/shops.js)
+      const got = SHOPS[seller].buy(it, S);
+      if (got.fanfare) sfx('fanfare');
+      this.ui.updateHud(S);
+      return got.say;
+    }
     if (it.id === 'potion') { S.potions++; msg = 'A potion! Bottoms up, later.'; }
     if (it.id === 'heart') { S.shopHeart = true; S.maxHp = Math.min(CFG.maxHp, S.maxHp + 2); S.hp = S.maxHp; msg = 'Max hearts +1! Purr-fect.'; sfx('fanfare'); }
     if (it.id === 'sword') { S.swordLevel = 2; this.player.setSword(2); this._sceneDirty = true; msg = 'The Shiny Sword! Swish swish~'; sfx('fanfare'); }
@@ -541,7 +557,7 @@ export const InteractMixin = {
       // what a scene gives (S-067, js/scenes.js `chest`): it starts before the chest counts as open, and until its end nothing is saved, so a player who quits
       // in the middle finds the chest shut again. Should something else have the stage, the lid falls shut and the next Use opens it
       const scene = this.chestScene(c);
-      if (scene && !this.startChestScene(scene)) { if (!c.setOpen) this.scenery.setChestOpen(c.id, false); return; }
+      if (scene && !this.startNow(scene)) { if (!c.setOpen) this.scenery.setChestOpen(c.id, false); return; }
       S.chests[c.id] = true;
       if (scene) return;
       const prize = c.reward ? null : prizeIn(c.id);

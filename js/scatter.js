@@ -389,7 +389,7 @@ export class Scenery {
     freeze(this.root, moving);
   }
   /** S-082a, S-082b: the Lamplighter kit (js/props-kit.js) as prop types like any other: the benches of W.waystones, the beacons and
-   *  jetty lamps of W.beacons, the ruins of W.ruins, a curio's own prop (W.curios), the root-gates of W.rootGates and what seals
+   *  jetty lamps of W.beacons and W.storyMarks, the ruins of W.ruins, a curio's own prop (W.curios), the root-gates of W.rootGates and what seals
    *  them, a portal's `piece` (a Hollow door), the star doors of W.gates. They are lists of their own, not W.props, which the
    *  prints freeze (a recipe may also just addProp a ruin). What lights up on them, and the covers (`<id>:cover`: a root-gate's
    *  earth, a log's page), are js/kit-mod.js's */
@@ -397,6 +397,7 @@ export class Scenery {
     const W = this.W, out = [], item = (type, b, rot, s = 1, key = b.id, more = null) => { const p = { type, x: b.x, y: b.y, z: b.z, rot, s, ...more }; this.kit.set(key, p); out.push(p); };
     for (const b of W.waystones || []) item('kit_bench', b, b.facing);
     for (const b of W.beacons || []) item(b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon', b, b.rot, b.s);
+    for (const b of W.storyMarks || []) if (b.kind === 'lamp' && !b.post) item('kit_jetty_lamp', b, b.rot, b.s);   // (S-091b: Duskwick's stilt lamps)
     for (const b of [...(W.ruins || []), ...(W.curios || [])]) { const type = b.prop ?? b.kind; if (type !== 'curio') item(type, b, b.rot, b.s, b.id, b.h ? { stretch: b.h / PILLAR_H } : null); }
     for (const b of W.rootGates || []) item('kit_rootgate', b, b.rot, b.s);
     for (const b of W.portals || []) if (b.piece) item(b.piece, b, b.facing);

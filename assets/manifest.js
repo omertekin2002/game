@@ -7,7 +7,8 @@
 // textures: seamless tiles (THREE textures, repeat). `<name>_hd` = 1024² version, loaded after the title; its `lo`
 //           (512²) is used on phones / low quality. `atlas` = JSON of named cells { cells: { name: {x,y,w,h} }, size }.
 // billboards: transparent painted cards (THREE textures, clamped): sky sprites, foliage / grass cards, effects.
-// ui:       full images used by the DOM (title art, icons, backdrops); only `title` and `eager` ones are preloaded.
+// ui:       full images used by the DOM (title art, icons, backdrops); only `title` and `eager` ones are preloaded. A loading card may have
+//           `tall`, the same painting for an upright screen, or `at`, the place across it such a screen looks at ('0%' left, '100%' right).
 // models:   GLB files normalised to origin bottom-centre (feet), facing +Z, exactly 1 unit tall.
 //           { src, height } — height = in-game size in metres (scale uniformly by it).
 // realm:    any entry may carry realm: '<realmId>' (S-029): its file lives under assets/realms/<realmId>/ and ships in
@@ -106,6 +107,7 @@ window.ASSET_MANIFEST = {
     horizon_isle_d: { src: 'assets/sprites/horizon_isle_d.webp', deferred: true },
     horizon_isle_e: { src: 'assets/sprites/horizon_isle_e.webp', deferred: true },   // S-064: Kettle Isle
     horizon_isle_f: { src: 'assets/sprites/horizon_isle_f.webp', deferred: true },   // S-064: Saltglass Flats
+    horizon_home: { src: 'assets/sprites/horizon_home.webp', deferred: true },   // S-091: Starseed Isle and the Great Tree, from the other isles (js/sky-home.js SKY_TABLES)
     horizon_window: { src: 'assets/sprites/horizon_window.webp', deferred: true },   // S-064: the glow of a lit window on the isles, additive
     boat_far: { src: 'assets/sprites/boat_far.webp', deferred: true },             // S-066: the Dandelion coming home, far out (js/scene-fx.js)
     fx_streak: { src: 'assets/sprites/fx_streak.webp', deferred: true },           // S-066: a stolen light flying up, its head on top, additive (js/scene-fx.js)
@@ -156,6 +158,11 @@ window.ASSET_MANIFEST = {
     // npc_nell: { src: 'assets/models/npc_nell.glb', height: 1.35 },   // S-068a: built in code until then (js/models.js birdDef)
     // npc_puddle: { src: 'assets/models/npc_puddle.glb', height: 0.12 },   // S-077: built in code until then (js/models.js frogDef)
     // npc_duck: { src: 'assets/models/npc_duck.glb', height: 0.5 },   // S-068b: the five of the Mayor's speech, built in code until then (js/models.js birdDef)
+    // S-088, Wickhaven's moths: built in code until then (js/moth.js). One slot for every Wickling (js/content/folk.js `model`)
+    // npc_wick: { src: 'assets/models/npc_wick.glb', height: 1.1 },
+    // npc_flick: { src: 'assets/models/npc_flick.glb', height: 0.55 },
+    // npc_kinako: { src: 'assets/models/npc_kinako.glb', height: 1.1 },   // S-092: built in code until then (js/cat.js)
+    // npc_wickling: { src: 'assets/models/npc_wickling.glb', height: 0.75 },
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
@@ -238,6 +245,17 @@ window.ASSET_MANIFEST = {
     // int_wick_rim: { src: 'assets/models/int_wick_rim.glb', height: 1.0 },
     // S-062 hanging roots (code-built in js/props-interior.js root_curtainParts): its origin on the ceiling, 2.5 m down
     // int_root_curtain: { src: 'assets/models/int_root_curtain.glb', height: 1 },
+    // S-093 a wall tile only 1 m high, the post of a lantern that no wall holds, the roots across a floor tile no block slides over (code-built in js/props-dungeon.js LOOSE_PIECES; +z the way its lantern looks).
+    // One wall GLB serves alone and in a run: its sides go straight up to a flat top, for a bevel at the tile's edge would be a notch at each joint
+    // int_wall_low: { src: 'assets/models/int_wall_low.glb', height: 1 },
+    // int_lantern_post: { src: 'assets/models/int_lantern_post.glb', height: 1 },
+    // int_floor_roots: { src: 'assets/models/int_floor_roots.glb', height: 1 },
+    // S-093b the reliquary over a Hollow's prize, ONE of its four roots (the game stands four round the pedestal and folds them back; ART BRIEF int_reliquary in
+    // docs/roadmap/steps/M09-M12.md S-093b; origin its foot, +z out of the cage, in metres), a standing stone for a pinned page (+z), a flat one for a jam jar
+    // (code-built in js/props-dungeon.js HOLLOW_PIECES)
+    // int_reliquary: { src: 'assets/models/int_reliquary.glb', height: 1 },
+    // int_page_stone: { src: 'assets/models/int_page_stone.glb', height: 1 },
+    // int_jar_stone: { src: 'assets/models/int_jar_stone.glb', height: 1 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
@@ -250,6 +268,9 @@ window.ASSET_MANIFEST = {
     // enemy_coco_clonk: { src: 'assets/realms/duskwick/models/enemy_coco_clonk.glb', height: 0.7, realm: 'duskwick' },
     // S-090 Mote (code-built in js/models.js starkinDef until a GLB from the ART BRIEF in docs/roadmap/bible/cast.md#mote lands here; its nodes: head, hood):
     // npc_mote: { src: 'assets/models/npc_mote.glb', height: 1.0 },
+    // S-090b his scrap lamp (code-built in js/props.js scrapLampModel until a GLB from the ART BRIEF in docs/roadmap/steps/M09-M12.md S-090b lands here; in metres, origin
+    // under its middle; its node `note` is the folded paper, which goes when there is none left to read):
+    // prop_scrap_lamp: { src: 'assets/models/prop_scrap_lamp.glb', height: 1 },
     // S-057 the Glowbud Lantern (code-built in js/models.js lanternBuilt until a GLB from the ART BRIEF in
     // docs/roadmap/steps/M05-M08.md S-057 lands here; its node `bulb` is the part that glows):
     // tool_lantern: { src: 'assets/models/tool_lantern.glb', height: 0.25 },
@@ -302,8 +323,10 @@ window.ASSET_MANIFEST = {
     // -long-house), on the same terms, their front +z (the Tower stands unturned: its door to the south-west, the frame of its stair with it, its planks and ropes not):
     // prop_duskwick_tower: { src: 'assets/realms/duskwick/prop_duskwick_tower.glb', height: 28, realm: 'duskwick' },
     // prop_duskwick_wick_mast: { src: 'assets/realms/duskwick/prop_duskwick_wick_mast.glb', height: 16, realm: 'duskwick' },
+    // duskwick_chimney: { src: 'assets/realms/duskwick/duskwick_chimney.glb', height: 18, realm: 'duskwick' },
     // prop_duskwick_old_fan: { src: 'assets/realms/duskwick/prop_duskwick_old_fan.glb', height: 15, realm: 'duskwick' },
     // prop_duskwick_stilt_house: { src: 'assets/realms/duskwick/prop_duskwick_stilt_house.glb', height: 6.5, realm: 'duskwick' },
+    // prop_duskwick_bazaar_boat: { src: 'assets/realms/duskwick/prop_duskwick_bazaar_boat.glb', height: 7, realm: 'duskwick' },   // S-092: Kinako's (js/props-bazaar.js; bow at +x, the counter to +z, afloat at y 0)
     // prop_duskwick_long_house: { src: 'assets/realms/duskwick/prop_duskwick_long_house.glb', height: 9, realm: 'duskwick' },
     // S-076 Hoot's vista post and his Board (code-built in js/vista-models.js; ART BRIEFs: atlas-isles.md#kit-vista, atlas-home.md#vistas).
     // The card and the cork are pictures the game draws (EASEL.card, HOOTS_BOARD.cork): a GLB leaves those faces out, in their place. In metres:
@@ -348,6 +371,9 @@ window.ASSET_MANIFEST = {
     ui_wenna_glow: { src: 'assets/ui/ui_wenna_glow.webp' },               // S-065: round the screen while Wenna speaks (js/ui.js loadWennaArt)
     portrait_nell: { src: 'assets/ui/portraits/portrait_nell.webp' },    // S-068a (js/hud/portraits.js)
     portrait_puddle: { src: 'assets/ui/portraits/portrait_puddle.webp' },   // S-077
+    portrait_wick: { src: 'assets/ui/portraits/portrait_wick.webp' },   // S-088: core, for she comes to home's festival (steps/M09-M12.md R36)
+    portrait_kinako: { src: 'assets/ui/portraits/portrait_kinako.webp' },   // S-092: core, for the bazaar goes from land to land
+    portrait_flick: { src: 'assets/realms/duskwick/ui/portrait_flick.webp', realm: 'duskwick' },
     ui_frame_wenna_corner: { src: 'assets/ui/ui_frame_wenna_corner.webp' },   // S-065: the curl of leaves on her frame's corner
     ui_cursor: { src: 'assets/ui/ui_cursor.png' },
     ui_paper: { src: 'assets/textures/ui_paper.jpg' },               // seamless parchment
@@ -386,7 +412,7 @@ window.ASSET_MANIFEST = {
     ui_letter_paper: { src: 'assets/ui/ui_letter_paper.webp' },
     ui_logpage: { src: 'assets/ui/ui_logpage.webp' },
     // S-052b the item icons' atlas (8 × 6 cells of 128² when whole; a row per sheet of 8, appended with pack_atlas.py
-    // --append, so cells never move): row 4, keys and dungeon, came first. Read as 'icons_items:<cell>' (js/hud/icons.js)
+    // --append, so cells never move): row 4, keys and dungeon, came first, then row 1 (S-057), row 2 (S-091) and the first three of row 5 (S-092). Read as 'icons_items:<cell>' (js/hud/icons.js)
     icons_items: { src: 'assets/ui/icons_items.webp', atlas: 'assets/ui/icons_items.json' },
     // S-080 the map card: the World tab's painting (1600 × 1000: js/chart.js's node units; loaded on the first chart opened with
     // the item; fallback: drawn parchment), a roundel per land and the map markers (16 cells of 128² each)
@@ -419,11 +445,11 @@ window.ASSET_MANIFEST = {
     // S-062 the painted faces of the dialogue box (512², core; js/ui.js say; fallback: a drawn disc with the initial)
     portrait_rollo: { src: 'assets/ui/portraits/portrait_rollo.webp' },
     // S-062 loading cards (js/ui.js showRealmCard; fallback: loading_bg)
-    load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', realm: 'under_roots' },
-    load_sailing: { src: 'assets/ui/load_sailing.webp', lo: 'assets/ui/load_sailing_lo.webp' },   // S-081: every crossing on the Dandelion (js/realms/manager.js)
+    load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', at: '70%', realm: 'under_roots' },
+    load_sailing: { src: 'assets/ui/load_sailing.webp', lo: 'assets/ui/load_sailing_lo.webp', tall: 'assets/ui/load_sailing_tall.webp', at: '8%' },   // S-081: every crossing on the Dandelion (js/realms/manager.js)
     // S-085 Duskwick: its loading card (js/ui.js showRealmCard) and the painting under the markers of its map card (js/hud/nav.js; laid out on the
     // land by tools/maps/duskwick.py: run it again when the ground, a path or a deck moves)
-    load_duskwick: { src: 'assets/realms/duskwick/load_duskwick.webp', lo: 'assets/realms/duskwick/load_duskwick_lo.webp', realm: 'duskwick' },
+    load_duskwick: { src: 'assets/realms/duskwick/load_duskwick.webp', lo: 'assets/realms/duskwick/load_duskwick_lo.webp', at: '83%', realm: 'duskwick' },
     map_duskwick: { src: 'assets/realms/duskwick/map_duskwick.webp', realm: 'duskwick' },
     // S-076 Hoot's vistas (512 × 288, core; js/hud/sketches.js, js/vistas-mod.js; fallback: a cream page with the view's name)
     sketch_home_1: { src: 'assets/ui/sketches/sketch_home_1.webp' },

@@ -1,10 +1,13 @@
 // Procedural character models (rigged as nested pivot groups) matching the 2D sprite designs.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
 import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
-import { TAU, clamp } from './util.js';
+import { TAU, clamp, inSteps } from './util.js';
 import { ENEMY } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
+import { mothParts } from './moth.js';
+import { MISO, catParts } from './cat.js';
 
 const INK = 0x2a1a12;
 
@@ -25,10 +28,16 @@ function face(b, o) {
 const dome = (b, r, color, o = {}) => b.sphere(r, color, { ...o, rx: Math.PI / 2, sx: o.sx ?? 1, sz: o.sy ?? 1, sy: (o.deep ?? r * 0.5) / r, ws: o.ws ?? 8, hs: o.hs ?? 2, t1: Math.PI / 2, outline: false });
 
 export function buildRig(spec) {
-  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.b.build(), noShadow: p.noShadow, transparent: p.transparent, own: p.own }));
+  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.made || p.b.build(), noShadow: p.noShadow, transparent: p.transparent, own: p.own }));
   const byName = {};
   parts.forEach((p) => (byName[p.name] = p));
   return { parts, byName };
+}
+
+/** S-087b: buildRig(spec), a generator that lets go between its parts */
+function* rigSteps(spec) {
+  for (const p of spec) { yield; p.made = yield* p.b.buildSteps(); }
+  return buildRig(spec);
 }
 
 /** Create meshes for a rig def. Returns { root, nodes, mat, matT, mats }. A part with `own` gets a material to itself (S-089:
@@ -66,6 +75,19 @@ export function instRig(def, o = {}) {
     nodes[p.name] = g;
   }
   return { root, nodes, mat, matT, mats: [mat, ...(matT ? [matT] : []), ...own] };
+}
+
+/** a rig def in one piece, for whoever is far off (S-088): two draw calls instead of two a part. droop (rad): how far the wings armL and armR hang from their rest, 0 with open eyes (without the part
+ *  `lids`) → { geo, ol }, made once */
+export function stillBuilt(def, droop = 0) {
+  const made = def.still || (def.still = {});
+  if (made[droop]) return made[droop];
+  const turned = (k) => def.parts.filter((p) => p.built[k] && (droop || p.name !== 'lids')).map((p) => {
+    const g = p.built[k].clone(), a = p.name === 'armL' ? -droop : p.name === 'armR' ? droop : 0;
+    if (a) { const [x, y, z] = p.pivot; g.translate(-x, -y, -z).rotateZ(a).translate(x, y, z); }
+    return g;
+  });
+  return (made[droop] = { geo: mergeGeometries(turned('geo'), false), ol: mergeGeometries(turned('ol'), false) });
 }
 
 const defCache = {};
@@ -617,11 +639,22 @@ export function frogDef(look) {
   return { ...buildRig(all.map(([name, parent, pivot, b]) => ({ name, parent, pivot, b }))), scale: look.h / top };
 }
 /** rig family → (look) → a rig def; npcDef builds every id in NPC_LOOKS with one of these */
-const LOOK_RIGS = { bird: birdDef, frog: frogDef };
+const LOOK_PARTS = { moth: mothParts, cat: catParts };
+const LOOK_RIGS = { bird: birdDef, frog: frogDef, moth: (look) => buildRig(mothParts(look)), cat: (look) => buildRig(catParts(look)) };
+
+/** S-087b: npcDef(id), a generator that lets go between the parts of a moth or a cat; the def is in the cache when it is done */
+export function* npcSteps(id) {
+  const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : null, parts = look && LOOK_PARTS[look.rig];
+  if (parts && !defCache['npc_' + id]) {
+    const def = yield* rigSteps(yield* parts.steps(look));
+    cached('npc_' + id, () => def);
+  }
+  npcDef(id);
+}
 
 export function npcDef(id) {
   return cached('npc_' + id, () => {
-    const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : null;
+    const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : id === 'miso' ? MISO : null;
     if (look && LOOK_RIGS[look.rig]) return LOOK_RIGS[look.rig](look);
     const body = new GB(), head = new GB(), armL = new GB(), armR = new GB(), extra = new GB();
     let headPivot = [0, 0.55, 0];
@@ -704,32 +737,6 @@ export function npcDef(id) {
         extra.torus(0.08, 0.025, 0x8a5a30, { x: -0.36, y: 1.06, z: 0.15, arc: Math.PI * 1.4, ts: 10, rs: 5 });
         extra.sphere(0.05, 0x7cc048, { x: -0.26, y: 0.95, z: 0.15, sx: 1.5, sy: 0.4, rz: 0.4, ws: 8, hs: 5 });
         for (const [b, sd] of [[armL, 1], [armR, -1]]) { b.capsule(0.05, 0.1, 0xf0e2c0, { x: sd * 0.24, y: 0.3, rz: sd * 0.3 }); b.sphere(0.05, SK, { x: sd * 0.28, y: 0.21, ws: 10, hs: 8 }); }
-        break;
-      }
-      case 'miso': { // cat shopkeeper
-        const OR = 0xf5a050, ST = 0xd9783a;
-        body.lathe([[0, 0.05], [0.24, 0.05], [0.25, 0.2], [0.2, 0.45], [0, 0.5]], 0xfff0d8, { seg: 16 });
-        body.lathe([[0, 0.06], [0.255, 0.06], [0.26, 0.2], [0.22, 0.36], [0, 0.37]], 0x6f8f3a, { seg: 16, sz: 0.85 });
-        body.sphere(0.06, 0xf5c040, { x: 0.1, y: 0.2, z: 0.2, ws: 8, hs: 6, glow: 0.15 });
-        for (const sd of [-1, 1]) body.sphere(0.08, OR, { x: sd * 0.12, y: 0.05, z: 0.08, sy: 0.6, sz: 1.3, ws: 10, hs: 6 });
-        body.tube([[0, 0.15, -0.2], [0.12, 0.2, -0.35], [0.22, 0.45, -0.32], [0.18, 0.62, -0.25]], 0.05, 0, { tseg: 16, rs: 6, colorFn: (x, y) => (Math.floor(y * 14) % 2 ? OR : ST) });
-        head.sphere(0.25, 0, { y: 0.7, sy: 0.88, sx: 1.08, ws: 20, hs: 14, colorFn: (x, y, z) => (z < 0.1 && Math.abs(x) < 0.12 && y > 0.78 && Math.floor(x * 30 + 10) % 2 ? ST : OR) });
-        head.sphere(0.13, 0xfff0d8, { y: 0.63, z: 0.13, sy: 0.6, sz: 0.7, outline: false });
-        for (const sd of [-1, 1]) {
-          head.cone(0.1, 0.17, OR, { x: sd * 0.16, y: 0.92, rz: -sd * 0.35, seg: 8 });
-          head.cone(0.06, 0.11, 0xffb8c0, { x: sd * 0.155, y: 0.91, z: 0.03, rz: -sd * 0.35, seg: 8, sz: 0.4, outline: false });
-          for (let k = 0; k < 2; k++) head.box(0.12, 0.008, 0.008, INK, { x: sd * 0.24, y: 0.63 - k * 0.03, z: 0.18, rz: sd * (0.15 - k * 0.25), outline: false });
-        }
-        // happy closed eyes ^^
-        for (const sd of [-1, 1]) head.torus(0.035, 0.011, INK, { x: sd * 0.085, y: 0.7, z: 0.235, arc: Math.PI, ts: 8, rs: 4, outline: false });
-        for (const sd of [-1, 1]) head.sphere(0.04, 0xff9f9f, { x: sd * 0.15, y: 0.64, z: 0.21, sz: 0.3, sy: 0.6, ws: 8, hs: 5, outline: false });
-        head.sphere(0.022, 0xff8a9a, { y: 0.655, z: 0.255, ws: 8, hs: 6, outline: false });
-        head.torus(0.035, 0.01, INK, { y: 0.61, z: 0.245, arc: Math.PI, rz: Math.PI, ts: 8, rs: 4, outline: false });
-        // bandana
-        head.sphere(0.255, 0xfff3e0, { y: 0.74, sy: 0.88, sx: 1.09, t1: Math.PI * 0.32, ws: 20, hs: 6, rx: -0.25 });
-        head.sphere(0.06, 0xfff3e0, { x: 0.25, y: 0.75, z: -0.08, sx: 1.4, sy: 0.7, ws: 8, hs: 6 });
-        headPivot = [0, 0.5, 0];
-        for (const [b, sd] of [[armL, 1], [armR, -1]]) { b.capsule(0.05, 0.1, 0xfff0d8, { x: sd * 0.25, y: 0.33, rz: sd * 0.4 }); b.sphere(0.055, OR, { x: sd * 0.29, y: 0.24, ws: 10, hs: 8 }); }
         break;
       }
       case 'hoot': { // owl professor
@@ -1078,8 +1085,9 @@ function layOver(b, at, color, { u = [0, 1], v = [0, 1], nu = 12, nv = 3, off = 
  *  a hood with the face in its shade, three firefly jars at the hem, a cracked lens for a brooch or a star for a pendant. 1 m from the
  *  wisp's tip (y 0) to the top; scale it by h. Nodes: body > cloak, light (what shows under the cloak), wisp, jars, brooch, pendant, head >
  *  skull, face, eyes, brows, mouth, glints (the eyes in the hood's shade), hood, cowl (the hood laid back). js/starkin.js shows, lights and moves them */
-export function starkinDef(look) {
-  return cached('starkin_' + JSON.stringify([look.pal, look.acc]), () => {
+export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js/starkin.js standIns)
+  const key = 'starkin_' + JSON.stringify([look.pal, look.acc]);
+  if (!defCache[key]) {
     const C = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, Array.isArray(c) ? c.map((x) => new THREE.Color(x).getHex()) : new THREE.Color(c).getHex()]));
     const wears = (x) => look.acc.includes(x), G = {}, part = (name) => (G[name] = new GB()), mix = new THREE.Color(), mix2 = new THREE.Color();
     const blend = (a, b, k) => mix.set(a).lerp(mix2.set(b), clamp(k, 0, 1)).getHex();
@@ -1111,6 +1119,7 @@ export function starkinDef(look) {
     const mouth = part('mouth'), brows = part('brows');
     for (const sd of [-1, 1]) brows.box(0.036, 0.0075, 0.006, C.mouth, { x: sd * 0.064, y: HY + 0.064, z: on(0.064, 0.064) + 0.002, rz: -sd * 0.42, outline: false });
     mouth.torus(0.021, 0.0052, C.mouth, { y: HY - 0.052, z: on(0, 0.05) + 0.001, arc: Math.PI, ts: 6, rs: 3, outline: false });
+    yield;
     if (wears('cloak')) {
       const cloak = part('cloak');
       // a bell of cloth, its hem in soft scallops, lifted in front where the jars hang
@@ -1133,6 +1142,7 @@ export function starkinDef(look) {
       for (let k = 0; k < 14; k++) layOver(cloak, at, C.stitch, { u: [k / 14 + 0.012, k / 14 + 0.05], v: [0.91, 0.94], nu: 1, nv: 1, off: 0.007, glow: 0.5, outline: false });
       cloak.torus(0.115, 0.034, light, { y: NECK + 0.015, z: 0.005, rx: Math.PI / 2, sz: 1.15, rs: 4, ts: 10, glow: 0.3 });
     }
+    yield;
     if (wears('hood')) {
       // most of a ball, open to the front, its brow over his eyes and its point sagging back
       const R = 0.242, OPEN = 1.06, back = new THREE.Vector3(0.22, 0.86, -0.46).normalize(), hood = part('hood'), h = new THREE.Vector3();
@@ -1158,6 +1168,7 @@ export function starkinDef(look) {
       // laid back: a thick roll round his neck, higher behind
       part('cowl').torus(0.15, 0.052, light, { y: NECK + 0.045, z: -0.03, rx: Math.PI / 2 + 0.32, sz: 0.9, rs: 5, ts: 12, glow: 0.3 });
     }
+    yield;
     if (wears('jars')) {
       const jars = part('jars');
       for (const [a, y] of [[-0.62, 0.225], [0.1, 0.2], [0.78, 0.235]]) {
@@ -1175,7 +1186,8 @@ export function starkinDef(look) {
     }
     if (wears('pendant')) part('pendant').shape(starShape(0.052, 0.026), 0.016, C.jar, { y: NECK - 0.005, z: 0.165, glow: 0.9, bevel: 0.004 });
     const N = [0, NECK, 0], node = (name, parent, pivot) => (G[name] ? [{ name, parent, pivot, b: G[name], noShadow: true }] : []);
-    return buildRig([
+    yield;
+    const def = yield* rigSteps([
       { name: 'body', pivot: [0, 0.45, 0], b: new GB(), noShadow: true },
       ...node('cloak', 'body', [0, 0.635, 0]), ...node('light', 'body', [0, 0.45, 0]), ...node('wisp', 'body', [0, 0.32, 0]), ...node('jars', 'body', [0, 0.28, 0]),
       ...node('brooch', 'body', N), ...node('pendant', 'body', N), ...node('cowl', 'body', N),
@@ -1183,8 +1195,10 @@ export function starkinDef(look) {
       ...node('skull', 'head', [0, HY, 0]), ...node('face', 'head', [0, HY, 0]), ...node('eyes', 'head', [0, HY, 0]), ...node('mouth', 'head', [0, HY - 0.052, 0]), ...node('brows', 'head', [0, HY, 0]),
       ...node('glints', 'head', [0, HY, 0]), ...node('hood', 'head', N),
     ]);
-  });
-}
+    cached(key, () => def);
+  }
+  return defCache[key];
+});
 
 // ---------------------------------------------------------------- pickups & small things
 export function gemBuilt() {
@@ -1248,6 +1262,34 @@ export function lilyPadBuilt() {
     const { geo, ol } = npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
     leaf.attributes.glow.array.fill(0.12);
     return { geo: leaf, ol: ol && up(ol) };
+  });
+}
+/** the Lamplighter's Chart as he holds it up (S-091): rolled, a blue ribbon with a gold bead round it */
+export function chartBuilt() {
+  return cached('chart', () => {
+    const b = new GB(), rz = 0.95, on = (d) => ({ x: -Math.sin(rz) * d, y: 0.18 + Math.cos(rz) * d });
+    b.cyl(0.1, 0.1, 0.62, 0xf1dfb8, { ...on(0), rz, seg: 12, glow: 0.12 });
+    for (const k of [-1, 1]) {
+      b.cyl(0.112, 0.112, 0.05, 0xe2c790, { ...on(k * 0.285), rz, seg: 12, glow: 0.12 });      // the edge of the sheet, rolled over
+      b.cyl(0.05, 0.05, 0.012, 0xa9793f, { ...on(k * 0.312), rz, seg: 8, outline: false });    // looking into the roll
+    }
+    b.cyl(0.115, 0.115, 0.085, 0x7fa9d9, { ...on(0), rz, seg: 12, glow: 0.12 });
+    for (const k of [-1, 1]) b.sphere(0.085, 0x8fb8e6, { x: k * 0.09, y: 0.2 + k * 0.05, z: 0.13, sx: 1.25, sy: 0.7, sz: 0.4, rz: k * 0.5, ws: 8, hs: 5, glow: 0.12 });
+    for (const k of [-1, 1]) b.box(0.05, 0.17, 0.02, 0x7fa9d9, { x: k * 0.055, y: 0.06, z: 0.125, rz: k * 0.35, glow: 0.12 });
+    b.sphere(0.042, 0xf5c040, { y: 0.19, z: 0.15, ws: 8, hs: 6, glow: 0.3 });
+    return b.build();
+  });
+}
+/** a page of the Lamplighters' Book (S-091): cream, ruled, brass at the corners of its bound edge */
+export function logPageBuilt() {
+  return cached('logpage', () => {
+    const b = new GB();
+    b.box(0.4, 0.52, 0.025, 0xf3e8cc, { y: 0.16, glow: 0.14 });
+    b.box(0.05, 0.52, 0.035, 0x8a5a3c, { x: -0.185, y: 0.16, outline: false });
+    for (const y of [-0.06, 0.38]) b.box(0.075, 0.07, 0.045, 0xd9a441, { x: -0.175, y, glow: 0.1, outline: false });
+    for (let i = 0; i < 6; i++) b.box(i === 5 ? 0.14 : 0.25, 0.014, 0.03, 0xa98f6a, { x: i === 5 ? -0.03 : 0.025, y: 0.29 - i * 0.052, outline: false });
+    b.box(0.17, 0.03, 0.03, 0x6b4430, { x: 0.02, y: 0.355, outline: false });
+    return b.build();
   });
 }
 export function giftBoxBuilt() {

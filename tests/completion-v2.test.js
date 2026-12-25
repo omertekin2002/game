@@ -52,6 +52,16 @@ describe('the land groups and the whole-game rows', () => {
     expect(counts(c.game)).toEqual({ story: [0, 3], hearts: [3, 8], side: [0, 1], activities: [0, 1], plushies: [0, 3], rematches: [0, 3], bestiary: [0, 9], bottles: [0, 1] });
     expect([c.pct, c.done, c.game.full, c.game.found]).toEqual([0, false, false, 0]);   // (the three hearts he starts with are nothing done)
   });
+  test('Duskwick (S-091) from the end of chapter 7 on, when Pip can sail there: its group, its bottle and its Lamp Logs; before it everything is as it was', () => {
+    const S = fresh(), was = of(S); S.flags.ch7 = true;
+    const c = of(S);
+    expect(was.groups.map((g) => g.id)).toEqual(['home', 'cloudbell']);
+    expect(c.groups.map((g) => [g.id, g.visited])).toEqual([['home', true], ['cloudbell', false], ['duskwick', false]]);
+    expect(counts(land(c, 'duskwick'))).toMatchObject({ chests: [0, 10], keepsakes: [0, 4], acorns: [0, 6], hollows: [0, 2], vistas: [0, 2], regions: [0, 4], benches: [0, 5] });
+    expect(counts(c.game)).toMatchObject({ bottles: [0, 2], logs: [0, 4] });   // (Lamp Log 1 among them: Granny Wick's, given in a scene)
+    const F = finishSave(fresh());
+    expect(of(F)).toMatchObject({ pct: 100, done: true });
+  });
   test('each find counts in its own row, under the key the game saves', () => {
     const S = fresh();
     Object.assign(S.chests, { hc_meadow: true, 'home:thorn-woods': true }); S.secrets.stone = true; S.visited = { 0: true, 3: true, 'cloudbell:cloudbell': true };
@@ -155,7 +165,9 @@ describe('hidden until whole', () => {
 describe('hearts', () => {
   test('maxHp against the hearts there are: those Pip starts with, the chests, the shop, one for each six petals', () => {
     const at = (maxHp, stats = STATS, realms = REALMS) => { const S = fresh(); S.maxHp = maxHp; return rowOf(of(S, stats, realms).game, 'hearts'); };
-    const now = HEARTS.filter((h) => !h.step && h.id !== 'petals').reduce((n, h) => n + h.hearts, 0);
+    const now = HEARTS.filter((h) => !h.step && h.id !== 'petals' && !h.land).reduce((n, h) => n + h.hearts, 0);
+    // S-092: Kinako's joins them with his land, from chapter 7 on
+    { const S = fresh(); S.flags.ch7 = true; expect(rowOf(of(S).game, 'hearts').total - rowOf(of(fresh()).game, 'hearts').total).toBe(1); }
     expect(at(CFG.startHp)).toMatchObject({ found: 3, total: now, full: false });
     expect(at(now * 2 - 2)).toMatchObject({ found: now - 1, full: false });
     expect(at(now * 2)).toMatchObject({ found: now, full: true });

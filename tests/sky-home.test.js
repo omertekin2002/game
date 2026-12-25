@@ -1,12 +1,13 @@
 // The isles on the home horizon (js/sky-home.js SKY_HOME, S-064): where each card stands, which are in the mist, and when their
 // windows are lit. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { parse } from '../js/cond.js';
 import { matchFlag } from '../js/content/flags.js';
 import { FALLBACKS } from '../js/realms/fallbacks.js';
 import { freshState } from '../js/save.js';
-import { SKY_HOME, azOf, cardState, windowAlpha, windowLit } from '../js/sky-home.js';
+import { REALMS } from '../js/realms/index.js';
+import { SKY_HOME, SKY_TABLES, azOf, cardState, windowAlpha, windowLit } from '../js/sky-home.js';
 
 const save = (...flags) => { const S = freshState(); S.flags = Object.fromEntries(flags.map((f) => [f, true])); return S; };
 const card = (land) => SKY_HOME.cards.find((c) => c.land === land);
@@ -93,5 +94,29 @@ describe('the windows', () => {
     expect(windowAlpha(dark, c, 0, { horizon_isle_c: 1 })).toBe(0);
     expect(windowAlpha(S, card('archwater'), 1, { horizon_isle_c: 0 })).toBe(1);
     expect(windowAlpha(S, c, 1, { horizon_isle_c: null })).toBe(1);   // handed back
+  });
+});
+
+describe('the horizon from Duskwick (S-091; atlas-isles.md#horizon)', () => {
+  const D = SKY_TABLES.duskwick, of = (land) => D.cards.find((c) => c.land === land);
+  test('home north-north-west with the Great Tree, Archwater, Threemills, at the bible\'s bearings; home\'s own rows are what they were', () => {
+    expect(D.cards.map((c) => [c.land, c.key, c.deg, c.w])).toEqual([['home', 'horizon_home', 337.5, 200], ['archwater', 'horizon_isle_b', 45, 165], ['threemills', 'horizon_isle_d', 292.5, 190]]);
+    for (const c of D.cards) expect((Math.atan2(Math.sin(c.az), -Math.cos(c.az)) * 180 / Math.PI + 360) % 360).toBeCloseTo(c.deg, 6);
+    expect([SKY_TABLES.home, D.R, D.y]).toEqual([SKY_HOME, SKY_HOME.R, SKY_HOME.y]);
+    // the way home is where the root-gate and the chalk arrow point, and the ones on the chart lie: as seen from there
+    for (const id of Object.keys(SKY_TABLES)) expect([id, Object.hasOwn(REALMS, id)]).toEqual([id, true]);
+  });
+  test('the other isles\' windows burn by the same rule as seen from home, dark until each beacon; the Tree\'s crown from the first lantern on', () => {
+    const on = (...f) => { const S = save('wennaAwake', ...f); return D.cards.filter((c) => windowAlpha(S, c, 1) === 1).map((c) => c.land); };
+    expect([on(), on('ch8'), on('beacon:duskwick')]).toEqual([[], [], ['home']]);   // (a beacon is a lantern in the crown)
+    expect([on('beacon:archwater'), on('beacon:threemills')]).toEqual([['home', 'archwater'], ['home', 'threemills']]);
+    for (const c of ['archwater', 'threemills']) expect([of(c).windows, of(c).lit, of(c).fogUntil]).toEqual([card(c).windows, card(c).lit, card(c).fogUntil]);
+    expect([of('home').windows, windowAlpha(save('beacon:archwater'), of('home'), 0)]).toEqual([[[0.50, 0.22, 0.05]], 0]);
+    expect(windowLit(save('wennaAwake', 'ch8'), card('duskwick'))).toBe(false);   // (and home sees no light in the Tower either)
+  });
+  test('its painting is there, late like the others, and has no stand-in', () => {
+    const M = new Function('window', readFileSync(new URL('../assets/manifest.js', import.meta.url), 'utf8') + ';return window.ASSET_MANIFEST;')({});
+    expect([M.billboards.horizon_home, FALLBACKS['billboards.horizon_home']]).toEqual([{ src: 'assets/sprites/horizon_home.webp', deferred: true }, 'F-none']);
+    expect(statSync(new URL('../assets/sprites/horizon_home.webp', import.meta.url)).size).toBeLessThanOrEqual(60 * 1024);
   });
 });

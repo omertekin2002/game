@@ -7,11 +7,14 @@
 //    not compute them (main.js hands them to terrain.js seedNoiseGrain).
 // The posted World is the structured clone of the generated one (internal references such as c.prop / o.collider
 // survive the clone); a cached one hands its big typed arrays over (transferred, not copied). main.js puts the prototypes
-// back (World, CellGrid, Noise) and the shared tables decorateHome links (palette, regions). W.rng is a closure, so it
+// back (World, CellGrid, Noise: js/world-ask.js hydrateWorld) and the shared tables decorateHome links (palette, regions). W.rng is a closure, so it
 // stays here. Errors post { error }; main.js then generates on the main thread.
 // The entries differ in how they reach the worldgen code: js/world-worker.js (local dev, no build) loads the module graph
 // itself through blobs; the Pages build's js/world-worker.bundle.js (tools/build-pages.mjs) imports a bundled chunk.
+// S-087b: asked for { realm }, it makes that land's World the same way and hands it over whole (its typed arrays transferred, never cached); with sample: true only what
+// it is made of (js/realms/sample.js). The page's side of all of it is js/world-ask.js.
 import { grainPixels, noisePixels } from './terrain-noise.js';
+import { sampleOf } from './realms/sample.js';
 
 const DB = 'starseed-world-v1', STORE = 'worlds';
 
@@ -67,10 +70,19 @@ function detailMaps(want) {
 export function serveWorld({ ready, tag, modules }) {
   const dbP = typeof indexedDB !== 'undefined' ? new Promise((ok) => { try { openDb().then(ok, () => ok(null)); } catch (e) { ok(null); } }) : null;
   self.onmessage = async (e) => {
-    const { seed, cache, detail } = e.data || {};
+    const { seed, cache, detail, realm, sample } = e.data || {};
     let db = null;
     try {
       await ready;
+      if (realm) {   // S-087b: a land
+        if (dbP) dbP.then((d) => d && d.close());
+        const [{ generateRealm }, { attachPost }] = await modules(), w = generateRealm(realm);
+        attachPost(w);
+        w.rng = null;
+        if (sample) self.postMessage({ sample: sampleOf(w) }); else self.postMessage({ world: w }, buffers(w));
+        self.close();
+        return;
+      }
       const key = `home:${seed}:${tag()}`;
       if (cache && dbP) {
         try {

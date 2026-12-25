@@ -11,6 +11,9 @@ import { hud as TH } from '../tune.js';
 import { drawIcon, iconAgain, iconImg, iconReady, iconUrl, sheetReady } from './icons.js';
 import { hudObjective, questMarker } from '../quests.js';
 import { wayTo } from '../realms/route.js';
+import { darkBeacons } from '../chart.js';
+import { REALMS } from '../realms/index.js';
+import { t } from '../text/index.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
 import { mapModel, MAP_DOOR_PLAIN, MAP_ROOM, MAP_WALL, solvedHollow } from '../dungeon-puzzle.js';
@@ -35,7 +38,7 @@ export function objective(W, S, pl, npcs = null) {
   if (W.realm === 'cloudbell') return gardenGoal(S, pl);
   const q = hudObjective(S, W.realm || 'home', { W, npcs, way: (r) => wayTo(W, S, r, pl) });   // (S-067: a step in another realm: the way there)
   if (q && q !== 'legacy') return q;
-  if (S.ending) return null;
+  if (S.ending) return beacons(W, S, pl);
   // carrying a seed: the altar (its own marker, so the compass badge, its pill, the minimap ring and the map all point
   // where the objective line counts to); a world without one falls back to the Great Tree
   const home = W.pedestal || W.greatTree || W.treePos;
@@ -58,6 +61,14 @@ export function objective(W, S, pl, npcs = null) {
   const via = pl ? viaBridge(W, best, a, pl) : null;
   if (via) return { id: 'via-' + best, x: via.x, z: via.z, text: pre + 'Bridge to ' + BOSSES[best].name, short: 'Bridge', via: best };
   return { id: 'arena-' + best, x: a.x, z: a.z, text: pre + BOSSES[best].name, short: BOSSES[best].name };
+}
+/** S-091: after chapter 8, with no quest to follow: a beacon to relight, while there is an isle to sail to for it (else null, and the line says that the
+ *  story goes on: js/ui.js). It points at the way there, the nearest jetty; it has a quest's id, so it gets a quest's marker, with no distance (way) */
+function beacons(W, S, pl) {
+  const isles = darkBeacons(S, REALMS);
+  if (!isles || !isles.length) return null;
+  const p = isles.map((id) => wayTo(W, S, id, pl)).find(Boolean);
+  return { id: 'quest-beacons', text: t('ui.obj.beacon'), short: t('ui.obj.beacon.short'), ...(p ? { x: p.x, z: p.z, way: true } : {}) };
 }
 /** r4: the bridge on the way to an arena whose straight line from Pip crosses the river (the peaks: the river's east bank
  *  is a wall for 100 m but at its bridge, and steering at Frostbun's marker walked Pip into the water below it): its mouth
@@ -212,7 +223,7 @@ export class Compass {
       let e = this.els.get(m.id);
       if (!e) { e = badgeEl(m, this.slide, 'cmk'); this.els.set(m.id, e); }
       if (e._seen !== stamp) { e._seen = stamp; n++; }
-      const dd = Math.hypot(m.x - pl.x, m.z - pl.z);
+      const dd = Math.hypot(m.x - pl.x, m.z - pl.z, m.y != null && Number.isFinite(pl.y) ? m.y - pl.y : 0);   // (m.y: the top of a stair, S-091)
       if (m.range && dd > m.range) { if (e._code !== -1) { e._code = -1; e.style.opacity = '0'; w++; } continue; }
       const b = Math.atan2(m.x - pl.x, -(m.z - pl.z)) / D2R, rel = ((b - h + 540) % 360) - 180;
       const isObj = !!(obj && obj.id === m.id), inWin = Math.abs(rel) <= -edgeDeg;
@@ -458,7 +469,9 @@ export class MapCard {
     // off the names already placed (visited names first; a '???' with no free spot is left out rather than drawn over one)
     const fpx = Math.round(Math.max(13, 18 * (w / 600)));
     // the solved Hollows (S-073): a gold Spiral at each door, which the names keep off too
-    const gold = ((c.W && c.W.hollowDoors) || []).filter((d) => solvedHollow(c.S, d.portal.to.realm));
+    // (home's own doors, and an isle's: S-093, its portals with a Hollow door for a piece)
+    const isle = ((c.W && c.W.portals) || []).filter((p) => p.piece === 'kit_hollow_door').map((p) => ({ id: p.id, x: p.x, z: p.z, portal: p }));
+    const gold = [...((c.W && c.W.hollowDoors) || []), ...isle].filter((d) => solvedHollow(c.S, d.portal.to.realm));
     this.spirals = gold.map((d) => d.id);   // (tests: which)
     x.font = `700 ${fpx}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     const marks = [...c.list, ...(c.benches || []), ...gold];

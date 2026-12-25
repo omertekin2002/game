@@ -17,8 +17,10 @@ import { lampAt, lampsOn, poleTip, poleTop, polesAlong } from '../lamp-strings.j
 import { TOWER_DOOR } from '../duskwick/tower.js';
 import { darkAt } from '../../dark.js';
 import { duskwickFinds } from '../duskwick/finds.js';
+import { duskwickPeople } from '../duskwick/people.js';
+import { LAMPS, LONG_DOOR } from '../duskwick/stories.js';
 import { isleFinds } from '../isle-finds.js';
-import { addBerth } from '../berth.js';
+import { addBazaar, addBerth } from '../berth.js';
 
 const D2R = Math.PI / 180;
 /** compass bearing (degrees) → the engine's facing (rad, 0 south, π north) */
@@ -143,8 +145,9 @@ export const TOWN = {
   strings: [[-22, 78], [-15, 78], [-1, 78], [6, 78], [6, 98], [-1.5, 98], [-14.5, 98], [-22, 94]],
   walks: { north: 4.5, west: 4, east: 4, jetty: 2.5, pier: 5 }, lampEvery: 8,
   lamp: { x: -10.3, z: 97.45 },
-  /** the bazaar pier's empty mooring: a bollard on its end, two striped poles in the water beyond */
-  mooring: { bollard: [20.7, 111.0], poles: [[21.4, 117.2], [28.2, 112.6]] },
+  /** the bazaar pier's mooring: a bollard on its end, two striped poles in the water, before the bow and behind the stern of Kinako's boat (S-092: she lies across the pier's end, bow to the jetty: x, z,
+   *  bearing) */
+  mooring: { bollard: [20.7, 111.0], poles: [[17.5, 117.6], [30.6, 111.1]], boat: [24, 114, 243.435] },
   /** the shore heads: ground raised to the planks where a boardwalk lands */
   heads: [[-8, 27.6], [-86.4, 92.1], [70.4, 87.9]],
 };
@@ -559,6 +562,9 @@ export class LagoonWorld extends RealmWorld {
     const F4 = this.bridges.find((b) => b.id === 'towerF4'), [lx, lz] = around(TOWER.ledge.r);
     this.sites.towerF4 = { x: F4.bx, z: F4.bz, y: F4.h1 };                                    // (the glimpse of S-090 starts here)
     this.sites.towerLedge = { x: T[0] + lx, z: T[1] + lz, y: y + TOWER.ledge.y };             // the balcony under the window: open from day one
+    const [gx, gz] = around(TOWER.glimpse.r), [vx, vy, vz] = TOWER.glimpse.view;
+    this.sites.towerPerch = { x: T[0] + gx, z: T[1] + gz, y: y + TOWER.ledge.y };              // (where he hovers in it, and where it is seen from)
+    this.sites.towerView = { x: T[0] + vx, z: T[1] + vz, y: y + vy };
   }
   /** what stands on the land and never moves: the Tower, the Wick Mast, the Chimneys, the Old Fan, the houses, the ruins, the rock roofs, the Vault door */
   landmarkProps() {
@@ -796,13 +802,15 @@ export class LagoonWorld extends RealmWorld {
     for (const [x, z, r] of TOWN.moths) out.push({ kind: 'moth', x, y: DECK_H + 1.9, z, r, w: 0.42 });
     for (const [x, z] of L.glows) out.push({ kind: 'glow', x, y: 0.08, z, r: 2.4 });
   }
-  /** what there is to find (S-086a, S-086b): its table js/realms/duskwick/finds.js, on streams of their own. Nothing above moves for it */
+  /** what there is to find (S-086a, S-086b): its table js/realms/duskwick/finds.js, on streams of their own; who lives there (S-088: js/realms/duskwick/people.js), and what its story puts there
+   *  (S-091b: js/realms/duskwick/stories.js). Nothing above moves for it */
   postPasses(o) {
     addBerth(this, { boat: TOWN.boat, bollard: [TOWN.bollard.x, TOWN.bollard.z], y: DECK_H, nell: TOWN.nell });
-    isleFinds(this, duskwickFinds(LAGOON), o);
+    addBazaar(this, { boat: TOWN.mooring.boat, tie: TOWN.mooring.bollard, y: DECK_H });
+    isleFinds(this, { ...duskwickFinds(LAGOON), people: duskwickPeople(TOWN, LAGOON), stories: { lamps: LAMPS, longDoor: LONG_DOOR } }, o);
     if (this.waystones && this.waystones.length) this.scatterTypes = [...this.scatterTypes, 'kit_bench'];
     if (this.portals.some((p) => p.piece)) this.scatterTypes = [...this.scatterTypes, 'kit_hollow_door'];
-    this.scatterTypes = [...new Set([...this.scatterTypes, ...(this.curios || []).map((c) => c.prop).filter(Boolean)])].sort();   // (S-086b: the lamp-stands and signs)
+    this.scatterTypes = [...new Set([...this.scatterTypes, ...(this.curios || []).map((c) => c.prop).filter(Boolean), ...((this.storyMarks || []).some((m) => m.kind === 'lamp') ? ['kit_jetty_lamp'] : [])])].sort();   // (S-086b: the lamp-stands and signs; S-091b: the stilt lamps)
   }
   /** slot 4 is coral rubble here, not snow: it sounds and dusts like sand. Bare basalt is the floor of whole places (the Tube, the pools' terraces, the
    *  headland): stone. In a hot pool his feet splash, though it is too shallow to slow him (wading) */
@@ -821,9 +829,9 @@ export class LagoonWorld extends RealmWorld {
 
 /** the landmarks of which there is one */
 export const ONCE = ['duskwick_tower', 'duskwick_wick_mast', 'duskwick_old_fan', 'duskwick_long_house'];
-/** the Lamplighters' pieces of which there is one: the beacon, the jetty's lamp, the ring, the arch, the root-gate with its earth, the star door. Like ONCE they are no
+/** the Lamplighters' pieces of which there is one: the beacon, the ring, the arch, the root-gate with its earth, the star door. Like ONCE they are no
  *  instanced types, so they are not among the 24 a land may have */
-export const ONE_OF = ['kit_beacon', 'kit_jetty_lamp', 'kit_ruin_ring', 'kit_ruin_arch', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];
+export const ONE_OF = ['kit_beacon', 'kit_ruin_ring', 'kit_ruin_arch', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];
 /** the houses' own shades of wood and thatch */
 const HOUSE_TINTS = [[1, 1, 1], [1.05, 0.97, 0.9], [0.95, 0.98, 1.0]];
 /** the tries of a palm of the Coco Grove, on its own spot first: [m out from the ring, rad round it] */

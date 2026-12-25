@@ -4,9 +4,9 @@
 //   its front         the prompts are offered from before the panel only, not through the hood's sides or back
 //   made anew         home left for a land that is not its child, and back: every part of both doors is drawn
 //   the hood          out of a Hollow in third person it is not in the picture between the camera and Pip
-//   the Glow-Ring     from its ring on foot: the toast, the four lanterns by Use, the two shy lights, the bridge, the petal, the way back;
+//   the Glow-Ring     from its ring on foot: the toast, the four lanterns by Use, the two shy lights, the bridge, the caged petal, the stone, the petal, the way back;
 //                     solved, it is gold outside and on the map, and rests inside
-//   the Moonring      the block leaned on, the live bridge up and down, the lever, the second petal, "Heart petal 2/6"
+//   the Moonring      the block leaned on, the live bridge up and down, the lever, the two lanterns by the cage, the second petal, "Heart petal 2/6"
 //   left half-way     Save & Quit with two lanterns lit; dizzy; a block on its plate: what is kept, and what is not
 //   no way round      the pit is not crossed without its bridge, nor by a roll and a hop; a bridge that sinks under Pip
 //   a gem bag         the prize `*`: 60 gems, once
@@ -20,6 +20,7 @@ import { TILE, MARGIN } from '../../realms/dungeon-compile.js';
 import { shapeDist } from '../../world-collide.js';
 import { navMarkers } from '../../hud/nav.js';
 import { t as text } from '../../text/index.js';
+import { CAGE } from '../../props-dungeon.js';
 
 const H1 = 'hollow_home_1', H2 = 'hollow_home_2', NORTH = Math.PI, SOUTH = 0;
 const mod = (game, name) => game.modules.find((m) => m && m.name === name);
@@ -27,7 +28,7 @@ const label = (game) => (game.target ? game.target.label : null);
 const feed = (game) => game.ui.feed.lines.map((l) => l.txt.textContent);
 const until = (t, cond, max) => { for (let i = 0; i < max; i++) { if (cond()) return i; t.frames(1); } return cond() ? max : -1; };
 /** the centre of map tile (col, row) */
-const at = (W, col, row) => [col * TILE + 1 + MARGIN - W.half, row * TILE + 1 + MARGIN - W.half];
+export const at = (W, col, row) => [col * TILE + 1 + MARGIN - W.half, row * TILE + 1 + MARGIN - W.half];
 
 /** frames until a swap (and its fades) are over */
 async function settle(t, max = 20000) {
@@ -59,7 +60,7 @@ function before(t, n, k, side = 0, pitch = -0.1) {
   return d;
 }
 /** Pip runs to tile (col, row), looking where he goes → did he get within `near` m of it? */
-function go(t, col, row, near = 0.3, max = 420) {
+export function go(t, col, row, near = 0.3, max = 420) {
   const { game, D } = t, p = game.player.pos, [x, z] = at(game.world, col, row);
   const n = until(t, () => {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
@@ -71,7 +72,7 @@ function go(t, col, row, near = 0.3, max = 420) {
   return n >= 0;
 }
 /** Pip turns to wall-lantern e (its glass hangs 1.97 m up), and kindles it with Use → did it light? */
-function kindle(t, id) {
+export function kindle(t, id) {
   const { game, D } = t, e = game.world.dungeon.ents[id], p = game.player.pos, l = mod(game, 'dungeon').pz.lanterns.find((q) => q.e.id === id).glass;
   D.look(Math.atan2(l.x - p.x, l.z - p.z), Math.atan2(l.y - (p.y + 1), Math.hypot(l.x - p.x, l.z - p.z)));
   t.frames(4);
@@ -79,9 +80,9 @@ function kindle(t, id) {
   t.press('interact'); t.frames(3);
   return D.dungeon.state().lanterns[e.id];
 }
-/** Pip leans on the block toward (dx, dz) from the tile behind it, on foot, until it has slid n tiles → did it? */
-function push(t, dx, dz, n) {
-  const { game, D } = t, b = mod(game, 'dungeon').pz.blocks[0], x0 = b.x, z0 = b.z, p = game.player.pos;
+/** Pip leans on the block (the `i`th) toward (dx, dz) from the tile behind it, on foot, until it has slid n tiles → did it? */
+export function push(t, dx, dz, n, i = 0) {
+  const { game, D } = t, b = mod(game, 'dungeon').pz.blocks[i], x0 = b.x, z0 = b.z, p = game.player.pos;
   // round it, never through it
   const [bx, bz] = [b.x - dx * 2, b.z - dz * 2];
   D.teleport(bx, bz, Math.atan2(dx, dz), 0); t.frames(2);
@@ -90,10 +91,70 @@ function push(t, dx, dz, n) {
   D.move(0, 0); t.frames(4);
   return Math.abs(b.x - x0 - dx * TILE * n) < 0.01 && Math.abs(b.z - z0 - dz * TILE * n) < 0.01;
 }
+/** the shy lights about here swung at till `n` swings are done or nobody is left → how many are. (They wake for it: one that still rises cannot be hit) */
+export function swat(t, n = 30) {
+  const { game, D } = t, W = game.world, p = game.player.pos, [x0, z0] = [p.x, p.z], left = () => game.enemies.filter((e) => e.alive && !e.removed);
+  D.freezeAI(false); t.frames(90);
+  for (let i = 0; i < n && left().length; i++) {
+    const e = left()[0], at = Array.from({ length: 16 }, (_, k) => (k / 8) * Math.PI).map((a) => [e.pos.x + Math.sin(a) * 1.1, e.pos.z + Math.cos(a) * 1.1]).find(([x, z]) => W.walkable(x, z) && Math.abs(W.hAt(x, z) - (W.rimY && W.hazard(e.pos.x, e.pos.z) ? W.rimY(e.pos.x, e.pos.z) : W.hAt(e.pos.x, e.pos.z))) < 0.1);
+    if (!at) { D.teleport(x0, z0, 0, 0); t.frames(60); continue; }   // (out over a pit: it comes to him)
+    D.teleport(...at, Math.atan2(e.pos.x - at[0], e.pos.z - at[1]), 0);
+    t.frames(2); t.press('attack'); t.frames(40);
+  }
+  D.freezeAI(true); D.teleport(x0, z0, game.player.facing, 0); t.frames(3);
+  return left().length;
+}
+/** Pip walks up to the prize at (5,1) from the south and Use is on its shut cage → { prompt, said }: he leans on it for a second and gets nothing */
+export function caged(t, col = 5) {
+  const { game, D } = t;
+  go(t, col, 2.4, 0.3); D.look(NORTH, 0); D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(4);
+  const got = !!game.ui.dlg || !D.hollow.state().prize.waits, prompt = label(game);
+  t.press('interact'); t.frames(2);
+  return { got, prompt, said: (beat(t) || [])[0] };
+}
+/** the reliquary's four roots as they are drawn → [[how far each is tipped (rad), its size]] */
+export function roots(t) {
+  return Object.values(mod(t.game, 'dungeon').view.kit.slots).flat().filter((q) => q.piece === 'reliquary').map((q) => {
+    const m = q.mesh.instanceMatrix.array, i = q.i * 16, s = Math.hypot(m[i + 4], m[i + 5], m[i + 6]);   // (its own up)
+    return [Math.acos(Math.max(-1, Math.min(1, m[i + 5] / s))), s];
+  });
+}
+/** the reliquary's buds as they are drawn now → [r, g, b, over how many points of a picture 320 wide]: they are where the middle of the picture (his hands sway beside it) changes as their colour does */
+function budColour(t) {
+  const w = 320, h = 180, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  c.width = w; c.height = h;
+  const { color, glow } = Object.values(mod(t.game, 'dungeon').view.kit.slots).flat().find((q) => q.piece === 'reliquary').mesh.geometry.attributes, was = color.array.slice(), top = Math.max(...glow.array);
+  const draw = () => { color.needsUpdate = true; t.frames(1, { draw: true }); x.drawImage(t.game.renderer.domElement, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+  const paint = (r, g, b) => { for (let i = 0; i < glow.count; i++) if (glow.getX(i) === top) color.setXYZ(i, r, g, b); return draw(); };
+  const red = paint(0.2, 0, 0), blue = paint(0, 0, 0.2); color.array.set(was);
+  const d = draw(), sum = [0, 0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) if (Math.abs(((i / 4) % w) / w - 0.5) < 0.12 && red[i] - blue[i] > 60 && blue[i + 2] - red[i + 2] > 60) { for (let k = 0; k < 3; k++) sum[k] += d[i + k]; sum[3]++; }
+  return sum.map((v, k) => (k < 3 ? Math.round(v / Math.max(1, sum[3])) : v));
+}
+/** the shut cage has begun to open: frame by frame until it is → true if its roots were seen half-way at its half, and it took its second and no jump. (Its roots shut at `from`, before) */
+export function unfolds(t, id, from) {
+  const k = () => t.D.dungeon.state().cages[id], k0 = k(), near = (list, a, s, e) => list.length === 4 && list.every((q) => Math.abs(q[0] - a) < e && Math.abs(q[1] - s) < e);
+  let half = null, n = 0;
+  for (; n < 90 && k() < 1; n++) { t.frames(1); if (!half && k() >= 0.5) half = [k(), roots(t)]; }
+  t.frames(2);
+  const open = roots(t), note = { k0, frames: n, from, half, open };
+  t.ok(near(from, 0, 1, 0.001), 'its roots stood shut', note);
+  t.ok(k0 < 0.4 && Math.abs(n - (1 - k0) * 60) <= 3, 'it takes a second to open', note);
+  t.ok(half && near(half[1], CAGE.tip / 2, (1 + CAGE.open) / 2, 0.12), 'half-way at its half', note);
+  return t.ok(near(open, CAGE.tip, CAGE.open, 0.001), 'and folded back like a flower', note);
+}
+/** the gold vein on the floor from entity `from` to the reliquary `id`: → { seen, whole, gap: m from the prize's middle to its near end } or null (there is none) */
+export function cageVein(t, from, id) {
+  const v = mod(t.game, 'dungeon').view.veins.find((q) => q.id === id && q.sw && q.sw.e.id === from), e = t.game.world.dungeon.ents[id];
+  if (!v) return null;
+  const y = v.mesh.geometry.attributes.position; let gap = 1e9;
+  for (let i = 0; i < y.count; i++) gap = Math.min(gap, Math.hypot(y.getX(i) - e.x, y.getZ(i) - e.z));
+  return { seen: v.mesh.visible && !!v.mesh.parent, whole: v.mesh.geometry.drawRange.count >= v.n, gap };
+}
 /** through the item-get's box → its lines */
-function beat(t) { const { game } = t; until(t, () => !!game.ui.dlg, 60); const l = game.ui.dlg ? game.ui.dlg.lines.map(String) : null; t.dlgDone(); t.frames(4); return l; }
+export function beat(t) { const { game } = t; until(t, () => !!game.ui.dlg, 60); const l = game.ui.dlg ? game.ui.dlg.lines.map(String) : null; t.dlgDone(); t.frames(4); return l; }
 /** the mean luminance (0-1) of the frame as drawn now */
-function luma(t) {
+export function luma(t) {
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
   c.width = 64; c.height = 36;
   t.frames(1, { draw: true });
@@ -123,7 +184,7 @@ function barkShare(t, n) {
   try { return share(t, (r, g, b) => r > 110 && b > 110 && g < 70); } finally { m.forEach((q, i) => { q.userData.flash.value = was[i][0]; q.userData.flashColor.value.copy(was[i][1]); }); }
 }
 /** where Pip's middle is across the picture, -1 (left edge) to 1, on a screen of this shape, once the camera has settled over the shoulder s */
-function across(t, s, w, h) {
+export function across(t, s, w, h) {
   const { game, view, settings } = t, p = game.player.pos;
   settings.set('tpShoulder', s); view.onResize(w, h); view.snap(); t.frames(90);
   const x = p.clone().setY(p.y + 0.5).project(game.camera).x;
@@ -143,6 +204,7 @@ async function enter(t, n) {
   return game.world;
 }
 
+/** the tests of home's two; the helpers above are Duskwick's too (js/debug/tests/duskwick-hollows.js) */
 export const hollowTests = [
   ['Hollows: the panel in a fairy ring\'s stump: nothing there without the Lantern; shut, it asks for a light; its Spiral glows for the lit Lantern within 6 m, the panel sinks within 3 m in 0.8 s and stays open; the third ring is plain', async (t) => {
     const { game, D } = t, p = game.player.pos;
@@ -290,7 +352,7 @@ export const hollowTests = [
     } finally { await done(t); }
   }],
 
-  ['Hollows: the Glow-Ring Hollow on foot: its name in a toast, two shy lights, four lanterns kindled by Use, the bridge grows in 1 s, the petal; collect.hollow and collect.petal set and the puzzle dropped; out to hollow_1; solved it is gold outside and on the map, and rests inside', async (t) => {
+  ['Hollows: the Glow-Ring Hollow on foot: its name in a toast, two shy lights, four lanterns kindled by Use, the bridge grows in 1 s; the petal in its cage until the stone is on its plate; collect.hollow and collect.petal set and the puzzle dropped; out to hollow_1; solved it is gold outside and on the map, and rests inside', async (t) => {
     const { game, D } = t, p = game.player.pos, cards = [], banner = game.ui.showBanner;
     await start(t);
     game.ui.showBanner = function (...a) { cards.push(a[0]); return banner.apply(this, a); };
@@ -334,6 +396,26 @@ export const hollowTests = [
       t.ok(cell(5, 3) && cell(5, 4), 'and carries him');
       // across, on his feet, to the pedestal
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'over the bridge'); t.ok(Math.abs(p.y) < 0.05, 'dry-shod', p.y);
+      // the second stage (S-093b): the petal is in its cage; the stone goes onto the square plate
+      const cage = () => ds().cages['r1:+1'], shut = roots(t);
+      for (const m of ['fp', 'tp']) { D.setView(m, { instant: true }); const c = caged(t); t.ok(!c.got && c.prompt === 'Look · Root cage' && c.said === text('dg.hollow.cage.home_1'), m + ': shut, it keeps the petal, and says what it wants', c); }
+      D.setView('fp', { instant: true });
+      // its buds are gold, not white, beside the petal's light and with the Lantern up
+      D.look(NORTH, 0.35); t.frames(3); const bud = budColour(t), [r, g, b, n0] = bud;
+      t.ok(game.lantern.on && n0 > 20 && r > 200 && g < r && b < g * 0.75, 'its buds are gold', bud);
+      t.eq([cage(), shut.length, D.hint(undefined, 1).text].join(), '0,4,There is a square plate past the bridge.', 'four roots, and Ask the Tree speaks of the plate');
+      t.ok(!push(t, 1, 0, 1), 'the stone keeps still while the shy lights are about', ds().blocks);
+      t.eq(swat(t), 0, 'both swung at in the Lantern\'s light');
+      const heard = [], A = t.G.audio, play = A.sfx; A.sfx = function (n, ...r) { heard.push(n); return play.call(this, n, ...r); };
+      const line = () => cageVein(t, 'r1:P1', 'r1:+1');
+      t.ok((line() || {}).seen === false, 'nothing runs to the cage yet', line());
+      try { t.ok(push(t, 1, 0, 4) && ds().blocks['r1:b1'].join() === '7,2', 'the stone, four steps east', ds().blocks); } finally { A.sfx = play; }
+      unfolds(t, 'r1:+1', shut);
+      const v = line(); t.ok(v && v.seen && v.whole && v.gap < 0.6, 'a gold vein from the plate to its foot, and it stays', v);
+      const m = until(t, () => cage() === 1, 90);
+      t.ok(m >= 0 && heard.filter((n) => n === 'chime_up').length === 1, `on the plate: the cage opens, heard once (${m} frames more)`, heard);
+      t.eq(JSON.stringify(store.get(SAVE_KEY).dungeons[H1].state), '{"stage":2}', 'and is saved so');
+      t.ok(go(t, 6, 2) && go(t, 5, 2.3), 'back to the pedestal');
       D.look(NORTH, 0); D.move(0, 1); until(t, () => !!game.ui.dlg, 90); D.move(0, 0);
       t.eq((beat(t) || [])[0], 'You found a heart petal! Six petals make a whole heart.', 'the petal, walked up to');
       t.ok(S().collect.hollow[H1] === true && S().collect.petal[H1 + ':p1'] === true, 'both marks', S().collect);
@@ -342,7 +424,7 @@ export const hollowTests = [
       t.ok(saved.collect.hollow[H1] && saved.collect.petal[H1 + ':p1'] && !saved.dungeons[H1], 'saved so');
       t.ok(feed(game).some((l) => l.includes('Heart petal 1/6')), 'its count', feed(game));
       t.frames(60);
-      t.ok(cell(5, 3) && ds().bridges['r1:bridge'] === 1 && Object.values(ds().lanterns).every(Boolean), 'the way back is still there, and the light');
+      t.ok(cell(5, 3) && ds().bridges['r1:bridge'] === 1 && Object.values(ds().lanterns).every(Boolean) && ds().cages['r1:+1'] === 1, 'the way back is still there, the light, the open cage');
       t.frames(1, { draw: true });
       t.ok(!D.hollow.state().prize.waits && game.pickups.length === 0 && !shine.visible, 'nothing on the pedestal, and no light over it');
       t.ok(go(t, 5, 5) && go(t, 5, 9), 'and he walks it');
@@ -370,14 +452,15 @@ export const hollowTests = [
       game.ui.closeMenu(true); t.frames(2);
       // back in: it rests
       await enter(t, 0); t.frames(90);
-      t.ok(game.enemies.length === 0 && Object.values(ds().lanterns).every(Boolean) && ds().bridges['r1:bridge'] === 1 && !D.hollow.state().prize.waits, 'solved: lit, the bridge up, nobody about, nothing to take', [ds(), game.enemies.length]);
+      t.ok(game.enemies.length === 0 && Object.values(ds().lanterns).every(Boolean) && ds().bridges['r1:bridge'] === 1 && ds().cages['r1:+1'] === 1 && ds().blocks['r1:b1'].join() === '7,2' && !D.hollow.state().prize.waits, 'solved: lit, the bridge up, the cage open, the stone on its plate, nobody about, nothing to take', [ds(), game.enemies.length]);
+      t.ok(roots(t).every((q) => Math.abs(q[0] - CAGE.tip) < 0.001), 'its roots lie back from the first', roots(t));
       t.ok(!S().dungeons[H1], 'and still nothing of it in the save');
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'Pip may walk over all the same');
       t.eq(Object.keys(S().collect.petal).length, 1, 'one petal, once');
     } finally { game.ui.showBanner = banner; await done(t); }
   }],
 
-  ['Hollows: the Moonring Hollow on foot: the block leaned east four times and south twice onto the square plate; the bridge stands only while it is there; the lever; the second petal reads 2/6; solved it rests with the stone on its plate', async (t) => {
+  ['Hollows: the Moonring Hollow on foot: the block leaned east four times and south twice onto the square plate; the bridge stands only while it is there; the lever; the cage opens for the two lanterns beside it; the second petal reads 2/6; solved it rests with the stone on its plate', async (t) => {
     const { game, D } = t, p = game.player.pos;
     await start(t, { more: { collect: { petal: { [H1 + ':p1']: true }, hollow: { [H1]: true } } } });
     try {
@@ -413,6 +496,19 @@ export const hollowTests = [
         until(t, () => k() === 1, 90);
       } finally { A.sfx = play; }
       t.ok(go(t, 5, 6) && go(t, 5, 5) && go(t, 5, 2), 'over the bridge');
+      // the second stage (S-093b): the two lanterns beside the caged petal
+      const c = caged(t);
+      t.ok(!c.got && c.prompt === 'Look · Root cage' && c.said === text('dg.hollow.cage.home_2'), 'the petal is in its cage', c);
+      t.eq(D.hint(undefined, 1).text, 'Two more lanterns, right beside the petal.', 'Ask the Tree');
+      t.ok(go(t, 1.5, 1.4, 0.4) && kindle(t, 'r1:l3'), 'the one on the left'); t.frames(70);
+      t.eq(ds().cages['r1:+1'], 0, 'is not enough');
+      const lines = () => ['r1:l3', 'r1:l4'].map((id) => (cageVein(t, id, 'r1:+1') || {}).seen).join(), shut = roots(t);
+      t.eq(lines(), 'true,false', 'a gold vein from this one to the cage');
+      t.ok(go(t, 5, 2) && go(t, 8.5, 1.4, 0.4) && kindle(t, 'r1:l4'), 'the one on the right');
+      unfolds(t, 'r1:+1', shut);
+      t.ok(until(t, () => ds().cages['r1:+1'] === 1, 90) >= 0 && k() === 1, 'the cage opens; the bridge stands', [ds().cages, k()]);
+      t.eq(lines(), 'true,true', 'from both');
+      t.ok(go(t, 5, 2.3), 'to the petal');
       D.look(NORTH, 0); D.move(0, 1); until(t, () => !!game.ui.dlg, 90); D.move(0, 0);
       beat(t);
       t.ok(feed(game).some((l) => l.includes('Heart petal 2/6')), 'the second petal: 2/6', feed(game));
@@ -477,7 +573,7 @@ export const hollowTests = [
     } finally { D.dungeon.press('r1:P1', null); await done(t); }
   }],
 
-  ['Hollows: left half-way: two lanterns lit, a Continue is at the entrance with both and without the bridge; dizzy keeps them; the stone on its plate brings the bridge back at once', async (t) => {
+  ['Hollows: left half-way: two lanterns lit, a Continue is at the entrance with both and without the bridge; dizzy keeps them; the stone on its plate brings the bridge back at once; a save from before the cage finds it shut', async (t) => {
     const { game, D } = t, p = game.player.pos;
     await start(t);
     const quit = async () => {
@@ -515,6 +611,11 @@ export const hollowTests = [
       t.ok(entrance() && D.dungeon.state().blocks['r1:b1'].join() === '7,8' && D.dungeon.state().bridges['r1:bridge'] === 1, 'Continue: there still, and the bridge with it', D.dungeon.state().blocks);
       await D.realm('home'); await enter(t, 1);
       t.eq(D.dungeon.state().bridges['r1:bridge'], 1, 'and after a walk outside');
+      // a save from before there was a cage: the stone on its plate, both lanterns there were (by the way in) lit, the petal not taken
+      await D.realm('home'); game.S.dungeons[H2] = { lit: { 'r1:l1': true, 'r1:l2': true }, blocks: { 'r1:b1': [7, 8] } };
+      const W = await enter(t, 1); t.frames(90);
+      const s = D.dungeon.state(), by = (row) => Object.keys(s.lanterns).filter((id) => W.dungeon.ents[id].row === row).map((id) => s.lanterns[id]).join();
+      t.eq([by(9), by(1), s.bridges['r1:bridge'], s.cages['r1:+1']].join(' '), 'true,true false,false 1 0', 'an old save: the two by the way in burn, the two by the petal do not, and its cage is shut');
     } finally { await done(t); }
   }],
 
@@ -618,7 +719,7 @@ export const hollowTests = [
       bag(); t.frames(3);
       t.eq(D.hollow.state().prize.kind, 'gembag', 'a bag');
       t.ok(game.pickups.length === 1 && game.pickups[0].kind === 'gembag', 'on the pedestal', game.pickups.map((q) => q.kind));
-      D.dungeon.open('r1:bridge'); until(t, () => D.dungeon.state().bridges['r1:bridge'] === 1, 90);
+      D.dungeon.open('r1:+1'); D.dungeon.open('r1:bridge'); until(t, () => D.dungeon.state().bridges['r1:bridge'] === 1, 90);
       t.ok(go(t, 5, 5) && go(t, 5, 2), 'over the bridge');
       const off = game.events.on(EV.COLLECT, (q) => ev.push(q));
       D.look(NORTH, 0); D.move(0, 1); t.frames(60); D.move(0, 0); off();

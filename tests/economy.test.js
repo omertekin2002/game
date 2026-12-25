@@ -126,9 +126,14 @@ describe('the shops', () => {
     expect(ids([belt('a', 10, 'item:thing_b', 'thing_a'), belt('b', 10, 'item:thing_a', 'thing_b')])).toEqual([]);   // each waits for the other
     expect(JSON.stringify(S)).toBe(had);
   });
-  test('the ledger of today has every one-time thing Miso sells, once', () => {
+  test('the ledger of today has every one-time thing Miso sells, once, and what Kinako has in stock (S-092): his heart and, for whoever has the Lantern, the wick', () => {
     const S = { ...built(), plushies: {} };
-    expect(shippedSinks(built()).map((r) => r.id)).toEqual(shop.items(S).filter((it) => it.id !== 'potion').map((it) => 'miso:' + it.id));
+    expect(shippedSinks(built()).map((r) => r.id)).toEqual(shop.items(S).filter((it) => it.id !== 'potion').map((it) => 'miso:' + it.id).concat(['kinako:kinako_heart', 'kinako:bright_wick']));
+    const sells = shippedSinks(built()).filter((r) => r.id.startsWith('kinako:')), plan = PLANNED.sinks.filter((r) => /^kinako:/.test(r.id)), rows = SELLERS.find((s) => s.id === 'kinako').items();
+    expect([total(sells), sells.map((r) => r.acts.indexOf(1) + 1)]).toEqual([700, [2, 2]]);
+    // the plan has all four at these prices; the other two wait for their tools
+    expect(rows.filter((r) => r.once).map((r) => ['kinako:' + r.id, r.price])).toEqual(plan.map((r) => [r.id, r.each]));
+    expect(waiting(sells).filter((id) => id.startsWith('kinako:'))).toEqual(['kinako:swift_fluff', 'kinako:quick_draw']);
   });
 });
 

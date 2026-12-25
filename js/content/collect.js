@@ -59,7 +59,7 @@ export const HEARTS = [
   { id: 'hc_peaks', chest: true, hearts: 1 }, { id: 'hc_woods', chest: true, hearts: 1 },
   { id: 'heart', shop: 'miso', hearts: 1 },
   { id: 'lamplighters_tower', chest: true, hearts: 1, step: 'S-163' },
-  { id: 'kinako_heart', shop: 'kinako', land: 'duskwick', hearts: 1, step: 'S-092' },
+  { id: 'kinako_heart', shop: 'kinako', land: 'duskwick', hearts: 1 },
   { id: 'petals', hearts: PETALS.length / PETALS_PER_HEART },
 ];
 

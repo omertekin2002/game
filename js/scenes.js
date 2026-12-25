@@ -3,6 +3,7 @@
 // (SceneMixin). The shipped scripts (js/content/scenes/<realm>.js) are registered at import: home's since S-034, Under the Roots' since S-067.
 //  Scene: { id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, eye?, seen? }
 //    start: 'auto' | 'call' | 'talk:<npc>' | 'event:<EV name>' | 'enter:<anchor>' · when: a js/cond.js condition
+//    talk:<npc> (S-091): in place of a Talk with somebody (js/interact.js talkTo): at once, as Use is pressed
 //    enter:w:<anchor> (S-068b, S-090): Pip steps within `r` m of it (2 unless the scene says), on its floor; once, like an auto scene
 //    enter:<realm> (S-067): he is in that realm (the scene's own), just arrived or Continuing there · enter:room:<id>: in that room of its dungeon
 //    chest (S-067, with start event:CHEST_OPEN): the chest whose gift the scene gives. js/interact.js openChest starts it at once as the lid is up, and
@@ -24,6 +25,7 @@
 //  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
 //  whole(def): a scene that starts by itself, or where Pip steps (or that says so: `whole`, S-067), is all or nothing (S-066, S-068b): nothing is saved while it runs, so one the player quits in the
 //    middle of never happened, and it starts again. staged(def): it puts Pip in his place itself (js/cutscenes.js).
+//  clearAir: [from, to] (S-091b): on a land whose fog opens aloft (a palette's `aloft`, js/atmo.js) it opens while the scene's camera is that high (m).
 //  hour (a scene's field, S-066): the hour it is played at when the clock's is lighter; the evening has come by its end (sceneHour).
 import { TOD_EDGES, test } from './cond.js';
 import home from './content/scenes/home.js';
@@ -48,7 +50,8 @@ export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-
 export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open',
   'jetty.none', 'jetty.old', 'jetty.build',   // S-068b
   'warp', 'label', 'sky.windowsOn', 'sky.windowsOut', 'sky.streak', 'fx.skyGlint', 'actor.path', 'fx.rootDoorOpen', 'light',   // S-066
-  'fx.sparkDown', 'fx.rootGlow', 'shelves.show'];   // S-067
+  'fx.sparkDown', 'fx.rootGlow', 'shelves.show',   // S-067
+  'lamps.pulse', 'moths.open', 'longhouse.open'];   // S-091b
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
 /** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
  *  every emit marked persist */
@@ -129,6 +132,8 @@ export const replayable = (def) => !!def && def.replay === true && !NO_REPLAY.in
 export const whole = (def) => !!def && (def.whole === true || def.start === 'auto' || /^enter:/.test(def.start));
 /** does `def` put Pip in his place itself (a `warp`), as a scene staged like a play does? A handover takes him where he stands */
 export const staged = (def) => def.steps.some((s) => s.emit === 'warp' && s.who === 'pip');
+/** is `def` watched like a play: staged, or from a camera with a place of its own? Then the whole play HUD is gone (js/ui.js sceneUp) */
+export const filmed = (def) => staged(def) || def.steps.some((s) => stepKind(s) === 'shot' && /^(w|xyz):/.test(s.from || ''));
 /** the hour `def` plays at when the clock says h: its own `hour` (an evening hour) from dawn until then, else null (the clock's) */
 export const sceneHour = (def, h) => (Number.isFinite(def.hour) && h >= TOD_EDGES.dawn && h < def.hour ? def.hour : null);
 

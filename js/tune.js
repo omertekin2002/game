@@ -103,8 +103,9 @@ export const view = {
   // S-077: to somebody of less than half a metre (Puddle) the camera dips: FP the eye goes tinyDip m down and up to tinyNear m from him, TP the
   // two-shot comes to tinyD of its distance, tinyH m up;
   // on an upright phone tinySolo m from his face, tinySide rad off the line to Pip, tinyFov° high
+  // S-088: to somebody no taller than Pip's chin (under lowH[1] m, all of it from lowH[0]) the FP eye bends lowDip m down and leans in to lowNear m;
   talk: { dur: 0.35, introDur: 1.4, yaw: 25, pitch: 15, spring: 8, faceK: 0.82, faceAt: 0.42, faceFree: 0.65, nameTab: 40, near: 1.8, back: 0.6, backIn: 0.3, backOut: 0.4, shotDist: 3.4, shotAngle: 32, shotH: 1.15, shotLook: 0.6, shotIn: 0.45, shotFovH: 70, fitX: 0.64, fitY: 0.85, shotMax: 9, bandMin: 0.9, otsDist: 4.5, otsBack: 1.7, otsSide: 0.75, otsH: 1.35, otsNear: 0.15, leftBonus: 0.6, minLook: 1.4, minDepth: 0.6, fovMaxV: 60, pipR: 0.4, pipTop: 1.45,
-    tinyDip: 0.55, tinyNear: 0.85, tinyD: 0.62, tinyH: 0.45, tinySolo: 1.15, tinySide: 0.45, tinyFov: 42 },
+    tinyDip: 0.55, tinyNear: 0.85, tinyD: 0.62, tinyH: 0.45, tinySolo: 1.15, tinySide: 0.45, tinyFov: 42, lowH: [0.55, 0.85], lowDip: 0.3, lowNear: 1.0 },
   item: { fwd: 2.6, side: 0.6, h: 1.3, look: 0.95, inT: 0.4, fovH: 82 },
   intro: { lateral: 1.0, h: 1.15, back: 2.4, push: 0.5, look: 0.6, fovH: 82, fitX: 0.8, inT: 0.6, outT: 0.5, fovPunch: 4, len: 2.4 }, // len: fight.js's intro (s)
   dizzy: { wobble: 8, wobbleHz: 3, roll: 72, eye: 0.28, eyeComfort: 0.5, pitch: 18, drift: 6, tpDrop: 0.6, tpOrbit: 20 },
@@ -167,6 +168,7 @@ export const vm = {
   leftItem: [-0.2, -0.18, -0.42, 0.12, 0.95, 0.12, -0.45, -0.75, 0.48], leftItemS: 0.58, leftGrip: 0.05, leftGlow: [0xffd98a, 0.05],
   raysS: 0.28, raysK: 0.8,    // fx_raysburst card behind it: size (m), additive strength
   heldS: 0.62,                // TP: Pip's overhead item group scale (the item itself is built at 1.3)
+  heldLight: 1.6,             // TP: no lamp lights that item as from nearer than this (m): Pip's night light hangs beside it
   rimTP: 1.6,                 // TP: Pip's toon rim × this (art §3; 1.0 in FP, where only his shadow is seen)
   // r2: TP presentation of A (rad; the hit test is untouched): the swing opens toward the camera's side, tilts up in front,
   // its follow-through wraps up over the far shoulder; the world trail's crescent tilts toward the camera
@@ -299,13 +301,14 @@ export const combat = {
   fxNear: 0.6,                // FP: sparks never spawn inside this distance of the eye
   // crosshair interaction (feel §9.1): aim point height (NPC: fraction of its height) and radius per kind
   // guardian: a napping rematch guardian, [fraction of its height, m] (the others: [m above the base, m])
-  aimPts: { shelfbottle: [0.2, 0.17], plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], bench: [0.6, 0.7], bottle: [0.12, 0.45], log: [0.28, 0.4], hootsboard: [1.15, 0.9],
+  aimPts: { shelfbottle: [0.2, 0.17], scraplamp: [0.14, 0.4, 0.7], scorch: [0.02, 0.4, 0.6], plaque: [0.9, 0.8], harp: [1.65, 1.15], gardenbell: [1.56, 1], npc: [0.62, 0.35], sign: [1.05, 0.45], door: [1.1, 0.55], portal: [1.1, 0.55], chest: [0.45, 0.55], pedestal: [0.75, 1.0], well: [0.9, 1.1], shell: [0.25, 0.5], guardian: [0.4, 1.0], secret: [0.25, 0.5], pouch: [0.42, 0.35], lock: [1.3, 0.6], bigdoor: [1.5, 0.9], shutdoor: [0.9, 0.6], lever: [0.7, 0.45], bed: [0.5, 0.8], bench: [0.6, 0.7], bottle: [0.12, 0.45], log: [0.28, 0.4], hootsboard: [1.15, 0.9], vista: [0.95, 0.45],
     // a curio by its prop ([m up, radius, prompt m up]): anything else at knee height (S-082b)
     curio: [0.35, 0.5, 0.9], 'curio:kit_ruin_lampstump': [0.8, 0.45, 1.4], 'curio:kit_ruin_pillar': [1.0, 0.5, 1.5], 'curio:kit_ruin_arch': [1.0, 0.5, 1.5], 'curio:sign': [1.05, 0.45, 1.5], 'curio:pot': [0.4, 0.4, 0.9] },
   shellRange: 1.6,            // a rainbow shell (Clover's errand) is offered within this + rangeAdd (XZ)
   secretRange: 1.6,           // a landmark keepsake (data.js SECRETS), a chain bottle or a Lamp Log (S-075a) is offered within this + rangeAdd (XZ)
   curioRange: 1.3,            // a curio (W.curios, S-082b) within this of its solid's edge, + rangeAdd (XZ)
   pouchRange: 1.6,            // a thornvine ring's gem pouch (S-013) is offered within this + rangeAdd (XZ)
+  vistaRange: 1.0,            // Hoot's easel, looked at from before its card, is offered within this + rangeAdd (XZ); from any side with the look on its view: js/content/vistas.js SKETCH
   boardRange: 1.8,            // Hoot's Board (S-076) is offered within this + rangeAdd (XZ)
   portalRange: 1.6,           // a use portal on no interactable (the lighthouse door, the root-gate; S-026) is offered within this + rangeAdd (XZ)
   secretFx: 6,                // a keepsake not found yet twinkles only while Pip is within this many m (XZ): a secret from afar
@@ -316,6 +319,7 @@ export const combat = {
   npcRange: 1.9, rangeAdd: 0.6, tolAdd: 6, tolMin: 8, tolCap: 25, touchTol: 1.6,
   keepDeg: 4, keepDist: 0.3, keepT: 0.125, beatDeg: 3, // hysteresis: hold +4° / +0.3 m, drop within 150 ms of failing, rivals beat it by 3°
   markDeg: 0.5,               // of chalk marks and the use portal of the door they are on, the nearer to the crosshair answers; the one held keeps on for this much more
+  lampDeg: 4,                 // Mote's scrap lamp answers before the spiral it stands on unless the look is this much nearer to that (S-090b)
   keepGrace: 35,              // …that 150 ms grace only while the look is within this of it (a snap turn drops it at once)
   tpNear: 1.4, tpNearDeg: 70, // TP proximity fallback: aim surface within 1.4 m and ±70° of the body
   // lock-on (feel §8.8, arch WP4): acquire ≤ lockRange m inside ±lockCone° of the look (TP: else the nearest ≤ lockNear m

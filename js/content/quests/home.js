@@ -12,15 +12,14 @@
 //    there were gets the new ones (js/quests.js reopen). Its three steps down there move on with any event (no `on`): what each asks for is set by a scene (the
 //    Lantern's, Sir Rollo's handover, Wenna's at the bottom), after the ITEM_GET or BOSS_DEFEATED it comes with, and a player may quit between that flag and the scene's end. Their targets are in under_roots: from
 //    the island and from the Nook the line points at the way down (js/quests.js stepPos).
-//  mq-ch8-tbc (S-068b): no quest but a row of the journal, "Chapter 8 · To be continued ✿", while every land across the sea is behind fog
-//    (js/chart.js tbc). placeholder: no steps, never started. S-091 takes it out as chapter 8 comes.
 //  ss-07 (S-077): the first side story, in the data shape of side-content.md#data-shape; its text is js/text/en/side-home.js.
 //  errand-clover, errand-ribbit: started once S.errands[id] leaves 0; no compass target.
 //  act-sledding (S-158a): a data quest that starts by itself once the bloom has played; a step per tier (js/sled/sled.js
 //    sets the flags and pays the tiers, js/content/activities.js, so the quest itself rewards nothing).
+import { hint, stepAt } from '../quest-steps.js';
+
 /** the condition that quest `id` of this table has come to its step `step`, or past it: by the step's name, so steps put in before it later do not move what waits for it */
-export const atStep = (id, step) => `quest:${id}>=${QUESTS.find((q) => q.id === id).steps.findIndex((s) => s.id === step)}`;
-const hint = (q, s, answer) => [`ht.${q}.${s}.n`, answer || `ht.${q}.${s}.a`];
+export const atStep = (id, step) => stepAt(QUESTS, id, step);
 
 /** the rest of the evening the Tree bloomed in: bloomDusk waits for the next dusk (js/story-home.js) */
 const TONIGHT = ['!flag:bloomDusk', 'tod:dusk|night'];
@@ -56,7 +55,6 @@ const QUESTS = [
     ],
     reward: [], set: ['set:ch7'], journal: null,
   },
-  { id: 'mq-ch8-tbc', n: 8, kind: 'main', realm: 'home', title: 'qt.mq-ch8-tbc.title', placeholder: true, steps: [] },
   {
     id: 'errand-clover', n: 301, kind: 'errand', realm: 'home', title: 'qt.errand-clover.title', owner: 'clover', start: '!errand:clover=0',
     adapter: 'errand:clover',

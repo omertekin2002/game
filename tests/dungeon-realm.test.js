@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { PALETTES, REALMS, RECIPES, generateRealm } from '../js/realms/index.js';
 import { DungeonWorld, DUNGEON_DATA, INTERIOR, dungeonPalette, mapSize } from '../js/realms/recipes/dungeon.js';
 import { DUNGEON_IDS } from '../js/content/registry.js';
-import { compile, solve, GAP, WALL, WALL_H, CELL_PIT } from '../js/realms/dungeon-compile.js';
+import { compile, solve, GAP, SOLID, STEP, WALL, WALL_H, CELL_PIT } from '../js/realms/dungeon-compile.js';
 import { fogOf } from '../js/realms/palettes.js';
 import { realmSave, savedRealm, walkableNear } from '../js/realms/place.js';
 import { portalState } from '../js/portals.js';
@@ -17,13 +17,13 @@ import PRINT from './fixtures/realm-prints/sandbox_dungeon.json';
 const W = generateRealm('sandbox_dungeon'), R = REALMS.sandbox_dungeon, C = W.dungeon;
 // js/combat.js, js/phys.js and js/dungeon-mod.js load js/core.js, which needs a window (as tests/creatures.test.js does it)
 const NAMES = ['window', 'location'];
-let before = [], wakeSpot, standOK, bandColour;
+let before = [], wakeSpot, standOK, moveCircle, bandColour;
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   ({ wakeSpot } = await import('../js/combat.js'));
-  ({ standOK } = await import('../js/phys.js'));
+  ({ standOK, moveCircle } = await import('../js/phys.js'));
   ({ bandColour } = await import('../js/dungeon-mod.js'));
 });
 afterAll(() => {
@@ -203,6 +203,36 @@ describe('regions, colliders, spawns, portals, lamps', () => {
     } finally {
       delete DUNGEON_DATA.ledge_test;
     }
+  });
+  test('Pip slides past whatever fills a tile, on every open side of every one in every dungeon and house', () => {
+    const stuck = [], seen = {};
+    for (const [id, Q] of Object.entries(REALMS)) {
+      if (Q.recipe !== 'dungeon' && Q.recipe !== 'interior') continue;
+      const L = generateRealm(id), T = L.dungeon.tiles, at = (t) => ({ x: (t % T.w) * 2 + 1 - L.half, z: Math.floor(t / T.w) * 2 + 1 - L.half });
+      for (let t = 0; t < T.cls.length; t++) {
+        if (T.lv[t] < 0 || T.cls[t] !== SOLID) continue;
+        // (floor beside it, and on past its corner: no more than a step up or down)
+        const c = at(t), floor = (u) => T.room[u] >= 0 && L.walkable(at(u).x, at(u).z) && Math.abs(T.y[u] - T.y[t]) <= 2 * STEP + 0.05;
+        for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (const s of [1, -1]) {
+          const ax = nz * s, az = nx * s, n = nx + nz * T.w, a = ax + az * T.w;   // out of the side, along it
+          if (![t + n, t + n + a, t + a].every(floor)) continue;
+          (seen[id] ||= new Set()).add(t);
+          for (const deg of [20, 35, 50]) for (const off of [-0.8, 0, 0.8]) {
+            const k = (deg * Math.PI) / 180, v = 4 / 60, e = { pos: { x: c.x + nx * 1.05 + ax * off, y: 0, z: c.z + nz * 1.05 + az * off } };
+            let past = false;
+            for (let i = 0; i < 96 && !past; i++) {
+              e.pos.y = L.ground(e.pos.x, e.pos.z);
+              moveCircle(L, e, (ax * Math.cos(k) - nx * Math.sin(k)) * v, (az * Math.cos(k) - nz * Math.sin(k)) * v, { r: 0.32, slide: true, grounded: true, step: 0.35, feetY: e.pos.y });
+              past = (e.pos.x - c.x) * ax + (e.pos.z - c.z) * az > 1.02;
+            }
+            if (!past) stuck.push([id, Object.values(L.dungeon.ents).find((q) => q.t === t)?.id, nx, nz, s, deg, off].join(' '));
+          }
+        }
+      }
+    }
+    expect(stuck).toEqual([]);
+    const has = (id, ent) => seen[id].has(generateRealm(id).dungeon.ents[ent].t);
+    expect([has('hollow_duskwick_2', 'r1:*1'), has('under_roots', 'r2:s1'), has('hollow_home_1', 'r1:r1')]).toEqual([true, true, true]);   // (the ones that held him)
   });
   test('the entrance spawn at @ facing south; the exit is a use portal back to the sandbox, open even though the sandbox is hidden', () => {
     expect(W.spawns.entry).toMatchObject({ ...tile(6, 1), facing: 0 });

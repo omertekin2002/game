@@ -128,7 +128,7 @@ test('"Secret found n/N": home alone is n/4 as shipped; a land counts once it is
   const S = save();
   expect(secrets.tally(S)).toEqual({ n: 0, total: 4 });
   secrets.find(S, 'stone');
-  expect(secrets.tally(S, (id) => !REALMS[id].hidden)).toEqual({ n: 1, total: 4 });   // (nobody can go to the sandbox: it is not in the count)
+  expect(secrets.tally(S, (id) => !REALMS[id].hidden)).toEqual({ n: 1, total: 8 });   // (Duskwick is out, S-091; nobody can go to the sandbox: it is not in the count)
   expect(secrets.tally(S, (id) => id === 'sandbox')).toEqual({ n: 1, total: 5 });
   secrets.find(S, 'sandbox:k1');
   expect(secrets.tally(S, (id) => id === 'sandbox')).toEqual({ n: 2, total: 5 });

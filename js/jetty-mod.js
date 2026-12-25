@@ -25,6 +25,8 @@ const INK = 48, QUIET = 34, SPEECH = [atStep('mq-ch7', 'jetty'), '!flag:jettyOpe
 /** the *Dandelion*'s shapes, made once a page; the jetty's (layout), once a root */
 let boatShapes = null, last = null;
 
+/** her painted sail */
+export const clothMat = (map) => toonMat({ vc: false, map, color: map ? 0xffffff : 0xf6d36b, side: THREE.DoubleSide, rim: 0.4 });
 /** the *Dandelion* herself in `wood` → her group, afloat at y 0 (here, and at the other lands' bollards: js/sail-mod.js, S-081). What is hers alone goes through `keep`, her ink line into `inks` */
 export function dandelion(wood, keep, inks) {
   const g = new THREE.Group(), glb = Assets.has('models', 'model_dandelion') ? makeModel('model_dandelion', { outline: 'prop' }) : null;
@@ -32,7 +34,7 @@ export function dandelion(wood, keep, inks) {
   if (glb) { g.add(glb.group); for (const m of glb.materials) keep(m); return g; }
   const S = boatShapes || (boatShapes = dandelionModel()), pic = dandelionCloth(), map = pic ? keep(new THREE.CanvasTexture(pic)) : null;
   if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
-  const cloth = new THREE.Mesh(S.cloth, keep(toonMat({ vc: false, map, color: map ? 0xffffff : 0xf6d36b, side: THREE.DoubleSide, rim: 0.4 }))), body = meshWithOutline(S.body, wood, sharedOutline('prop'), { receive: true });
+  const cloth = new THREE.Mesh(S.cloth, keep(clothMat(map))), body = meshWithOutline(S.body, wood, sharedOutline('prop'), { receive: true });
   cloth.castShadow = true; inks.push(body.children[1]);
   g.add(body, cloth);
   return g;

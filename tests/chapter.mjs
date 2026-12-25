@@ -31,7 +31,9 @@
 //   see { boughs, layer, windows, hour }  what the world shows: the Great Tree's boughs in blossom (these and no others), the music's layer, and the isles' windows at that
 //                           hour ({ <land>: 1 lit | 0 dark }; the clock is put back)
 //   assert { cond }         js/cond.js test on the live save; fails when it does not hold
-//   give, tool, sail        fail: not supported yet (out of scope for S-030)
+//   lamps                   on Duskwick: G.debug.duskwick.lightAll, every stilt lamp that is dark kindled by a real Use, and whatever is said meanwhile read through (S-091b)
+//   sail { id }             from this land's jetty: Use on the bollard, land `id` picked on the chart, Yes, and the crossing waited out (S-091)
+//   give, tool              fail: not supported yet (out of scope for S-030)
 // At the end the game saves and the saved state is compared with `expect` (flags, items, quests, seeds, collect, realm,
 // lanterns; tests/lib/chapters.mjs compareExpect), one line per mismatch. Fails on any mismatch, failed step,
 // game.modErrs entry, page error, console error or failed request; on failure a screenshot and the step log land in
@@ -83,6 +85,24 @@ async function pageStep([s, STEP]) {
   };
   const where = () => ({ realm: game.realms.id, pos: game.player.pos.toArray().map((v) => +v.toFixed(2)) });
 
+  /** portal p, open: walked into, or stood before and Used; one that sails until the sea chart is up → null, or what went wrong */
+  const openPortal = (p) => {
+    const W = game.world, row = D.portals.list().find((q) => q.id === p.id);
+    if (!row || row.state !== 'open') return fail(`portal ${p.id} is ${row ? row.state : 'missing'}`, row);
+    if (p.how === 'walk' || p.how === 'climb') { D.warp(p.x, p.z); return null; }
+    let stood = false;
+    for (let k = 0; k < 72 && !stood; k++) {   // (farther out where the thing itself is wide: the stair's well, S-068a)
+      const a = (k / 24) * Math.PI * 2, r = [1.2, 1.6, 2][Math.floor(k / 24)], x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
+      if (!W.walkable(x, z)) continue;
+      D.teleport(x, z, Math.atan2(p.x - x, p.z - z), 0);
+      D.aimAt(p.x, (p.y ?? W.ground(p.x, p.z)) + (p.aim ?? 1.1), p.z);
+      stood = until(() => game.target && game.target.o === p, 0.5);
+    }
+    if (!stood) return fail(`portal ${p.id} never became the Use target`, where());
+    pressUse(1);
+    return p.how !== 'sail' || until(() => ui.menu === 'chart', 2) ? null : fail(`portal ${p.id} opened no chart (menu: ${ui.menu})`, where());
+  };
+
   switch (s.do) {
     case 'talk': {
       const npc = game.npcs.find((q) => q.id === s.npc);
@@ -111,26 +131,26 @@ async function pageStep([s, STEP]) {
       }
       return { ok: true, data: { line } };
     }
+    case 'sail': {   // S-091: to land `id`, the whole way: the bollard, the chart, the land on it, Yes, the crossing
+      const p = (game.world.portals || []).find((q) => q.how === 'sail');
+      const bad = p ? openPortal(p) : fail('no jetty here', where());
+      if (bad) return bad;
+      const n = ui.sailChart.view.nodes.find((q) => q.id === s.id), from = game.realms.id;
+      if (!n || n.state !== 'open') return fail(`${s.id} is ${n ? n.state : 'not'} on the chart`, ui.sailChart.view.nodes.map((q) => q.id + ' ' + q.state));
+      ui.sailPick(n); frame(2);
+      if (ui.sailTo !== n) return fail(`the chart does not ask about ${s.id}`);
+      await new Promise((r) => setTimeout(r, 300));   // (real time: ui.js sailAnswer)
+      ui.sailAnswer(true);
+      if (!until(() => game.realms.busy, 5)) return fail(`the Dandelion did not sail to ${s.id} (refuse: ${game.realms.refuse()})`, where());
+      await swapDone();
+      return game.realms.id === s.id ? { ok: true, data: { from, ...where() } } : fail(`sailed to ${game.realms.id}, not ${s.id}`);
+    }
     case 'use': {
       const W = game.world, p = (W.portals || []).find((q) => q.id === s.id);
       if (p) {
-        const row = D.portals.list().find((q) => q.id === s.id);
-        if (!row || row.state !== 'open') return fail(`portal ${s.id} is ${row ? row.state : 'missing'}`, row);
-        if (p.how === 'walk' || p.how === 'climb') D.warp(p.x, p.z);
-        else {
-          let stood = false;
-          for (let k = 0; k < 72 && !stood; k++) {   // (farther out where the thing itself is wide: the stair's well, S-068a)
-            const a = (k / 24) * Math.PI * 2, r = [1.2, 1.6, 2][Math.floor(k / 24)], x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
-            if (!W.walkable(x, z)) continue;
-            D.teleport(x, z, Math.atan2(p.x - x, p.z - z), 0);
-            D.aimAt(p.x, (p.y ?? W.ground(p.x, p.z)) + (p.aim ?? 1.1), p.z);
-            stood = until(() => game.target && game.target.o === p, 0.5);
-          }
-          if (!stood) return fail(`portal ${s.id} never became the Use target`, where());
-          pressUse(1);
-        }
+        const bad = openPortal(p);
+        if (bad) return bad;
         if (p.how === 'sail') {
-          if (!until(() => ui.menu === 'chart', 2)) return fail(`portal ${s.id} opened no chart (menu: ${ui.menu})`, where());
           const nodes = ui.sailChart.view.nodes.map((n) => n.id + ' ' + n.state);
           ui.closeMenu(); frame(2);
           return { ok: true, data: { chart: nodes } };
@@ -176,6 +196,10 @@ async function pageStep([s, STEP]) {
       frame(2);
       return { ok: true, data: r };
     }
+    case 'lamps': {
+      const r = D.duskwick ? await D.duskwick.lightAll() : null;
+      return r && r.ok ? { ok: true, data: r } : fail(`the stilt lamps were not lit: ${r ? r.why : 'no G.debug.duskwick'}`, r || where());
+    }
     case 'realm': {
       const r = await D.realm(s.id, s.spawn ?? null);
       if (!r || r.ok === false || game.realms.id !== s.id) return fail(`could not enter ${s.id}: ${r && r.why}`);
@@ -214,12 +238,12 @@ async function pageStep([s, STEP]) {
       }
       if ('layer' in s) { got.layer = G.audio.layer(); if (got.layer !== s.layer) bad.push(`the music's layer is ${got.layer}, not ${s.layer}`); }
       if ('windows' in s) {
-        const [{ SKY_HOME }, { Assets }] = await Promise.all([import('/js/sky-home.js'), import('/js/assets.js')]);
+        const [{ SKY_TABLES }, { Assets }] = await Promise.all([import('/js/sky-home.js'), import('/js/assets.js')]), sky = SKY_TABLES[game.realms.id] || SKY_TABLES.home;
         await Assets.loadDeferred();
         const tod = game.S.tod, frozen = game.todFrozen;
         D.freezeTime(true); D.tod(s.hour); frame(2);
         const drawn = D.sky.cards();
-        got.windows = Object.fromEntries(SKY_HOME.cards.map((c) => [c.land, (drawn.find((q) => q.key === c.key) || {}).windows]));
+        got.windows = Object.fromEntries(sky.cards.map((c) => [c.land, (drawn.find((q) => q.key === c.key) || {}).windows]));
         game.S.tod = tod; D.freezeTime(frozen); frame(2);
         for (const [land, want] of Object.entries(s.windows)) if (!got.windows[land] || !got.windows[land].length || got.windows[land].some((v) => v !== want)) bad.push(`${land}'s windows at ${s.hour}:00 are ${JSON.stringify(got.windows[land])}, not ${want}`);
       }

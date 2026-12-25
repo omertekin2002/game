@@ -110,9 +110,10 @@ first dungeon with its keys, blocks and shy creatures of the dark, a big chest w
 Rollo, who has rolled the tunnels flat for forty years because nobody told him to stop. Nell Pelliwick is home from past the
 reef, and Mayor Ribbit has a speech to make about her jetty. An island that has already bloomed goes on from there: come to Sprout
 Village in the evening. With the Lantern in hand, look again at the door of Pinch's Lighthouse, at the fairy rings in the Woods and down the
-village well. Where the *Dandelion* sails is still behind the fog. To be continued ✿
+village well. Then ask Nell about **Duskwick**, chapter 8: the *Dandelion* takes Pip over the water to a sleepy town of moths on stilts, whose eight lamps want relighting before anybody wakes, to old
+Granny Wick and her chart of the Wide Blue, past the Floating Bazaar of Miso's twin brother ("limited edition!!"), and up the outside of a tower whose door is locked from the inside. To be continued ✿
 
-There is more to find on the way. Behind each fairy ring's door is a **Hollow**, one small dark puzzle with a **heart petal** at its
+There is more to find on the way. Behind each fairy ring's door is a **Hollow**, a small dark puzzle in two parts with a **heart petal** at its
 end (six petals make a heart). Under the well lives Puddle, the smallest frog on the isle, who has lost something. Up in the lighthouse a shelf waits
 for twelve bottles. The Field Notes' **Completion** tab lists what is left, land by land, and never says where.
 
@@ -249,10 +250,10 @@ stay within their size limits, atlas JSON cells fit their images, realm tags mat
 a fallback in `js/realms/fallbacks.js`. `SMOKE_QUERY='noassets=all' bun run test:smoke` is the smoke test with no art.
 The browser tests need Playwright's Chromium once: `bunx playwright install chromium`. On failure they save a
 screenshot to `test-results/` (the PWA test builds its site into `test-results/pwa-site/`). CI
-(`.github/workflows/ci.yml`) runs 31 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
-only): `unit`, five `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in two shards), `pwa`, `playthrough`, and 23 `inpage` jobs (`core-wp1-wp3`,
+(`.github/workflows/ci.yml`) runs 33 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
+only): `unit`, six `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in three), `pwa`, `playthrough`, and 24 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
-`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in three, `travel` with `travel-layout` at two sizes, `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
+`?noassets=all` and at `667x375` (four of its tests at two sizes more), `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in four, `travel` with `travel-layout` at two sizes (the shops' counters at two more), `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
 with `wenna-layout`, the latter again on the same two phones); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.
@@ -261,14 +262,14 @@ The push of a PR's merge commit to `main` runs only `unit`
 
 Chapters (`tests/chapter.mjs`, S-030): each chapter is a spec in `tests/fixtures/chapters/<id>.json` (`id`, `start` (a
 save fixture), `realm`, `spawn`, `steps`, `expect`). The runner loads the start save, Continues, runs the steps (`talk`,
-`use`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `card`, `see`, `assert`) through the real frame loop, and compares
+`use`, `sail`, `lamps`, `warpTo`, `realm`, `killBoss`, `flag`, `wait`, `scene.skip`, `card`, `see`, `assert`) through the real frame loop, and compares
 `expect` with the saved end state; a mismatch prints one line per field. A passing run writes its end save to
 `test-results/chapters/<id>-end.json` and holds it (all but Pip's place, his look and the clocks) to the committed `tests/fixtures/chapters/<id>-end.json`, which `bun test`
 (`tests/chapters.test.js`) checks against the next chapter's start (`ORDER.json` order) on flags, items, quests, seeds,
 collect and realm. A change that is meant to move them writes the chain anew with `--record`. Today there are the `sandbox` chapter (what it plays, a realm swap and the walk-in portal home, is the `realm` in-page
 suite's too), Act I as `ch1` (New Game and Shellby's intro), `ch2`-`ch4` (a Catcher each, in the order Woods, Frost, Sea), `ch5` (the bloom and its card) and
-`ch6` (I.6 at dusk), `act1-orders` (the other two orders in which each Catcher comes first once), and `ch7`, the whole of chapter 7: its banner, the Nook, the Lantern, Sir Rollo, the Heartwood, the root lift, Nell, Mayor Ribbit's speech and the sea chart. CI's two `chapters` jobs run
-them all (`node tests/chapter.mjs --group act1 --shard 1/2` and `2/2`).
+`ch6` (I.6 at dusk), `act1-orders` (the other two orders in which each Catcher comes first once), and `ch7`, the whole of chapter 7: its banner, the Nook, the Lantern, Sir Rollo, the Heartwood, the root lift, Nell, Mayor Ribbit's speech and the sea chart. `ch8` is the first of Act Two: the crossing, Flick, the Lamp Round, Granny Wick, the Tower's door and stair, and her report. CI's three `chapters` jobs run
+them all (`node tests/chapter.mjs --group act1 --shard 1/2` and `2/2`, `--group act2a`).
 
 `test:inpage` runs the in-page tests described in the next section, which also run by hand from the browser console.
 
@@ -316,7 +317,8 @@ handover and come back, and he naps: Use wakes him for his rematch.
 `G.debug.acorns()` its Sleeping Acorns and whether they are near, awake or snoring (S-086b); `G.debug.vistas.go('duskwick:v1')` stands Pip at an easel.
 `G.debug.actors.spawn('sizzle_beetle')` and `spawn('coco_clonk')` put Duskwick's two creatures 4 m ahead of Pip anywhere (the
 `sandbox` has the room for a charge). `G.debug.mote.place('cloaked')` puts the Lamp Thief 3 m ahead (`'open'`, `'bright'` for his other forms; `.pose('startle')`
-on what it returns makes him jump, `G.debug.mote.clear()` takes him away).
+on what it returns makes him jump, `G.debug.mote.clear()` takes him away). `G.debug.mote.trace(x, z)` lays one of his traces there, a scrap lamp on a toasted spiral; `mote.traces()` says which note each holds,
+`flags.set('beacon:archwater', 1)` moves on to the next, `mote.untrace()` clears them.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
@@ -337,9 +339,11 @@ puts it out. Along its shore stand one of each other piece of the kit, a curio t
 root-gate, `.read(true)` takes the page from the log niche. `G.debug.flags.set('jettyOpen', true)` puts the World tab on the map card, `G.debug.give('chart')`
 its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on it. `G.debug.chart.open('sandbox')` (or `'duskwick'`) opens a hidden land on the sea chart for this
 page, so that **Sail · the Dandelion** at the end of the jetty goes there; `await G.debug.chart.sail('sandbox')` sails at once, and the bollard on the other side leads home.
+What only the first voyage to a land in a page costs is made ready while Pip walks up the jetty and under the chart (S-087b): that voyage is 0.8 s of work under its card, later ones 0.6, of the 1.5 s allowed. `G.debug.chart.ahead()` shows how far it is and its
+longest slice.
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
-doors and the prize.
+doors and the prize. Duskwick's two are behind its round Spiral doors, at `G.debug.realm('duskwick', 'hollow_1')` and `'hollow_2'`, or straight in with `G.debug.realm('hollow_duskwick_1')` and `'hollow_duskwick_2'`.
 `G.debug.flags.set('ss07.peeked', true)` hangs the rope in the village well, and `G.debug.realm('puddles_grotto')` goes straight down into Puddle's Grotto (S-077; with the Lantern); `G.debug.grotto()` shows what his story has changed there and in the well.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:

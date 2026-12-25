@@ -381,7 +381,7 @@ export async function spawnRules(t, { secs = 40, spots }) {
       for (const e of game.enemies) {
         const w = e.s089at, moved = w ? Math.hypot(e.pos.x - w[0], e.pos.z - w[1]) : 9;
         e.s089still = moved < 0.2 && !e.noticed && e.type === 'sizzle_beetle' ? (e.s089still || 0) + 1 : 0;
-        if (e.s089still === 2) bad.push(e.type + ' stands still');
+        if (e.s089still === 2) bad.push(`${e.type} stands still at ${e.pos.x.toFixed(1)}, ${e.pos.z.toFixed(1)}, facing ${e.facing.toFixed(2)}`);
         e.s089at = e.emerging ? null : [e.pos.x, e.pos.z];
       }
       const live = game.enemies.filter((e) => !e.inDark).length, R0 = W.regions[W.regionAt(x, z)];

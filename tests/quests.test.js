@@ -7,10 +7,11 @@ import { CFG } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
 import { QUEST_IDS } from '../js/content/registry.js';
 import { apply, test as cond } from '../js/cond.js';
+import { askHint } from '../js/hints.js';
 import { t } from '../js/text/index.js';
 import {
   JOURNAL_SECTIONS, KINDS, N_RANGE, QUESTS, TRACK_FLAG, active, addQuests, advance, byN, doneSteps, hudObjective, journalQuests, objective, quest, questMarker,
-  removeQuests, reopen, setTracked, start, stepOf, stepText, targetPos, tracked,
+  removeQuests, reopen, setTracked, start, stepNow, stepOf, stepText, targetPos, tracked,
 } from '../js/quests.js';
 
 const FIXTURES = new URL('./fixtures/saves/', import.meta.url);
@@ -35,7 +36,7 @@ describe('the registry', () => {
     expect(TRACK_FLAG).toBe('track');
   });
   test('the home table: Act I and the two errands, each an adapter, then the activities (S-158a), by id and n, in QUEST_IDS', () => {
-    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'mq-ch7', 'mq-ch8-tbc', 'errand-clover', 'errand-ribbit', 'act-sledding', 'ss-07']);
+    expect(Object.keys(QUESTS)).toEqual(['mq-act1', 'mq-ch7', 'errand-clover', 'errand-ribbit', 'act-sledding', 'ss-07', 'mq-ch8']);
     expect(quest('mq-act1')).toMatchObject({ n: 1, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', owner: 'shellby', start: null, adapter: 'act1' });
     expect(quest('mq-act1').steps.map((s) => s.id)).toEqual(['talk', 'seeds', 'bloom', 'dusk']);
     expect(quest('mq-ch7')).toMatchObject({ n: 7, kind: 'main', realm: 'home', start: 'flag:wennaAwake', doneWhen: 'flag:ch7', adapter: null });
@@ -45,16 +46,7 @@ describe('the registry', () => {
     expect(byN(9)).toBe(null);
     expect(quest('nope')).toBe(null);
     expect(quest('act-sledding')).toMatchObject({ n: 206, kind: 'activity', owner: 'frostbun', start: 'ending', adapter: null, reward: [], set: [] });
-    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: !['activity', 'side'].includes(q.kind) && !['mq-ch7', 'mq-ch8-tbc'].includes(q.id) });
-  });
-  test('the placeholder for chapter 8 (S-068b): no steps; it never starts, moves, reopens or is active, whatever a save says of it', () => {
-    const q = quest('mq-ch8-tbc'), S = { ...awake(), quests: { 'mq-ch7': 'done', 'mq-ch8-tbc': 0 } };
-    S.flags.ch7 = true;
-    expect(q).toMatchObject({ n: 8, kind: 'main', placeholder: true, steps: [], start: null });
-    expect([start(save(), 'mq-ch8-tbc'), start(S, 'mq-ch8-tbc'), stepOf(S, 'mq-ch8-tbc'), stepOf({ quests: { 'mq-ch8-tbc': 'done' } }, 'mq-ch8-tbc')]).toEqual([false, false, undefined, undefined]);
-    expect(active(S).map((x) => x.id)).not.toContain('mq-ch8-tbc');
-    expect([advance(S, { type: 'SCENE_END' }), objective(S, 'home')]).toEqual([[], null]);
-    expect(() => addQuests([{ id: 'mq-x', kind: 'main', n: 40, placeholder: true, steps: [step('a')] }])).toThrow('needs steps');
+    for (const q of Object.values(QUESTS)) expect(QUEST_IDS.get(q.id)).toEqual({ steps: q.steps.length, adapter: !['activity', 'side'].includes(q.kind) && !['mq-ch7', 'mq-ch8'].includes(q.id) });
   });
   test('a bad entry, a duplicate id or a duplicate n throws', () => {
     expect(() => addQuests([{ id: 'Bad Id', kind: 'main', n: 40, steps: [step('a')] }])).toThrow('bad entry');
@@ -75,10 +67,11 @@ describe('the adapters on every save fixture', () => {
     'act1-bloomed': 3, 'v6-bloomed': 3,   // S-066: the Tree at dusk, until Wenna wakes
     'ch1-start': 0, 'ch2-start': 1, 'ch3-start': 1, 'ch4-start': 1, 'ch5-start': 1, 'ch6-start': 3,   // S-069: each the end of the chapter before it
     'ch7-start': 'done',                  // S-068a: I.6 is over
+    'ch8-start': 'done',                  // S-091: chapter 7 is over
     'v8-ch7': 'done',                   // S-071: the end of chapter 7, with quests of its own in the save
   };
   // what is stored: the quests that are no adapters (Sledding starts with the bloom)
-  const STORED = { 'ch6-start': { 'act-sledding': 0 }, 'ch7-start': { 'act-sledding': 0, 'mq-ch7': 0 }, 'v8-ch7': { 'act-sledding': 0, 'mq-ch7': 'done' } };
+  const STORED = { 'ch6-start': { 'act-sledding': 0 }, 'ch7-start': { 'act-sledding': 0, 'mq-ch7': 0 }, 'ch8-start': { 'act-sledding': 0, 'mq-ch7': 'done', 'mq-ch8': 0 }, 'v8-ch7': { 'act-sledding': 0, 'mq-ch7': 'done' } };
   test('every fixture is listed', () => {
     expect(readdirSync(FIXTURES).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()).toEqual(Object.keys(ACT1).sort());
   });
@@ -227,6 +220,38 @@ describe('a finished quest a later version gave more steps (S-066)', () => {
   });
 });
 
+describe('what is to be done before a step (S-091b)', () => {
+  const HINT = (k) => ['ht.mq-ch8.' + k + '.n', 'ht.mq-ch8.' + k + '.a'];
+  const before = [{ id: 'one', until: 'flag:test:one', text: 'qt.mq-ch8.arrive', obj: 'qt.mq-ch8.arrive.obj', short: 'qt.mq-ch8.arrive.short', target: [1, 2], hint: HINT('arrive'), minutes: 5 },
+    { id: 'two', until: 'flag:test:two', text: 'qt.ch8.lamps', obj: 'qt.ch8.lamps.obj', short: 'qt.ch8.lamps.short', vars: ['stiltLamps'], hint: HINT('door'), minutes: 5 }];
+  const Q = { id: 'mq-set', n: 43, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', start: null, steps: [
+    step('meet', { obj: 'qt.mq-ch8.report.obj', short: 'qt.mq-ch8.report.short', target: [7, 8], done: 'flag:test:met', hint: HINT('report'), before }), step('after', { obj: 'qt.mq-ch8.stair.obj', done: 'flag:test:after' })] };
+  const shown = (S) => { const o = hudObjective(S, 'home', {}), h = [1, 2].map((level) => askHint(S, { questId: 'mq-set', level }).id); return [o.text, o.short, o.x, o.z, ...h]; };
+  test('two entries show in their order, wherever the step is shown, then its own text; one without a target points where the step does', () => {
+    plant(Q);
+    const S = awake(); S.quests = { 'mq-set': 0 }; S.flags['cc.lamps'] = 3;
+    expect(shown(S)).toEqual(['Sail to Duskwick', 'Duskwick', 1, 2, ...HINT('arrive')]);
+    expect(stepNow(S, QUESTS['mq-set'].steps[0]).id).toBe('one');
+    S.flags['test:one'] = true;
+    expect(shown(S)).toEqual(['Relight the stilt lamps (3/8)', 'Stilt lamp', 7, 8, ...HINT('door')]);
+    // in whatever order they are done: the first that is not
+    delete S.flags['test:one']; S.flags['test:two'] = true;
+    expect(shown(S)[0]).toBe('Sail to Duskwick');
+    S.flags['test:one'] = true;
+    expect(shown(S)).toEqual(['Tell Granny Wick what you saw', 'Granny Wick', 7, 8, ...HINT('report')]);
+    expect(stepNow(S, QUESTS['mq-set'].steps[0])).toBe(QUESTS['mq-set'].steps[0]);
+  });
+  test('the step\'s own `done` alone ends it, and no saved number moves: a save already past it never sees them', () => {
+    plant(Q);
+    const S = awake(), T = awake(); S.quests = { 'mq-set': 0 }; S.flags['test:met'] = true; T.quests = { 'mq-set': 1 };
+    expect(advance(S, { type: 'TALK_END' }).map((r) => r.step)).toEqual([1]);
+    expect(hudObjective(S, 'home', {}).text).toBe('Climb the Tower\'s outside stair');
+    expect(hudObjective(T, 'home', {}).text).toBe('Climb the Tower\'s outside stair');
+    expect(doneSteps(QUESTS['mq-set'], 1, 3).map((s) => s.id)).toEqual(['meet']);
+    expect(QUEST_IDS.get('mq-set')).toEqual({ steps: 2, adapter: false });
+  });
+});
+
 describe('the objective line', () => {
   test('Act I fixtures: the HUD keeps its own rules (legacy); after the bloom the Tree at dusk, then chapter 7; nothing left and nothing tracked: null', () => {
     for (const name of ['act1-fresh', 'act1-1seed', 'act1-2seed', 'act1-3carried', 'v7-act1']) {
@@ -339,13 +364,6 @@ describe('the journal (S-037a)', () => {
     expect(rows(J.side)).toEqual([['errand-ribbit', 0]]);
     expect(rows(J.done)).toEqual([['errand-clover', 'done']]);
     expect(rows(journalQuests(fixture('v6-bloomed')).done)).toEqual([['errand-clover', 'done'], ['errand-ribbit', 'done']]);
-  });
-  test('while the lands are behind fog, chapter 8 waits at the end of the main quests; else it is nowhere (S-068b)', () => {
-    const S = { ...awake(), quests: { 'mq-ch7': 'done' } };
-    expect(rows(journalQuests(S, true).main)).toEqual([['mq-ch8-tbc', 'tbc']]);
-    expect(rows(journalQuests({ ...S, quests: { 'mq-ch7': 0 } }, true).main)).toEqual([['mq-ch7', 0], ['mq-ch8-tbc', 'tbc']]);
-    const J = journalQuests(S);
-    expect([J.main, ...Object.values(J).flat().filter((r) => r.quest.placeholder)]).toEqual([[]]);
   });
   test('a side quest and an activity land in their own sections', () => {
     plant({ id: 'ss-51', n: 151, kind: 'side', start: null, steps: [step('a')] }, { id: 'ac-1', n: 201, kind: 'activity', start: null, steps: [step('a')] });

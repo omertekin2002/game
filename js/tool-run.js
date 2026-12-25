@@ -42,12 +42,12 @@ export function builtFor(id) { const f = ITEM_MODELS[id]; return f ? f() : giftB
 
 /** the portrait key of an item icon 'sheet:key' (the HUD and the dialogue box read the key) → key, or '' */
 export const iconKey = (icon) => (typeof icon === 'string' ? icon.slice(icon.indexOf(':') + 1) : '');
-/** the portrait of an item-get box for registered item `it`: its icon, else a picture of its own id; a furnishing's id ('nook:…') would be read as a cell of an icon sheet: none */
-export const portraitOf = (it) => iconKey(it.icon) || (it.id.includes(':') ? null : it.id);
+/** the portrait of an item-get box for registered item `it`: its icon (a cell of the collectibles' sheet by its whole name), else a picture of its own id; a furnishing's id ('nook:…') would be read as a cell of an icon sheet: none */
+export const portraitOf = (it) => (/^icons_collect:/.test(it.icon) ? it.icon : iconKey(it.icon)) || (it.id.includes(':') ? null : it.id);
 
 /** the two item-get lines of id: item.get.<id>.1 / .2 when the text table has them, else its name and description */
 export function itemGetLines(S, id) {
-  const a = 'item.get.' + id + '.1', b = 'item.get.' + id + '.2';
+  const k = 'item.get.' + id.replace(/:/g, '_'), a = k + '.1', b = k + '.2';   // (a text id takes no colon: log:1)
   if (hasText(a)) return hasText(b) ? [t(a), t(b)] : [t(a)];
   const name = items.itemText(S, id, 'name'), desc = items.itemText(S, id, 'desc');
   return [name ? 'You got the ' + t(name) + '!' : 'You got something!', ...(desc && hasText(desc) ? [t(desc)] : [])];

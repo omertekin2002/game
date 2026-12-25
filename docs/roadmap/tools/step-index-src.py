@@ -377,7 +377,7 @@ ms('Travel and the Duskwick land',
 ms('Duskwick and chapter 8: Act II opens',
    'People, enemies and the first sight of the Lamp Thief; chapter 8 unhides Duskwick and gives the Chart.',
    '{PREV} closed.',
-   'Pip sails to Duskwick, meets Granny Wick and the drowsy Wicklings, gets the Chart and Lamp Log 1, glimpses the Lamp Thief on the tower stair, and meets Kinako\'s Floating Bazaar. Pinewhistle, Archwater and Threemills show as fog banks until their lands ship.',
+   'Pip sails to Duskwick (0.8 s of work the first time in a page, S-087b, of the 1.5 allowed), meets Granny Wick and the drowsy Wicklings, gets the Chart and Lamp Log 1, glimpses the Lamp Thief on the tower stair, and meets Kinako\'s Floating Bazaar. Pinewhistle, Archwater and Threemills show as fog banks until their lands ship.',
    '+2 h',
    [
     s('firstsail', 'perf: the first voyage to a land finds its shaders ready',

@@ -13,8 +13,12 @@ const ROOT = new URL('../', import.meta.url), OUT = new URL('js/realms/stats.js'
 const { REALMS, generateRealm } = await import('../js/realms/index.js');
 const { landOf } = await import('../js/completion.js');
 const { PETALS } = await import('../js/content/collect.js');
+const { allScenes } = await import('../js/scenes.js');
+const { item } = await import('../js/items.js');
 
 const ids = (list, id = (x) => x.id) => (list || []).map(id);
+/** the collectibles of `kind` somebody hands over in a scene of realm `id` (S-091: Granny Wick's page of the Book): the items with `collect` its end gives */
+const given = (id, kind) => allScenes().filter((s) => s.realm === id).flatMap((s) => (s.after || []).map((e) => (/^give:(.+)$/.exec(e) || [])[1])).map((k) => k && item(k)?.collect).filter((c) => c && c[0] === kind).map((c) => c[1]);
 /** the lists of a land, in the file's order: what World W of realm `id` adds to each. A list a World does not have yet (its
  *  finds pass comes with a later step) adds nothing */
 const LISTS = {
@@ -29,7 +33,7 @@ const LISTS = {
   toolFinds: (W) => ids(W.toolFinds, (f) => f.flag),
   // (the keepsake bottle of the shipped island is number 12 of the chain)
   bottles: (W, id) => [...(id === 'home' && ids(W.secrets).includes('bottle') ? ['home:12'] : []), ...ids(W.bottles, (b) => b.key)],
-  logs: (W) => ids(W.logs, (l) => l.key),
+  logs: (W, id) => [...given(id, 'log'), ...ids(W.logs, (l) => l.key)],
   petals: (W, id) => PETALS.filter((key) => key.startsWith(id + ':')),
 };
 /** a dungeon's treasure chests, `c` on its map (dungeons.md R9: the map, the keys, the tool and the heart are its story's) */

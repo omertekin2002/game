@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, BufferAttribute, Vector3 } from 'three';
 import { CFG, NPCS } from '../js/data.js';
 import { test as cond } from '../js/cond.js';
+import { generateRealm } from '../js/realms/index.js';
 import { FOLK, PLACES, personSpot } from '../js/content/folk.js';
 import { atStep } from '../js/content/quests/home.js';
 import { matchFlag } from '../js/content/flags.js';
@@ -75,7 +76,7 @@ describe('who stands where (PLACES)', () => {
   });
   test('every place is one of the island\'s, and its conditions read known flags', () => {
     for (const [id, list] of Object.entries(PLACES)) for (const p of list) {
-      expect({ id, known: [...NPCS, ...FOLK].some((n) => n.id === id), there: p.stage ? !!W.jetty.stage[p.stage] : W.spots.some((s) => s.id === p.spot) }).toEqual({ id, known: true, there: true });
+      expect({ id, known: [...NPCS, ...FOLK].some((n) => n.id === id), there: p.stage ? !!W.jetty.stage[p.stage] : (p.spot.startsWith('home:') ? W : generateRealm(p.spot.split(':')[0])).spots.some((s) => s.id === p.spot) }).toEqual({ id, known: true, there: true });
       for (const a of [].concat(p.when)) { const m = /^!?flag:(.+)$/.exec(a); if (m) expect(matchFlag(m[1])).not.toBeNull(); }
     }
   });
@@ -141,14 +142,14 @@ describe('chapter 7, step jetty', () => {
   });
 });
 
-test('Nell, once the jetty stands: the fog while every land is behind it, her readiness when one is not; after chapter 8 neither', () => {
-  const FOG = 'The fog\'s thick past the reef this season. When it lifts, we sail. I\'ll know before you do.', READY = 'Lamp\'s on the mast. She\'s ready when you are.';
+test('Nell, once the jetty stands: she is ready to sail; after chapter 8 she has been there', () => {
+  const READY = 'Lamp\'s on the mast. She\'s ready when you are.', BACK = 'Granny Wick waved at us from the jetty. Or swatted a fly. Hard to say with moths.';
   const S = waiting({ jettyOpen: true, ch7: true });
-  expect([say(S, 'nell', { tbc: true }), say(S, 'nell', { tbc: false })]).toEqual([[FOG], [READY]]);
-  expect(say(waiting(), 'nell', { tbc: true })).not.toContain(FOG);
+  expect(say(S, 'nell')).toEqual([READY]);
   S.flags.ch8 = true;
-  expect(say(S, 'nell', { tbc: true }).some((l) => l === FOG || l === READY)).toBe(false);
-  expect([cond({}, 'tbc', { tbc: true }), cond({}, 'tbc', {}), cond({}, '!tbc', {})]).toEqual([true, false, true]);
+  expect(say(S, 'nell')).toEqual([BACK]);
+  S.flags['beat:beacon1'] = true;
+  expect(say(S, 'nell')).not.toContain(BACK);
 });
 
 test('the portal that sails: hidden until jettyOpen, open after it, though it leads to no realm', () => {

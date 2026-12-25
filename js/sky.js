@@ -19,7 +19,7 @@ import { clamp, lerp, smoothstep, TAU } from './util.js';
 import { atmo as TA } from './tune.js';
 import { Assets } from './assets.js';
 import { settings } from './settings.js';
-import { CLOUD, KEYS, MOTE_LIGHT, SKY_HOME, WATER as HOME_WATER, cardState, moteLightOn, motePos, windowAlpha } from './sky-home.js';
+import { CLOUD, KEYS, MOTE_LIGHT, SKY_HOME, SKY_TABLES, WATER as HOME_WATER, cardState, moteLightOn, motePos, windowAlpha } from './sky-home.js';
 import { PALETTES, cloudFrom, skyFrom, waterOf } from './realms/palettes.js';
 export { dayIndex } from './sky-home.js';
 
@@ -233,7 +233,7 @@ export function fogCap(obj, cap, scene = G.scene) {
 // ---------------------------------------------------------------- sky sprites (one atlas, one draw)
 // horizon_window: the glow of a lit window (S-064); mote_light: the small glow on the sky isle (S-011b), always drawn here (a
 // paler light than a window's, so it has its own cell)
-const SPRITE_KEYS = ['sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_e', 'cloud_f', ...SKY_HOME.cards.map((c) => c.key), 'sky_isle', 'horizon_window', 'mote_light'];
+const SPRITE_KEYS = ['sun', 'moon', 'cloud_a', 'cloud_b', 'cloud_c', 'cloud_d', 'cloud_e', 'cloud_f', ...SKY_HOME.cards.map((c) => c.key), 'horizon_home', 'sky_isle', 'horizon_window', 'mote_light'];
 /** the deferred sky art (assets/manifest.js deferred: true): the sprites with a file, and the star field */
 const SKY_ART = ['stars', ...SPRITE_KEYS.filter((k) => k !== 'mote_light')];
 /** the sky isle's card: one, far in the north-east, hazy (art §4.7); aspect: its painting's, for a sky without it */
@@ -285,10 +285,10 @@ export function buildSkyAtlas() {
     const t = Assets.billboards[k], im = t && t.image, ok = !!(im && im.width > 0 && im.height > 0);
     // source widths sized to their largest on-screen size at 1080p (isles ≤ 280 px, the sky isle ≤ 120 px), so the
     // whole atlas packs into 2048 × 1024 (half the upload of a 2048² sheet)
-    const maxW = k === 'horizon_window' || k === 'mote_light' ? 64 : k === 'sun' || k === 'moon' || k === 'sky_isle' ? 256 : k.startsWith('horizon_isle') ? 448 : 512;
+    const maxW = k === 'horizon_window' || k === 'mote_light' ? 64 : k === 'sun' || k === 'moon' || k === 'sky_isle' ? 256 : k === 'horizon_home' ? 368 : k.startsWith('horizon_isle') ? 448 : 512;   // (S-091: home from afar a little smaller, or the sheet would be 2048²)
     let w = maxW, h = k === 'cloud_e' ? 128 : k === 'cloud_d' ? 448 : k.startsWith('cloud') ? 256 : maxW;
     if (ok) { const s = Math.min(1, maxW / im.width); w = Math.round(im.width * s); h = Math.round(im.height * s); }
-    const draw = ok || !k.startsWith('horizon_isle') && k !== 'sky_isle';   // no stand-in for the painted isles
+    const draw = ok || !k.startsWith('horizon_isle') && k !== 'horizon_home' && k !== 'sky_isle';   // no stand-in for the painted isles
     return { k, im: ok ? im : null, w, h, ok, draw };
   });
   // first-fit shelf packing into a 2048-wide canvas, tallest first (8 px gutters so mip levels never bleed between cells); a
@@ -394,6 +394,7 @@ const artSig = () => SPRITE_KEYS.map((k) => { const t = Assets.billboards[k], im
 
 class SkySprites {
   constructor(scene, sky) {
+    this.table = SKY_HOME;
     const geo = this.layout();
     this.u = {
       tAtlas: { value: EMPTY }, uTime: U.uTime, uCamY: { value: 0 }, uPeaksAz: { value: 2.0 }, uMoonRot: { value: 0 }, uSkyR: { value: TA.skyR },
@@ -435,6 +436,18 @@ class SkySprites {
   layout() {
     this.sig = artSig();
     this.atlas = buildSkyAtlas();
+    return this.quads();
+  }
+  /** S-091: the horizon as it is from another land (js/sky-home.js SKY_TABLES): the quads again over the same atlas */
+  setTable(T) {
+    if (T === this.table) return;
+    this.table = T;
+    const old = this.mesh.geometry;
+    this.mesh.geometry = this.quads();
+    old.dispose();
+  }
+  /** the quad list over the atlas there is, and their geometry */
+  quads() {
     const C = this.atlas.cells, r = rng(20261115), list = [];
     const add = (key, kind, o) => { const cell = C[key]; if (!cell) return; list.push({ key, kind, cell, ...o }); };
     add('sun', KIND.sun, {});
@@ -451,7 +464,7 @@ class SkySprites {
     this.isle = list.length && list[list.length - 1].key === 'sky_isle' ? { ...isle, h: isle.w * C.sky_isle.aspect } : null;
     if (this.isle) add('mote_light', KIND.moteLight, { az: isle.az, R: isle.R, y: isle.y, w: MOTE_LIGHT.size, alpha: 1, drift: 0, haze: 0, flip: 1 });
     // horizon isles (S-064): each painted card at its true bearing, then its windows on its plane (setHome lights them)
-    const H = SKY_HOME;
+    const H = this.table;
     this.cards = [];
     for (const card of H.cards) {
       if (!C[card.key]) continue;
@@ -656,7 +669,7 @@ export class Sky {
     // alpha (fades toward on over MOTE_LIGHT.fade s), t (s since it began to show: the crossing starts at the first
     // waypoint each night), x / y (card units)
     this.mote = { force: null, on: false, alpha: 0, t: 0, x: MOTE_LIGHT.waypoints[0][0], y: MOTE_LIGHT.waypoints[0][1] };
-    // the horizon (S-064): home, is the world home (only its sky lights the windows); winT, the light (0..1) a scene gives an
+    // the horizon (S-064): home, has the world a sky table (S-091; only such a sky lights the windows); winT, the light (0..1) a scene gives an
     // isle's windows, by card key (setWin). Never saved; a new session or world starts without any
     this.home = true; this.winT = {};
   }
@@ -671,10 +684,10 @@ export class Sky {
   cardAt(ref, window = false) {
     const C = this.sprites.atlas.cells;
     if (ref === 'skyIsle') return { az: SKY_ISLE.az, R: SKY_ISLE.R, y: SKY_ISLE.y + (SKY_ISLE.w * (C.sky_isle ? C.sky_isle.aspect : SKY_ISLE.aspect)) / 2 };
-    const c = SKY_HOME.cards.find((q) => q.key === 'horizon_' + ref);
+    const H = this.sprites.table, c = H.cards.find((q) => q.key === 'horizon_' + ref);
     if (!c) return null;
     const h = c.w * (C[c.key] ? C[c.key].aspect : 0.3), [u, v] = window ? c.windows[0] : [0.5, 0.5];
-    return { az: c.az - ((u - 0.5) * c.w) / SKY_HOME.R, R: SKY_HOME.R, y: SKY_HOME.y + (1 - v) * h };
+    return { az: c.az - ((u - 0.5) * c.w) / H.R, R: H.R, y: H.y + (1 - v) * h };
   }
   /** S-057: take one light of the lamp pool for `id` (the Lantern): the lamp assignment leaves it to its holder, who sets
    *  its colour, distance, decay, position and intensity. The farthest slot first, so lampLights[0] stays the nearest
@@ -755,7 +768,9 @@ export class Sky {
   onWorld(W) {
     const P = (W && W.palette) || PALETTES.home;
     this.palette = P;
-    this.home = !W || !W.realm || W.realm === 'home'; this.winT = {};
+    const T = SKY_TABLES[(W && W.realm) || 'home'] || null;
+    this.home = !!T; this.winT = {};
+    this.sprites.setTable(T || SKY_HOME);
     this.keys = P.sky === KEYS || P.sky == null ? KEYS : skyFrom(KEYS, P.sky);
     this.cloudRows = P.cloud === CLOUD || P.cloud == null ? CLOUD : cloudFrom(CLOUD, P.cloud);
     this.waterDeep.setHex(waterOf(P).deep);
@@ -880,7 +895,7 @@ export class Sky {
     su.uSunMoonW.value.set(lerp(TA.sunSize, TA.sunDusk, dusk), TA.moonSize);
     su.uSunVis.value.copy(this.sunVis); su.uMoonVis.value.copy(this.moonVis);
     su.uCamY.value = camera.position.y;
-    if (!IN) this.sprites.setHome(G.game && G.game.S, this.home ? n : 0, this.winT);   // other realms: the isles, no windows (until they have a sky table)
+    if (!IN) this.sprites.setHome(G.game && G.game.S, this.home ? n : 0, this.winT);   // (a realm without a table of its own: home's isles, no windows)
     // the moon's lit limb (the image's left side) turns toward the sun below the horizon (skipped by day while invisible)
     if (this.moonK > 0 && n > 0.15) {
       _v.set(-this.moonVis.z, 0, this.moonVis.x).normalize();                     // billboard right
@@ -937,7 +952,9 @@ export class Sky {
           const L = this.lampLights[j];
           if (k >= found) { L.intensity = 0; continue; }
           const l = top[k++];
-          L.position.set(l.x + Math.cos(l.rot) * 1.1, l.y + (l.light ?? 1.7), l.z - Math.sin(l.rot) * 1.1);
+          const out = l.out ?? 1.1;
+          L.position.set(l.x + Math.cos(l.rot) * out, l.y + (l.light ?? 1.7), l.z - Math.sin(l.rot) * out);
+          L.color.setHex(l.color ?? LAMP[0]); L.distance = l.reach ?? LAMP[1]; L.decay = l.decay ?? LAMP[2];   // (S-091b: a lamp may have its own)
           L.intensity = on * 6 * (l.power ?? 1) * (0.92 + 0.08 * Math.sin(time * 9 + j));
         }
       }

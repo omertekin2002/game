@@ -8,7 +8,6 @@ import { store } from '../../core.js';
 import { BOTTLES, LOGS, letterIds, letterText } from '../../content/letters.js';
 import { addText, dropText, has as hasText } from '../../text/index.js';
 import { PAPERS } from '../../hud/letter.js';
-import { REALMS } from '../../realms/index.js';
 import { LETTERS, cueVol } from '../../letters-mod.js';
 import { LOG_NICHE } from '../../props-kit.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
@@ -140,9 +139,9 @@ export const letterTests = [
       openLore(t);
       t.ok(ui.letter.art.bottle, 'a found letter\'s paper is asked for as the tab lists it', ui.letter.art);
       let r = lore(ui, 'Bottles');
-      t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'a section of its own; no Lamp Logs while none is found and no land that holds one is out');
-      const R = REALMS.duskwick, was = R.hidden;
-      try { R.hidden = false; ui.journal.render(); t.eq(lore(ui, 'Lamp Logs').secs.join('|'), 'Keepsakes|Bottles|Lamp Logs', 'with Duskwick out they are listed, thirty empty slots'); t.eq(lore(ui, 'Lamp Logs').rows.filter((x) => x.dim).length, 30, 'all empty'); } finally { R.hidden = was; }
+      t.eq(r.secs.join('|'), 'Keepsakes|Bottles', 'a section of its own; no Lamp Logs while none is found and no land that holds one can be reached');
+      const F = t.game.S.flags, was = F.ch7;
+      try { F.ch7 = true; ui.journal.render(); t.eq(lore(ui, 'Lamp Logs').secs.join('|'), 'Keepsakes|Bottles|Lamp Logs', 'once he can sail to Duskwick (S-091) they are listed, thirty empty slots'); t.eq(lore(ui, 'Lamp Logs').rows.filter((x) => x.dim).length, 30, 'all empty'); } finally { if (was === undefined) delete F.ch7; else F.ch7 = was; }
       ui.journal.render(); r = lore(ui, 'Bottles');
       t.eq(r.rows.length, 12, 'twelve slots');
       t.ok(r.rows[0].title === 'Bottle 1 · Oona' && !r.rows[0].dim && r.rows.slice(1).every((x, i) => x.title === `Bottle ${i + 2} · ?` && x.dim), 'Oona\'s by name, the rest by number', r.rows);
@@ -174,7 +173,7 @@ export const letterTests = [
       ui.closeMenu(true); t.frames(1);
     } finally { await done(t); }
   }],
-  ['a Lamp Log: three notes within 8 m as its spiral glows up, Read · Lamp Log from the front only, the print, "✿ Lamp Log 4 (1/3)", then a dark, empty niche', async (t) => {
+  ['a Lamp Log: three notes within 8 m as its spiral glows up, Read · Lamp Log from the front only, the print, "✿ Lamp Log 4 (1/4)", then a dark, empty niche', async (t) => {
     const { game, ui, D, settings } = t;
     await sandbox(t);
     try {
@@ -202,7 +201,7 @@ export const letterTests = [
       t.ok(k.head === 'The Firstlight' && k.sign === '— Keeper Taper', 'its title and its keeper', k);
       t.eq(getComputedStyle(ui.letterEl.querySelector('.lsheet')).color, 'rgb(61, 47, 34)', 'in the Lamplighters\' ink');
       t.frames(20); t.press('interact'); t.frames(2);
-      t.ok(ui.menu === null && feed(ui).includes('✿ Lamp Log 4 (1/3)'), 'the toast', feed(ui));
+      t.ok(ui.menu === null && feed(ui).includes('✿ Lamp Log 4 (1/4)'), 'the toast', feed(ui));
       t.eq(S.collect.log['duskwick:4'], true, 'found');
       t.ok(it.g.visible && !it.page.visible && it.spiral.x === 0, 'the niche stays: its page gone, its spiral dark');
       t.ok(!(game.target && game.target.kind === 'log'), 'and offers nothing more');
@@ -354,6 +353,8 @@ export const letterLayoutTests = [
         t.eq(cs.fontStyle, 'normal', name + ': upright letters');
         t.ok(R.text.length >= 2 && R.text.every((q) => q[0] >= l + 6 && q[2] <= r - 6 && q[1] >= tp && q[3] <= b), kind + ': every line on it', R);
         t.ok(parseFloat(getComputedStyle(sheet.querySelector('.ltext')).fontSize) >= 13, kind + ': large enough to read', getComputedStyle(sheet.querySelector('.ltext')).fontSize);
+        const shut = ui.letterEl.querySelector('[data-close]'), sq = shut.getBoundingClientRect(), hit = document.elementFromPoint((sq.left + sq.right) / 2, (sq.top + sq.bottom) / 2);
+        t.ok(hit === shut, name + ': Close answers a tap before the page has been scrolled (playtest of M12)', hit && hit.className);
         const c = frameContrast().find(([f]) => /lsheet/.test(f));
         t.ok(c && c[1] >= 4.5, kind + ': its contrast is checked and passes', frameContrast());
         if (art) t.ok(...await inkOn(Assets.url('ui', PAPERS[kind]), kind === 'bottle' ? sheet.style.getPropertyValue('--wash') : null, getComputedStyle(sheet).color, kind));

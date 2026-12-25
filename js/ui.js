@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { G, sfx, spriteUrl, isMuted, toggleMute } from './core.js';
 import { FACES, isFace, faceHtml } from './hud/portraits.js';
-import { SEED_ORDER, SEEDS, CFG, shop } from './data.js';
+import { SEED_ORDER, SEEDS, CFG } from './data.js';
+import { SHOPS, check as checkBuy } from './shops.js';
 import { PETALS_PER_HEART, petalsHeld } from './content/collect.js';
 import { clamp } from './util.js';
 import { project, refreshViewport } from './hud/projector.js';
@@ -25,7 +26,7 @@ import { MAP_DOOR, MAP_ROOM } from './dungeon-puzzle.js';
 import { MenuList, SettingsCard, ControlsCard, Nav } from './hud/menus.js';
 import { trackerHtml } from './hud/tracker.js';
 import { ChartCard } from './hud/chart-card.js';
-import { chartHere, chartKnown, sailable, setLandProgress, tbc } from './chart.js';
+import { chartHere, chartKnown, sailable, setLandProgress, darkBeacons } from './chart.js';
 import { completionV2 } from './completion.js';
 import { benchLabel, foundBenches, travelBlock } from './travel.js';
 import { REALMS } from './realms/index.js';
@@ -61,6 +62,10 @@ const gemFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const potFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4l4 5v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7l4-5Z" fill="#ff9fb6" stroke="#4a2c1a" stroke-width="2" stroke-linejoin="round"/></svg>';
 const cimg = (key, fb) => { const u = spriteUrl(key); return u ? `<span class="ci">${fb}<img src="${u}" alt="" draggable="false" onerror="this.remove()"></span>` : `<span class="ci">${fb}</span>`; };
 const NAME_COL = { npc_turtle: '#7a9a4a', npc_frog: '#d84a3a', npc_cat: '#f59a50', npc_bunny: '#f08aa0', npc_owl: '#8a5a7a', npc_mole: '#8a5a3a', ...Object.fromEntries(Object.entries(FACES).map(([k, f]) => [k, f[0]])) };
+/** the counter sells only once it has been left alone this long (ms, UI.hurried) */
+const SHOP_QUIET = 600;
+/** a shop row's picture without the art (S-092; a plushie's is a ♡, an atlas cell has its own) */
+const SHOP_GLYPH = { potion: '◉', heart_container: '♥', sword_shiny: '⚔' };
 const TIPS = ['Look at something and press {interact} to talk or read.', 'Your compass knows where the next guardian is.', 'Hop over shockwave rings!',
   'Pip\'s shadow has fox ears. Look down on a sunny day.', 'Keep swinging: the third hit of a combo is a big chop.', 'Lost? Open the map with {map} and drop a marker.'];
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector3(), _scr = {};
@@ -167,6 +172,7 @@ export class UI {
     // shop: a full-screen backdrop (no click reaches the world) holding the panel
     this.shopWrap = el('div', 'overlay hidden', '<div class="panel" id="shop"></div>', R); this.shopWrap.id = 'shopwrap';
     this.shopEl = $('#shop', this.shopWrap);
+    this.shopWrap.addEventListener('pointerdown', () => { if (this.shop) this.hurried(); });   // (beside a row, or its click still to come, it counts too)
     // overlay cards
     this.pauseEl = this.overlay('pause', `<div class="card panel"><h2>Paused</h2><div class="pseeds"></div><div class="track ptrack" aria-label="Completion"></div><div class="small sub"></div><div class="menu">
       <button class="btn" data-i="0">Resume</button><button class="btn" data-i="1">Settings</button><button class="btn" data-i="2">Controls</button>
@@ -194,9 +200,10 @@ export class UI {
     this.sailEl = this.overlay('sailview', `<div class="card panel paper"><div class="mhead"><h2></h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
       <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="sask hidden" role="alertdialog"><b></b><button class="btn sm"></button><button class="btn sm"></button></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
+    const more = (c) => `<button class="jmore" data-for="${c}" tabindex="-1" aria-label="${esc(text('ui.journal.more.' + c))}">${esc(text('ui.journal.more'))}</button>`;
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
-      <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
-      <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
+      <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div>${more('jlist')}</div>
+      <div class="cfoot"><span class="small fkeys"></span>${more('jdbody')}<button class="btn sm" data-close>Back</button></div></div>`);
     this.boardEl = this.overlay('board', '<div class="card panel bcard"></div>');   // Hoot's Board (S-076, js/hud/sketches.js)
     // a letter or a page of the Lamplighters' Book (S-075a, js/hud/letter.js): one sheet of paper
     this.letterEl = this.overlay('lettercard', `<div class="card lcard"><div class="lview"></div><div class="lfoot"><span class="small fkeys"></span><button class="btn sm" data-close>${esc(text('ui.letter.close'))}</button></div></div>`);
@@ -409,14 +416,15 @@ export class UI {
   }
   hideLoading() { this.loadingEl.classList.add('gone'); clearInterval(this.tipT); setTimeout(() => this.loadingEl.remove(), 600); this.loadUiArt(); }
   /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
-   *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card. While its own
+   *  (ui `load_<id>`, S-081; a Hollow's or a dungeon's is its land's: cardOf in js/realms/place.js) when the manifest has one, else on the boot's loading backdrop, else on the plain card. While its own
    *  painting is on its way (a first visit, before the bundle is cached) or when it does not come, the boot's backdrop stands behind:
    *  the painting fades in over it once it is whole. `tip`: a line in the card's calm bottom fifth, the name over it (S-081: the sailing card) */
   showRealmCard(name, id = null, tip = '') {
     const C = this.realmCardEl, own = this.cardUrl(id), back = this.cardUrl(null), late = !!own && !this.cardIn.has(own);
     const put = (s, u) => { $(s, C).style.backgroundImage = u ? `url("${u}")` : ''; };
     put('.lbg', own || back); put('.lback', late ? back : null);
-    C.classList.toggle('art', !!(own || back) && !late);
+    const e = own && Assets.entry('ui', 'load_' + id); $('.lbg', C).style.backgroundPosition = e && e.at && own !== e.tall ? e.at + ' 50%' : '';
+    C.classList.toggle('art', !!(own || back) && !late); C.classList.toggle('own', !!own);
     this.cardShown = own;
     if (late) this.cardArt(id).then((im) => { if (im && this.cardShown === own) C.classList.add('art'); });
     $('.lt', C).textContent = name; $('.ltip', C).textContent = tip;
@@ -424,11 +432,12 @@ export class UI {
     C.classList.add('show');
   }
   hideRealmCard() { this.realmCardEl.classList.remove('show'); }
-  /** the file of realm id's own loading card (null: the shared one; 'sailing': the Dandelion's), or null. The small one on phones and at low quality */
+  /** the file of realm id's own loading card (null: the shared one; 'sailing': the Dandelion's), or null. The small one on phones and at low quality;
+   *  on an upright screen the `tall` one, when it has one: Nell and Pip both, where the wide one's height would fill the screen with him alone */
   cardUrl(id) {
     const e = Assets.entry('ui', id ? 'load_' + id : 'loading_bg');
     let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
-    return e ? ((coarse || Assets.lowRes) && e.lo ? e.lo : e.src) : null;
+    return e ? (e.tall && window.innerHeight > window.innerWidth ? e.tall : (coarse || Assets.lowRes) && e.lo ? e.lo : e.src) : null;
   }
   /** realm id's own loading card (null: the shared one) fetched ahead of the rest of its land and decoded, kept for the next swap (S-062:
    *  js/realms/manager.js asks as soon as Pip can go there, for the swap blocks the page long before a file of its size would arrive) → a
@@ -575,7 +584,7 @@ export class UI {
       const o = objective(g.world, S, g.player.pos, g.npcs), was = this.obj;
       if ((o && o.id) !== (was && was.id)) this.objT = 1;     // the line follows the compass at once
       this.obj = o;
-      this.rest = o || !S.ending ? '' : tbc(S, REALMS) ? text('ui.tbc') : 'The isle is blooming ✿';   // (the line when there is nothing to do next; S-068b: tbc)
+      this.rest = o || !S.ending ? '' : darkBeacons(S, REALMS) ? text('ui.tbc') : 'The isle is blooming ✿';   // (the line when there is nothing to do next; S-091: the story waits for a land that is not there yet)
       // the marker list is rebuilt only when what it reads changed (the world, the objective, beaten guardians, seeds,
       // the map marker), not on every 0.5 s objective check while Pip walks
       const sk = this.markerKey(g.world, S, o);
@@ -645,7 +654,7 @@ export class UI {
     // no-break spaces: the distance stays whole ("117 m"), on the line of its "·" (the portrait line wraps: a lone "m" did)
     // a quest step with no target (S-036): its text alone, no distance; nor one in another realm, whose way there is all the compass can point at (S-067: `way`)
     const far = o && !o.way && Number.isFinite(o.x) && Number.isFinite(o.z);
-    const txt = !o ? this.rest || '' : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z)) + '\u00a0m';
+    const txt = !o ? this.rest || '' : !far ? o.text : o.text + '\u00a0· ' + Math.round(Math.hypot(o.x - pl.x, o.z - pl.z, o.y != null ? o.y - pl.y : 0)) + '\u00a0m';
     if (txt !== this.objShown) {
       this.objShown = txt;
       const tn = this.objText.firstChild;
@@ -656,6 +665,14 @@ export class UI {
     }
   }
   showHud(on) { this.hud.classList.toggle('off', !on); if (on) this.markersDirty = true; }
+  /** a scene script begins or ends (js/cutscenes.js): from its first frame on the hint pills, the tool slot, the crosshair, the banner and the feed's old lines are gone, and in a filmed one
+   *  (js/scenes.js) the hearts, the compass and the map too (styles.css). What the scene itself says in the feed shows; the rest comes back after it */
+  sceneUp(on, filmed = false) {
+    this.root.classList.toggle('scene-on', on);
+    this.root.classList.toggle('in-scene', on && filmed);
+    this.feed.keep(on);
+    if (on) this.notices.park();
+  }
   updateHud(S, force) {
     const sh = this.shown;
     if (force || sh.hp !== S.hp || sh.maxHp !== S.maxHp) {
@@ -1145,9 +1162,10 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- shop
-  openShop(S, onBuy, onClose) {
+  /** the counter of `seller` (js/shops.js: 'miso', 'kinako') */
+  openShop(S, onBuy, onClose, seller = 'miso') {
     if (!this.ptrOn) { this.ptrOn = true; document.addEventListener('mousemove', this.onPtr, { passive: true }); }
-    this.shop = { S, onBuy, onClose, sel: 0, msg: 'What catches your eye?', mx: this.ptrX, my: this.ptrY };
+    this.shop = { S, onBuy, onClose, seller, sel: 0, msg: SHOPS[seller].open, mx: this.ptrX, my: this.ptrY, quiet: performance.now() + SHOP_QUIET };
     this.renderShop();
     this.showOverlay(this.shopWrap, true);
     uiSfx('uiOpen');
@@ -1155,18 +1173,20 @@ export class UI {
   renderShop() {
     const sh = this.shop;
     if (!sh) return;
-    const S = sh.S, dev = deviceKind(), items = shop.items(S);   // data.js: the plushies join once the shop is bought out
+    const S = sh.S, dev = deviceKind(), who = SHOPS[sh.seller], items = who.items(S), was = $('.items', this.shopEl), top = was ? was.scrollTop : 0;
     sh.sel = Math.min(Math.max(0, sh.sel), items.length - 1);
     const hint = dev === 'touch' ? 'Tap an item to buy it' : dev === 'pad' ? '↑↓ choose · {ok} buy · {back} leave' : '↑↓ choose · {interact} or click to buy · {pause} leave';
-    this.shopEl.innerHTML = `<div class="shead"><h2>${img('npc_cat')}<span>Miso's Shop</span></h2><div class="counter wallet">${cimg('coin', gemFb)}<b>${S.coins}</b></div></div>
+    this.shopEl.innerHTML = `<div class="shead"><h2>${isFace(who.face) ? `<span class="sface">${faceHtml(who.face)}</span>` : img(who.face)}<span>${esc(who.title)}</span></h2><div class="counter wallet">${cimg('coin', gemFb)}<b>${S.coins}</b></div></div>
       <div class="items${items.length > 3 ? ' many' : ''}${items.length > 6 ? ' more' : ''}">${items.map((it, i) => {
-        const st = shop.state(it, S);
+        const st = who.state(it, S), cell = it.icon.includes(':');
         const pr = st === 'sold' ? 'SOLD OUT' : st === 'full' ? 'FULL' : `${cimg('coin', gemFb)}${it.price}`;
-        return `<div class="shop-item ${i === sh.sel ? 'sel' : ''} ${st !== 'ok' ? 'out' : ''} ${st === 'ok' && S.coins < it.price ? 'poor' : ''}" data-i="${i}">${img(it.icon) || (it.key ? iconHtml(it.icon, '♡', 'sico') : '')}<div class="info"><div class="nm">${esc(it.name)}</div><div class="ds">${esc(it.desc)}</div></div><div class="pr">${pr}</div></div>`;
+        return `<div class="shop-item ${i === sh.sel ? 'sel' : ''} ${st !== 'ok' ? 'out' : ''} ${st === 'ok' && S.coins < it.price ? 'poor' : ''}" data-i="${i}">${cell ? iconHtml(it.icon, CELL_GLYPH[it.icon] || '✦', 'sico') : img(it.icon) || iconHtml(it.icon, it.key ? '♡' : SHOP_GLYPH[it.icon] || '✦', 'sico')}<div class="info"><div class="nm">${esc(it.name)}</div><div class="ds">${esc(it.desc)}</div></div><div class="pr">${pr}</div></div>`;
       }).join('')}</div><div class="sfoot"><div class="msg">${esc(fmtKeys(sh.msg))}</div><div class="hint">${fmtKeys(hint, { html: true })}</div>
-      <button class="btn sm" data-leave>Bye, Miso!</button></div>`;
+      <button class="btn sm" data-leave>${esc(who.bye)}</button></div>`;
+    this.shopEl.dataset.seller = sh.seller;
+    $('.items', this.shopEl).scrollTop = top;   // (on a phone the list scrolls by itself)
     this.shopEl.querySelectorAll('.shop-item').forEach((e) => {
-      e.addEventListener('click', () => { sh.sel = +e.dataset.i; this.buySelected(); });
+      e.addEventListener('click', () => { sh.sel = +e.dataset.i; if (this.hurried()) this.renderShop(); else this.buySelected(); });
       // hover selects only when the pointer really moved: re-rendered rows appearing under a resting cursor (arrow keys,
       // purchases) get synthetic hover events, which used to snap the keyboard selection back to that row
       e.addEventListener('mousemove', (ev) => {
@@ -1177,25 +1197,31 @@ export class UI {
     });
     $('[data-leave]', this.shopEl).addEventListener('click', () => this.closeShop());
   }
+  /** is this press one more of those that hurried through his or her words? The counter opens on the press that closes the last box, under the same finger, and nothing bought can be given back: so
+   *  it sells once SHOP_QUIET has gone by since it opened, or since the last such press */
+  hurried() {
+    const sh = this.shop, now = performance.now(), is = now < sh.quiet;
+    if (is) sh.quiet = now + SHOP_QUIET;
+    return is;
+  }
   buySelected() {
     const sh = this.shop;
     if (!sh) return;
-    const it = shop.items(sh.S)[sh.sel];
+    const who = SHOPS[sh.seller], it = who.items(sh.S)[sh.sel];
     if (!it) return;
-    const st = shop.check(it, sh.S);
-    if (st === 'sold') { sh.msg = 'Sold out! Only one of those, sorry~'; sfx('error'); }
-    else if (st === 'full') { sh.msg = 'Your pockets are full of potions already!'; sfx('error'); }
-    else if (st === 'poor') { sh.msg = 'Not enough gems, little sprout. Mrrow...'; sfx('error'); }
+    const st = checkBuy(sh.seller, it, sh.S);
+    if (st !== 'ok') { sh.msg = who[st]; sfx('error'); }
     else { sh.msg = sh.onBuy(it); sfx('buy'); }
     this.renderShop();
+    $('.shop-item.sel', this.shopEl).scrollIntoView({ block: 'nearest' });
     $('.msg', this.shopEl).scrollIntoView({ block: 'nearest' });   // (a tall list on a small phone: her answer is under it)
   }
   updateShop(input) {
     const sh = this.shop;
     if (!sh) return;
     const nav = input.menuNav();
-    if (nav) { const n = shop.items(sh.S).length; sh.sel = (((sh.sel + nav) % n) + n) % n; uiSfx('uiMove'); this.renderShop(); const r = this.shopEl.querySelector('.shop-item.sel'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); }   // wraps over the rows on show; a tall list scrolls to the row
-    if (input.menuPressed('attack') || input.menuPressed('interact') || input.menuPressed('jump')) this.buySelected(); // keys/pad; canvas clicks never reach here
+    if (nav) { const n = SHOPS[sh.seller].items(sh.S).length; sh.sel = (((sh.sel + nav) % n) + n) % n; uiSfx('uiMove'); this.renderShop(); const r = this.shopEl.querySelector('.shop-item.sel'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); }   // wraps over the rows on show; a tall list scrolls to the row
+    if (input.menuPressed('attack') || input.menuPressed('interact') || input.menuPressed('jump')) { if (!this.hurried()) this.buySelected(); } // keys/pad; canvas clicks never reach here
     else if (input.cancel()) this.closeShop();
   }
   closeShop() {

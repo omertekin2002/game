@@ -341,7 +341,7 @@ limit, or a key with no fallback named in `js/realms/fallbacks.js` (a table `{ k
 
 ### 4.2 Core growth plan (today ≈ 26 MB total site)
 
-**Measured at S-087: 28.1 MB** (33.4 before it; decision 50), with 1.9 MB of room. The plan's removal of the two old title paintings, 0.95 MB, is in that already: they ship, but are not downloaded up front.
+**Measured at S-087: 28.1 MB** (33.4 before it; decision 55), with 1.9 MB of room. The plan's removal of the two old title paintings, 0.95 MB, is in that already: they ship, but are not downloaded up front.
 
 | Addition | KB | Step(s) |
 |---|---|---|
@@ -561,6 +561,8 @@ Copy this block exactly and fill every field. A brief with an empty field fails 
 - **Acceptance:** drops in through `kit_bench` at `height: 1.0`; normalise passes; the Duskwick jetty view stays in
   budget; side-by-side in the PR.
 
+(An example of the form only: the bench was built to `./atlas-isles.md#kit-bench` (R12), and the brief to use is in [briefs/batch-04.md](../briefs/batch-04.md).)
+
 <a id="brief-index"></a>
 
 ### 6.2 The index of owner GLB briefs
@@ -597,24 +599,26 @@ from there), the step that builds the code version and the batch that collects t
 | `int_bud_curtain`, `int_shy_stone`, `int_lily_pad`, `int_mushroom_stool`, `int_treasure_box`, `int_bucket_rope` | Puddle's Grotto (`grotto_kit`) | per piece | `./atlas-home.md#puddles-grotto` | S-077 | 03 |
 | `horizon_isle_e`, `horizon_isle_f` (images) | Kettle Isle and the Saltglass Flats on the horizon, painted; listed for a redo | - | `./atlas-home.md#sky` | S-064 | 03 |
 | `npc_dormy`, `npc_hazel`, `npc_mochi`, `npc_primrose`, `npc_kit`, `npc_duck` | home cottagers | 0.6-1.1 | `./cast.md#home` | S-115, S-134-S-136, S-156 | 06-08 |
-| `npc_kinako` | Kinako (reuse `npc_cat` GLB recoloured until his own) | 1.1 | `./cast.md#kinako` | S-092 | 04 |
-| `prop_bazaar_boat` | Kinako's Floating Bazaar | 3.6 | `./cast.md#kinako` | S-092 | 04 |
+| `npc_kinako` | Kinako (in code until his own: S-092 did not recolour `npc_cat`) | 1.1 | `./cast.md#kinako` | S-092 | 04 |
+| `prop_duskwick_bazaar_boat` | Kinako's Floating Bazaar | 7 | `./atlas-isles.md#brief-duskwick-small` | S-092 | 04 |
 | `npc_rook` | Rook, crow | 0.9 | `./cast.md#rook` | S-113 | 06 |
 | `npc_mote` | Mote (emissive figure) | 1.0 | `./cast.md#mote` | S-090 | 04 |
+| `prop_scrap_lamp` | Mote's scrap lamp, a jam jar with a wire handle; node `note`, the folded paper | in metres (0.25) | [../steps/M09-M12.md#s-090b](../steps/M09-M12.md#s-090b) | S-090b | 04 |
 
-**Shared kits (batch 04 for the S-082 pieces; each gate object in the batch that closes its tool's milestone)**: `kit_bench`, `kit_beacon` (dark and lit), `kit_ruin_arch`, `kit_ruin_pillar`,
-`kit_ruin_wall`, `kit_rootgate`, `kit_hookbloom`, `kit_tidestone`, `kit_receiver`, `kit_soft_earth`, `kit_star_door`,
-`kit_bell_target`, `kit_ivy_lattice`, `kit_cloud_mote`, `kit_thornglass`, `kit_acorn_sleeping`, `kit_sapling`,
-`kit_bottle`, `kit_keepsake_case`, `kit_chest_lamplighter` — looks in [§9.2](#lamplighter-kit) (Lamplighter pieces)
-and `./systems.md#gates` (gate objects); heights there.
+**The Lamplighter kit (batch 04, S-094)**, on every land; the look in `./atlas-isles.md#shared`, each a kit mesh by `tools/kit_mesh.mjs` (decision 56): `kit_bench` 1.35, `kit_beacon` 1.6 (its glass is the game's, dark and lit),
+`kit_jetty_lamp` 3.24, `kit_ruin_pillar` 2.2, `kit_ruin_arch` 2.8, `kit_ruin_lampstump` 1.1, `kit_ruin_ring` 0.27, `kit_log_niche` 0.6 with `kit_log_page`, `kit_hollow_door` 2.98, `kit_rootgate` 2.8 with `kit_rootgate_plug` 1.0,
+`gate_star_door` 2.8 (shut, until S-208 opens it). **The gate objects of the tools** (`./systems.md#gates`), each in the batch that closes its tool's milestone: hookbloom, tide stone, light receiver, soft earth, bell target, ivy lattice, cloud mote, thornglass; and the acorn, the sapling and the
+bottle with the steps that bring their stories. (`kit_ruin_wall`, `kit_keepsake_case` and `kit_chest_lamplighter` of the first sketch were not built: the walls are `./atlas-isles.md#shared`'s four ruins, the chests are the shipped ones.)
 
 **Act II lands (batches 04-09)**
 
 | Key | Thing | Height | Look defined in | Code step | Batch |
 |---|---|---|---|---|---|
-| `npc_granny_wick`, `npc_flick`, `npc_wickling` (rig) | Wickhaven moths | 1.0 / 0.6 / 0.7 | `./cast.md#granny-wick`, `#flick` | S-088 | 04 |
+| `npc_wick`, `npc_flick`, `npc_wickling` (rig) | Wickhaven moths | 1.1 / 0.55 / 0.75 | `./cast.md#granny-wick`, `#flick` | S-088 | 04 |
 | `enemy_sizzle_beetle`, `enemy_coco_clonk` | Duskwick enemies | 0.55 / 0.7 | `./creatures.md` | S-089 | 04 |
-| `prop_duskwick_*` | Duskwick prop kit (stilt house, palm, coral shrub, hot pool rim, moth lamp, tower) | per atlas | `./atlas-isles.md#duskwick` | S-084, S-086 | 04 |
+| `prop_duskwick_tower`, `prop_duskwick_wick_mast`, `duskwick_chimney`, `prop_duskwick_old_fan`, `prop_duskwick_stilt_house`, `prop_duskwick_long_house` | Duskwick's landmarks and houses, kit meshes | 28 / 16 / 18 / 15 with its cards / 6.5 / 9 | `./atlas-isles.md#duskwick-kit` | S-084b | 04 |
+| `duskwick_coral_shrub`, `duskwick_coconut_pile` | its coral and its coconuts, kit meshes; the small coral, driftwood, pool rims, hook posts and moth lanterns have no slot | 1.0 / 0.75 | `./atlas-isles.md#brief-duskwick-coral` | S-084a | 04 |
+| `int_wall_low`, `int_lantern_post`, `int_floor_roots`, `int_reliquary`, `int_page_stone`, `int_jar_stone` | pieces of Duskwick's Hollows, of the interior kit | in metres | `./dungeons.md#h03`, `#h04` | S-093, S-093b | 04 |
 | `npc_nutmeg`, `npc_acornet` (rig), `npc_pinfeather` | Pinewhistle folk | 0.7 / 0.5 / 0.8 | `./cast.md#elder-nutmeg`, `#professor-pinfeather` | S-099 | 05 |
 | `enemy_mossling`, `enemy_pinecone_puff`, `enemy_bark_beetle`, `enemy_needle_wasp` | Pinewhistle enemies | 0.5-0.9 | `./creatures.md` | S-100 | 05 |
 | `boss_mossmantle` | Mossmantle | 3.6 | `./creatures.md#boss-mossmantle` | S-105 | 05 |
@@ -1466,7 +1470,7 @@ The Act One card keeps the shipped `ending_art` (then `ending_art_v2`).
 
 Every realm swap shows a painted loading card (S-021 card UI, `ui.setLoading`), 0.3-4 s, with one rotating tip in the
 bottom fifth (cream text, 2 px brown shadow). Key `load_<realm>`, 1600×900 webp q80 ≤ 200 KB, plus `lo` 960×540
-≤ 70 KB for phones and quality low. Card art is in each land's section; fallback `F-home:loading_bg`. Dungeons and
+≤ 70 KB for phones and quality low; the manifest's `at` says where across it an upright phone looks (decision 57). Card art is in each land's section; fallback `F-home:loading_bg`. Dungeons and
 Hollows use their land's card; interiors use no card (a 0.3 s fade). The chart sailing card `load_sailing` (S-081)
 is core and doubles as the loading card of any sea crossing:
 
@@ -2184,6 +2188,7 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | `bridge_rise` (S-060; the name dungeons.md R7 uses, for every hidden bridge) | a hidden bridge grows out of its pit in 1.0 s: a lowpass noise swell 240 → 520 Hz, `T({f: 82, f1: 147, d: 0.9, v: 0.09, type: 'sawtooth', lp: 420, vib: [9, 5]})`, four soft knocks 0.2 s apart going up (196, 247, 294, 330 Hz), `bell(t+0.96, 659, 1.1, 0.4)` | the root planks come up tile after tile |
 | `oil_run` (S-060b) | the flip is hit, and again (0.4 s, R7) in each room it changed as Pip first walks in: five glugs that sink a little, 0.08 s apart (330, 280, 300, 240, 210 Hz, each bent up from 0.62 to 1.35 of it) over a low hush | oil on its way through old pipes |
 | `latch_clunk` (S-060b) | the boss door's second bar moves, played at the door: a 0.3 s scrape (bandpass 260 → 420 Hz), then a double knock (120 → 74 and 92 → 56 Hz) | stone lifted off a hook, somewhere |
+| `chime_up` (S-093b; the name dungeons.md R7 uses) | a Hollow's reliquary opens in 1.0 s: a soft creak `T({f: 150, f1: 215, d: 0.7, v: 0.05, type: 'sawtooth', lp: 480, vib: [8, 6]})` under five bells 0.13 s apart going up (523, 659, 784, 1047, 1319 Hz) | the four roots fold back, with sparks |
 | `rootGrow` | `T({f: 120, f1: 240, d: 0.6, v: 0.1, type: 'triangle', vib: [6, 8]})` + `leaves` | root bridge grows |
 | `cloudSolid` | `T({f: 880, d: 0.5, v: 0.05})` + `ambCloud` | cloud colour brightens |
 
@@ -2451,8 +2456,32 @@ file without touching anything else.
     bible (`lighthouse_inside`, `grotto_kit`) is one brief a slot. `home_jetty` and `npc_duck` got the slots they lacked, and the slots of the easel and the Board, which nothing read, are read. Somebody under half a metre keeps his fine ink line in a GLB. Out of doors
     each separate shape of a GLB is inked, so a deck's seams and a face are painted, and a sail has a thickness.
     A villager's GLB is moved as a whole; the code step that moves its nodes has no number yet.
-50. **What the first download holds** (2026-12-24, S-087, perf checkpoint 2). It stood at 33.4 MB against the charter's 30. Nothing was encoded again and nobody's art was touched: 5.2 MB of it were files no player's page asks for. The
+50. **The moths' portraits and sounds** (2026-12-24, S-088). Granny Wick's painting is a whole figure on a square cream ground, not a bust on a round: it is cut to her head, lamp and shawl (1,010 of 1,254 px) and its foot along a round, so that her face is as large in the box as the others'. Flick's
+    fills its round and is only scaled. Flick's painting shows a cap of dark plum, a shade warmer than `#2b2238`; the model keeps the card's. `candleFwup` is the step's own row; `wingBuzz` (Flick) had none: nine quick breaths of band-passed noise, 520 to 760 Hz, in half a second, once in 4 s. The turnaround
+    sheets `docs/art/ref/wick.webp` and `flick.webp` were not painted.
+51. **Row 2 of `icons_items`, and home on the horizon** (2026-12-25, S-091). The row is the third in the sheet (1024 × 384, 127 KB): `chart` is used now, the others wait for their steps. The item-get of a Lamp Log shows `icons_collect:lamp_log`. `horizon_home` is keyed with the seven painted lamps taken out
+    (atlas-isles.md decision 40) and brought into the blue-lilac haze of the other six (`docs/art/prompts.md`); in the sky's sheet it is 368 px wide, or the sheet would have to double. The chart and the page in Pip's paws are built in code (`js/models.js chartBuilt`, `logPageBuilt`).
+52. **The Lamp Round's sounds and light** (2026-12-25, S-091b). `lampNote` (`o.n` 1-8: B flat, C, D, F, G, B flat, D, F, the
+    marimba of the land's own theme), over a softer `lantern_pop`; `doorOld`, the Long House's latch and hinges. The glow is
+    the kit's `fx_beacon_glow` with an amber tint (`Beacon.drive.warm`), not `horizon_window`, whose sprite is a lit window's
+    and lies in the sky's sheet: so the lamps cost no draw call of their own. No new painting.
+53. **Kinako's portrait, his icons and his bell** (2026-12-25, S-092). `portrait_kinako` is painted with more pins than the model has, a star on the cap, and fills its round; its grain makes it large, so the grain is smoothed (a 5 px median, twice, at the painting's own size)
+    and it is packed at quality 32: 30 KB, no difference to be seen at the sizes the game shows it (96 px in a talk, 58 px over the counter); it was 55 KB at quality 62. *The precache*: the step allows 80 KB more in core and adds 101 KB, measured with `tools/build-pages.mjs` file by file: the portrait 30, the icons 15,
+    the game's code and styles 39 (the cat rig, the boat, the shops, the words), the debug tests 17, which a player never loads (since the join with S-087 they are not in the first download: 84 KB). Taken as it is: what is left to cut is two icons the step asks for ahead of their tools, or the smaller size the step rules out for the portrait. Loading the boat's code with the land would not help: every script is core.
+    The three icons are the first cells of row 5, the fourth row in the sheet (1024 × 512, 142 KB); the other five come with S-302. The fluff's petals are nearly paper-white: only the white that is reached from the edge through no gap under
+    5 px is keyed out. `bazaarBell` is the step's; it carries by two new options of `G.audio.sfx`, `ref` and `max` (10 and 190 m): every other sound is gone at 45 m. It rings every 20 s, not in a Talk, a menu or a scene; its twin is the
+    bell's swing with the flags of the mast snapping. The slot is `prop_duskwick_bazaar_boat`, 7 m (the table above said `prop_bazaar_boat`, 3.6: corrected). The turnaround `docs/art/ref/kinako.webp` was not painted.
+54. **What Pip holds up at night** (2026-12-25, S-091's review). In third person his night light hangs a hand's breadth from the item over his head, and by the square of so short a way it burned every item-get out to plain white from dusk on. `toonMat` has `lightMin`: a point light lights the item as from
+    1.6 m at least (`TUNE.vm.heldLight`), from where it is. The light itself, which the ground and the first-person hands are tuned to, is as it was.
+55. **What the first download holds** (2026-12-24, S-087, perf checkpoint 2). It stood at 33.4 MB against the charter's 30. Nothing was encoded again and nobody's art was touched: 5.2 MB of it were files no player's page asks for. The
     code of the in-page tests (1.29 MB, a chunk of its own behind `?debug=1`); the eight first ground tiles (2.89 MB of png: since the ktx2 set each key boots on its `_hd` key's `lo`, and they are left for the day that one fails); the title paintings
     `title` and `title_fp` (0.95 MB: spares behind `title_fp_v2`); three of Mote's faces, which nobody shows before S-128 (0.09 MB). They still ship, tagged `precache: false`, and come from the network if they are ever asked for. The Nook's two window paintings (0.07 MB) went
     into the bundle whose walls it wears, `under_roots`, and the manifest ships without its comments (0.03 MB). **What that costs**: offline, a page whose own ground tile is broken as well has a plain colour instead of the old tile, and the in-page tests run online only.
     *The next levers*, if core comes near 30 again: the sprites as lossless webp (§4.2; measured: 1.56 MB of png come to 1.03), portraits of one land into its bundle, `load_sailing` (0.2 MB) with the first land. The home island still plays offline whole, from the first install.
+56. **M11's and M12's models and how one gets into a slot** (2026-12-25, S-094, [briefs/batch-04.md](../briefs/batch-04.md); a GLB tried in each of its 36 slots). *Kit meshes*: 21 slots (`kit_*`, `gate_star_door`, `duskwick_*`, `prop_duskwick_*` but for the boat) read only what `kit_village` has: one mesh by
+    the slot's name, in metres, colours in its corners, `_GLOW` and `_INK`. A generator's textured GLB in one of them was passed over without a word, so `tools/kit_mesh.mjs` makes the one of the other; the manifest's `height` means nothing there. `duskwick_chimney` had its brief and no slot: it has one now. *Mended on the way*:
+    Mote in a GLB showed his painted face under the hood, where ours is dark (`js/starkin.js`: under the hood a GLB's `face` is away); his jam jar was inked, which made the glass black, and its test counted the wrong line. *What cannot be had with a GLB yet*: Granny Wick's lamp and candle, the Wicklings' six looks and their
+    sleep, Mote's own light. Those three briefs say wait; the code step has no number. Mote's brief is in this batch, not in 14 as cast.md had it.
+57. **Pages that go on, and cards on an upright screen** (2026-12-25, the playtest of M12). *The Bestiary's card* was 256 px whatever the page: at 1280 × 720 nothing else was on it. It takes 44 % of the page's width or 48 % of its height, whichever is less, 72 to 256 px, with the name, the land and the counts beside
+    it and the notes under it. *A page of the Field Notes that goes on* has the settings card's "more ▾" chip and ends with a whole line; a tool's name takes two lines on its tile. *Loading cards on a phone held upright* show a quarter of the wide painting: §11.3 asks each new one for its landmark's place across it (`at`), so that this quarter
+    is the landmark. The sailing card's quarter could not hold Nell and Pip both, so it has an upright file of its own (`tall`, 828 × 1840, 98 KB, core), made from the same painting with its sky and sea carried on ([command](../../art/prompts.md#load-sailing-tall-command)); no new one was ordered.

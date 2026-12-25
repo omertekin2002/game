@@ -85,8 +85,14 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="boat_far"></a>`boat_far` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A tiny sailing boat seen from far away at night, one small triangular sail, a warm lantern glowing at the masthead, a soft light reflection on dark water. Palette: #ffd36b #f3e3c3 #2a3358.<br><br>1024 × 1024 PNG. One little boat, side-on, sail lit softly in cream, gentle indigo hull and tiny amber masthead light. Include just a narrow indigo patch under the hull for the reflected light, touching the hull to form one connected silhouette. Surround the entire silhouette with uninterrupted flat pure #FFFFFF, no painted sky, horizon or disconnected marks. Fit boat, mast light and reflection within broad white margins. | [The Dandelion and the streak](#i6-command): the paper cut away from the outside in, so the pale sail stays whole; the boat 248 px high in 256 × 256 webp (11 KB) | 2026-12-23 |
 | <a id="fx_streak"></a>`fx_streak` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 724 × 2172 PNG (its size for a 1:3 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A thin vertical streak of soft golden light with a bright head and a fading tail, for additive blending. Palette: #fff1c4 #ffd36b.<br><br>PNG, tall portrait 1:3, with the streak itself very narrow (about 1:9) and centred. One rounded luminous head at the top and a slim straight tail fading smoothly down, all fully in view with generous pure white space around it. Use a warm gold body and pale yellow core. No texture in the white, no particles or secondary streaks. | [The Dandelion and the streak](#i6-command): alpha by how much gold covers the paper, solid through the pale core, slightly softened (the pencil rim goes); 64 × 512 webp (6 KB), head on top, laid on as light | 2026-12-23 |
 | <a id="portrait_nell"></a>`portrait_nell` | S-068a | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tall, calm white pelican sailor woman with a long peach bill and soft pouch, a mustard-yellow rain hat with a wide back brim, a chunky teal fisherman's jumper with a little yellow dandelion patch, a red knitted scarf, a fishing rod over her shoulder, a dry knowing half-smile. Palette: #f7f4ec #f2b48a #e2b33c #3fa79a.<br><br>1024 × 1024 PNG. Standing anthropomorphic bird, toy-like pear-shaped body, round head, wing arms with grey #8f97a3 tips rather than human hands, a long distinctly horizontal peach bill with a large soft rounded #f6c9a4 throat pouch. Mustard oilcloth rain hat has a notably longer brim behind the head. Scarf red #c2563f. A single yellow dandelion patch #f2c94c on the chest and one slender wooden fishing rod diagonally across her back. Framed as a bust with the full bill, hat, chest patch and visible rod tip intact, feet and tail out of view. No eyebrows made of plumage, no human hair, no labels or props beyond the rod. | [the portrait command below](#portrait-nell-command) (the white round the painted ground taken out, set at 464 px in 512²; webp q 82, method 6): 38 KB | 2026-12-23 |
-| <a id="load_sailing"></a>`load_sailing` (+ `lo`) | S-081 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG (its size; 1792 × 1024 was asked) | Preamble<br><br>A wide painted landscape vista, cinematic composition with a clear focal landmark on a third line, soft depth haze, room at the bottom fifth for a line of text (keep it calm and empty).<br><br>A little sailing boat with a dandelion-yellow sail and a pelican at the tiller crossing a calm sparkling sea toward a palm island on the horizon, gulls overhead, a small boy in a green hood at the bow. Palette: #5aaef2 #ffd98a #f6ecd2 #3fa79a. | [the sailing card command below](#load-sailing-command): cropped to 16:9 from its top, Lanczos to 1600 × 900, webp q 80: 127 KB; the `lo` to 960 × 540: 65 KB | 2026-12-23 |
+| <a id="load_sailing"></a>`load_sailing` (+ `lo`) | S-081 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG (its size; 1792 × 1024 was asked) | Preamble<br><br>A wide painted landscape vista, cinematic composition with a clear focal landmark on a third line, soft depth haze, room at the bottom fifth for a line of text (keep it calm and empty).<br><br>A little sailing boat with a dandelion-yellow sail and a pelican at the tiller crossing a calm sparkling sea toward a palm island on the horizon, gulls overhead, a small boy in a green hood at the bow. Palette: #5aaef2 #ffd98a #f6ecd2 #3fa79a. | [the sailing card command below](#load-sailing-command): cropped to 16:9 from its top, Lanczos to 1600 × 900, webp q 80: 127 KB; the `lo` to 960 × 540: 65 KB. For an upright screen (`tall`, the playtest of M12): [its own command](#load-sailing-tall-command), from the same raw painting: 828 × 1840, webp q 80: 98 KB | 2026-12-23 |
 | <a id="portrait_puddle"></a>`portrait_puddle` | S-077 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tiny bright green frog wearing an acorn cap as a hat, sitting on a round lily pad with a pink flower, waving one little hand, very proud, big shiny eyes. Palette: #9bd46a #f4e8b0 #8a5a30 #3f8f5a.<br><br>1024 × 1024 PNG. For this tiny character show the whole frog and supplied lily-pad pose instead of cropping to a bust. The frog-rig design has a compact solid rounded green body, pale cream belly, round head and two raised shiny eyes, two short frog arms and two folded hind legs with small webbed feet. No tail. One forelimb lifts in a cheerful wave and the other rests on the leaf. No coat, scarf, hair or other clothing. The one hat is a shallow brown acorn cap with a tiny stem, no acorn nut attached. Dark green wedge-notched round lily pad about three times his standing height in diameter, with one soft pink blossom #f7b6c8 to the side. Entire leaf, raised hand and blossom framed with generous margins, soft pale circular backdrop fading to warm white, no scenery or objects beyond the required leaf and flower. | [Nell's command](#portrait-nell-command) with 508 px at (2, 2) in place of 464 at (24, 24): 37 KB | 2026-12-24 |
+| <a id="portrait_wick"></a>`portrait_wick` | S-088 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tiny, very old moon moth grandmother with large pale mint wings with lilac eyespots ringed in gold folded around her like a cloak, a fluffy white collar, feathery antennae, round gold spectacles, a plum shawl, holding a tall brass lamplighter's pole with a tiny glowing lamp, a dry fond smile. Palette: #cfeedd #b8a6e0 #5a3d6b #f2c94c.<br><br>1024 × 1024 PNG. Standing, with a compact cream moth body, two small soft paws for the pole, and two folded mint wings. The wings taper into long paired trailing mint tails, suggested behind her shoulders. Show the round spectacles and both lilac-gold eyespots. Keep the entire feathery antennae and lit hooked top of the brass pole in the portrait. Cream-to-white vignette. She is visibly elderly and kind. | [the bust command below](#portrait-wick-command) with `24 0 1010 508 82`: 50 KB | 2026-12-24 |
+| <a id="portrait_flick"></a>`portrait_flick` | S-088 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask), its second attempt | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A small, fuzzy, wide-eyed young moth girl with orange-gold wings with coral eyespots, a lamplighter's cap far too big for her sliding over one eye, holding a toy pole with a paper lantern, bursting with excitement. Palette: #f2b45a #ff8f7a #2b2238 #fff4e0.<br><br>1024 × 1024 PNG. Two small paws, stubby feet if visible, two subtly fluttering orange-gold wings with coral spots and no wing tails. A plum-black cap with a small brass badge and a coral-pink round paper lantern hanging from a simple brown toy pole. Keep the full cap, antennae and lantern in the frame with blank margin. Flick wears only her dark lamplighter cap, no shawl, bow, cape, scarf or other garment. Cream fuzz remains bare down to the belly. Compose this as a bust portrait where the fuzzy head, cap and lantern are the focus, leaving generous margins around antennae, wings, and paper lantern. | [the same command](#portrait-wick-command) with `0 0 1254 508 82`: 54 KB | 2026-12-24 |
+| <a id="icons_items-row2"></a>`icons_items` (row 2, the last tools, swords, rod, charts) | S-091 | GPT Sol (Codex `image_gen.imagegen`), 1536 × 1024 PNG (its size; 2048 × 1366 was asked); the second generation (the first had the two bright swords' colours wrong) | Preamble<br><br>A grid sheet of 8 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background.<br><br>green ivy gloves #6f9a3c with leaf cuffs; a fluffy cloud anklet #f7f2ff; sword_wood (shipped look); sword_shiny (shipped look); a short sword with a pale blue-white blade #d8e8ff and a tiny star in the guard; a bamboo fishing rod with a red float; a rolled parchment chart tied with blue ribbon; a painted chart with a bunny-paw stamp.<br><br>2048 × 1366 PNG. Order exactly as given across two rows of four, left to right then top to bottom. Each asset has plenty of white margin and no other props. Reference 1 is the icon brushwork style. Reference 2 is the wooden sword design and reference 3 the shiny sword design. Show wooden, shiny and starsteel swords at matching angles and overall scale, as three distinct icons. Keep the rod compact and its red float and line attached. No writing on either chart.<br><br>Revise the supplied sheet exactly in place. Key correction: the upper right shiny sword must have a blue grip and a pink pommel below its gold guard. The lower left starsteel sword must have a dark bronze guard with a very tiny inlaid bright star at its center, retaining the pale blue-white blade. The bunny stamp in the bottom right should have two small long oval toe prints and a large round pad. Preserve all eight icons, positions, painted brushwork and white gutters. | The background-only white key of [`icons_hud`](#icons_lands-command) with the anklet's hole and the rod's three (`575,245 620,650 575,715 493,750`) → `python3 -I tools/slice_sheet.py items_a.png parts/ --alpha 40 --down 4 --grow 3 --min 2000` (8 parts) → `python3 -I tools/export_sprites.py parts out part_00=gloves:120 part_01=cloudstep:120 part_02=sword_wood:120 part_03=sword_shiny:120 part_04=sword_starsteel:120 part_05=rod:120 part_06=chart:120 part_07=chart_clover:120` → `python3 -I tools/pack_atlas.py assets/ui/icons_items.webp assets/ui/icons_items.json 128 128 8 --append assets/ui/icons_items.json gloves=out/gloves.png … chart_clover=out/chart_clover.png` → 1024 × 384 webp q 85: 127 KB | 2026-12-23 |
+| <a id="horizon_home"></a>`horizon_home` | S-091 | GPT Sol (Codex `image_gen.imagegen`), 2172 × 724 PNG (its size for a 2048 × 614 ask) | Preamble<br><br>A far-away island silhouette seen from sea level across 2 km of water, hazy and pale, low contrast, blue-lilac atmospheric haze, no outline, the island sits on a flat horizon line along the bottom edge, plain white background above.<br><br>A far-away round green island with one enormous gentle tree rising from its middle, a tiny striped lighthouse on its southern shore and a little windmill on its west side. Palette: #6f8f3a #8a5a3c #f7b6c8 #f3e3c3.<br><br>2048 × 614 PNG. Full distant island silhouette, little windmill on left, tiny striped lighthouse on right, the Great Tree much larger and centred. Ground meets the bottom edge in one straight horizon. No sky, clouds, or scenic water outside the island. Flat pure white exterior. Use reference 1 for the distant landscape card treatment, and reference 2 for the Great Tree and home palette. | [the commands below](#horizon-home-command): the seven lamps out, the background-only white key, slice, its colours into the haze of the other cards (it was painted much warmer and paler than they are, and was hardly to be seen before a pale sky), `card.py` of [the horizon](#horizon-command) → webp q 82: 29 KB | 2026-12-23 |
+| <a id="portrait_kinako"></a>`portrait_kinako` | S-092 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A sandy-beige tabby cat merchant with toffee stripes and wide sparkling eyes, a flashy purple waistcoat with gold trim covered in colourful pin badges, a teal neckerchief, a small dark captain's cap with a small gold star badge, holding up a shiny spoon like a treasure, huge salesman grin. Palette: #e2c79a #6b4a8c #3fa79a #f5c040.<br><br>1024 × 1024 PNG. Upright chunky cat villager with a rounded head, pointy rounded ears, cream muzzle, soft cat forepaws rather than human fingers, and one striped cat tail only if it fits naturally in the bust. Purple sleeveless waistcoat, saturated teal kerchief. Pin badges can be small simple colourful shapes without letters. Keep the cap, both ears and the entire shiny spoon visible. Use attached Flick portrait only for brushwork and the soft vignette treatment. | [the command below](#portrait-kinako-command): 30 KB | 2026-12-25 |
+| <a id="icons_items-row5"></a>`icons_items` (row 5, its first three: Kinako's upgrades) | S-092 | GPT Sol (Codex `image_gen.imagegen`), 1774 × 887 PNG (its size for a wide ask) | Preamble<br><br>A grid sheet of 3 separate small game icons, each centred in its own equal cell with wide white gaps between cells, same scale and lighting, plain pure white background.<br><br>a lantern wick with a big glow; a dandelion fluff with motion lines; a sling with two ember seeds.<br><br>2048 × 1366 PNG. One horizontal row of exactly three distinct upgrade icons in the order given. Left: a short, dark braided lantern wick with a large warm golden flame halo, no lantern housing. Middle: one softly feathery dandelion seed with two short soft curved motion lines. Right: a wooden Y-shaped sling with exactly two glowing coral ember seeds near the cup. Use the attached atlas only as a reference for materials and linework. Keep all objects and effects completely inside their cells on a flat white exterior. No labels or grid lines. | [the commands below](#portrait-kinako-command) → 1024 × 512 webp q 85: 142 KB | 2026-12-25 |
 
 ## Procedural commands
 
@@ -684,6 +690,64 @@ im = Image.fromarray((np.dstack([a, k]) * 255).round().astype('uint8'), 'RGBA').
 c = Image.new('RGBA', (512, 512)); c.paste(im, (24, 24)); c.save(out, 'WEBP', quality=82, method=6)
 ```
 
+<a id="portrait-wick-command"></a>`portrait_wick`, `portrait_flick` (S-088), saved as `portrait.py` and run as `python3 -I portrait.py raw/portrait_wick.png assets/ui/portraits/portrait_wick.webp 24 0 1010 508 82` and
+`python3 -I portrait.py raw/portrait_flick.png assets/realms/duskwick/ui/portrait_flick.webp 0 0 1254 508 82` (the square cut out: x, y, side; its size in the 512²; the quality):
+
+```python
+import sys, numpy as np
+from PIL import Image, ImageFilter
+src, out, x0, y0, side, px, q = sys.argv[1], sys.argv[2], *map(int, sys.argv[3:8])
+im = Image.open(src).convert('RGB').crop((x0, y0, x0 + side, y0 + side))
+a = np.asarray(im).astype(float) / 255; n = side
+y, x = np.mgrid[0:n, 0:n]; r = np.hypot(x - n / 2, y - n / 2) / (n / 2)
+k = np.clip((0.99 - a.min(2)) / 0.09, 0, 1)              # how far a pixel is from the white paper
+k = np.where(r < 0.8, 1, k)                                # only round the painted ground: nothing white of hers goes
+a = np.clip((a - (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 1)   # the paper taken out of the fading edge
+if side < 1254:                                            # a bust cut out of a whole figure: her foot ends along the round, and so does the painted ground behind her head
+    paper = np.asarray(Image.fromarray(((a.min(2) > 0.8) * 255).astype('uint8')).filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.GaussianBlur(4))) / 255
+    rim = np.clip((0.99 - r) / np.where(y > n / 2, 0.03, 0.1), 0, 1)
+    k = k * np.where(y > n / 2, rim, 1 - paper * (1 - rim))
+im = Image.fromarray((np.dstack([a, k]) * 255).round().astype('uint8'), 'RGBA').resize((px, px), Image.LANCZOS)
+c = Image.new('RGBA', (512, 512)); c.paste(im, ((512 - px) // 2,) * 2); c.save(out, 'WEBP', quality=q, method=6)
+```
+
+<a id="portrait-kinako-command"></a>`portrait_kinako` (S-092): the `portrait.py` of [`portrait_wick`](#portrait-wick-command) with `r < 0.88` for `r < 0.8` (the spoon shines white), `alpha_quality=25` and, before the line that resizes, the paper's grain smoothed
+(`m = Image.fromarray((a * 255).round().astype('uint8'), 'RGB').filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MedianFilter(5)); a = np.asarray(m) / 255`), run as
+`python3 -I portrait.py raw/portrait_kinako.png assets/ui/portraits/portrait_kinako.webp 0 0 1254 508 32`. `icons_items` row 5:
+
+```sh
+python3 -I wick.py raw/icons_items_S-092.png items_a.png 1406,351 1454,348 1555,350
+python3 -I tools/slice_sheet.py items_a.png parts/ --alpha 40 --down 4 --grow 6 --min 2000
+python3 -I tools/export_sprites.py parts out part_00=bright_wick:120 part_01=swift_fluff:120 part_02=quick_draw:120
+python3 -I tools/pack_atlas.py assets/ui/icons_items.webp assets/ui/icons_items.json 128 128 8 --append assets/ui/icons_items.json bright_wick=out/bright_wick.png swift_fluff=out/swift_fluff.png quick_draw=out/quick_draw.png
+```
+
+```python
+# python3 -I wick.py raw.png keyed.png [hole x,y ...]: the white paper that is reached from the edge through no gap under 5 px (the fluff's own petals are nearly white), and the wick's glow fades out into nothing
+import sys, numpy as np
+from PIL import Image, ImageFilter
+from collections import deque
+raw, out = sys.argv[1:3]
+im = Image.open(raw).convert('RGB'); a = np.asarray(im).astype(np.float32); s = np.asarray(im.filter(ImageFilter.GaussianBlur(1))).astype(np.float32).sum(2); H, W = s.shape
+bg = s >= 738
+grow = lambda m, n: np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * n + 1))) > 0
+free = ~grow(~bg, 2); seen = np.zeros((H, W), bool); q = deque()
+def push(y, x):
+    if 0 <= y < H and 0 <= x < W and free[y, x] and not seen[y, x]: seen[y, x] = True; q.append((y, x))
+for x in range(W): push(0, x); push(H - 1, x)
+for y in range(H): push(y, 0); push(y, W - 1)
+for h in sys.argv[3:]:
+    x, y = map(int, h.split(',')); assert free[y, x], (h, s[y, x]); push(y, x)
+while q:
+    y, x = q.popleft(); push(y + 1, x); push(y - 1, x); push(y, x + 1); push(y, x - 1)
+paper = grow(seen, 2) & bg; near = grow(paper, 4)
+k = np.clip((765 - s) / 60.0, 0, 1); k[~near] = 1; k[paper] = 0
+y, x = np.mgrid[0:H, 0:W]; r = np.hypot(x - 300, y - 398)                  # the glow, by how far it is from the paper; the bud of rope under it is as it was
+g = (x < 600) & (r > 150) & ~((y > 590) & (abs(x - 268) < 72) & ((a.min(2) < 170) | (y > 622))); k[g] = np.clip((250 - a.min(2)) / 120.0, 0, 1)[g] * np.clip((250 - r) / 45, 0, 1)[g]
+rgb = np.clip((a - 255 * (1 - k[..., None])) / np.maximum(k[..., None], 1e-3), 0, 255)
+Image.fromarray(np.dstack([rgb, k * 255]).astype(np.uint8), 'RGBA').save(out)
+```
+
 <a id="load-sailing-command"></a>`load_sailing` (S-081), saved as `sail.py` and run as `python3 -I sail.py raw/load_sailing.png assets/ui`:
 
 ```python
@@ -700,4 +764,103 @@ def fit(im, path, most, q):
     open(path, 'wb').write(b.getvalue()); print(path, im.size, q, b.tell())
 fit(im.resize((1600, 900), Image.LANCZOS), out + '/load_sailing.webp', 200 * 1024, 80)
 fit(im.resize((960, 540), Image.LANCZOS), out + '/load_sailing_lo.webp', 70 * 1024, 80)
+```
+
+<a id="load-sailing-tall-command"></a>`load_sailing` for an upright screen (`tall`, the playtest of M12: the wide one's middle, as high as a phone, was Pip alone). No new painting: the
+boat's part of the same one, bow to tiller, with its own sky and sea carried on over and under it. The sky is the colour of its top edge, round the sun behind the corner, into a deeper
+blue, with its bank of cloud and the big gull from the right; the sea is its open water from the right, larger the nearer it is. Saved as `sail_tall.py` and run as
+`python3 -I sail_tall.py raw/load_sailing.png assets/ui/load_sailing_tall.webp`:
+
+```python
+import io, sys
+import numpy as np
+from PIL import Image, ImageFilter
+src, out = sys.argv[1:3]
+R = Image.open(src).convert('RGB'); P = np.asarray(R.crop((0, 0, R.width, round(R.width * 9 / 16))).resize((1600, 900), Image.LANCZOS)).astype(np.float32)   # as the wide one is cropped
+X0, W, UP, H = 46, 890, 520, 1978                       # the boat, bow to tiller, across; so much sky over the painting; 9 : 20
+A = P[:, X0:X0 + W]
+def blur(a, r):                                          # a Gaussian, its edges carried on
+    n = int(3 * r); k = np.exp(-0.5 * (np.arange(-n, n + 1) / r) ** 2); k /= k.sum()
+    for ax in (0, 1): a = np.apply_along_axis(lambda v: np.convolve(np.pad(v, n, 'edge'), k, 'valid'), ax, a)
+    return a.astype(np.float32)
+smooth = lambda x: x * x * (3 - 2 * x)
+O = np.zeros((H, W, 3), np.float32); O[UP:UP + 900] = A
+# the small gull the crop would cut in two goes: the sky over and under it
+y = smooth(np.linspace(0, 1, 68))[:, None, None]; O[UP + 112:UP + 180, W - 74:] = A[106:112, W - 74:].mean((0, 1)) * (1 - y) + A[180:186, W - 74:].mean((0, 1)) * y
+# the sky goes on: round the sun behind the corner the painting's own edge, then a deeper blue, with the brush's grain
+E, F = (blur(np.repeat(P[2:10].mean(0, keepdims=True), 9, 0), q)[4] for q in (10, 70))      # (its rays only near it)
+h = np.arange(UP, 0, -1, np.float32)[:, None]; r = np.hypot(np.arange(W)[None] + X0 + 40, h * 0.9) - 40
+f = smooth(np.clip(h / 110, 0, 1))[..., None]
+sky = np.dstack([np.interp(r, np.arange(1600), E[:, i]) for i in range(3)]) * (1 - f) + np.dstack([np.interp(r, np.arange(1600), F[:, i]) for i in range(3)]) * f
+s = smooth(np.clip(h / 900, 0, 1))[..., None]; sky = sky * (1 - s) + np.array([62, 128, 214], np.float32) * s
+g = P[4:104, 640:860]; g = g - blur(g, 9); g = np.tile(np.concatenate([np.concatenate([g, g[:, ::-1]], 1), np.concatenate([g[::-1], g[::-1, ::-1]], 1)]), (4, 3, 1))[-UP:, :W]
+sky += g * np.clip(h / 40, 0, 1)[..., None]
+def put(c, m, at, k, flip=False):                        # a piece c of the painting, m of it, at `at`
+    q = Image.fromarray(np.dstack([c, m * 255]).clip(0, 255).astype(np.uint8), 'RGBA').resize((round(c.shape[1] * k), round(c.shape[0] * k)), Image.LANCZOS)
+    c = np.asarray(q.transpose(Image.FLIP_LEFT_RIGHT) if flip else q).astype(np.float32); (x, y), (hh, ww) = at, c.shape[:2]; ww = min(ww, W - x)
+    m = c[:, :ww, 3:] / 255; sky[y:y + hh, x:x + ww] = sky[y:y + hh, x:x + ww] * (1 - m) + c[:, :ww, :3] * m
+c = P[4:262, 1236:1600]; base = np.sort(c[..., 0], axis=1)[:, :12].mean(1, keepdims=True)      # the bank of cloud at the right
+m = np.clip((c[..., 0] - np.maximum(base, 110) - 14) / 45, 0, 1) * smooth(np.clip((258 - np.arange(258)) / 90, 0, 1))[:, None]
+put(c, m, (W - 440, 60), 1.22)
+c = P[44:192, 986:1200]; base = np.concatenate([c[:, :6], c[:, -6:]], 1).mean(1, keepdims=True)  # the big gull
+m = np.clip((np.abs(c - base).max(2) - 14) / 26, 0, 1); m[100:, :80] = 0; put(c, m, (470, 372), 0.8)
+O[:UP] = sky
+# the sea goes on: its own ripples from the open water at the right, larger the nearer they are
+n = H - UP - 900; low = blur(np.repeat(A[-14:].mean(0, keepdims=True), 160, 0), 40)[80]
+y = np.arange(-90, n, dtype=np.float32); near = low.mean(0) * np.array([0.80, 0.90, 0.95], np.float32)
+t = smooth(np.clip(y / n, 0, 1))[:, None, None]; tint = low[None] * (1 - t) + near * t
+def water(x0, y0, w, hh, k, flip):
+    c = np.asarray(Image.fromarray(P[y0:y0 + hh, x0:x0 + w].astype(np.uint8)).resize((round(w * k), round(hh * k)), Image.LANCZOS)).astype(np.float32)
+    c = c - blur(c, 60 * k); return (c[:, ::-1] if flip else c)[:, :W]
+w1, w2 = water(880, 660, 720, 236, 1.24, True), water(900, 640, 560, 258, 1.6, False)
+D = np.zeros((len(y), W, 3), np.float32); k1 = min(len(w1), len(y)); D[:k1] = w1[:k1]
+a = 215; k2 = min(len(w2), len(y) - a); m = smooth(np.clip(np.arange(k2) / 75, 0, 1))[:, None, None]; D[a:a + k2] = D[a:a + k2] * (1 - m) + w2[:k2] * m
+sea = tint + D; m = smooth(np.clip((y + 90) / 90, 0, 1))[:, None, None]
+O[UP + 900 - 90:] = O[UP + 900 - 90:] * (1 - m) + sea * m
+im = Image.fromarray(O.clip(0, 255).astype(np.uint8)).resize((828, 1840), Image.LANCZOS)
+q = 80
+while True:
+    b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6)
+    if b.tell() <= 130 * 1024: break
+    q -= 1
+open(out, 'wb').write(b.getvalue()); print(out, im.size, q, b.tell())
+```
+
+<a id="horizon-home-command"></a>`horizon_home` (S-091), `key.py` the one of [`icons_hud`](#icons_lands-command), `card.py` the one of [the horizon](#horizon-command):
+
+```sh
+python3 -I lampsout.py raw/horizon_home.png home_out.png
+python3 -I key.py home_out.png home_a.png
+python3 -I tools/slice_sheet.py home_a.png home --alpha 40 --down 4 --grow 3 --min 2000
+python3 -I haze.py home/part_00.png home_h.png
+python3 -I card.py home_h.png assets/sprites/horizon_home.webp
+```
+
+```python
+# python3 -I haze.py part.png out.png: into the blue-lilac haze of the other isles' cards (their mean colour), a little darker, so that it stands out from a pale sky as they do
+import sys, numpy as np
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGBA'); a = np.asarray(im).astype(np.float32); c = a[..., :3]
+l = (c @ np.array([.2126, .7152, .0722], np.float32))[..., None]
+c = c * 0.42 + np.array([128, 146, 196], np.float32) * 0.58 + (l - 180) * 0.3 - 6
+Image.fromarray(np.dstack([c.clip(0, 255), a[..., 3]]).astype('uint8'), 'RGBA').save(sys.argv[2])
+```
+
+```python
+# python3 -I lampsout.py raw.png out.png: the seven lamps painted lit in the Tree are taken out (they are hung one by one from S-106 on): over the leaves the
+# hole is filled in from its rim, in the open it is paper again
+import sys, numpy as np
+from PIL import Image
+a = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(np.float32); m = np.zeros(a.shape[:2], bool)
+for x0, y0, x1, y1 in [(802, 296, 847, 350), (818, 270, 831, 300), (1312, 274, 1358, 332), (1328, 252, 1341, 278)]: m[y0:y1, x0:x1] = True
+Y, X = slice(240, 440), slice(720, 1460); A, M = a, m; a, m = a[Y, X].copy(), m[Y, X]; f = a.copy(); f[m] = a[~m][:1]; w = (~m).astype(np.float32)[..., None]; g = f * w
+for _ in range(60):                                          # a first fill from the rim in, then smoothed
+    n = sum(np.roll(g, d, ax) for d in (1, -1) for ax in (0, 1)); k = sum(np.roll(w, d, ax) for d in (1, -1) for ax in (0, 1))
+    new = m & (w[..., 0] == 0) & (k[..., 0] > 0); g[new] = (n / np.maximum(k, 1))[new]; w[new] = 1
+for _ in range(200): g[m] = (sum(np.roll(g, d, ax) for d in (1, -1) for ax in (0, 1)) / 4)[m]
+g[m] += np.random.default_rng(7).normal(0, 5, (int(m.sum()), 1))   # (the paint's grain)
+for x0, y0, x1, y1 in [(748, 372, 790, 424), (762, 356, 775, 374), (854, 388, 893, 428), (867, 374, 881, 390), (911, 348, 952, 392), (926, 340, 940, 350),
+                       (1280, 374, 1325, 418), (1295, 354, 1309, 376), (1398, 352, 1441, 392), (1413, 346, 1427, 354)]: g[y0 - 240:y1 - 240, x0 - 720:x1 - 720] = 255
+A[Y, X] = g; g = A
+Image.fromarray(g.clip(0, 255).astype('uint8')).save(sys.argv[2])
 ```

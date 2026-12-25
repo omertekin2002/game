@@ -1,6 +1,6 @@
 // What a dungeon is dressed with (S-062; docs/roadmap/bible/dungeons.md#d1 "Art"): the data's `dress` (js/realms/dungeon-compile.js), its
 // pieces and their places (js/props-interior.js: a room's own walls, hanging roots, the root-bound block, the painted bud door), the
-// drips (js/dungeon-drips.js), and the bundle two realms share (js/realms/manager.js bundleOf). Run with `bun test`; the in-page
+// drips (js/dungeon-drips.js), and the bundle two realms share (js/realms/manager.js bundlesOf). Run with `bun test`; the in-page
 // `dungeons` suite (js/debug/tests/under-roots-art.js) sees them drawn.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -10,14 +10,14 @@ import { compile, TILE, WALL, FLOOR, DOOR } from '../js/realms/dungeon-compile.j
 import DATA from '../js/realms/dungeons/under_roots.js';
 
 const NAMES = ['window', 'location'];
-let before = [], K, D, bundleOf;   // (js/core.js, which these load, needs a window)
+let before = [], K, D, bundlesOf;   // (js/core.js, which these load, needs a window)
 beforeAll(async () => {
   before = NAMES.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
   if (!globalThis.location) globalThis.location = { search: '' };
   if (!globalThis.window) globalThis.window = {};
   K = await import('../js/props-interior.js');
   D = await import('../js/dungeon-drips.js');
-  ({ bundleOf } = await import('../js/realms/manager.js'));
+  ({ bundlesOf } = await import('../js/realms/manager.js'));
 });
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 
@@ -184,22 +184,22 @@ describe('the drips', () => {
 });
 
 describe('the bundle', () => {
-  test('the Nook\'s art is Under the Roots\' bundle; a realm that names none has its own', () => {
-    expect([bundleOf('nook'), bundleOf('under_roots'), bundleOf('sandbox'), bundleOf('home')]).toEqual(['under_roots', 'under_roots', 'sandbox', 'home']);
+  test('the Nook\'s art is Under the Roots\' bundle; a realm that names none has its own; the Ember-Sand Hollow needs two (S-093)', () => {
+    expect(['nook', 'under_roots', 'sandbox', 'home', 'hollow_duskwick_1', 'hollow_duskwick_2'].map(bundlesOf)).toEqual([['under_roots'], ['under_roots'], ['sandbox'], ['home'], ['duskwick', 'under_roots'], ['duskwick']]);
   });
   test('the walls a realm\'s palette or dress names are core or in the bundle it loads, never in another\'s', () => {
     const win = {}, bad = [];
     new Function('window', readFileSync(join(import.meta.dir, '../assets/manifest.js'), 'utf8'))(win);
     const tex = win.ASSET_MANIFEST.textures;
     let n = 0;
-    for (const id of Object.keys(REALMS).filter((k) => ['dungeon', 'interior'].includes(REALMS[k].kind))) {
+    for (const id of Object.keys(REALMS).filter((k) => ['dungeon', 'interior', 'hollow'].includes(REALMS[k].kind))) {
       const L = generateRealm(id), p = L.data.palette || {};
       for (const s of [p.wall, p.floor, ...Object.values(L.dungeon.dress.walls)].filter(Boolean)) {
         const e = tex[K.texSet(s) + '_hd'];
-        if (e && e.realm) { n++; if (e.realm !== bundleOf(id)) bad.push(`${id}: ${s} is in ${e.realm}`); }
+        if (e && e.realm) { n++; if (!bundlesOf(id).includes(e.realm)) bad.push(`${id}: ${s} is in ${e.realm}`); }
       }
     }
     expect(bad).toEqual([]);
-    expect(n).toBe(4);   // the Nook's walls, the dungeon's, r5's and r9's
+    expect(n).toBe(10);   // the Nook's walls, the dungeon's, r5's and r9's, home's two Hollows', and both sets of each of Duskwick's
   });
 });

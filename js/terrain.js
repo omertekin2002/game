@@ -325,19 +325,20 @@ export function layersState(u) {
   return out;
 }
 
-function terrainMaterial(W) {
+/** blank (S-087b, groundStandIns): the same program with none of W's pictures behind it */
+function terrainMaterial(W, blank = false) {
   const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradientTex('terrain') });
   const uniforms = { tNoise: { value: getNoiseTex() }, tGrain: { value: getGrainTex() } };
-  uniforms.tOcclusion = { value: groundOcclusion(W) };
+  uniforms.tOcclusion = { value: blank ? null : groundOcclusion(W) };
   uniforms.uInvSize = { value: 1 / W.size };
-  uniforms.tInlay = { value: inlay(W) };
+  uniforms.tInlay = { value: blank ? null : inlay(W) };
   uniforms.uAltar = { value: new THREE.Vector2(W.pedestal?.x ?? 0, W.pedestal?.z ?? 0) };
   const keys = layerKeys(W);
   for (const k in UNI) uniforms[UNI[k]] = { value: layerTex(k, keys) };
   // the 7 slots in one sampler2DArray (13 → 7 terrain texture units: tLayers, tCliff, tCobble, tNoise, tGrain,
   // tOcclusion, tInlay)
-  const layers = new LayerArray(G.renderer || null);
-  uniforms.tLayers = { value: layers.update(SLOT_UNI.map((u) => uniforms[u].value)) };
+  const layers = blank ? null : new LayerArray(G.renderer || null);
+  uniforms.tLayers = { value: layers && layers.update(SLOT_UNI.map((u) => uniforms[u].value)) };
   m.userData.layers = layers;
   const pz = W.plaza || { x: 0, z: 0, r: 11 };
   // x, z, radius, cobble on (only in a world with a plaza, and once the cobble art is resident: a flat colour disc would read as a hole)
@@ -865,15 +866,9 @@ export function waterGeometry(side, inner, N = 9) {
 
 /** how much of the bed the water covers where it is clear (uClear): over a chest that lies there (S-086a) */
 const CLEAR_WATER = 0.34;
-/** the sea / river surface of W added to `scene` (named 'water': atmo.js finds it by name) → { mesh, material,
- *  dispose() }. dispose() (S-019) removes the mesh and frees its water geometry, its material, the height texture made
- *  from W, the texture clones its uniforms hold and its water-art listener (the shared water, foam and noise textures stay) */
-export function buildWater(W, scene) {
-  // ±500 m at home (±(size / 2 + 300) m in a larger realm): the far plane (TUNE.atmo.far) clips the rest, the dome's
-  // far-sea band continues it. The old 10 m lattice over the island and 30 m of sea around it, then cells growing out
-  const side = Math.max(1000, W.size + 600);
-  const geo = waterGeometry(side, W.size / 2 + 30);
-  const foam = Assets.textures.fx_foam || null, height = heightTexture(W), C = waterOf(W && W.palette);   // S-027: the palette's colours
+/** the water's material for W and what it samples → { mat, uniforms, height, clones }; blank (S-087b): the same program without W's height map */
+function waterMaterial(W, blank = false) {
+  const foam = Assets.textures.fx_foam || null, height = blank ? null : heightTexture(W), C = waterOf(W && W.palette);   // S-027: the palette's colours
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     tWater: { value: Assets.tex('water') },
     tHeight: { value: height },
@@ -1088,6 +1083,27 @@ export function buildWater(W, scene) {
         #include <fog_fragment>
       }`,
   });
+  return { mat, uniforms, height, clones };
+}
+/** S-087b: the ground and the water of a land in palette P, a triangle each, for a warm-up that wants their programs (js/land-ahead.js) → { objs, own: what to dispose } */
+export function groundStandIns(P) {
+  const W = { palette: P, size: 1, half: 0.5 }, w = waterMaterial(W, true), ground = new THREE.BufferGeometry(), sea = new THREE.BufferGeometry(), at = (n) => new THREE.BufferAttribute(new Float32Array(3 * n), n);
+  for (const [k, n] of [['position', 3], ['normal', 3], ['splatA', 4], ['splatB', 4]]) ground.setAttribute(k, at(n));
+  sea.setAttribute('position', at(3));
+  const objs = [new THREE.Mesh(ground, terrainMaterial(W, true)), new THREE.Mesh(sea, w.mat)];
+  objs[0].receiveShadow = true;
+  return { objs, own: [ground, sea, objs[0].material, w.mat, ...w.clones] };
+}
+
+/** the sea / river surface of W added to `scene` (named 'water': atmo.js finds it by name) → { mesh, material,
+ *  dispose() }. dispose() (S-019) removes the mesh and frees its water geometry, its material, the height texture made
+ *  from W, the texture clones its uniforms hold and its water-art listener (the shared water, foam and noise textures stay) */
+export function buildWater(W, scene) {
+  const { mat, uniforms, height, clones } = waterMaterial(W);
+  // ±500 m at home (±(size / 2 + 300) m in a larger realm): the far plane (TUNE.atmo.far) clips the rest, the dome's
+  // far-sea band continues it. The old 10 m lattice over the island and 30 m of sea around it, then cells growing out
+  const side = Math.max(1000, W.size + 600);
+  const geo = waterGeometry(side, W.size / 2 + 30);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = 1;
   mesh.frustumCulled = false;

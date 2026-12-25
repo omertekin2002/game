@@ -121,8 +121,9 @@ describe('nothing twice, nothing left out', () => {
     expect(new Set(BUILT.rows.map((r) => r.id)).size).toBe(BUILT.rows.length);
     expect(twice(BUILT.rows, [{ id: 'home/chests' }, { id: 'ss-19' }, { id: 'ss-19' }])).toEqual(['home/chests', 'ss-19']);
     // S-093b built and its line left: the Hollow's cage waits for a plate, or its second lanterns for a light
-    const H = DUNGEON_DATA.hollow_home_1, built = (e) => ({ hollow_home_1: { ...H, entities: { ...H.entities, ...e } } }), left = [{ id: 'hollow_home_1:stage2' }, { id: 'hollow_home_2:stage2' }];
-    expect(twice([], left)).toEqual([]);
+    const H = DUNGEON_DATA.hollow_home_1, built = (e) => ({ hollow_home_1: { ...H, entities: { 'r1:bridge': H.entities['r1:bridge'], ...e } } }), left = [{ id: 'hollow_home_1:stage2' }, { id: 'hollow_home_2:stage2' }];
+    expect(twice([], left, built({}))).toEqual([]);   // (a Hollow of one stage, as S-073 built it)
+    expect(twice([], left)).toEqual(['hollow_home_1:stage2', 'hollow_home_2:stage2']);   // (as they are)
     for (const e of [{ 'r1:+1': { reliquary: { when: ['plate:r1:P1'] } } }, { 'r1:cage': { when: 'lit:[r1:l5]' } }]) expect(twice([], left, built(e))).toEqual(['hollow_home_1:stage2']);
     const parts = Object.keys(BUILT_IN);   // (what is listed as built is there: a wrong id would hide a row that has gone)
     expect(parts.filter((id) => BUILT_IN[id] === null && !DUNGEON_DATA[id])).toEqual([]);   // (null: a cave whose minutes another row has)

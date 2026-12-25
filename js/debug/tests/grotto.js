@@ -58,13 +58,13 @@ async function settle(t, max = 20000) {
   t.frames(2);
 }
 function calm(t, hour = 12) { const { D } = t; D.setTime(hour); D.freezeTime(true); D.freezeAI(true); D.god(true); D.setView('fp', { instant: true }); t.frames(2); }
-/** act1-bloomed at home; after: with chapter 7 behind it and the Lantern in his paws */
+/** act1-bloomed at home; after: with chapters 7 and 8 behind it and the Lantern in his paws */
 async function start(t, { after = true, flags = {}, hour = 12 } = {}) {
   const { game, D } = t;
   if (game.realms.id !== 'home') await D.realm('home');
   const S = await (await fetch(new URL('../../../tests/fixtures/saves/act1-bloomed.json', import.meta.url))).json();
-  const story = after ? { bloomDusk: true, nellHome: true, wennaAwake: true, 'scene:i6-wenna-wakes': true, 'scene:handover-rollo': true, rolloCalm: true, 'scene:ch7-wenna-bottom': true, 'scene:ch7-nook': true, 'scene:ch7-lantern': true, 'scene:ch7-keepsakes': true, 'scene:ch7-jetty': true, lanternGot: true, jettyOpen: true, ch7: true, 'seen:banner.mq-ch7': true } : {};
-  D.loadSave({ ...S, flags: { ...S.flags, ...story, ...flags }, quests: { ...S.quests, ...(after ? { 'mq-ch7': 'done' } : {}) } });
+  const story = after ? { bloomDusk: true, nellHome: true, wennaAwake: true, 'scene:i6-wenna-wakes': true, 'scene:handover-rollo': true, rolloCalm: true, 'scene:ch7-wenna-bottom': true, 'scene:ch7-nook': true, 'scene:ch7-lantern': true, 'scene:ch7-keepsakes': true, 'scene:ch7-jetty': true, lanternGot: true, jettyOpen: true, ch7: true, 'seen:banner.mq-ch7': true, ch8: true, 'seen:banner.mq-ch8': true } : {};
+  D.loadSave({ ...S, flags: { ...S.flags, ...story, ...flags }, quests: { ...S.quests, ...(after ? { 'mq-ch7': 'done', 'mq-ch8': 'done' } : {}) } });
   await settle(t);
   if (game.ui.dlg) t.dlgDone();
   if (after) D.give('lantern');

@@ -499,6 +499,25 @@ export default function register(suite) {
       D.setView('fp'); t.frames(25);
       t.near(game.player.rimU.value, 1, 1e-9, 'FP: rim back to 1');
     }],
+    // S-091: Pip's night light hangs a hand's breadth from what he holds over his head, and burned it out to plain white from dusk on
+    ['TP item-get: what Pip holds up keeps its colours from noon to night, whatever light is beside it', (t) => {
+      const { D, game } = t, gl = game.renderer.getContext(), c = game.renderer.domElement, tod = game.S.tod * 24, n = 7, b = new Uint8Array(n * n * 4), seen = {};
+      D.setView('tp', { instant: true }); D.freezeTime(true);
+      try {
+        for (const id of ['tea_tray', 'heart']) {
+          for (const h of [12, 18.6, 22]) {
+            D.setTime(h); t.frames(2); if (id === 'heart') D.cutscene('itemGet'); else game.itemGetFor(id); t.frames(45, { draw: true });
+            const v = game.heldItem.getWorldPosition(new t.THREE.Vector3()).project(game.camera), x = Math.round((v.x * 0.5 + 0.5) * c.width), y = Math.round((v.y * 0.5 + 0.5) * c.height);
+            game.renderer.render(game.scene, game.camera); gl.readPixels(x - 3, y - 3, n, n, gl.RGBA, gl.UNSIGNED_BYTE, b);
+            const m = [0, 0, 0]; for (let i = 0; i < b.length; i++) if (i % 4 < 3) m[i % 4] += b[i] / (n * n);
+            (seen[id] || (seen[id] = [])).push(m.map(Math.round)); closeDlg(t);
+          }
+        }
+      } finally { D.setTime(tod); D.freezeTime(false); D.setView('fp', { instant: true }); t.frames(4); }
+      t.note('colours at 12:00, 18:36, 22:00', seen);
+      const chroma = (m) => Math.max(...m) - Math.min(...m);
+      for (const [id, [noon, ...late]] of Object.entries(seen)) for (const m of late) t.ok(chroma(m) > 0.5 * chroma(noon), id + ': as much colour as by day', seen[id]);
+    }],
     // review r1: the springs were stepped once per render frame (unstable once λ·dt neared 1): at 30 fps the item-get
     // paws strobed, a dash out of a swing flailed, and below ~15 fps one hurt blew the hands away for the session
     ['frame-rate independent springs: item-get, dash out of a swing and a hurt at 30 and 10 fps settle and stay on screen', (t) => {

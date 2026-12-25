@@ -22,7 +22,7 @@ export const EV = {
   TOOL: 'tool',                 // useTool (S-035b)     { id, gate? }  the tool a press of `tool` used (the context tool, else the equipped one); gate: the S-048 gate it opened
   TALK_START: 'talkStart',      // talkTo / intro       { npc }
   TALK_END: 'talkEnd',          // talkTo / intro       { npc }
-  SHOP_OPEN: 'shopOpen',        // talkTo (Miso)        {}
+  SHOP_OPEN: 'shopOpen',        // talkTo (a seller)    { seller } (js/shops.js)
   SHOP_CLOSE: 'shopClose',      // shop close           {}
   CHEST_OPEN: 'chestOpen',      // openChest            { chest }
   CUTSCENE_START: 'cutsceneStart', // cutscenes / fight   { type: 'place'|'ending'|'bossIntro'|'scene', id (scene) }

@@ -14,11 +14,10 @@ export const GROUPS = ['act1', 'act2a', 'act2b', 'act3', 'finale', 'post'];
 /** the chapter that is tests/playthrough.mjs (home Act I, run as it is) */
 export const PLAYTHROUGH = 'ch0';
 /** the step verbs the runner knows; NOT_YET ones fail with their message until a later step adds them */
-export const VERBS = ['talk', 'use', 'warpTo', 'realm', 'killBoss', 'flag', 'wait', 'scene.skip', 'card', 'see', 'assert'];
+export const VERBS = ['talk', 'use', 'sail', 'lamps', 'warpTo', 'realm', 'killBoss', 'flag', 'wait', 'scene.skip', 'card', 'see', 'assert'];
 export const NOT_YET = {
   give: 'verb give is not supported yet: tests/chapter.mjs adds it with the first chapter spec that needs it (out of scope for S-030)',
   tool: 'verb tool is not supported yet: tests/chapter.mjs adds it with the first chapter spec that needs it (out of scope for S-030)',
-  sail: 'verb sail is not supported yet: tests/chapter.mjs adds it with the first chapter spec that needs it (out of scope for S-030)',
 };
 /** the `expect` keys and the save fields the chain compares (`lanterns` is derived, so it is not chained) */
 export const EXPECT_KEYS = ['flags', 'items', 'quests', 'seeds', 'collect', 'realm', 'lanterns'];
@@ -57,7 +56,7 @@ function playProblems(spec, id) {
     const at = `${id}: steps[${i}]`;
     if (!isObj(s) || typeof s.do !== 'string') return out.push(`${at} has no "do"`);
     if (!VERBS.includes(s.do) && !Object.hasOwn(NOT_YET, s.do)) return out.push(`${at}: unknown verb ${s.do}`);
-    const need = { talk: ['npc'], use: ['id'], warpTo: ['anchor'], realm: ['id'], killBoss: ['key'], flag: ['key'], card: ['es'], assert: ['cond'] }[s.do] || [];
+    const need = { talk: ['npc'], use: ['id'], sail: ['id'], warpTo: ['anchor'], realm: ['id'], killBoss: ['key'], flag: ['key'], card: ['es'], assert: ['cond'] }[s.do] || [];
     for (const k of need) if (s[k] == null || s[k] === '') out.push(`${at} (${s.do}) needs ${k}`);
     if (s.do === 'wait' && !(Number.isFinite(s.s) && s.s >= 0)) out.push(`${at} (wait) needs s ≥ 0`);
     if (s.do === 'flag' && !('value' in s)) out.push(`${at} (flag) needs value`);

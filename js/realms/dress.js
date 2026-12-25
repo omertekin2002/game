@@ -3,7 +3,7 @@
 // worker loads this file, and place.js reads conditions (js/cond.js, js/items.js), whose modules import each other in a ring a worker waits
 // on for ever (tests/realms.test.js); place.js hands these names on.
 import { TAU } from '../util.js';
-import { BENCH_FRONT, KIT_SOLID, PIECE_SOLID } from '../world-const.js';
+import { BENCH_FRONT, KIT_SOLID, PIECE_SOLID, TRACE } from '../world-const.js';
 import { solidShapesOf } from '../world-post.js';
 
 /** may Pip be put down at (x, z) on W: walkable, and clear of an interior's furniture (W.clearAt, S-054). y: how high his feet were there, in a world with
@@ -47,6 +47,28 @@ export function rootGateDoor(W, r) {
   const out = W.spawns && W.spawns.rootgate;
   return r.door ?? (out && Math.cos((out.facing ?? 0) - rootGateYaw(r.home ?? 0)) < 0 ? 'away' : 'home');
 }
+/** is r, a W.storyMarks record, one of Mote's traces (S-090b): by its kind or its id, '<realm>:mote-trace', '<realm>:mote-trace-<name>' */
+export const isTrace = (r) => r.kind === 'mote-trace' || /:mote-trace(-|$)/.test(r.id);
+/** one of Mote's traces made whole (S-090b; js/mote-traces.js) → r: { id, x, z } is all a land has to say, the middle of the scorched spiral. It gets its height,
+ *  `rot` (the way from the middle to the lamp: the one of eight where the ground is levellest and Pip can stand), `lamp` { x, y, z } and a `solid` that stops
+ *  nobody and keeps the grass off the scorch. `scorch: false`: the lamp alone, at (x, y, z) itself (on a door's handle, on a rim) */
+export function dressTrace(W, r) {
+  r.kind = 'mote-trace';
+  r.y ??= W.ground(r.x, r.z);
+  if (r.scorch === false) { r.rot ??= 0; r.lamp = { x: r.x, y: r.y, z: r.z }; return r; }
+  const at = (a) => { const x = r.x + Math.sin(a) * TRACE.lamp, z = r.z + Math.cos(a) * TRACE.lamp, y = W.ground(x, z), off = Math.abs(y - r.y) > 0.6; return { x, y: off ? r.y : y, z, off }; };   // (off: past the edge of the deck or the rock it lies on)
+  if (r.rot == null) {
+    let best = Infinity;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU, p = at(a), c = Math.abs(p.y - r.y) + (standable(W, p.x, p.z) ? 0 : 10) + (p.off ? 20 : 0);
+      if (c < best - 1e-6) { best = c; r.rot = a; }
+    }
+  }
+  const { off, ...lamp } = at(r.rot);
+  r.lamp = lamp;
+  if (r.solid === undefined) r.solid = { r: TRACE.r + 0.05, h: 0.05, body: false };
+  return r;
+}
 /** the Lamplighter kit's records made whole (S-082a, S-082b; generateRealm runs it for every realm, so a land lists what it has
  *  and no more) → W. Each stands on the ground unless its record has a y, and gets the kit's `solid` (world-post.js; a beacon with a y
  *  of its own stands on something solid already; `solid: null` in a record keeps it from being one). A bench also gets its arrival
@@ -76,5 +98,6 @@ export function dressKit(W) {
   for (const p of W.portals || []) if (p.piece) piece(p, p.piece);
   for (const g of W.gates || []) if (g.type === 'star_door') { g.rot ??= 0; piece(g, 'gate_star_door'); }
   for (const k of W.secrets || []) { k.kind ??= 'secret'; k.rot ??= 0; k.y ??= W.ground(k.x, k.z); }
+  for (const r of W.storyMarks || []) if (isTrace(r)) dressTrace(W, r);
   return W;
 }

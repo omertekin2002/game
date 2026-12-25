@@ -2,10 +2,11 @@
 import { TAU } from './util.js';
 
 /** the points of the Spiral, centred on 0: clockwise from its middle with y down (a canvas), two and a half turns out to r, then
- *  the short tick outward */
-export function spiralPoints(r = 1, n = 90) {
+ *  the short tick outward. Another number of `turns` is a plain spiral with no tick: it is nobody's sign (S-090b) */
+export function spiralPoints(r = 1, n = 90, turns = 2.5) {
   const pts = [];
-  for (let i = 0; i <= n; i++) { const k = i / n, a = Math.PI * 0.5 + k * 2.5 * TAU, q = r * (0.08 + 0.8 * k); pts.push([Math.cos(a) * q, Math.sin(a) * q]); }
+  for (let i = 0; i <= n; i++) { const k = i / n, a = Math.PI * 0.5 + k * turns * TAU, q = r * (0.08 + 0.8 * k); pts.push([Math.cos(a) * q, Math.sin(a) * q]); }
+  if (turns !== 2.5) return pts;
   const a = Math.PI * 0.5 + 2.5 * TAU + 0.16;
   pts.push([Math.cos(a) * r, Math.sin(a) * r]);
   return pts;

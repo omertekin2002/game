@@ -23,7 +23,8 @@ const PAGE = '#efe6d0';
 /** a press this soon after it opens is the one that opened it (s) */
 const HOLD = 0.25;
 const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-const inked = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+/** text as it is written on paper: escaped, *these words* leaning */
+export const inked = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
 export class LetterCard {
   constructor(card, ui) {

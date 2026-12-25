@@ -7,10 +7,12 @@
 //    (js/text/en/quests.js); textIf (S-066): [[cond, { text, obj }], ...], what the first that holds puts in their place (stepText; hintIf, the same for
 //    the hint: js/hints.js); vars names js/dialogue.js VARS providers that fill their {tokens}. target: null, { npc },
 //    { spawn }, { anchor } (S-066: a named record of the world, W[anchor]), { course } (S-158a: its start in W.courses), { ent } (S-067: a thing on a
-//    dungeon's map, by its id), [x, z] or { realm } alone (S-067: somewhere in it, no point), with an optional realm. While that is another realm than Pip's the
+//    dungeon's map, by its id), { site } (S-091: a named spot of the land, W.sites), [x, z] or { realm } alone (S-067: somewhere in it, no point), with an optional realm. While that is another realm than Pip's the
 //    line points at the way there (stepPos). on: an EV key name ('TALK_END' ...), or omitted (any).
 //    doneWhen (S-066): what the finished quest leaves true, for a quest whose later steps ship later: reopen below
-//  placeholder: true (S-068b): a row of the journal and no quest: it has no steps, never starts and is never done (mq-ch8-tbc)
+//    before (S-091b): [{ id, until, text, obj, short, vars, target, hint, minutes }, ...] on a step: what is to be done before it can be, a land's set piece. While the step is current, the
+//    first of them whose condition `until` does not hold yet stands in the step's place wherever it is shown (stepNow: the objective line, the compass, the journal, Ask the Tree). The step's
+//    own `done` alone ends it, so no saved step number ever moves for one. minutes: how long it takes (tools/hours.mjs).
 //  adapter: null for a data quest (its step lives in S.quests[id]: an integer step, 'done', or absent = not started), or
 //    'act1' / 'errand:<id>' for a read-only quest derived from v6 fields: not started while `start` fails, else the
 //    number of leading steps whose `done` holds, 'done' when all do. Adapters never write S.quests.
@@ -32,15 +34,15 @@
 //  stepPos(q, st, realm, ctx) → { x, z } | null: where step st of quest q sends Pip from where he is: its target in this realm, else the way to its realm
 //    (ctx.way(realm) → { x, z } | null: js/realms/route.js wayTo).
 //  questMarker(obj) → the compass / minimap marker of such an objective with x / z, or null.
-//  journalQuests(S, waits) → the journal's Quests tab (S-037a): { main, side, activities, done }, each a list of { quest, step }
-//    (errands sit in side; done holds every finished quest), ordered like active(); waits (S-068b, js/chart.js tbc): the placeholders too, last
-//    in main, with the step 'tbc'. doneSteps(q, step, k) → the last k
+//  journalQuests(S) → the journal's Quests tab (S-037a): { main, side, activities, done }, each a list of { quest, step }
+//    (errands sit in side; done holds every finished quest), ordered like active(). doneSteps(q, step, k) → the last k
 //    step defs behind `step`. tracked(S) / setTracked(S, n): the `track` flag (0 = none).
 import { apply, flagValue, setQuestStep, test } from './cond.js';
 import { QUEST_IDS } from './content/registry.js';
 import { VARS, VAR_TOKENS } from './dialogue.js';
 import { t } from './text/index.js';
 import home from './content/quests/home.js';
+import duskwick from './content/quests/duskwick.js';
 
 export const KINDS = ['main', 'side', 'activity', 'errand'];
 /** systems.md#quests "Numbers n": the range of each kind */
@@ -61,7 +63,7 @@ export function addQuests(list) {
     if (!Number.isInteger(q.n) || q.n < 1) throw new Error(`quests: ${q.id} has no number n`);
     if (Object.hasOwn(QUESTS, q.id)) throw new Error('quests: duplicate id ' + q.id);
     if (BY_N.has(q.n)) throw new Error(`quests: ${q.id} reuses n ${q.n} of ${BY_N.get(q.n).id}`);
-    if (!Array.isArray(q.steps) || !q.steps.length !== (q.placeholder === true) || !q.steps.every((s) => isObj(s) && typeof s.id === 'string')) throw new Error(`quests: ${q.id} needs steps with ids`);
+    if (!Array.isArray(q.steps) || !q.steps.length || !q.steps.every((s) => isObj(s) && typeof s.id === 'string')) throw new Error(`quests: ${q.id} needs steps with ids`);
     const steps = Object.freeze(q.steps.map((s) => Object.freeze({ target: null, ...s })));
     const e = Object.freeze({ realm: 'home', title: `qt.${q.id}.title`, owner: null, start: null, doneWhen: null, reward: [], set: [], journal: null, adapter: null, ...q, steps });
     QUESTS[q.id] = e;
@@ -103,7 +105,6 @@ function derive(S, q) {
 export function stepOf(S, id) {
   const q = quest(id);
   if (q && q.adapter) return derive(S || {}, q);
-  if (q && q.placeholder) return undefined;
   const v = S && isObj(S.quests) ? S.quests[id] : undefined;
   return v === 'done' || (Number.isInteger(v) && v >= 0) ? v : undefined;
 }
@@ -112,7 +113,7 @@ setQuestStep(stepOf);
 /** start data quest id → true when it starts now (its `start` holds, it is not started); an adapter never starts here */
 export function start(S, id, ctx = {}) {
   const q = quest(id);
-  if (!q || q.adapter || q.placeholder || stepOf(S, id) !== undefined || !test(S, q.start, ctx)) return false;
+  if (!q || q.adapter || stepOf(S, id) !== undefined || !test(S, q.start, ctx)) return false;
   S.quests = isObj(S.quests) ? S.quests : {};
   S.quests[id] = 0;
   return true;
@@ -176,12 +177,18 @@ export function stepText(S, st, key) {
   return st[key];
 }
 
+/** what step st asks of save S now (S-091b): the first entry of its `before` that is still to be done, with the step's own target if it names none, else the step itself */
+export function stepNow(S, st, ctx = {}) {
+  const b = st && Array.isArray(st.before) ? st.before.find((q) => !test(S, q.until, ctx)) : null;
+  return b ? { target: st.target, ...b } : st;
+}
+
 // ---------------------------------------------------------------- the objective line
 /** the realm quest q's step st has its target in (the quest's realm when the target names none) */
 export const targetRealm = (q, st) => (isObj(st.target) && typeof st.target.realm === 'string' ? st.target.realm : q.realm);
 
-function view(S, q, i) {
-  const def = q.steps[i];
+function view(S, q, i, ctx) {
+  const def = stepNow(S, q.steps[i], ctx);
   if (q.adapter === 'act1' && !def.target) return { legacy: true, id: q.id, step: i };
   return { quest: q, id: q.id, n: q.n, step: i, def, vars: stepVars(S, def), target: def.target || null };
 }
@@ -191,16 +198,16 @@ export function objective(S, realm = 'home', ctx = {}) {
   const here = (q, st) => { const r = targetRealm(q, st); return r === realm || (typeof ctx.reachable === 'function' && !!ctx.reachable(r)) || (typeof ctx.way === 'function' && !!ctx.way(r)); };
   for (const q of active(S)) {
     if (q.kind !== 'main') break;
-    const i = stepOf(S, q.id), st = q.steps[i];
-    if (st && here(q, st)) return view(S, q, i);
+    const i = stepOf(S, q.id), st = stepNow(S, q.steps[i], ctx);
+    if (st && here(q, st)) return view(S, q, i, ctx);
   }
   const n = flagValue(S, TRACK_FLAG), q = n ? byN(n) : null, i = q ? stepOf(S, q.id) : undefined;
-  if (q && Number.isInteger(i) && q.steps[i]) return view(S, q, i);
+  if (q && Number.isInteger(i) && q.steps[i]) return view(S, q, i, ctx);
   return null;
 }
 
 /** a step target → { x, z } Pip can be pointed at, or null: an npc at its current spot (ctx.npcs [{ id, pos }]), a spawn
- *  (ctx.W.spawns[id]), an anchor (ctx.W[id]: pedestal, rootDoor), a course's start (ctx.W.courses), a dungeon's thing (ctx.W.dungeon.ents[id]), a literal [x, z]; a realm alone is no point */
+ *  (ctx.W.spawns[id]), an anchor (ctx.W[id]: pedestal, rootDoor), a course's start (ctx.W.courses), a dungeon's thing (ctx.W.dungeon.ents[id]), a named spot (ctx.W.sites[id], with its y: up a stair he is not there yet as he stands under it), a literal [x, z]; a realm alone is no point */
 export function targetPos(target, ctx = {}) {
   const ok = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null);
   if (Array.isArray(target)) return target.length === 2 ? ok({ x: target[0], z: target[1] }) : null;
@@ -208,6 +215,7 @@ export function targetPos(target, ctx = {}) {
   if (typeof target.npc === 'string') { const n = (ctx.npcs || []).find((m) => m && m.id === target.npc); return ok(n && n.pos); }
   if (typeof target.anchor === 'string') return ok(ctx.W && ctx.W[target.anchor]);
   if (typeof target.ent === 'string') return ok(ctx.W && ctx.W.dungeon && ctx.W.dungeon.ents[target.ent]);
+  if (typeof target.site === 'string') { const s = ctx.W && isObj(ctx.W.sites) ? ctx.W.sites[target.site] : null, p = ok(s); return p && Number.isFinite(s.y) ? { ...p, y: s.y } : p; }
   if (typeof target.course === 'string') return ok(((ctx.W && ctx.W.courses) || []).find((c) => c.id === target.course));
   if (typeof target.spawn === 'string') { const W = ctx.W, s = W && isObj(W.spawns) ? W.spawns[target.spawn] : null; return ok(s); }
   return null;
@@ -227,7 +235,7 @@ export function hudObjective(S, realm = 'home', ctx = {}) {
   if (o.legacy) return 'legacy';
   const st = o.def, out = { id: 'quest-' + o.id, quest: o.id, text: t(stepText(S, st, 'obj') || stepText(S, st, 'text'), o.vars), short: st.short ? t(st.short, o.vars) : '' };
   const p = stepPos(o.quest, st, realm, ctx);
-  if (p) { out.x = p.x; out.z = p.z; if (targetRealm(o.quest, st) !== realm) out.way = true; }
+  if (p) { out.x = p.x; out.z = p.z; if (p.y != null) out.y = p.y; if (targetRealm(o.quest, st) !== realm) out.way = true; }
   return out;
 }
 
@@ -235,7 +243,7 @@ export function hudObjective(S, realm = 'home', ctx = {}) {
  *  minimap ring it as the objective), or null. way: the point is only the way to the step's realm (the compass gives it no distance) */
 export function questMarker(obj) {
   if (!obj || typeof obj.id !== 'string' || !obj.id.startsWith('quest-') || !Number.isFinite(obj.x) || !Number.isFinite(obj.z)) return null;
-  return { id: obj.id, kind: 'quest', icon: 'icon_waypoint', x: obj.x, z: obj.z, name: obj.short || obj.text || '', way: obj.way };
+  return { id: obj.id, kind: 'quest', icon: 'icon_waypoint', x: obj.x, z: obj.z, name: obj.short || obj.text || '', way: obj.way, ...(obj.y != null ? { y: obj.y } : {}) };
 }
 
 // ---------------------------------------------------------------- the journal (S-037a)
@@ -245,7 +253,7 @@ const SECTION_OF = { main: 'main', side: 'side', errand: 'side', activity: 'acti
 
 /** the started quests by journal section → { main, side, activities, done }, each [{ quest, step }] (step: an integer or
  *  'done'), main first by n, then side, activities and errands, as active() orders them */
-export function journalQuests(S, waits = false) {
+export function journalQuests(S) {
   const out = { main: [], side: [], activities: [], done: [] };
   const all = Object.values(QUESTS).sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.n - b.n);
   for (const q of all) {
@@ -253,7 +261,6 @@ export function journalQuests(S, waits = false) {
     if (step === undefined) continue;
     out[step === 'done' ? 'done' : SECTION_OF[q.kind]].push({ quest: q, step });
   }
-  if (waits) for (const q of all) if (q.placeholder) out[SECTION_OF[q.kind]].push({ quest: q, step: 'tbc' });
   return out;
 }
 
@@ -274,3 +281,4 @@ export function setTracked(S, n) {
 }
 
 addQuests(home);
+addQuests(duskwick);

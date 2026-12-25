@@ -29,7 +29,8 @@ describe('ORDER.json and GROUPS.json', () => {
     expect(listed.slice().sort()).toEqual(order.slice().sort());
     expect(new Set(listed).size).toBe(listed.length);
     expect(groupChapters('act1', groups, order)).toEqual(['sandbox', 'act1-orders', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7']);
-    for (const g of GROUPS.slice(1)) expect(groupChapters(g, groups, order)).toEqual([]);
+    expect(groupChapters('act2a', groups, order)).toEqual(['ch8']);
+    for (const g of GROUPS.slice(2)) expect(groupChapters(g, groups, order)).toEqual([]);
   });
   test('a group runs its chapters in ORDER sequence; an unknown group or an id ORDER lacks throws', () => {
     expect(groupChapters('act1', { ...groups, act1: ['b', 'a'] }, ['a', 'b'])).toEqual(['a', 'b']);
@@ -139,7 +140,7 @@ describe('the runner\'s checks', () => {
       'x: steps[2] (wait) needs s ≥ 0',
       'x: unknown expect key flgas',
     ]);
-    expect(Object.keys(NOT_YET)).toEqual(['give', 'tool', 'sail']);
+    expect(Object.keys(NOT_YET)).toEqual(['give', 'tool']);
   });
   test('specProblems: a talk\'s boxes, a card, what is seen, and runs in place of steps (S-069)', () => {
     const start = 'saves/sandbox-start.json', steps = [{ do: 'talk', npc: 'shellby', boxes: 0 }, { do: 'card' }, { do: 'see' }, { do: 'see', windows: { duskwick: 1 } }];

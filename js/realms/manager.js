@@ -15,7 +15,7 @@
 //
 // Realm assets (S-029): a realm's tagged manifest entries (its PWA bundle, assets/realms/<id>/) load before the swap
 // (Assets.loadRealm, under the loading card) and the service worker is asked to cache the bundle (js/pwa.js
-// requestBundle) when one of its portals is first seen (EV.PORTAL_SEEN) and at entry at the latest. They stay loaded
+// requestBundle) when one of its portals is first seen (EV.PORTAL_SEEN; a land across the sea: on its jetty, js/land-ahead.js) and at entry at the latest. They stay loaded
 // while the realm is active or is the parent or child of the active one (keepAssets): back home from the sandbox keeps
 // the sandbox's art, a third realm entering frees it (Assets.unloadRealm). That is wider than the World residency above,
 // which keeps only the parent.
@@ -24,9 +24,12 @@
 // with its tip and the track `sailing`. this.crossing is true from the card's first frame to its last: the world holds (js/game.js step),
 // so nothing walks up to Pip and no banner runs out behind it. The land's `travel['chart:<id>']` is in the arrival's own save.
 //
+// S-087b: the World of a land sailed to is made by the world worker (js/world-ask.js askLand, asked for as the fade begins) while the card is up; the swap takes
+// it as it is, or makes it here when there is no worker or none within LAND_WAIT.
+//
 // Timing (this.last): ms is the swap's own work (save, teardown, generation, build, setWorld, warm-up, placement), not the
-// fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent); buildMs the build,
-// setWorld (every module's onWorld) and the warm-up.
+// fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent; of a World from the worker, what taking it in cost the page: `off` true); buildMs the build,
+// setWorld (every module's onWorld) and the warm-up. A crossing adds card, how long it was up, and waited, how long after asking for it the World's worker answered or was given up.
 import { G, addTrack, addAmbience, musicAhead } from '../core.js';
 import { EV } from '../events.js';
 import { Assets } from '../assets.js';
@@ -34,7 +37,8 @@ import { attachPost } from '../world-post.js';
 import { buildWorldView } from '../world-view.js';
 import { installLandModels } from '../props.js';
 import { REALMS, generateRealm } from './index.js';
-import { walkableNear, standable, bootRealm, savedRealm } from './place.js';
+import { askLand } from '../world-ask.js';
+import { walkableNear, standable, bootRealm, savedRealm, cardOf } from './place.js';
 import { portalState, portalDest, WALK_HOLD, SEEN_R } from '../portals.js';
 import { requestBundle } from '../pwa.js';
 import { dstate } from '../dungeon-puzzle.js';
@@ -46,14 +50,18 @@ const now = () => performance.now();
 const CARD_WAIT = 300;
 /** the sailing card (S-081): how long it stays at least (s); with nothing slow behind it it is gone by `max` (systems.md#realm-swap). What the land's
  *  files and generation take is never cut short. `rise`: the page stays free this long, for the card to come up whole; `ahead`: then so much of the tune is
- *  handed over, before the page is busy */
-export const CROSSING = { min: 4, max: 6, rise: 0.4, ahead: 6 };
+ *  handed over, before the page is busy; `ready` (S-087b): until then at most the swap waits for what is still being made ready for the land, time the card stays up in any case */
+export const CROSSING = { min: 4, max: 6, rise: 0.4, ahead: 6, ready: 2 };
+/** S-087b: how long a crossing waits for the land's World from the world worker, from the first of the fade (ms): then the page makes it itself */
+export const LAND_WAIT = 5000;
 /** one rendering opportunity: the loading card is on screen before the work starts */
 const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 const modOf = (game, name) => (game.modules || []).find((m) => m && m.name === name) || null;
-/** S-062: the bundle realm `id`'s art is in (its REALMS entry's `bundle`: another realm's when it shares that one's walls, as the
- *  Nook does Under the Roots'), else its own */
-export const bundleOf = (id) => (Object.hasOwn(REALMS, id) && REALMS[id].bundle) || id;
+/** S-062: the bundles realm `id`'s art is in (its REALMS entry's `bundle`: another realm's when it shares that one's walls, as the
+ *  Nook does Under the Roots', or a list, S-093: an isle's Hollow has its land's rock and Under the Roots' walls), else its own */
+export const bundlesOf = (id) => [].concat((Object.hasOwn(REALMS, id) && REALMS[id].bundle) || id);
+/** whose loading card a swap to realm `id` shows (js/ui.js showRealmCard, cardArt) */
+const cardFor = (id, how) => cardOf(id, REALMS, (k) => !!Assets.entry('ui', 'load_' + k), how);
 const realmOf = (W) => (W && W.realm) || 'home';
 const _pt = { x: 0, y: 0, z: 0 };
 /** realm ids whose tracks and beds are registered this page (once per page) */
@@ -87,7 +95,7 @@ export class RealmManager {
     this.seen = new Set();       // portal ids already reported by EV.PORTAL_SEEN this page session
     this.seeT = 0;
     // S-029: a portal first seen asks the service worker for its bundle (the portal's `bundle`, else its target realm)
-    if (game.events) game.events.on(EV.PORTAL_SEEN, (e) => { const b = e && (e.bundle || e.realm); if (b && b !== 'home') requestBundle(bundleOf(b)); });
+    if (game.events) game.events.on(EV.PORTAL_SEEN, (e) => { const b = e && (e.bundle || e.realm); if (b && b !== 'home') bundlesOf(b).forEach((q) => requestBundle(q)); });
   }
   /** the active realm's id */
   get id() { return realmOf(this.game.world); }
@@ -127,7 +135,8 @@ export class RealmManager {
     }
     const g = this.game;
     this.busy = true;
-    if (g.ui.cardArt) g.ui.cardArt(how === 'sail' ? 'sailing' : id);   // (its loading card's painting: under way before the rest of its files ask for the line)
+    if (how === 'sail' && id !== 'home') o = { ...o, land: askLand(id, LAND_WAIT), asked: now() };   // (a land has no resident parent: its World is always made)
+    if (g.ui.cardArt) g.ui.cardArt(cardFor(id, how));   // (its loading card's painting: under way before the rest of its files ask for the line)
     g.player.frozen = true;          // 1: input lock (the fade also stops gameplay input: game.playing)
     g.player.vel.set(0, 0);
     return new Promise((resolve) => {
@@ -165,7 +174,7 @@ export class RealmManager {
   /** steps 2-9 under a fade that is already black: the card, the swap, the fade in. o.resume: the session's opening fade
    *  to run instead of the 0.35 s one (its `then`, the session intro, runs after the arrival) */
   async run(id, spawnId, how, o) {
-    const g = this.game, R = REALMS[id], prev = this.id, sea = how === 'sail', art = sea ? 'sailing' : id;
+    const g = this.game, R = REALMS[id], prev = this.id, sea = how === 'sail', art = cardFor(id, how);
     g.fadeHold();
     g.ui.showRealmCard(R.name, art, sea ? text(o.tip || 'home.tip.sailing') : '');   // 2: the loading card, its own painting on it (S-062: it waits a moment for one not fetched yet)
     const up = now();
@@ -176,17 +185,19 @@ export class RealmManager {
     if (sea) await new Promise((ok) => setTimeout(ok, CROSSING.rise * 1000));
     // 5 (ahead of the teardown, so the world is never half gone while the network works): the realm's bundle (S-029):
     // the service worker caches it for offline play (not awaited: the assets load from the network or the cache anyway)
-    if (id !== 'home') requestBundle(bundleOf(id));
-    try { await Assets.loadRealm(bundleOf(id)); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
+    if (id !== 'home') bundlesOf(id).forEach((q) => requestBundle(q));
+    try { await Promise.all(bundlesOf(id).map((q) => Assets.loadRealm(q))); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
     installLandModels(Assets.gltf, id);   // S-084a: the painted models of the land's own props, before its scene is built
+    const world = o.land ? await o.land.done : null, waited = o.land ? now() - o.asked : 0;
+    if (sea && g.sail) await g.sail.ahead.finish(id, up + CROSSING.ready * 1000);   // S-087b: he was quicker than the warm-up at the jetty
     if (sea) musicAhead(CROSSING.ahead);
-    const r = this.swap(id, spawnId, sea ? { ...o, travel: 'chart:' + id } : o);   // 3, 4, 6, 7, 8
+    const r = this.swap(id, spawnId, sea ? { ...o, world, travel: 'chart:' + id } : o);   // 3, 4, 6, 7, 8
     this.saveHold = false;
     if (sea) {
       const left = CROSSING.min * 1000 - (now() - up);
       if (left > 0) await new Promise((ok) => setTimeout(ok, left));
       this.crossing = false;
-      r.card = +(now() - up).toFixed(0);
+      r.card = +(now() - up).toFixed(0); r.waited = +waited.toFixed(0);
       g.updateMusic();
     }
     g.ui.hideRealmCard();
@@ -217,11 +228,11 @@ export class RealmManager {
     const g = this.game, W = g.world;
     if (!g.S || !g.ui.cardArt) return;
     const ctx = g.talkCtx ? g.talkCtx() : {};
-    for (const p of W.portals || []) if ((p.how === 'sail' || (p.to && p.to.realm !== this.id)) && portalState(p, g.S, ctx) === 'open') g.ui.cardArt(p.how === 'sail' ? 'sailing' : p.to.realm);
+    for (const p of W.portals || []) if ((p.how === 'sail' || (p.to && p.to.realm !== this.id)) && portalState(p, g.S, ctx) === 'open') g.ui.cardArt(cardFor(p.to && p.to.realm, p.how));
   }
 
   /** the synchronous middle (steps 3, 4, 6, 7, 8) → this.last. o: { save (default true), at: { x, z, facing, pitch, y }
-   *  (Continue: Pip's saved spot, used when standable), actors (default true: the realm's bosses, home's seeds), travel: a key of S.travel he has from here on (S-081), from:
+   *  (Continue: Pip's saved spot, used when standable), world: realm id's World, made by the world worker (S-087b), actors (default true: the realm's bosses, home's seeds), travel: a key of S.travel he has from here on (S-081), from:
    *  { realm, spawn } (the door Pip came in by, usePortal) } */
   swap(id, spawnId, o = {}) {
     const g = this.game, R = REALMS[id], prevW = g.world, prev = realmOf(prevW);
@@ -255,13 +266,13 @@ export class RealmManager {
       this.attach(built);
     } else {
       // (attachPost returns the colliders it added, not the World: it is generated, then its post-pass solids attached)
-      W = id === 'home' ? generateRealm('home', { seed: g.homeSeed }) : generateRealm(id);
+      W = id === 'home' ? generateRealm('home', { seed: g.homeSeed }) : o.world || generateRealm(id);
       attachPost(W);
       // S-054: an interior entered by a door: its way out leads back there
       const out = o.from && W.portals.find((q) => q.door === true && q.id === id + ':exit');
       if (out) { out.to = { ...o.from }; out.name = REALMS[prev].name; out.bundle = prev; }
     }
-    const genMs = back ? 0 : now() - tGen;
+    const took = !back && o.world ? o.world._took : 0, genMs = back ? 0 : now() - tGen + took;
     // 7: build (or show) the view, hand it to the game and the modules, warm up what is new
     const tBuild = now();
     if (!built) built = buildWorldView(W, g.scene);
@@ -285,6 +296,7 @@ export class RealmManager {
     const facing = at && at.facing != null ? at.facing : sp.facing ?? Math.PI;
     const pitch = at && at.pitch != null ? Math.max(-0.6, Math.min(0.6, at.pitch)) : sp.pitch ?? g.defaultPitch();
     g.player.place(p.x, p.z, facing, at ? at.y : null);
+    g.stepAside();                                              // (somebody may live on that spot at this hour)
     g.view.setLook(facing, pitch);
     g.view.setLookLimit(null);
     g.view.snap();
@@ -292,7 +304,7 @@ export class RealmManager {
     g.curRegion = -1; g.pendRegion = -1;
     if (o.travel && g.S) g.S.travel[o.travel] = true;
     if (o.save !== false) g.save(true);                         // the bible's autosave: the save is in the new realm now
-    this.last = { id, prev, ms: +(now() - t0).toFixed(1), genMs: +genMs.toFixed(1), buildMs: +buildMs.toFixed(1), worldMs: +worldMs.toFixed(1), warmMs: +warmMs.toFixed(1) };
+    this.last = { id, prev, ms: +(now() - t0 + took).toFixed(1), off: !!took, genMs: +genMs.toFixed(1), buildMs: +buildMs.toFixed(1), worldMs: +worldMs.toFixed(1), warmMs: +warmMs.toFixed(1) };
     return this.last;
   }
 
@@ -344,11 +356,11 @@ export class RealmManager {
     }
   }
 
-  /** S-029: after a swap from `prev` to `id`, the bundles that stay loaded are `id`'s (bundleOf) and, when one is the
+  /** S-029: after a swap from `prev` to `id`, the bundles that stay loaded are `id`'s (bundlesOf) and, when one is the
    *  other's parent, `prev`'s; every other loaded realm's assets are disposed (Assets.unloadRealm) */
   keepAssets(id, prev, kept = false) {
-    const R = REALMS[id], P = Object.hasOwn(REALMS, prev) ? REALMS[prev] : null, keep = new Set([bundleOf(id)]);
-    if (prev !== id && (kept || R.parent === prev || (P && P.parent === id))) keep.add(bundleOf(prev));
+    const R = REALMS[id], P = Object.hasOwn(REALMS, prev) ? REALMS[prev] : null, keep = new Set(bundlesOf(id));
+    if (prev !== id && (kept || R.parent === prev || (P && P.parent === id))) for (const q of bundlesOf(prev)) keep.add(q);
     for (const r of [...Assets.realms]) if (!keep.has(r)) Assets.unloadRealm(r);
   }
 

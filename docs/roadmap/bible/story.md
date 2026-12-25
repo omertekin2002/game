@@ -156,13 +156,13 @@ anchor, on its floor (1.2 m up or down), once. It is not queued: it starts while
 
 **Shot presets:** `two` (over Pip's shoulder at the speaker, 2.4 m behind, 1.4 m up), `over` (over the speaker's
 shoulder at Pip), `look` (from `pip.head` toward `at`, first-person framing; it follows an `actor:`, overhead too), `wide` (14 m back, 6 m up, both in
-frame), `front` (`at` by itself, from 7 m before it on Pip's side, 2.2 m up: a door that opens; S-061a), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at the current radius; `deg` field),
+frame; with a `from` of its own a cut there, and it follows an `actor:`), `front` (`at` by itself, from 7 m before it on Pip's side, 2.2 m up: a door that opens; S-061a), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at the current radius; `deg` field),
 `pov` (exactly the player's first-person camera, viewmodel visible), `hold` (keep the current camera).
 
 **Events** the runtime handles: `sky.windowsOut {isle}`, `sky.windowsOn {isle}`, `sky.streak {from, to}`,
 `sky.ladder {show}`, `sky.flight {n}`, `fx.<name> {at}`, `sfx.<id>`, `music {track, layer}`, `toast {t, text}`,
-`card {id}` ([#act-cards](#act-cards)), `item {id}` (the shipped item-get beat), `spawn {actor, model, at, state, out}` (`state`
-and `out` for a Starkin such as `mote`: its form, and how far from the anchor it hovers, at least, where Pip can see it and its way up),
+`card {id}` ([#act-cards](#act-cards)), `item {id}` (the shipped item-get beat), `spawn {actor, model, at, state, out, face}` (`state`
+and `out` for a Starkin such as `mote`: its form, and how far from the anchor it hovers, at least, where Pip can see it and its way up, or the anchor of the very place where it does),
 `despawn {actor}`, `actor.path {actor, to, dur | s}` (a straight line, in `dur` seconds and faster and faster, or at `s` m/s), `light {id, on}`, `crown {n}`, `quest {id, step}`, `face {who, state}` (Wenna's face: `sleepy`,
 `awake`, `scrunch`, `smile`, `sad`), `chain {}` (the lantern chain, [#lantern-chain](#lantern-chain)).
 
@@ -174,6 +174,7 @@ and `out` for a Starkin such as `mote`: its form, and how far from the anchor it
 3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m that is less than 8 m above or below Pip, no boss fight, no modal open; a scene with `shoo` waits only
    for one that is just attacking Pip, and sends the critters home in its first dark, [decision 32](#decisions)). An
    `auto` scene whose `when` becomes true during a fight waits.
+   Its first frame is a clean picture: no hand, hint, tool, crosshair, touch button, banner or old feed line is over it ([decision 41](#decisions)).
 4. **Never more than 90 s** unskipped, except the finale's Given Light (180 s) and ch22 (150 s).
 5. **First person.** At scene start the runner remembers the view mode, shows Pip's GLB for every shot except `pov`
    (and `look`, which hides it), and restores the view and a yaw facing `endFace` (default: the main speaker) at the
@@ -534,7 +535,7 @@ At line 3: `fade white 0.3`, the jetty planks appear (the `placeJetty` built sta
 a ripple (`sfx.duckRipple`). `after: ['set:jettyOpen']`. `[E] Sail · the Dandelion` now works at the jetty
 ([systems.md#travel](./systems.md#travel)).
 
-**Before Duskwick ships**, every isle on the chart is a fog bank and picking one shows "Nell won't risk the fog yet." as a
+**Before Duskwick ships** (S-068b; it did with S-091), every isle on the chart is a fog bank and picking one shows "Nell won't risk the fog yet." as a
 toast; the compass reads "To be continued ✿", the journal ends with a greyed "Chapter 8 · To be continued ✿", and Nell says the fog
 is thick past the reef (S-068b; [decision 32](#decisions)). From the Duskwick release on, the compass reads "Sail to
 Duskwick" and the chart shows Duskwick clear.
@@ -558,10 +559,10 @@ Quest `mq-ch8` "Duskwick", steps `arrive`, `meet`, `door`, `stair`, `report`; do
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
-| 0 | arrived in Duskwick | Sail to Duskwick. | Nell knows the way. | Talk to Nell at the jetty and pick Duskwick on the chart. |
-| 1 | talked to Granny Wick | Find out why Wickhaven is so sleepy. | The moths all point the same way when they yawn. | Granny Wick lives at the top of the stilt town in Wickhaven, under the biggest lamp. |
+| 0 | arrived in Duskwick | Sail to Duskwick. | Nell knows the way. | Press {interact} at the mooring post on the jetty, then pick Duskwick on the chart. |
+| 1 | talked to Granny Wick | Find out why Wickhaven is so sleepy. | One round door in the town stands open now. | Granny Wick lives in the Long House at the south-west corner of Wick Square. She stands at its door by day. |
 | 2 | tried the Tower door | Visit the Lamplighters' Tower. | It's the tallest thing on the isle. | Walk north-east to Tower Head and try the door. |
-| 3 | `thiefSeen` | Climb the Tower's outside stair. | The door won't open, but the stair goes up. | Follow the wooden stair that zig-zags up the Tower's west side. (R40, reconciled S-087) |
+| 3 | `thiefSeen` | Climb the Tower's outside stair. | The door won't open, but the stair goes up. | Follow the wooden stair that zig-zags up the Tower's west side. |
 | 4 | `ch8` | Tell Granny Wick what you saw. | Someone old will want to hear this. | Go back to Granny Wick in Wickhaven. |
 
 **Arrival (step 0).** The chart sailing card (4-6 s, [systems.md#travel](./systems.md#travel)), then Duskwick's jetty.
@@ -586,17 +587,17 @@ not shipped). Granny Wick's tic and look: [cast.md#granny-wick](./cast.md#granny
 **The Tower door (step 2).** `[E] Knock · Tower Door`: "Locked. From the inside. Something in there is ticking." Toast
 nothing; the quest advances.
 
-**The glimpse (step 3).** Walk-in trigger at the top of the stair's fourth flight (h 26, the window ledge 6 m above: steps/M09-M12.md R15). Scene `ch8-thief` (14 s):
+**The glimpse (step 3).** Walk-in trigger at the top of the stair's fourth flight (h 26; the light sits on the window ledge 6 m above and rises over the cap: R15, reconciled S-094). Scene `ch8-thief` (14 s):
 
 ```js
 steps: [
   { emit: 'sfx.mote' },
-  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:site:towerLedge', state: 'cloaked', out: 1.6 },
-  { shot: 'look', at: 'actor:thief', dur: 0.8, fov: 34 },
+  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:site:towerLedge', out: 'w:site:towerPerch', face: 'w:site:towerView', state: 'cloaked' },
+  { shot: 'wide', at: 'actor:thief', from: 'w:site:towerView', dur: 2.6, fov: 46, tall: 22 },   // a place of its own, south of the ledge: sky behind him (decision 41)
   { wait: 1.4 },
   { pose: 'actor:thief', anim: 'startle' },
-  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },   // straight up from the ledge
-  { shot: 'look', at: 'actor:thief', dur: 2.5 },
+  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },   // straight up from the ledge; the picture follows
+  { wait: 2.5 },
   { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', bright: true, go: true },
   { emit: 'despawn', actor: 'thief' },
   { say: 'card', t: 'cc.scene.thief.1', text: 'A little cloaked light, and then nothing. It went straight up.', wait: 5 },
@@ -645,13 +646,13 @@ stream east of Acornet Hollow. Walk up to the knots on the jammed log and press 
 the exact pair to its quest data.
 
 <a id="set-pieces"></a>
-**Main-path set pieces (one per land, 15-25 minutes, no fail state).** The people steps are single interactions, so
+**Main-path set pieces (one per land, 15-25 minutes, no fail state; the first as built takes about 8: decision 40).** The people steps are single interactions, so
 each land also has one set piece on its main path, outside its dungeon. Each is a `before` sub-objective of an existing
 quest step (S-091b adds the field), so no saved step index ever shifts.
 
 | Land | Set piece | What the player does | Before step | Step |
 |---|---|---|---|---|
-| Duskwick | **The Lamp Round** | relights Wickhaven's eight stilt lamps with the Lantern along the deck walk; each wakes the nearest moths; the eighth opens Granny Wick's door | `meet` (ch8) | S-091b |
+| Duskwick | **The Lamp Round** | relights Wickhaven's eight stilt lamps with the Lantern along the deck walk, Flick flying ahead; each wakes the nearest moths; the eighth opens Granny Wick's door | `meet` (ch8) | S-091b |
 | Pinewhistle | **The Night Crossing** | after Mossy Span, mist fills Misthollow at dusk; Pip follows six Acornets' whistles, by firefly-jar light, to the root door; Dimlings in two fog pockets | `door` | S-106c |
 | Archwater | **Floating the Raft** | works three winches round the beached Raft (6 s of cranking each) to haul it level onto log rollers, under telegraphed Squirt Urchin fire | `pearls` | S-127c |
 | Threemills | **Follow the Honks** | at dusk follows Lady Honksworth (walking ahead) across the hedgerows, clearing six hedge gaps, to her vault under the hay | `hoist` | S-148c |
@@ -1791,3 +1792,37 @@ radial gradient in the listed colours.
     doorway hides the north wall from where the lift lets him out. A Pip who has found no keepsake yet hears "✿ The Nook has shelves for every keepsake you find" instead of being told that they found a home. The spark and the gold run along two real
     roots, new in the dressing of r5 and r9 (the bible has the bud on a wall root; S-052's chest stands in the middle of the room, so the root comes down to it). The steps `lantern`, `rollo` and `wenna` move on with any event, not on `ITEM_GET` and `BOSS_DEFEATED`: those come before the flag
     they wait for is set, and a player may quit between Sir Rollo's word and the end of his scene. Sir Rollo sits only until Pip leaves the dungeon, so his line from `jettyOpen` on could never be heard sitting; he says it, once, as he is first woken after it. The item-get is one page (`item.get.lantern.1`), as the scene has it.
+37. **Mote's traces as built** (2026-12-24, S-090b). The gentle words keep "scorched" for nobody's reading ([charter.md#gentle-words](./charter.md#gentle-words): "toasty"), so the spiral's prompt and line say "A toasted spiral. Someone warm sat here, and not
+    long ago." A note stays in the jar while its turn lasts, read or not: with no beacon lit every lamp has note 1, with one lit (note 1 read) note 2; from the second beacon on only what is unread, else the empty jar, whose prompt is
+    `Look · A jam jar`. Note 3 is no isle's: it belongs to `tower:mote-trace` alone. The Lore tab heads them "Notes signed M", and "Mote" from `moteNamed` on; the rows are "A note signed M" either way, told apart by a small "Note 1", "Note 2".
+    While a note waits the lip of the jar glints, small and cool, so that nobody takes the emptied lamp for a lit one. The paper is read in the letter frame, whole, with his "— M" at its end.
+    Two things of the step do not hold (2026-12-25). The lamp is not drawn with the props instancer: its glass is see-through, so it is one draw of its own, and the scorch one more, only where a trace stands and no farther off than 45 m and 80 m. And there is no flag called `beacons` to set:
+    the count is that of the `beacon:<isle>` flags, so the notes are tried out with `G.debug.flags.set('beacon:pinewhistle', 1)`, then `'beacon:archwater'`.
+38. **Chapter 8 as built** (2026-12-25, S-091; 37 is S-090b's). `ch8-granny` begins when Pip first Talks to Granny Wick, whoever he was looking for; it is all or nothing like I.6. He is put 2.2 m before her on the side she looks to, so the picture has both of them, the Long House's door and the water. Her fifth line comes
+    after the sound of the page she gets out: five boxes in a row would be over rule 8's four. The two item-gets are read after the scene, watched or skipped. While a step sends Pip to her (up to `meet`, and `report`) she stays at her door at dusk too; between the two her hour at the Tower's foot is as it was, and a Pip who climbs
+    then passes her. Between the scene and the report she says her everyday line. The step `door` is done by the knock alone. The compass labels are "The Long House", "The Tower", "The stair", "Granny Wick". Three hint answers of the table are not the first ones: her house is by R14 and the stair by R40
+    (steps/M09-M12.md), and `arrive` names the mooring post, because a Talk with Nell opens no chart and she is on the jetty only from 5:00 to 18:00, while chapter 7 ends in the evening. After the chapter, "To be continued ✿" stays under the compass, with no point on it, until one of the three isles is there.
+39. **The Lamp Round as built** (2026-12-25, S-091b; #set-pieces). *Order*: free, as the step says; the compass and Flick
+    both point at the nearest lamp that is dark. *Flick* calls to him by herself when he has come and when four burn, and has
+    a word more once all eight do ("All eight! You lit ALL EIGHT!"), with her old hello's end, so that he knows where to go. Her
+    old hello is for whoever comes later. *Each lamp wakes the two moths whose places are nearest* (the first only one: decision 40); the bather in the hot
+    pool, 100 m off, wakes with the last. Awake they have new lines, no yawn in them (`cc.npc.*.awake`); the bible's lines
+    after `beacon:duskwick` go over them when that chapter comes. *Granny Wick* sleeps in the Long House until the scene, at
+    any hour: her door is shut, and nobody can talk to her before it. *The scene* shows two moths near by after the view over
+    the square, because from up there wings are specks; it brings Pip to the Long House, wherever the last lamp was, and she
+    comes out to him at its end, so that her first word is the next thing. *By day* a
+    lit lamp burns low instead of going out. *Tune*: each kindling plays the next step of the scale of B flat on Duskwick's
+    marimba, whichever lamp it is, and the evening plays all eight. The nudge and the answer are the step's; the compass label
+    is "Stilt lamp" (a label has 15 characters), the line "Relight the stilt lamps (3/8)".
+40. **The Lamp Round after its reviews** (2026-12-25, S-091b). *Seen waking*: the nearest moth is 10-24 m off and mostly behind Pip, so she waits for his eyes. Once the flame has caught, the look goes on to the first moth who still sleeps, the picture draws in on her until
+    she can be made out, and only then does she wake. It lets go as soon as he walks or looks about himself; with Motion comfort, or with "Look at whoever is talking" off, there is none of it. A moth who is not looked at wakes when she comes into the picture, after 9 s in any case. The first lamp leaves Taper to the
+    second, so that lamps 1, 2, 3, 5 and 7 wake somebody new in the order Flick leads; there are five moths in the town, and at the other three one who is awake is glad. *Flick* says "Halfway!" at the fourth lamp or the fifth, once; from then on "Both wings now! BOTH! Keep going, keep going!". *The open door* is solid, with the corner behind it. *The nudge* of
+    `meet` can be read only after the round, when nobody yawns any more: it is now "One round door in the town stands open now." *Its length*: 160 m, eight lamps and about 18 s of scene, a minute and a half without a stop; with Flick's two lines and a word with each of the five who wake, 8 minutes at the playtime model's own rates. `minutes` says 8, not
+    the 20 of the plan, and the hours model with it (Act II 0.2 h less). The 15-25 minutes are not there. Whether the round gets more to do at each lamp is the owner's to decide.
+41. **Scenes after M12's playtest** (2026-12-25). *The glimpse has a place of its own* (it changes decision 33): the trigger lies under the walkway, the sixth flight and four posts, and the scene begins 2 m before it, in the middle of the fourth flight under the fifth, so from
+    Pip's own eye there was always wood in the picture, and he was a dot in a gap. Now the picture cuts to a spot 7.5 m south of him and 3.4 m under him (`W.sites.towerView`), eases 1.5 m in and tilts up after him until he leaves it at the top, 30 m up. He hovers upright 0.8 m off the ledge's outer edge
+    (`W.sites.towerPerch`), looking out over the land, with the Tower beside him and only sky behind him, a fifth of the picture high. It is the same picture wherever on the stair Pip was, in both cameras, and in Watch again. Afterwards Pip looks where he looked; the streak to the sky isle is in the picture from its beginning.
+    `out` in metres (js/scene-spot.js) is still there for a scene that is seen from Pip's eye. *A clean first frame*: the play HUD faded out over the first shot, his hand took a quarter of a second to sink (and in his own eyes never did), a banner stood until it was over, and the land's own came over a scene that begins
+    at Continue. Every scene script now begins as a cut (`ui.sceneUp`): both hands, the hint pills, the tool slot, the crosshair, the touch buttons, the banner and the feed's old lines are gone in its first frame, and in one seen from a camera of its own the hearts, the counters, the compass and the map too. What the scene says in the feed shows. After it the old lines and hints go on with the time they had left,
+    and a region's banner that was cut short, or that was due meanwhile, comes when play is calm; a chapter's has always come again. *A dark lamp before Flick*: whoever flies ahead to show the way hovers beside the lamp he is to light. A dark lamp he looks at takes Use before her, and she does not call to him while he looks at one. *Following is asked for* (`follow: true`, the Lamp Thief's shot only): Captain Pinch on
+    his gallery, a close-up 10 degrees high, stands in the middle of his picture as before.

@@ -445,8 +445,10 @@ export class Cine {
       back = t >= 1 ? back : Math.max(0, back * t - 0.05);
     }
     // S-077: down to somebody tiny, and near (not when the player keeps his look to himself: he would be left staring at the floor)
-    const dip = npc.tiny && C.lookAt ? K.tinyDip : 0;
-    if (dip) back = -clamp(d - K.tinyNear, 0, 1.6);
+    // S-088: and a little of both to a child or a small moth
+    const low = C.lookAt && !npc.tiny ? clamp((K.lowH[1] - (npc.height || 1.2)) / (K.lowH[1] - K.lowH[0]), 0, 1) : 0, dip = npc.tiny && C.lookAt ? K.tinyDip : low * K.lowDip;
+    if (low) back = d > K.lowNear ? -low * Math.min(d - K.lowNear, 0.9) : back;
+    else if (dip) back = -clamp(d - K.tinyNear, 0, 1.6);
     this.backWant = back; this.backDir.x = dx; this.backDir.z = dz; this.dipWant = dip;
     // pitch: the face sits faceAt from the top of the (narrowed) frame, above the dialogue box (on a short landscape phone
     // the box owns half the screen: the face then sits at faceFree of the free band above it)

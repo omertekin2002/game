@@ -408,7 +408,8 @@ const mod = {
     sky.fogFar = lerp(f.far, TA.far - 30 - 18 * sky.night, high);
     sky.fogTint.copy(f.tint); sky.fogTintK = f.tintK * (1 - 0.65 * high);
     // S-086b: up on a land's lookout (P.aloft: Duskwick's Tower) the air clears as one climbs, so that what lies below is there to be seen, and the far plane goes out with it
-    const up = P && P.aloft && !P.interior ? P.aloft : null, k2 = up ? smoothstep(up.y[0], up.y[1], cp.y) * (1 - high) : 0, reach = k2 > 0 ? up.far : baseFar(P);
+    // S-091b: and in a scene with a `clearAir` [from, to (m)] it does so at those heights of the camera
+    const up = P && P.aloft && !P.interior ? P.aloft : null, air = up && ((g.cutscene && g.cutscene.def && g.cutscene.def.clearAir) || up.y), k2 = up ? smoothstep(air[0], air[1], cp.y) * (1 - high) : 0, reach = k2 > 0 ? up.far : baseFar(P);
     if (k2 > 0) {
       const n = lerp(1, up.night, sky.night);
       sky.fogNear = lerp(sky.fogNear, up.fog[0] * n, k2); sky.fogFar = lerp(sky.fogFar, up.fog[1] * n, k2); sky.fogTintK *= 1 - 0.4 * k2;

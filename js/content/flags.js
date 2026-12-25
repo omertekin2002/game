@@ -25,6 +25,7 @@ export const FLAGS = [
   story('ch7', 'ch7 S-068b', 'the Interlude is over (mq-ch7 done); Duskwick is on the chart'),
   story('towerKnocked', 'ch8, S-090', 'Pip knocked on the Lamplighters\' Tower\'s locked door'),
   story('thiefSeen', 'ch8, S-090', 'the Lamp Thief glimpse played'),
+  story('cc.lampRound', 'ch8-lampround, S-091b', 'Wickhaven\'s eight stilt lamps burn, its moths are awake and Granny Wick\'s door is open'),
   story('ch8', 'ch8 quest done', 'the three isles are on the chart'),
   ...['pinewhistle', 'archwater', 'threemills'].map((l) => story('beacon:' + l, 'ch9-11 kindle', 'that isle\'s beacon relit; the value is its order 1-3')),
   story('beacon:duskwick', 'ch12', 'the Tower\'s great lamp kindled (value 4)'),
@@ -59,7 +60,8 @@ export const FLAGS = [
   { pattern: 'nap:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that boss naps at its after spot and can be woken for a rematch' },
   { pattern: 'nap:*:*', kind: 'family', setBy: 'leaving its realm after its handover, S-045 (data.js rematch.napOnLeave)', doc: 'that realm boss naps at its after spot and can be woken for a rematch (key <realm>:<boss>)' },
   { pattern: 'met:*', kind: 'family', setBy: 'the first Talk', doc: 'the first Talk with that NPC ended' },
-  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b); a line of Wenna\'s was heard (seen:wenna.w<n>, S-065); a chapter\'s banner has stood its time (seen:banner.<quest>, S-067)' },
+  { pattern: 'seen:*', kind: 'seen', setBy: 'dialogue once', doc: 'a once-line was shown (seen:hoot.star, S-011b); a line of Wenna\'s was heard (seen:wenna.w<n>, S-065); a chapter\'s banner has stood its time (seen:banner.<quest>, S-067); a note of Mote\'s was read (seen:mote-note-<n>, S-090b, js/content/mote-notes.js)' },
+  { pattern: 'trace:hollow:*', kind: 'seen', setBy: 'reading the note in that land\'s Deep Hollow, S-093b (js/content/mote-notes.js)', doc: 'that note is in the Field Notes' },
   { pattern: 'scene:*', kind: 'family', setBy: 'scenes', doc: 'a scene finished the first time' },
   { pattern: 'gate:*:*', kind: 'family', setBy: 'gate objects, S-013', doc: 'a gate object opened for good (js/gates.js gateFlag)' },
   { pattern: 'bells:*', kind: 'family', setBy: 'bell targets', doc: 'all bell targets of a land rung' },
@@ -77,6 +79,9 @@ export const FLAGS = [
   { key: 'ss07.peeked', kind: 'family', setBy: 'the first Peek into the well with the Lantern, S-077 (js/interact.js)', doc: 'the bucket rope hangs in the well: Puddle\'s Grotto is open' },
   { key: 'ss07.lamps', kind: 'counter', setBy: 'Kindle in Puddle\'s Grotto, S-077 (js/dungeon-mod.js litFlag)', doc: 'its lanterns lit, 0-4' },
   { key: 'ss07.done', kind: 'family', setBy: 'giving Puddle his lily pad, S-077', doc: 'side story 7 is done: light in the grotto and in the well' },
+  // Wickhaven (S-091b, js/lamps-mod.js)
+  ...n('cc.lamp', 1, 8).map((key) => ({ key, kind: 'family', setBy: 'Kindle on that stilt lamp, S-091b', doc: 'that lamp burns, for good' })),
+  { key: 'cc.lamps', kind: 'counter', setBy: 'Kindle on a stilt lamp, S-091b', doc: 'how many of them burn, 0-8' },
   // knot:<n> is not stored (systems.md#flags): its count condition is the knot
 
   // ---- counters, toggles and choices

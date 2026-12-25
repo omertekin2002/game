@@ -113,6 +113,9 @@ function pointRangeChunk() {
     + body + '\t\t} }\n' + end);
   return (lightsChunk = out === c ? null : out);
 }
+// toonMat's `lightMin`: the light keeps its direction, and its strength is the one it has at that distance (plV: pointRangeChunk's)
+const POINT_INFO = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+const LIGHT_MIN = '\n\t\tif ( uLightMin > 0.0 ) directLight.color = pointLight.color * getDistanceAttenuation( max( length( plV ), uLightMin ), pointLight.distance, pointLight.decay );';
 /** put the point-light range test (pointRangeChunk) into a three material shader in onBeforeCompile (the near grass
  *  cards, any MeshToon / MeshLambert-style material): out-of-range lamps cost a fragment one dot product, not their
  *  attenuation, shadow and RE_Direct. → true when patched (false: no lights chunk to replace, or an unexpected chunk) */
@@ -277,8 +280,9 @@ const CUT_PARS = /* glsl */`
  *      glowBase, sway, swayBase, push, occ, transparent, opacity, side, rim,
  *      nearFade (WP7, default true: dithered out near the camera; false = off (viewmodel); [a, b] = own band in m),
  *      glowLum [lo, hi] (S-062): only what is light in the map glows: the glow comes in from luminance lo to hi (0-1, as the
- *      painter sees it), px (accepted: every shared outline is pixel-width since WP7), instFade [a, b] (instanced: scale to 0 by camera
- *      distance), lod 0 | 1 + lodBand [a, b] (instanced: Bayer crossfade between a full model and its proxy),
+ *      painter sees it), lightMin (m, S-091): no point light lights it as if it were nearer than this (what Pip holds up over his
+ *      head is a hand's breadth from his own night light, which burned it out to white), px (accepted: every shared outline is
+ *      pixel-width since WP7), instFade [a, b] (instanced: scale to 0 by camera distance), lod 0 | 1 + lodBand [a, b] (instanced: Bayer crossfade between a full model and its proxy),
  *      cut [canopy base, canopy radius, trunk radius, top] (r3, instanced trees: canopy cutaway beside the TP camera) }
  */
 export function toonMat(o = {}) {
@@ -300,6 +304,7 @@ export function toonMat(o = {}) {
   const glowK = { value: new THREE.Vector2(o.glowBase ?? 1, o.nightGlow ? (o.nightGlowAmt ?? 1.6) : 0) };
   // (S-062: linear light; the default lets everything glow. A uniform, not a define: no new program)
   const glowLum = { value: new THREE.Vector2(...(o.glowLum ? o.glowLum.map((v) => Math.pow(v, 2.2)) : [-2, -1])) };
+  const lightMin = { value: o.lightMin || 0 };   // (a uniform, not a define: no new program)
   const rimStr = { value: o.rim ?? 1 };
   const nearOn = o.nearFade !== false;
   const nearM = Array.isArray(o.nearFade) ? { value: new THREE.Vector2(o.nearFade[0], o.nearFade[1]) } : U.uNearFade;
@@ -324,7 +329,7 @@ export function toonMat(o = {}) {
   const gates = { uGlowOn: { value: o.glow ? 1 : 0 }, uSwayOn: { value: o.sway ? 1 : 0 }, uPushOn: { value: o.sway && o.push ? 1 : 0 }, uOccOn: { value: o.occ ? 1 : 0 } };
   const ramp = rampUniforms(o.grad || 'char');
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, gates, { uFlash: flash, uFlashColor: flashColor, uSway: sway, uSwayBase: swayBase, uGlowK: glowK, uGlowLum: glowLum, uRimK: rimStr, uNearFadeM: nearM, uInstFade: instFade, uLodBand: lodBand, uLodSide: lodSide, uCut: cut });
+    Object.assign(sh.uniforms, U, gates, { uFlash: flash, uFlashColor: flashColor, uSway: sway, uSwayBase: swayBase, uGlowK: glowK, uGlowLum: glowLum, uLightMin: lightMin, uRimK: rimStr, uNearFadeM: nearM, uInstFade: instFade, uLodBand: lodBand, uLodSide: lodSide, uCut: cut });
     let vs = sh.vertexShader;
     let fs = sh.fragmentShader;
     const defs = (flags.near ? '#define NEAR_FADE\n#define NEAR_FOLIAGE\n' : '') + (flags.cut ? '#define CUTAWAY\n' : '');
@@ -341,7 +346,7 @@ export function toonMat(o = {}) {
     vs = vs.replace('#include <project_vertex>', SWAY_PROJECT);
     vs = vs.replace('#include <fog_vertex>', '#include <fog_vertex>\n vViewDepth = -mvPosition.z;');
     fs = defs + CUT_PARS + `
-      uniform float uFlash; uniform vec3 uFlashColor; uniform float uNight; uniform vec2 uGlowK; uniform vec2 uGlowLum;
+      uniform float uFlash; uniform vec3 uFlashColor; uniform float uNight; uniform vec2 uGlowK; uniform vec2 uGlowLum; uniform float uLightMin;
       uniform vec3 uRim; uniform float uRimStr; uniform float uRimK;
       uniform vec2 uOccC; uniform float uOccR; uniform float uOccDepth; uniform float uOccOn;
       uniform vec2 uNearFadeM; uniform vec2 uNearFadeF; uniform vec2 uLodBand; uniform float uLodSide;
@@ -355,7 +360,7 @@ export function toonMat(o = {}) {
     Object.assign(sh.uniforms, ramp);
     fs = fs.replace('#include <gradientmap_pars_fragment>', TOON_RAMP);
     const lc = pointRangeChunk();
-    if (lc) fs = fs.replace('#include <lights_fragment_begin>', lc);
+    if (lc) fs = fs.replace('#include <lights_fragment_begin>', lc.replace(POINT_INFO, POINT_INFO + LIGHT_MIN));
     fs = fs.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (uOccOn > 0.5)' + OCC_FRAG + NEAR_FRAG);
     fs = fs.replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
         #ifdef USE_MAP
@@ -658,13 +663,19 @@ export class GB {
     return this;
   }
   get empty() { return this.parts.length === 0; }
-  build() {
-    if (!this.parts.length) return { geo: null, ol: null };
+  body() {
     const geo = mergeGeometries(this.parts, false);
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
-    const ol = this.ol.length ? outlineGeometry(this.ol) : null;
-    return { geo, ol };
+    return geo;
+  }
+  build() { return this.parts.length ? { geo: this.body(), ol: this.ol.length ? outlineGeometry(this.ol) : null } : { geo: null, ol: null }; }
+  /** S-087b: build(), a generator that lets go between the body and its ink line */
+  *buildSteps() {
+    if (!this.parts.length) return this.build();
+    const geo = this.body();
+    yield;
+    return { geo, ol: this.ol.length ? outlineGeometry(this.ol) : null };
   }
 }
 

@@ -14,6 +14,8 @@ const N = (k) => 'home.npc.nell.' + k, P = (k) => 'side.ss07.' + k;
 const RIBBIT_HINT = 'home.errand.ribbit.hint', CLOVER_HINT = 'home.errand.clover.hint';
 /** Digby's four heart chests (js/world.js, S.chests) */
 const HEARTS = ['hc_meadow', 'hc_shores', 'hc_peaks', 'hc_woods'];
+/** chapter 8 is done and no beacon burns yet */
+const CH8 = ['flag:ch8', '!flag:beat:beacon1'];
 /** a thornvine ring is still uncut (js/gates.js THORNS, gateFlag) */
 const THORN_LEFT = { any: ['!flag:gate:home:thorn-woods', '!flag:gate:home:thorn-peaks', '!flag:gate:home:thorn-shores', '!flag:gate:home:thorn-meadow'] };
 /** what a villager still has to point at, that nothing else in the game says: in his everyday lines, and after his line on a story beat (reactions) */
@@ -153,8 +155,9 @@ export default [
   ...[
     // chapter 7's step `nell`: said once, and that is the step
     { id: 'home.nell.lantern', once: true, when: [atStep('mq-ch7', 'nell'), 'item:lantern'], priority: 80, lines: [N('lantern.1'), N('lantern.2')] },
-    // the jetty stands: she is on it by day (S-068b). S-091 takes the fog line out, and `ready` is all she says
-    { id: 'home.nell.sail', when: ['flag:jettyOpen', '!flag:ch8'], priority: 50, lines: [{ t: N('fog'), when: 'tbc' }, { t: N('ready'), when: '!tbc' }] },
+    // the jetty stands: she is on it by day (S-068b); and back from Duskwick (S-091)
+    { id: 'home.nell.sail', when: ['flag:jettyOpen', '!flag:ch8'], priority: 50, lines: [N('ready')] },
+    { id: 'home.nell.ch8', when: CH8, priority: 50, lines: [N('ch8')] },
     // what she waits for, until then
     { id: 'home.nell.jetty', when: ['flag:seen:home.nell.lantern', '!flag:jettyOpen'], priority: 21, lines: [N('lantern.2')] },
     { id: 'home.nell.home', when: ['flag:nellHome', '!item:lantern'], priority: 20, lines: [N('home.1'), N('home.2')] },
@@ -179,6 +182,7 @@ export default [
 
   // ---- Act II, beat by beat (story.md #act-II-reactions): a villager's top line from its beat until the next
   ...reactions('ch7', ['flag:lanternGot', '!flag:ch8']),
+  ...reactions('ch8', CH8),
 
   // ---- the villagers' Act I memory lines (story.md #memory-lines, S-012): MEMORY-band prepends, one box before the
   // lines, said once and marked in mem:<npc>:1. Act I is !wennaAwake, and a line is offered only once a guardian is

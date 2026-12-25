@@ -3,6 +3,7 @@
 //   key: its key in the save (js/content/collect.js PETALS): once the save has it, nothing is drawn or offered
 //   y: what it floats over (default the ground there); r: how near Pip must come (default PETAL.r; on a dungeon's pedestal,
 //      a solid tile, he gets no nearer than 1 m)
+//   shut: () → true while something still keeps it from him, though it is there to be seen (a Hollow's reliquary, S-093b)
 //   off: true while it is not there yet. Records may be added, moved, switched and taken out at any time.
 // Each one that waits is an entity in game.pickups beside the gems and hearts (update, render, blob, remove), so it holds
 // under a line of dialogue and goes with a realm swap or a session as they do.
@@ -52,7 +53,7 @@ class Petal {
       if ((this.glintT -= dt) <= 0) { this.glintT = PETAL.glint; this.glint(); }
     }
     // (on his feet: an item-get in mid-air over a pit would drop him into it)
-    if (d < (this.rec.r ?? PETAL.r) && Math.abs(pl.pos.y - this.floor) < PETAL.reachY && pl.grounded && FREE.includes(pl.state) && g.playing && !g.leaving) {
+    if (d < (this.rec.r ?? PETAL.r) && Math.abs(pl.pos.y - this.floor) < PETAL.reachY && pl.grounded && FREE.includes(pl.state) && g.playing && !g.leaving && !(this.rec.shut && this.rec.shut())) {
       pl.endSwing();   // (its trail and the buffered next swing)
       this.remove();
       g.givePetal(this.rec.key);

@@ -4,7 +4,7 @@
 //  List: the whole percentage (the tracker's), then a group for each land that is out and "Whole game" for the rows of no
 //    land. A group's heading shows its share and folds and unfolds with a pick ({ok}, a click, a tap); under it a row for
 //    each kind, "Chests 9/14". The land Pip is in and Whole game start unfolded. What is folded is kept in memory, per save
-//    object (FOLDS), and never saved.
+//    object (FOLDS), and never saved. The tab begins on the land Pip is in, its rows in view (begin).
 //  A land Pip has not been to says "Not yet visited" and counts all the same.
 //  Detail: of a row, its picture, its count and what counts; of a group, its share and, in two columns, how many each row not
 //    full yet has still to go.
@@ -37,7 +37,10 @@ const GAME = 'game';   // the group of the rows that belong to no land
 const FOLDS = new WeakMap();   // save object → Map(group id → unfolded)
 const folds = (S) => { let m = FOLDS.get(S); if (!m) FOLDS.set(S, (m = new Map())); return m; };
 /** is group id unfolded for save S: as the player left it, else the land Pip is in and the whole game */
-const open = (S, id) => folds(S).get(id) ?? (id === GAME || id === landOf(REALMS, (G.world && G.world.realm) || 'home'));
+const here = () => landOf(REALMS, (G.world && G.world.realm) || 'home');
+const open = (S, id) => folds(S).get(id) ?? (id === GAME || id === here());
+/** the heading of group id on J's list into view, and as many of its rows as there is room for */
+const show = (J, id) => J.reveal(J.rows.findIndex((x) => x.group.id === id), J.rows.findLastIndex((x) => x.group.id === id));
 
 const groupName = (id) => (id === GAME ? t('ui.comp.game') : REALMS[id].name);
 /** a group's share in whole percent: 100 only when it is full */
@@ -88,7 +91,11 @@ registerTab({
     folds(S).set(id, on);
     uiSfx('uiMove');
     J.render();
-    if (on) for (const i of [J.rows.findLastIndex((x) => x.group.id === id), J.sel]) J.listEl.querySelector(`.jrow[data-i="${i}"]`).scrollIntoView({ block: 'nearest' });
+    if (on) show(J, id);
     return true;
+  },
+  begin(J) {
+    const i = J.rows.findIndex((x) => x.group.id === here());
+    if (i > 0) { J.select(i); show(J, here()); }
   },
 });

@@ -19,7 +19,7 @@ export default {
   'best.dimling.clover': 'Hold up the Lantern. Then you can bonk them.',
   'best.rollo.hoot': 'Sir Rollo was knighted by nobody, which is the hardest way.',
   'best.rollo.clover': 'When he sulks, knock him into the round plate!',
-  'best.sizzle_beetle.hoot': 'The Sizzle Beetle warms its tummy on hot sand to keep its eggs cosy. It has no eggs. It just likes it.',
+  'best.sizzle_beetle.hoot': 'The Sizzle Beetle warms its tummy on hot sand to keep its eggs cozy. It has no eggs. It just likes it.',
   'best.sizzle_beetle.clover': 'Make it charge into a rock. Then it\'s upside down!',
   'best.coco_clonk.hoot': 'Coco Clonks wear coconuts as hats because the sun is very bright. Very sensible.',
   'best.coco_clonk.clover': 'Step off the circle. The coconut lands right in it.',

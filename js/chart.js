@@ -10,8 +10,9 @@
 //    nobody has named yet: a bank with no name lies right over each, and it cannot be picked (Hidden until whole).
 //  chartKnown(S): is there a chart to look at yet? From Nell's Jetty on (or with the item): before it nobody in the story has
 //    spoken of the lands across the sea, and the map card has no World tab.
-//  tbc(S, REALMS) (S-068b, until S-091): chapter 7 is done and every land but home is still fog, so the story waits: the objective line and
-//    a greyed Chapter 8 in the journal say "To be continued ✿", and Nell that the fog is thick.
+//  darkBeacons(S, REALMS) (S-091) → the isles of chapters 9-11 the Dandelion goes to and whose beacon is still dark, or null while the story does not
+//    ask for them: before chapter 8 is done, and once three burn. [] is "to be continued": the story waits for a land that is still fog. The
+//    objective line says either (js/hud/nav.js, js/ui.js).
 //  landProgress(S, id) → 0..1 or null: how much of a visited land is found (the ring round its node). js/ui.js hands in what
 //    counts it, setLandProgress(fn): the land's group in completionV2 (S-074), as the Field Notes' Completion tab shows it.
 //  Sailing (S-081, js/sail-mod.js): sailable(node, here): does the Dandelion take Pip to that land from land `here`? portOf(S, id, REALMS): the
@@ -56,7 +57,12 @@ export function chartView(S, realms, at = null) {
   return { mode, title: 'ui.chart.title.' + (chart && condTest(S, 'mainEnding') ? 'clover' : mode), caption: chart ? null : 'ui.chart.caption.sketch', nodes, veiled };
 }
 
-export const tbc = (S, realms) => condTest(S, 'flag:ch7') && !CHART_NODES.some((n) => n.id !== 'home' && openTo(S, Object.hasOwn(realms, n.id) ? realms[n.id] : null));
+/** the three isles Granny Wick sends Pip to, in any order: three lights wake the old lamp of the Tower */
+export const ISLES = ['pinewhistle', 'archwater', 'threemills'];
+export function darkBeacons(S, realms) {
+  const dark = ISLES.filter((id) => !condTest(S, 'flag:beacon:' + id));
+  return condTest(S, 'flag:ch8') && dark.length ? dark.filter((id) => openTo(S, Object.hasOwn(realms, id) ? realms[id] : null)) : null;
+}
 
 /** the chart node Pip is at: his realm's, else its parent's (a dungeon, a house), else none */
 export function chartHere(realm, realms) {

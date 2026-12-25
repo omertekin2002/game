@@ -224,7 +224,8 @@ function sight(game, name) {
   }
   return seen / cards.length;
 }
-/** main-pass draw calls of the current view (the shadow map not redrawn) */
+/** main-pass draw calls of the current view (the shadow map not redrawn). The grass window is filled first: its tiles are made a
+ *  few a frame, by the clock, and flowers that came up between two counts were one call more in the second */
 // (one pixel of the canvas is drawn: a call counts the same, and in software WebGL dozens of whole frames queued up minutes that a later test then waited for. The perf
 // module looks for new objects every 2 s of real time only, and a new one has no place in the world before its first draw (game.render only
 // prepares it): asked for here, and drawn once first, or an ink line past its fade (cullInk) is in one count and not in the next)
@@ -232,8 +233,10 @@ function mainCalls(game) {
   const r = game.renderer, au = r.shadowMap.autoUpdate, ar = r.info.autoReset, sc = r.getScissor(new Vector4()), st = r.getScissorTest();   // the loop runs with autoReset off (main.js): put it back
   try {
     r.setScissor(0, 0, 1, 1); r.setScissorTest(true);
-    for (const m of game.modules) if (m && m.scanObjects) m.scanObjects();
+    const w7 = game.modules.find((m) => m && m.name === 'wp7-perf');
+    if (w7) w7.scanObjects();
     game.render(1, 0); r.render(game.scene, game.camera); game.render(1, 0);
+    if (w7 && w7.grassOn && w7.grass && w7.grass.on) w7.grass.update(game.camera, 0, true);
     r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.info.reset();
     r.render(game.scene, game.camera);
     return r.info.render.calls;

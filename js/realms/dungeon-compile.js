@@ -73,10 +73,23 @@
 //    (`water` on its entity as compiled): its tiles are deep water, not a pit, while it is down. A room may have `bright`: the condition (lit, flag, flip,
 //    always) that ends its dark, and `back`: the tile [col, row] where Pip comes out who fell in it, looking `facing` (R4's own tile without
 //    it). A `g` with `near: true` opens as the lit Lantern comes near. `dress.props`: [{ piece, room, at: [col, row], off, rot, y }], merged.
+//  S-093, for every dungeon: `low: { <room>: [[col, row], …] }`, wall tiles `#` standing in that room that are only LOW_H high (c.low, their tile
+//    indices; their boxes in c.walls are marked `low`): Pip never crosses them, a camera sees over them. A lantern `l` or torch `t` with no wall beside it
+//    (a low one holds none) stands on a post of its own (c.posts, tile indices): Pip walks round it, a block is not pushed there.
+//    `rough: { <room>: [[col, row], …] }`: floor with roots across it, which Pip walks over and no block is pushed on to (c.rough, the posts' tiles too): it
+//    keeps the stones of a room of two from shutting its lever in.
+//  S-093b, a second lock (dungeons.md R15):
+//    - `reliquary: { when, say }` on a prize `+` `*`: a cage over it. It opens, for good, once `when` has held; until then nobody takes the prize.
+//    - a wave's `when` (one for the room, on any of its rows): it begins once that holds with Pip in the room, not as he walks in, and until then it holds no
+//      block still (waveWhen). `lamp: true`: its ghosts are solid in lamplight only, though the room is not dark.
+//    - a live bridge may also wait for lanterns, and with `stays: 'across'` it is up for good once Pip has been over it: e.beyond, the tiles he only gets to by it.
+//    - `first: { 'r1:l': [[1, 9], [9, 9]] }`: these tiles of that letter have the numbers 1, 2 … whatever the reading order says, the room's others go on from there. A map
+//      that players know keeps its ids, and so what their saves have of it, when a letter is put in before the old ones.
+//    - a sign `?` with `log: n` is that Lamp Log, with `trace: '<id>'` one of Mote's lamps (js/realms/recipes/dungeon.js things()).
 import { ENEMY } from '../data.js';
 import { abilityOf } from '../abilities.js';
 
-export const TILE = 2, MARGIN = 8, WALL_H = 3.2, STEP = 0.3, PIT_DEPTH = 4, CEIL = 5, CAP = 200000, LAMP_Y = 2;
+export const TILE = 2, MARGIN = 8, WALL_H = 3.2, LOW_H = 1, STEP = 0.3, PIT_DEPTH = 4, CEIL = 5, CAP = 200000, LAMP_Y = 2;
 export const VOID = 0, WALL = 1, FLOOR = 2, GAP = 3, SOLID = 4, DOOR = 5;
 const BASE = '# .123456789_~w=@XODLBkK$c&%H+*pPbstlreM^I?!', TERRAIN = '.123456789_~w=', DOORS = 'XODLB';
 const CHESTS = 'c&%K$H', PICKUPS = '+*', SOLIDS = 'Isr!?' + CHESTS + PICKUPS;
@@ -98,6 +111,8 @@ const BRIGHT = ['lit', 'flag', 'flip', 'always'];
 const COND = { plate: 'pP', plates: 'pP', switch: 's', lit: 'lt', clear: null, boss: null, flag: null, flip: null, always: null };
 /** the conditions that can stop holding: what a live bridge (S-073) may wait for */
 export const LIVE = ['plate', 'plates', 'switch'];
+/** S-093b: the condition compiled dungeon c's waves in `room` wait for, or null: they begin as Pip walks in */
+export const waveWhen = (c, room) => c.waves?.[room]?.find((w) => w.when != null)?.when ?? null;
 /** the interior letters (S-054): what `w`, `u` and `O` are when data.kind is 'interior' */
 const HOME_KIND = { w: 'window', u: 'deck', O: 'solid' };
 const at2 = (a) => (Array.isArray(a) ? a : [a?.x || 0, a?.z || 0]);
@@ -142,10 +157,10 @@ export function reachStep(c, a, b) {
 }
 
 /** where a block on tile t goes when pushed `dir` (N E S W): the next tile if it is floor of the same height (never
- *  `_ ~ w = ^`, a wall, pillar or chest) and not blocked(tile) (other blocks, closed doors), else −1 */
+ *  `_ ~ w = ^`, a wall, pillar, chest, a lantern on its post or roots) and not blocked(tile) (other blocks, closed doors), else −1 */
 export function canPush(c, t, dir, blocked = () => false) {
   const T = c.tiles, [dx, dz] = DXZ[dir], n = t + dx + dz * T.w, g = String.fromCharCode(T.g[n]);
-  if (T.lv[n] !== T.lv[t] || (T.cls[n] !== FLOOR && T.cls[n] !== DOOR) || g === 'w' || g === '=' || g === '^') return -1;
+  if (T.lv[n] !== T.lv[t] || (T.cls[n] !== FLOOR && T.cls[n] !== DOOR) || g === 'w' || g === '=' || g === '^' || (c.rough && c.rough.has(n))) return -1;
   return T.dig[n] === T.dig[t] && !blocked(n) ? n : -1;
 }
 
@@ -275,7 +290,8 @@ export function compile(data) {
   for (const reg of regions) if (reg.room == null) errs.push(`${id}: tiles at ${at(reg.tiles[0])} belong to no room`);
   if (errs.length) throw fail(errs);
   // entities (rule 5): <room>:<glyph><n> in reading order per room; a door belongs to the room above, else left
-  const ents = {}, count = {};
+  // (S-093b: but for the tiles `first` names)
+  const ents = {}, count = {}, first = Object.entries(data.first || {}).flatMap(([k, L]) => { count[k] = L.length; return L.map(([col, row], i) => ({ k, col, row, n: i + 1, met: false })); });
   for (const L of levels) for (let r = 0; r < L.h; r++) for (let col = 0; col < L.w; col++) {
     const t = (r + L.az + 4) * TW + col + L.ax + 4, g = glyph(t);
     if (T.lv[t] !== L.i || '# '.includes(g) || terrain.includes(g)) continue;
@@ -285,12 +301,15 @@ export function compile(data) {
       ri = up >= 0 && down >= 0 ? up : left >= 0 && right >= 0 ? left : [up, left, down, right].find((x) => x >= 0) ?? -1;
       if (ri < 0) { errs.push(`${id}: ${T.cls[t] === WALL ? 'window' : 'door'} ${at(t)} joins no room`); continue; }
     }
-    const room = rooms[ri].id, k = room + ':' + g, eid = `${room}:${g}${(count[k] = (count[k] || 0) + 1)}`;
+    const room = rooms[ri].id, k = room + ':' + g, own = first.find((q) => q.k === k && q.col === col && q.row === r);
+    if (own) own.met = true;
+    const eid = `${k}${own ? own.n : (count[k] = (count[k] || 0) + 1)}`;
     ents[eid] = { id: eid, glyph: g, kind: kindOf(g) || legend[g]?.kind || legend[g], col, row: r, x: wx(t), z: wz(t), y: T.y[t], room, level: L.name,
       t, ...(data.chests || {})[eid], ...ents0[eid] };
     if (ents[eid].off) { ents[eid].x += ents[eid].off[0]; ents[eid].z += ents[eid].off[1]; }   // (S-077: a thing beside its tile's middle, m)
     if (!kindOf(g)) warnings.push(`${id}: ${eid} glyph '${g}' has no solver rule; treated as ${T.cls[t] === DOOR ? 'a closed door' : 'floor'}`);
   }
+  for (const q of first) if (!q.met) errs.push(`${id}: first ${q.k} (${q.col},${q.row}) is no such tile`);
   // hidden bridges (S-060): `=` tiles that are a pit until the entity's condition has held
   const sunk = new Map();   // (its tiles → what they are while it is down)
   for (const [eid, v] of Object.entries(ents0)) {
@@ -299,7 +318,8 @@ export function compile(data) {
     if (!L || !eid.split(':')[1]) { errs.push(`${id}: bridge ${eid} names no room (its id is <room>:<name>)`); continue; }
     if (v.when == null || v.when === 'always') errs.push(`${id}: ${eid} is a hidden bridge: it needs the condition that raises it (when)`);
     const ts = Array.isArray(v.tiles) ? v.tiles.map((p) => (Array.isArray(p) ? (p[1] + L.az + 4) * TW + p[0] + L.ax + 4 : -1)) : rooms[ri].cells.filter((t) => glyph(t) === '=');
-    if (v.live && atoms(v.when).some(([k]) => !LIVE.includes(k))) errs.push(`${id}: ${eid} is a live bridge: its when may only name plates and switches`);
+    if (v.live && (atoms(v.when).some(([k]) => !LIVE.includes(k) && k !== 'lit') || !atoms(v.when).some(([k]) => LIVE.includes(k)))) errs.push(`${id}: ${eid} is a live bridge: its when may only name plates and switches, and lanterns beside them`);
+    if (v.stays != null && !(v.live && v.stays === 'across')) errs.push(`${id}: ${eid} stays ${v.stays}: only a live bridge may, 'across'`);
     if (!ts.length) errs.push(`${id}: ${eid} has no = tiles in ${rooms[ri].id}`);
     ts.forEach((t, i) => { if (T.room[t] !== ri || glyph(t) !== '=' || sunk.has(t)) errs.push(`${id}: ${eid} tile (${Array.isArray(v.tiles) ? v.tiles[i] : at(t)}) is not a free = of ${rooms[ri].id}`); sunk.set(t, CELL_PIT); });
     if (ts.some((t) => T.room[t] !== ri)) continue;
@@ -317,16 +337,26 @@ export function compile(data) {
     }
     if (R.back && T.cls[R.back.t] !== FLOOR) errs.push(`${id}: room ${R.id} back is not on floor`);
   }
+  const checkWhen = (what, when) => {
+    for (const [kind, arg] of atoms(when)) {
+      if (!(kind in COND)) errs.push(`${id}: ${what} condition ${fmtWhen(when)} has unknown kind ${kind}`);
+      else if (COND[kind]) for (const x of list(arg)) if (!ents[x] || !COND[kind].includes(ents[x].glyph)) errs.push(`${id}: ${what} condition ${fmtWhen(when)} names unknown ${x}`);
+    }
+  };
   for (const [eid, e] of Object.entries(ents)) {
     if (e.kind === 'item' && typeof e.item !== 'string') errs.push(`${id}: ${eid} names no item`);
     if (e.kind === 'npc' && typeof e.who !== 'string') errs.push(`${id}: ${eid} names nobody (who)`);
     if (e.kind === 'curio' && !(e.name && e.say)) errs.push(`${id}: ${eid} needs a name and what it says`);
     if (e.near && e.kind !== 'glowbud') errs.push(`${id}: ${eid} is no glowbud: nothing opens it by light alone`);
     if (e.glyph === 'D' && e.when == null) warnings.push(`${id}: ${eid} has no condition; it is always open`);
-    for (const [kind, arg] of atoms(e.when)) {
-      if (!(kind in COND)) errs.push(`${id}: ${eid} condition ${fmtWhen(e.when)} has unknown kind ${kind}`);
-      else if (COND[kind]) for (const x of list(arg)) if (!ents[x] || !COND[kind].includes(ents[x].glyph)) errs.push(`${id}: ${eid} condition ${fmtWhen(e.when)} names unknown ${x}`);
+    checkWhen(eid, e.when);
+    if (e.reliquary) {   // S-093b
+      if (!PICKUPS.includes(e.glyph)) errs.push(`${id}: ${eid} is no prize: it has no reliquary`);
+      if (e.reliquary.when == null) errs.push(`${id}: ${eid} has a reliquary that nothing opens (when)`);
+      checkWhen(`${eid} reliquary`, e.reliquary.when);
     }
+    if (e.log != null && !(e.glyph === '?' && Number.isInteger(e.log) && e.log > 0)) errs.push(`${id}: ${eid} log ${e.log} is no Lamp Log on a ?`);
+    if (e.trace != null && !(e.glyph === '?' && typeof e.trace === 'string')) errs.push(`${id}: ${eid} trace is no lamp on a ?`);
     if (e.kind === 'glowbud') {
       if (e.lit != null && !Array.isArray(e.lit)) errs.push(`${id}: ${eid} lit must be a list of lantern ids`);
       else for (const x of e.lit || []) if (!ents[x] || !COND.lit.includes(ents[x].glyph)) errs.push(`${id}: ${eid} lit names unknown lantern ${x}`);
@@ -387,7 +417,9 @@ export function compile(data) {
   const waves = {};
   for (const [room, list0] of Object.entries(data.spawns || {})) {
     if (!rooms.some((R) => R.id === room)) errs.push(`${id}: spawns name unknown room ${room}`);
-    const ri = rooms.findIndex((R) => R.id === room);
+    const ri = rooms.findIndex((R) => R.id === room), whens = new Set(list0.filter((w) => w.when != null).map((w) => fmtWhen(w.when)));
+    if (whens.size > 1) errs.push(`${id}: spawns ${room} wait for more than one thing (one when a room)`);
+    for (const w of list0) checkWhen(`spawns ${room}`, w.when);
     waves[room] = list0.map((w) => ({ ...w, points: Array.isArray(w.at) ? w.at.map((p) => wavePoint(room, ri, w, p)).filter(Boolean)
       : Object.values(ents).filter((e) => e.room === room && e.glyph === (w.at || 'e')).map((e) => ({ x: e.x, z: e.z })) }));
   }
@@ -412,21 +444,47 @@ export function compile(data) {
     if (t < 0 || T.room[t] !== ri) { errs.push(`${id}: dress ${q.piece} (${q.at}) is not in room ${q.room}`); continue; }
     dress.props.push({ piece: q.piece, room: q.room, x: wx(t) + (q.off?.[0] || 0), z: wz(t) + (q.off?.[1] || 0), y: L.base + (T.cls[t] === GAP ? 0 : T.dig[t] * STEP) + (q.y || 0), rot: ((q.rot || 0) * Math.PI) / 180 });
   }
+  // S-093: the low walls, and the lights that no wall holds
+  const low = new Set();
+  for (const [room, spots] of Object.entries(data.low || {})) {
+    const ri = rooms.findIndex((R) => R.id === room), L = ri >= 0 && levels.find((l) => l.name === rooms[ri].level);
+    if (!L) { errs.push(`${id}: low walls name unknown room ${room}`); continue; }
+    for (const [col, r] of spots) {
+      const t = (r + L.az + 4) * TW + col + L.ax + 4;
+      if (T.lv[t] !== L.i || glyph(t) !== '#') errs.push(`${id}: low wall ${room} (${col},${r}) is no wall`);
+      else low.add(t);
+    }
+    // (nothing but the room itself on every side: over a low wall one sees into no other room, and not out of the map)
+    for (const [col, r] of spots) { const t = (r + L.az + 4) * TW + col + L.ax + 4; if (low.has(t) && nb4(t).some((u) => T.room[u] !== ri && !low.has(u))) errs.push(`${id}: low wall ${room} (${col},${r}) does not stand free in that room`); }
+  }
+  const posts = new Set(Object.values(ents).filter((e) => 'lt'.includes(e.glyph) && kindOf(e.glyph) && !nb4(e.t).some((u) => T.lv[u] >= 0 && T.cls[u] === WALL && !low.has(u))).map((e) => e.t));
+  const rough = new Set(posts);
+  for (const [room, spots] of Object.entries(data.rough || {})) {
+    const ri = rooms.findIndex((R) => R.id === room), L = ri >= 0 && levels.find((l) => l.name === rooms[ri].level);
+    if (!L) { errs.push(`${id}: rough floor names unknown room ${room}`); continue; }
+    for (const [col, r] of spots) {
+      const t = (r + L.az + 4) * TW + col + L.ax + 4;
+      if (T.room[t] !== ri || (!isFloor(t) && glyph(t) !== '@')) errs.push(`${id}: rough ${room} (${col},${r}) is not plain floor of that room`);
+      else rough.add(t);
+    }
+  }
   const entry = Object.values(ents).find((e) => e.glyph === '@');
   if (!entry) errs.push(`${id}: no entry '@'`);
   if (errs.length) throw fail(errs);
-  // walls: greedy rectangles of '#' per level; a box's top is 3.2 m over the highest floor tile beside it
-  const walls = [], used = new Uint8Array(N), isWall = (t, L) => T.lv[t] === L.i && T.cls[t] === WALL && !used[t];
+  // walls: greedy rectangles of '#' per level; a box's top is 3.2 m over the highest floor tile beside it (S-093: a low one's LOW_H; its cells
+  // still say 3.2 over its foot, which is how every reader finds that)
+  const walls = [], used = new Uint8Array(N), isWall = (t, L, lo) => T.lv[t] === L.i && T.cls[t] === WALL && !used[t] && low.has(t) === lo;
   const beside = (t) => Math.max(0, ...nb8(t).filter((u) => T.lv[u] === T.lv[t] && T.cls[u] !== WALL && T.cls[u] !== GAP && T.cls[u] !== VOID).map((u) => T.dig[u] * STEP));
   for (const L of levels) for (let r = 0; r < L.h; r++) for (let col = 0; col < L.w; col++) {
     const t = (r + L.az + 4) * TW + col + L.ax + 4;
-    if (!isWall(t, L)) continue;
+    const lo = low.has(t);
+    if (!isWall(t, L, lo)) continue;
     let w = 1, h = 1;
-    while (col + w < L.w && isWall(t + w, L)) w++;
-    for (;;) { const s = t + h * TW; let ok = r + h < L.h; for (let i = 0; ok && i < w; i++) ok = isWall(s + i, L); if (!ok) break; h++; }
+    while (col + w < L.w && isWall(t + w, L, lo)) w++;
+    for (;;) { const s = t + h * TW; let ok = r + h < L.h; for (let i = 0; ok && i < w; i++) ok = isWall(s + i, L, lo); if (!ok) break; h++; }
     let top = 0;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { used[t + j * TW + i] = 1; top = Math.max(top, beside(t + j * TW + i)); }
-    walls.push({ x: wx(t) - 1 + w, z: wz(t) - 1 + h, hx: w, hz: h, h: L.base + WALL_H + top, _t: t, _w: w, _h: h });
+    walls.push({ x: wx(t) - 1 + w, z: wz(t) - 1 + h, hx: w, hz: h, h: L.base + (lo ? LOW_H : WALL_H) + top, _top: L.base + WALL_H + top, _t: t, _w: w, _h: h, ...(lo ? { low: true } : {}) });
   }
   if (walls.length > 300) warnings.push(`${id}: ${walls.length} wall boxes (over 300)`);
   // the 1 m cells
@@ -437,7 +495,7 @@ export function compile(data) {
     for (let j = j0; j < j0 + 2; j++) for (let i = i0; i < i0 + 2; i++) { const k = j * size + i; cells.H[k] = H; cells.tile[k] = t; cells.kind[k] = kind; cells.walk[k] = T.cls[t] === FLOOR || T.cls[t] === DOOR ? 1 : 0; }
   };
   for (let t = 0; t < N; t++) if (T.lv[t] >= 0) paint(t, T.y[t]);
-  for (const W of walls) for (let j = 0; j < W._h; j++) for (let i = 0; i < W._w; i++) paint(W._t + j * TW + i, W.h);
+  for (const W of walls) for (let j = 0; j < W._h; j++) for (let i = 0; i < W._w; i++) paint(W._t + j * TW + i, W._top);
   // where Pip stands to take a `^` and as he comes out of it: on it (or on the floor it faces: stairFoot), or beside a hatch, the side it opens to first
   for (const e of Object.values(ents)) {
     if (e.glyph !== '^' || e.kind === 'stair') continue;
@@ -445,20 +503,28 @@ export function compile(data) {
     const way = (u) => (((u % TW) - (e.t % TW)) * Math.sin(f)) + ((Math.floor(u / TW) - Math.floor(e.t / TW)) * Math.cos(f));
     e.lands = e.kind === 'hatch' ? nb4(e.t).filter((u) => T.lv[u] === T.lv[e.t] && T.cls[u] === FLOOR && Math.abs(T.dig[u] - T.dig[e.t]) <= 1).sort((a, b) => way(b) - way(a)) : [stairFoot({ tiles: T }, e)];
   }
+  // S-093b: what lies beyond a bridge that stays once he is over: all he can walk to from its far end but by it
+  for (const e of Object.values(ents)) if (e.stays === 'across') {
+    const last = e.tiles.at(-1), before = e.tiles.at(-2), own = new Set(e.tiles), ways = nb4(last).filter((u) => !own.has(u) && T.lv[u] === T.lv[last] && T.cls[u] === FLOOR);
+    const far = ways.find((u) => before != null && u - last === last - before) ?? ways[0], seen = new Set(far == null ? [] : [far]);
+    for (const t of seen) for (const u of nb4(t)) if (T.lv[u] === T.lv[t] && (T.cls[u] === FLOOR || T.cls[u] === DOOR) && !own.has(u)) seen.add(u);
+    if (!seen.size || seen.has(entry.t)) throw fail([`${id}: ${e.id} stays across, but there is no far side that only it leads to`]);
+    e.beyond = seen;
+  }
   const E = Object.values(ents), X0 = E.find((x) => x.glyph === 'X' && x.room === entry.room);
   // where Pip is put down: on `@`, or data.entryIn m further on, the way he looks (room for a camera behind him)
   const enter = entry.facing ?? (X0 ? Math.atan2(entry.x - X0.x, entry.z - X0.z) : 0), k = data.entryIn || 0;
   return {
     id, kind: data.kind || 'dungeon', size, cells, tiles: T, warnings, needsOnEntry: data.needsOnEntry || [], solution: data.solution || null,
     rooms: rooms.map(({ _y, _hx, _hz, ...R }) => R),
-    walls: walls.map(({ x, z, hx, hz, h }) => ({ x, z, hx, hz, h })),
+    walls: walls.map(({ _top, _t, _w, _h, ...w }) => w),
     ceilings: rooms.map((R) => ({ room: R.id, x: R.centre.x, z: R.centre.z, hx: R._hx, hz: R._hz, y: R._y })),
     ents,
     spawns: { entry: { x: k ? +(entry.x + Math.sin(enter) * k).toFixed(3) : entry.x, z: k ? +(entry.z + Math.cos(enter) * k).toFixed(3) : entry.z, facing: enter } },
     exits: E.filter(isExit).map((e) => ({ id: e.id, x: e.x, z: e.z, to: e.to || { realm: data.parent, door: data.door } })),
     warps: E.filter((e) => e.glyph === '^' && e.kind !== 'stair' && !e.sealed).map((e) => ({ id: e.id, pair: e.pair })),
     lamps: E.filter((e) => e.glyph === 't' || e.glyph === 'l').map((e) => ({ x: e.x, y: e.y + LAMP_Y, z: e.z, id: e.id })),
-    waves, flip, dress,
+    waves, flip, dress, ...(low.size ? { low } : {}), ...(posts.size ? { posts } : {}), ...(rough.size ? { rough } : {}),
     stays: E.filter((e) => e.glyph === 'b').map((e) => e.stays === true),
   };
 }
@@ -481,11 +547,12 @@ export function machine(c, opts = {}) {
   const buds = E.filter((e) => e.kind === 'glowbud'), lids = warps.filter((e) => e.kind === 'hatch' && !e.sealed), ways = warps.filter((e) => !e.sealed);
   const roomIx = Object.fromEntries(c.rooms.map((R, i) => [R.id, i]));
   const waveRooms = c.rooms.filter((R) => c.waves[R.id]?.length || E.some((e) => e.glyph === 'M' && e.room === R.id)).map((R) => R.id);
-  const oL = keys.length, oC = oL + locks.length, oS = oC + chests.length, ol = oS + sws.length, oW = ol + lans.length, oG = oW + waveRooms.length, oB = oG + buds.length, oH = oB + bridges.length, oD = oH + lids.length, oF = oD + stay.length, NF = oF + 1;
+  const oL = keys.length, oC = oL + locks.length, oS = oC + chests.length, ol = oS + sws.length, oW = ol + lans.length, oG = oW + waveRooms.length, oB = oG + buds.length, oH = oB + bridges.length, oD = oH + lids.length, oF = oD + stay.length, oR = oF + 1, oA = oR + chests.length, NF = oA + waveRooms.length;   // (oR: a prize's reliquary open, oA: a wave that waits for something has begun)
   const ix = (arr) => Object.fromEntries(arr.map((e, i) => [e.id, i])), sI = ix(sws), lI = ix(lans), lockI = ix(locks), budI = ix(buds), lidI = ix(lids), brI = ix(bridges), stayI = ix(stay);
   const cur = (e, f) => now(e, f[oF] === 1);   // (an entity's fields change with the flip)
   const isGhost = (sp) => (opts.ghosts ? opts.ghosts.includes(sp) : ENEMY[sp]?.archetype === 'ghost');
-  const ghostRoom = Object.fromEntries(waveRooms.map((r) => [r, (c.waves[r] || []).some((w) => isGhost(w.species))]));
+  const ghostRoom = Object.fromEntries(waveRooms.map((r) => [r, (c.waves[r] || []).some((w) => isGhost(w.species))])), lampOnly = Object.fromEntries(waveRooms.map((r) => [r, (c.waves[r] || []).some((w) => w.lamp)]));
+  const waits = Object.fromEntries(waveRooms.map((r) => [r, waveWhen(c, r)])), begun = (f, r) => waits[r] == null || f[oA + waveRooms.indexOf(r)] === 1;
   let flagWarned = false;
   const flag = (name) => {
     if (opts.flags) return opts.flags.includes(name);
@@ -505,7 +572,9 @@ export function machine(c, opts = {}) {
   /** glowbud door e is open: kindled, or all the lanterns it listens to are lit */
   const budOpen = (e, f, bl) => { const w = budWhen(cur(e, f)); return f[oG + budI[e.id]] === 1 || (w != null && doorOpen(w, q(f, bl, sides.get(e.t)))); };
   const doorPass = (e, f, bl) => (e.kind === 'glowbud' ? budOpen(e, f, bl) : e.glyph === 'X' || e.glyph === 'O' || e.kind === 'deck' ? true : e.glyph === 'D' ? f[oD + stayI[e.id]] === 1 || doorOpen(cur(e, f).when, q(f, bl, sides.get(e.t))) : f[oL + lockI[e.id]] === 1);
-  const entAt = new Map(E.flatMap((e) => (e.tiles || [e.t]).map((t) => [t, e]))), heard = new Set(E.flatMap((e) => condIds([e.when ?? [], e.after?.when ?? []], 'switch')));
+  const entAt = new Map(E.flatMap((e) => (e.tiles || [e.t]).map((t) => [t, e]))), heard = new Set(E.flatMap((e) => condIds([e.when ?? [], e.after?.when ?? [], waveWhen(c, e.room) ?? []], 'switch')));
+  // (a switch only reliquaries listen to: they open once and for good, so nobody loses by its being on, and a second hit is no move worth following)
+  const cageOnly = new Set(E.flatMap((e) => condIds(e.reliquary?.when ?? [], 'switch')).filter((x) => !heard.has(x)));
   const sides = new Map(E.filter((e) => T.cls[e.t] === DOOR).map((e) => [e.t, sideRooms(e.t)]));
   // Pip's static steps (reach rules) per standable tile, forward and backward; a search then checks only doors and blocks
   const fwd = [], bwd = [], deck = new Int16Array(N).fill(-1);   // (deck: the bridge of a hidden bridge's tile)
@@ -520,7 +589,7 @@ export function machine(c, opts = {}) {
     }
   });
   /** hidden bridge i is up: raised for good, or, a live one, while its condition holds */
-  const deckUp = (i, f, bl) => (bridges[i].live ? doorOpen(cur(bridges[i], f).when, q(f, bl, [bridges[i].room])) : f[oB + i] === 1);
+  const deckUp = (i, f, bl) => (f[oB + i] === 1 || (!!bridges[i].live && doorOpen(cur(bridges[i], f).when, q(f, bl, [bridges[i].room]))));
   /** stair e can be taken now: nothing shuts it, its lid is open, or its condition holds */
   const wayOpen = (e, f, bl) => (cur(e, f).lanternOnly ? f[oH + lidI[e.id]] === 1 : doorOpen(cur(e, f).when, q(f, bl, [e.room])));
   /** the tiles stair e is taken from: its lands. And where Pip then stands: the first of its pair's that
@@ -562,7 +631,9 @@ export function machine(c, opts = {}) {
   const tools = (f) => new Set([...c.needsOnEntry, ...chests.filter((e, i) => e.glyph === '$' && f[oC + i]).map((e) => e.tool ?? abilityOf(e.item)).filter(Boolean)]);
   const held = (f) => keys.reduce((n, _, i) => n + f[i], 0) - locks.reduce((n, e, i) => n + (e.glyph === 'L' ? f[oL + i] : 0), 0);
   const rootKey = (f) => chests.some((e, i) => e.glyph === 'K' && f[oC + i]);
-  const roomLit = (r, f) => !c.rooms[roomIx[r]].dark || E.some((e) => e.glyph === 't' && e.room === r) || lans.some((e, i) => e.room === r && f[ol + i]);
+  const roomLit = (r, f) => (!c.rooms[roomIx[r]].dark && !lampOnly[r]) || E.some((e) => e.glyph === 't' && e.room === r) || lans.some((e, i) => e.room === r && f[ol + i]);
+  /** does the wave of `room` hold its blocks still for Pip on tile `from`? One that waits for something: from anywhere, but only once it has begun */
+  const waveHolds = (f, room, from) => waveRooms.includes(room) && !f[oW + waveRooms.indexOf(room)] && (waits[room] == null ? heldFrom(c, from, roomIx[room]) : begun(f, room));
   /** every legal move from (f, bl) with reachable tiles R → [{ act, ent, dir?, to?, f, bl, pos, set, safe? }]; a safe
    *  move only sets flags and never costs anything (take, open, kindle, clear, unlock a boss door) */
   const moves = (f, bl, R, safeOnly = false) => {
@@ -572,17 +643,18 @@ export function machine(c, opts = {}) {
     const mk = (act, e, pos, set = [], bl2 = bl, extra = {}) => { const f2 = f.slice(); for (const k of set) f2[k] = 1; out.push({ act, ent: e.id ?? e, pos, f: f2, bl: bl2, set, ...extra }); };
     keys.forEach((e, i) => { if (!f[i] && inR(e.t) && doorOpen(cur(e, f).when, q(f, bl, [e.room], R))) mk('take', e, e.t, [i]); });
     locks.forEach((e, i) => { if (!f[oL + i] && (e.glyph === 'L' ? held(f) >= 1 : rootKey(f) && doorOpen(cur(e, f).when, q(f, bl, sides.get(e.t))))) for (const a of adj(e.t)) mk('unlock', e, a, [oL + i], bl, { safe: e.glyph === 'B' }); });
-    chests.forEach((e, i) => { if (!f[oC + i]) for (const a of adj(e.t)) mk(PICKUPS.includes(e.glyph) ? 'take' : 'open', e, a, [oC + i]); });
+    chests.forEach((e, i) => { if (!f[oC + i] && (!e.reliquary || f[oR + i])) for (const a of adj(e.t)) mk(PICKUPS.includes(e.glyph) ? 'take' : 'open', e, a, [oC + i]); });
     lans.forEach((e, i) => { if (!f[ol + i] && tk.has('lantern') && !cur(e, f).dry) for (const a of inR(e.t) ? [e.t] : adj(e.t)) mk('kindle', e, a, [ol + i]); });
     buds.forEach((e, i) => { if (tk.has('lantern') && !cur(e, f).lampsOnly && !budOpen(e, f, bl)) for (const a of adj(e.t)) mk('kindle', e, a, [oG + i]); });
     lids.forEach((e, i) => { if (tk.has('lantern') && cur(e, f).lanternOnly && !f[oH + i]) for (const a of adj(e.t)) mk('kindle', e, a, [oH + i]); });
     waveRooms.forEach((r, w) => {
       const a = c.rooms[roomIx[r]].cells.find(inR);
-      if (!f[oW + w] && a !== undefined && (!ghostRoom[r] || tk.has('lantern') || roomLit(r, f))) mk('clear', r, a, [oW + w]);
+      if (!f[oW + w] && begun(f, r) && a !== undefined && (!ghostRoom[r] || tk.has('lantern') || roomLit(r, f))) mk('clear', r, a, [oW + w]);
     });
-    // a switch no condition listens to only lights its lanterns: one safe hit. Others toggle
+    // a switch no condition listens to, or only a reliquary's, lights its lanterns or stays on: one safe hit. Others toggle
     sws.forEach((e, i) => {
       const lights = (cur(e, f).lights || []).map((x) => ol + lI[x]), flip = !!e.flip, quiet = !flip && !heard.has(e.id);
+      if (cageOnly.has(e.id)) lights.push(oS + i);
       if (quiet ? lights.every((k) => f[k]) : safeOnly || (flip && f[oF])) return;
       for (const a of [...nb4(e.t), e.t - W - 1, e.t - W + 1, e.t + W - 1, e.t + W + 1].filter((a) => near(a, e.t))) {
         const f2 = f.slice();
@@ -598,10 +670,10 @@ export function machine(c, opts = {}) {
       if (home.some((t, i) => t !== bl[i])) for (const a of adj(e.t)) mk('pull', e, a, [], Int32Array.from(home));
     });
     blocks.forEach((e, i) => {
-      const room = T.room[bl[i]] >= 0 ? c.rooms[T.room[bl[i]]].id : e.room, wave = waveRooms.includes(room) && !f[oW + waveRooms.indexOf(room)];
+      const room = T.room[bl[i]] >= 0 ? c.rooms[T.room[bl[i]]].id : e.room;
       for (const dir of DIRS) {
         const a = pushFrom(c, bl[i], dir);
-        if (!inR(a) || (wave && heldFrom(c, a, roomIx[room]))) continue;
+        if (!inR(a) || waveHolds(f, room, a)) continue;
         const n = pushTo(c, bl, i, dir, (t) => doorPass(entAt.get(t), f, bl));
         if (n < 0) continue;
         const bl2 = bl.slice(); bl2[i] = n;
@@ -619,30 +691,35 @@ export function machine(c, opts = {}) {
   const can = (m, f, bl) => {
     if (m.act === 'push') {
       const i = blocks.findIndex((e) => e.id === m.ent), room = T.room[bl[i]] >= 0 ? c.rooms[T.room[bl[i]]].id : blocks[i].room;
-      return !(waveRooms.includes(room) && !f[oW + waveRooms.indexOf(room)] && heldFrom(c, m.pos, roomIx[room])) && pushTo(c, bl, i, m.dir, (t) => doorPass(entAt.get(t), f, bl)) === m.to;
+      return !waveHolds(f, room, m.pos) && pushTo(c, bl, i, m.dir, (t) => doorPass(entAt.get(t), f, bl)) === m.to;
     }
     if (m.act !== 'unlock') return true;
     const e = c.ents[m.ent];
     return e.glyph === 'L' ? held(f) >= 1 : rootKey(f) && doorOpen(cur(e, f).when, q(f, bl, sides.get(e.t)));
   };
   /** the hidden bridges whose condition holds rise, and the doors a cleared wave opens stand open, for good → the new flags, or null when
-   *  none does. R: Pip's tiles: his weight counts on any one `p` he can step on, never on two at once */
+   *  none does; S-093b: and the reliquaries, a wave that waited, a live bridge he has been over. R: Pip's tiles: his weight counts on any one `p` he can step
+   *  on, never on two at once; pos: his own */
   const steps = bridges.map((e) => [e.when, e.after?.when ?? []].flatMap((w) => [...condIds(w, 'plate'), ...condIds(w, 'plates')]).filter((x) => c.ents[x].glyph === 'p').map((x) => c.ents[x].t));
-  const raise = (f, bl, R) => {
+  const caged = chests.map((e, i) => i).filter((i) => chests[i].reliquary), late = waveRooms.filter((r) => waits[r] != null);
+  const raise = (f, bl, R, pos) => {
     const holds = (e, on) => doorOpen(cur(e, f).when, q(f, bl, [e.room], on));
     const up = bridges.map((e, i) => i).filter((i) => !f[oB + i] && !bridges[i].live && (holds(bridges[i]) || steps[i].some((t) => R[t] && holds(bridges[i], { [t]: 1 })))).map((i) => oB + i);
     stay.forEach((e, i) => { if (!f[oD + i] && clearsForGood(cur(e, f).when) && doorOpen(cur(e, f).when, q(f, bl, sides.get(e.t)))) up.push(oD + i); });
+    bridges.forEach((e, i) => { if (e.beyond && !f[oB + i] && e.beyond.has(pos)) up.push(oB + i); });
+    for (const i of caged) if (!f[oR + i] && doorOpen(chests[i].reliquary.when, q(f, bl, [chests[i].room], R))) up.push(oR + i);
+    for (const r of late) if (!begun(f, r) && doorOpen(waits[r], q(f, bl, [r], R)) && c.rooms[roomIx[r]].cells.some((t) => R[t])) up.push(oA + waveRooms.indexOf(r));
     if (!up.length) return null;
     f = f.slice();
     for (const k of up) f[k] = 1;
     return f;
   };
   /** the flags as a new visit finds them: the waves about again (a boss's hall stays cleared: the save knows he is calm) */
-  const fresh = (f) => { const f2 = f.slice(); waveRooms.forEach((r, i) => { if (!E.some((e) => e.glyph === 'M' && e.room === r)) f2[oW + i] = 0; }); return f2; };
+  const fresh = (f) => { const f2 = f.slice(); waveRooms.forEach((r, i) => { if (!E.some((e) => e.glyph === 'M' && e.room === r)) f2[oW + i] = f2[oA + i] = 0; }); return f2; };
   /** apply every safe move Pip can make and walk back from, until none is left → { f, R } */
   const closure = (f, bl, pos) => {
     for (;;) {
-      const R = region(pos, f, bl), home = region(pos, f, bl, bwd, R), up = raise(f, bl, home);
+      const R = region(pos, f, bl), home = region(pos, f, bl, bwd, R), up = raise(f, bl, home, pos);
       if (up) { f = up; continue; }
       const ms = moves(f, bl, R, true).filter((m) => (SAFE[m.act] || m.safe) && home[m.pos]);
       if (!ms.length) return { f, R };
@@ -651,10 +728,12 @@ export function machine(c, opts = {}) {
     }
   };
   const entry = E.find((e) => e.glyph === '@').t, start = () => ({ f: new Uint8Array(NF), bl: Int32Array.from(blocks.map((e) => e.t)), pos: entry });
+  /** the flags in state (f0, bl, pos) once all that rises, opens or begins by itself there has */
+  const risen = (f0, bl, pos) => { for (let f = f0; ;) { const up = raise(f, bl, region(pos, f, bl), pos); if (!up) return f; f = up; } };
   /** solution step [act, ent, dir] from state s → { f, bl, pos, act, ent } (its `from`: s with the bridges its condition raised), or
    *  null when it is not legal. ['visit']: Save & Quit and Continue, or home and back (never in a `solution`) */
   const step = (s, [act, ent, dir]) => {
-    const { bl, pos } = s, f = bridges.length || stay.length ? raise(s.f, bl, region(pos, s.f, bl)) || s.f : s.f, R = region(pos, f, bl), e = c.ents[ent];
+    const { bl, pos } = s, f = risen(s.f, bl, pos), R = region(pos, f, bl), e = c.ents[ent];
     let m = null;
     if (act === 'visit') m = { act, ent, f: fresh(f), bl, pos: entry, set: [] };
     else if (act === 'goto') { const a = e && (R[e.t] ? e.t : nb4(e.t).find((u) => R[u])); if (a !== undefined && e) m = { act, ent, f, bl, pos: a, set: [] }; }
@@ -670,11 +749,12 @@ export function machine(c, opts = {}) {
     const is = (arr, fn) => Object.fromEntries(arr.map((e, i) => [e.id, !!fn(e, i)])), edge = MARGIN / TILE;
     return { doors: { ...is(E.filter((e) => T.cls[e.t] === DOOR && 'DLB'.includes(e.glyph)), (e) => doorPass(e, f, bl)), ...is(buds, (e) => budOpen(e, f, bl)) },
       hatches: is(lids, (e) => wayOpen(e, f, bl)), lit: is(lans, (e, i) => f[ol + i]), bridges: is(bridges, (e, i) => deckUp(i, f, bl)), chests: is(chests, (e, i) => f[oC + i]),
-      taken: is(keys, (e, i) => f[i]), cleared: waveRooms.filter((r, i) => f[oW + i]), keys: held(f), flip: f[oF] === 1,
+      open: is(chests.filter((e) => e.reliquary), (e) => f[oR + chests.indexOf(e)]), on: is(sws.filter((e) => !e.flip && (heard.has(e.id) || cageOnly.has(e.id))), (e) => f[oS + sI[e.id]]),
+      across: bridges.filter((e, i) => e.beyond && f[oB + i]).map((e) => e.id), taken: is(keys, (e, i) => f[i]), cleared: waveRooms.filter((r, i) => f[oW + i]), keys: held(f), flip: f[oF] === 1,
       blocks: Object.fromEntries(blocks.map((e, i) => [e.id, [(bl[i] % W) - edge, Math.floor(bl[i] / W) - edge]])) };
   };
   return { c, E, T, W, N, warnings, by, at, keys, locks, chests, blocks, levers, exits, bdoors, bridges, buds, ways, waveRooms, oL, oC, NF, lockI, nb4, entAt, doorPass, budOpen, wayOpen, usedAt, fwd, bwd,
-    region, held, moves, can, raise, closure, fresh, waveCleared: (f, room) => !waveRooms.includes(room) || f[oW + waveRooms.indexOf(room)] === 1, sigOf, unsig, sT, entry, start, step, view, taken };
+    region, held, moves, can, raise, risen, closure, fresh, waveCleared: (f, room) => !waveRooms.includes(room) || f[oW + waveRooms.indexOf(room)] === 1, sigOf, unsig, sT, entry, start, step, view, taken };
 }
 
 /** the steps of a solution (or any list like it) through compiled dungeon c, one after the other → { trace: [{ act, ent, dir, pos (the
@@ -713,7 +793,7 @@ function idler(M, f0, bl, pos) {
     while (L.length <= n) {
       let { f, R, took } = L.at(-1);
       if (!R) return null;
-      const H = region(pos, f, bl, bwd, R), up = raise(f, bl, H);
+      const H = region(pos, f, bl, bwd, R), up = raise(f, bl, H, pos);
       if (up) { L.push({ f: up, R: region(pos, up, bl), took }); continue; }
       const set = [...new Set(moves(f, bl, R, true).filter((x) => (SAFE[x.act] || x.safe) && H[x.pos]).flatMap((x) => x.set))].filter((k) => !f[k] && !skip.has(k));
       if (!set.length) { L.push({}); return null; }
@@ -904,7 +984,7 @@ export function solve(c0, opts = {}) {
     return other.length ? `a way to (${T.col[other[0]]},${T.row[other[0]]})` : 'a way in';
   };
   const errors = [], hit = (k) => goal.some((g) => g[k]);
-  const lost = (e) => `${id}: ${e.id} ${at(e)} unreachable; needs ${needs(e)}`;
+  const lost = (e) => `${id}: ${e.id} ${at(e)} unreachable; needs ${e.reliquary && nb4(e.t).some((u) => reached[u]) ? `its reliquary opened (${fmtWhen(e.reliquary.when)})` : needs(e)}`;
   // rule 1: every exit and boss door; rule 4: keys before each locked door; rule 2: every chest, petal and gem bag
   targets.forEach((e, k) => { if (k < exits.length + bdoors.length && !hit(k)) errors.push(lost(e)); });
   locks.forEach((e, j) => { if (lockSeen[j] && !lockOk[j]) { const n = lockSeen[j].opened + 1; errors.push(`${id}: ${e.id} ${at(e)} needs ${n} small key${n > 1 ? 's' : ''}, ${lockSeen[j].taken} reachable before it`); } });

@@ -7,14 +7,17 @@
 //  W.berth: { id, x, z, rot (0: her bow points south, +z), y, solid, tie: { x, y, z } (the bollard her line goes to), bollard? (true: it is drawn here, for a
 //    land whose decks do not have it) }, a recipe's word (addBerth, js/realms/berth.js, with the portal `<land>:jetty` and Nell's spot).
 //  A caption for the card in place of its own: go(id, { tip: '<text id>' }) (S-155's Ribbit aboard).
-//  G.debug.chart: open(id) (that land open on the chart whatever its rule says, this page only) · shut(id) · list() → [{ id, state, sail }] · sail(id) →
+//  G.debug.chart: open(id) (that land open on the chart whatever its rule says, this page only) · ahead() (S-087b, js/land-ahead.js: how far the warm-up for the next voyage is) · shut(id) · list() → [{ id, state, sail }] · sail(id) →
 //    go()'s promise · state() → { want, crossing, boat, nell }
 import * as THREE from 'three';
 import { sfx } from './core.js';
 import { chartView, forceOpen, portOf, sailable } from './chart.js';
-import { bob, dandelion } from './jetty-mod.js';
+import { LandAhead } from './land-ahead.js';
+import { bob, clothMat, dandelion } from './jetty-mod.js';
 import { DANDELION } from './props.js';
 import { REALMS } from './realms/index.js';
+import { ITEM_MODELS } from './tool-run.js';
+import { chartBuilt } from './models.js';
 import { kitBollard, ropes } from './props-kit.js';
 import { GB, meshWithOutline, sharedOutline, toonMat } from './toon.js';
 import { t as text } from './text/index.js';
@@ -37,13 +40,16 @@ export default {
     this.game = game;
     game.sail = this;
     this.want = null; this.t = 0;
+    this.ahead = new LandAhead(game);   // S-087b
     this.wood = toonMat({ glow: true });
+    ITEM_MODELS.chart = chartBuilt;   // S-091
     const chart = () => chartView(game.S, REALMS, game.world.realm || 'home').nodes;
     if (game.registerDebug) game.registerDebug('chart', {
       open: (id) => (Object.hasOwn(REALMS, id) ? forceOpen(id) : null),
       shut: (id = null) => forceOpen(id, false),
       list: () => chart().map((n) => ({ id: n.id, state: n.state, sail: sailable(n, game.world.realm || 'home') })),
       sail: (id) => this.go(id),
+      ahead: () => this.ahead.state(),
       state: () => ({ want: this.want && this.want.id, crossing: game.realms.crossing, boat: this.boat ? this.boat.position.toArray() : null, nell: (game.npcs.find((n) => n.id === 'nell') || { pos: null }).pos }),
     });
     this.onWorld(game.world);
@@ -73,12 +79,12 @@ export default {
     this.want.t -= dt;
     this.cast();
   },
-  onSession() { this.drop(); },
-  onTitle() { this.drop(); },
+  onSession() { this.drop(); this.ahead.stop(); },
+  onTitle() { this.drop(); this.ahead.stop(); },
 
   // ---------------------------------------------------------------- her berth
-  onWorld(W) {
-    this.drop();
+  onWorld(W, prev = null) {
+    this.drop(); this.ahead.stop(W !== prev);
     if (this.group) { this.group.removeFromParent(); for (const o of this.own) o.dispose(); }
     this.group = this.boat = null;
     const B = (this.at = W.berth || null);
@@ -99,7 +105,10 @@ export default {
     this.game._sceneDirty = true;
   },
   warmRoots() { return this.group ? [this.group] : []; },
+  /** S-087b: what she is drawn with that home's jetty lets go of as he leaves: her sail */
+  standIns(L) { return L.berth ? [(put, own) => put(new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(clothMat(own(new THREE.DataTexture(new Uint8Array(4), 1, 1))))))] : []; },
   beforeCamera(alpha, dt) {
+    this.ahead.frame(dt);
     if (!this.group) return;
     if (!this.game.clock.hold) this.t += dt;
     bob(this.hull, this.t);

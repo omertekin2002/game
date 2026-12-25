@@ -4,6 +4,7 @@
 //   { kind: 'bottle' | 'log', n, key, x, y, z, rot }   n, key: its row in js/content/letters.js; y: the ground under the
 //   bottle, or the niche's foot on its wall; rot: the way the neck points, or the way the niche opens. letterRecord makes one.
 //   gate?: the W.gates record it waits behind (a star door): until that is open it is neither offered nor heard (game.letterShut)
+//   pinned?: a log that is no niche but a page pinned to a stone (S-093b, js/props.js pinnedPageModel; the stone is the realm's), y then the foot of the niche it would be
 //  - Drawn here: a corked bottle (js/props.js chainBottleModel), afloat where the ground is under water: it bobs and tips at
 //    the surface; and the niche with its rolled page (logNicheModel). A found bottle is gone; a read niche stays, empty, its
 //    spiral dark.
@@ -21,9 +22,11 @@ import { clamp } from './util.js';
 import { EV } from './events.js';
 import { foundLetter, hasLetter, letterCount, letterIds, letterRow } from './content/letters.js';
 import { mark } from './content/collect.js';
-import { chainBottleModel, logNicheModel } from './props.js';
+import { chainBottleModel, logNicheModel, pinnedPageModel } from './props.js';
 import { LOG_NICHE } from './props-kit.js';
 import { toonMat, sharedOutline, meshWithOutline } from './toon.js';
+import { ITEM_MODELS } from './tool-run.js';
+import { logPageBuilt } from './models.js';
 import { addText, dropText, has as hasText, t as text } from './text/index.js';
 
 /** per kind: how near its cue plays (m) and how loud at that distance (it must carry that far; cueVol). bob: how far a bottle
@@ -55,6 +58,7 @@ export default {
     this.items = []; this.t = 0; this.planted = []; this.plantedText = [];
     this.root = new THREE.Group();
     this.root.name = 'letters';
+    ITEM_MODELS['log:1'] = ITEM_MODELS['log:2'] = logPageBuilt;   // the two pages Granny Wick hands over (S-091)
     this.root.userData.cull = { dist: Infinity };
     this.mat = toonMat({ glow: true, glowBase: 0.15, rim: 0.6 });   // everything but the spirals, which glow each on its own
     game.scene.add(this.root);
@@ -81,7 +85,7 @@ export default {
       put(m.main); put(m.lid);
       g.scale.setScalar(1.4);
     } else {
-      const m = logNicheModel(), glow = toonMat({ glow: true, glowBase: LETTERS.spiral[0], rim: 0.6 });
+      const m = o.pinned ? pinnedPageModel() : logNicheModel(), glow = toonMat({ glow: true, glowBase: LETTERS.spiral[0], rim: 0.6 });
       put(m.niche); it.page = put(m.page); put(m.spiral, glow);
       it.glow = glow; it.spiral = glow.userData.glowK.value;
     }

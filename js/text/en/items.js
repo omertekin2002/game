@@ -6,6 +6,7 @@ export default {
   'item.lantern.name': 'Glowbud Lantern',
   'item.lantern.desc': 'A little bud with the Great Tree\'s light inside. It lights the dark, opens glowbud doors and Kindles lanterns.',
   'item.lantern.stat': 'Light: 6 m',
+  'item.lantern.stat.2': 'Light: 9 m',   // (with the Bright Wick, S-092)
   'item.lily_pad.name': 'Lily pad',
   'item.lily_pad.desc': 'Round, green, with a notch just right for a very small somebody.',
   'item.get.lily_pad.1': 'You found Puddle\'s lily pad!',
@@ -27,10 +28,23 @@ export default {
   'item.seed_peaks.desc': 'Bring it to the pedestal by the Great Tree.',
   'item.seed_shores.desc': 'Bring it to the pedestal by the Great Tree.',
   // S-075a: the two pages of the Lamplighters' Book that Granny Wick hands over
+  'item.chart.name': 'Lamplighter\'s Chart',   // S-091
+  'item.chart.desc': 'The Lamplighters\' chart of the Wide Blue. Open the map\'s World tab with {map}.',
+  'item.get.chart.1': 'You got the Lamplighter\'s Chart! The isles of the Wide Blue, drawn by the Lamplighters. Open it with {map}.',
+  'item.get.log_1.1': 'You got Lamp Log 1, the first page of the Lamplighters\' Book. Read it whenever you like: it is in your Field Notes.',
   'item.log_1.name': 'Lamp Log 1',
-  'item.log_1.desc': 'The first page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
+  'item.log_1.desc': 'The first page of the Lamplighters\' Book.',
   'item.log_2.name': 'Lamp Log 2',
-  'item.log_2.desc': 'The second page of the Lamplighters\' Book. It is in the Lore tab, to read again.',
+  'item.log_2.desc': 'The second page of the Lamplighters\' Book.',
+  // S-092: from Kinako's Floating Bazaar (what he says of them himself: cc.shop.kinako.*)
+  'item.kinako_heart.name': 'Heart Container',
+  'item.kinako_heart.desc': 'From Kinako\'s Floating Bazaar. Your max hearts grew by one.',
+  'item.bright_wick.name': 'Bright Wick',
+  'item.bright_wick.desc': 'A wick for the Glowbud Lantern. Its light reaches 9 m instead of 6.',
+  'item.swift_fluff.name': 'Swift Fluff',
+  'item.swift_fluff.desc': 'Dandelion fluff for the Leaf Glider. Glide faster: 7.5 m/s instead of 6.',
+  'item.quick_draw.name': 'Sling quick-draw',
+  'item.quick_draw.desc': 'Draw the Ember Sling twice as fast.',
   // S-158a: Sledding with Frostbun
   'item.tea_tray.name': 'Tea Tray',
   'item.tea_tray.desc': 'Frostbun\'s frosty tea tray. It has never seen tea, only hills.',

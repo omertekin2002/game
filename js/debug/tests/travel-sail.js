@@ -6,6 +6,7 @@
 //     as the swap begins (G.audio.ahead), for the page plays none while it works. Its painting: the small file on a phone and at low quality
 //   what holds it up: in the middle of a hop he lands first, and who asked hears of this crossing, not the last; a fight; the land he is in; a land in the fog, all of them
 //   a page closed under the card, before the swap and after it: the save is whole either way, and Continue finds him on that jetty
+//   what the loading cards show at seven sizes of screen: Nell at the tiller and Pip in the bow, Duskwick's lighthouse, the round door (the playtest of M12)
 //   the card and the question at a phone's and a desktop's size are `wenna-layout`'s
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
@@ -28,7 +29,7 @@ function ready(t) {
   const { game, D } = t, S = game.S, had = Object.fromEntries(Object.keys(FLAGS).map((k) => [k, S.flags[k]]));
   Object.assign(S.flags, FLAGS); S.travel = {}; delete S.items.chart;
   D.chart.open('sandbox'); D.freezeTime(true); game.spawnT = 1e9; t.frames(2);
-  return { S, off() { D.chart.shut(); for (const k in had) if (had[k] === undefined) delete game.S.flags[k]; else game.S.flags[k] = had[k]; game.S.travel = {}; D.freezeTime(false); if (t.ui.menu) t.ui.closeMenu(true); } };
+  return { S, off() { D.chart.shut(); for (const k in had) if (had[k] === undefined) delete game.S.flags[k]; else game.S.flags[k] = had[k]; if (!had.ch7) delete game.S.quests['mq-ch8']; game.S.travel = {}; D.freezeTime(false); if (t.ui.menu) t.ui.closeMenu(true); } };
 }
 /** Pip at the bollard (the mooring post) of the land he is in, looking at it → the prompt; Use opens the chart */
 function toChart(t) {
@@ -46,7 +47,7 @@ function notes() {
   return { ahead: () => (cx ? far - cx.currentTime : 0), off() { P.forEach((p, i) => { p.start = was[i]; }); } };
 }
 /** the page as it is while the card is up, looked at every few ms until the crossing is over → { up, whole, tracks, held, ahead (s of the tune there as the swap begins), ... } */
-async function crossing(t) {
+export async function crossing(t) {
   const { game, ui } = t, C = ui.realmCardEl, A = t.G.audio, o = { up: null, down: null, tracks: new Set(), banners: 0, card: null, ahead: null }, t0 = performance.now();
   const seen = new MutationObserver(() => { const on = C.classList.contains('show'); if (on && o.up === null) o.up = performance.now(); if (!on && o.up !== null && o.down === null) o.down = performance.now(); });
   seen.observe(C, { attributes: true, attributeFilter: ['class'] });
@@ -93,15 +94,16 @@ export const sailTests = [
       if (t.G.audio && !t.G.audio.stub) t.ok(t.G.audio.init(), 'there is sound to listen to');
       for (let round = 0; round < 2; round++) {
         t.eq(toChart(t), 'Sail · the Dandelion', 'the prompt'); t.eq(ui.menu, 'chart', 'Use opens the chart');
-        t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick fog,sandbox open', 'the sandbox is open');
+        t.eq(C.view.nodes.map((n) => n.id + ' ' + n.state).join(), 'home home,duskwick open,sandbox open', 'Duskwick (S-091) and the sandbox are open');
         if (!round) {
           // the question, and the ways to say no
           pickAt('sandbox'); t.eq(asks(ui), 'Sail to Sandbox?', 'a click on it asks'); t.eq(btns().map((b) => b.textContent + (b.classList.contains('sel') ? '*' : '')).join(), 'Yes*,Not yet', 'Yes and Not yet');
           key(t, 'Enter'); t.ok(ui.menu === 'chart' && !game.realms.busy, 'a second press on its heels says nothing yet');
           await t.wait(270); btns()[1].click(); t.frames(1); t.ok(asks(ui) === null && ui.menu === 'chart' && said(ui) === 'Sandbox', 'Not yet: the chart again', said(ui));
           key(t, 'Enter'); t.eq(asks(ui), 'Sail to Sandbox?', 'Enter on the chosen land asks too'); key(t, 'Escape'); t.ok(asks(ui) === null && ui.menu === 'chart', 'Esc takes the question away, not the chart');
-          pickAt('duskwick'); t.ok(asks(ui) === null && said(ui) === 'Duskwick · ' + text('ui.chart.fog'), 'one in the fog asks nothing', said(ui));
-          pickAt('sandbox'); pickAt('duskwick'); t.eq(asks(ui), null, 'and takes back a question that stood there');
+          pickAt('duskwick'); t.eq(asks(ui), 'Sail to Duskwick?', 'so does Duskwick'); ui.closeMenu(true); t.frames(2); await t.wait(130);
+          delete S.flags.ch7; toChart(t); t.eq(C.node('duskwick').state, 'fog', 'before chapter 7 is done it is in the fog'); pickAt('duskwick'); t.ok(asks(ui) === null && said(ui) === 'Duskwick · ' + text('ui.chart.fog'), 'one in the fog asks nothing', said(ui));
+          pickAt('sandbox'); pickAt('duskwick'); t.eq(asks(ui), null, 'and takes back a question that stood there'); S.flags.ch7 = true;
           pickAt('sandbox'); await t.wait(270); btns()[0].click();
         } else { pickAt('sandbox'); await t.wait(270); key(t, 'ArrowRight'); t.ok(btns()[1].classList.contains('sel'), 'the arrows go between the two'); key(t, 'ArrowLeft'); key(t, 'Enter'); }
         t.eq(ui.menu, null, 'Yes: the chart closes');
@@ -136,7 +138,35 @@ export const sailTests = [
       }
     } finally { A.lowRes = was; if (own) window.matchMedia = mm; else delete window.matchMedia; }
     const full = 'assets/ui/load_sailing.webp', lo = 'assets/ui/load_sailing_lo.webp';
-    t.eq(JSON.stringify(got), JSON.stringify({ mouse: full, 'mouse low': lo, thumb: lo, 'thumb low': lo }), 'which file');
+    if (innerWidth > innerHeight) t.eq(JSON.stringify(got), JSON.stringify({ mouse: full, 'mouse low': lo, thumb: lo, 'thumb low': lo }), 'which file');
+  }],
+  ['the loading cards on any screen: Nell and Pip both in the picture, Duskwick with its lighthouse, Under the Roots with its door (playtest of M12)', async (t) => {
+    const { ui } = t, C = ui.realmCardEl, B = C.querySelector('.lbg'), A = t.G.assets, file = (u) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = u; }), bad = [], used = [], size = ['innerWidth', 'innerHeight'].map((k) => [k, Object.getOwnPropertyDescriptor(window, k)]);
+    // where things are in the wide paintings, of 960 x 540; the upright sailing card has the boat's part of the same painting, 520 px of 1978 down (docs/art/prompts.md#load-sailing-tall-command)
+    const SEE = {
+      sailing: { 'Nell\'s hat': [104, 235], 'her eye': [172, 190], 'her bill': [240, 200], 'the tiller': [128, 308], 'the masthead': [296, 14], Pip: [445, 248], 'his leaves': [430, 195], 'the bow': [530, 292] },
+      duskwick: { 'the top of the lighthouse': [706, 40], 'its foot': [706, 190] }, under_roots: { 'the round door': [625, 275], 'its left side': [590, 275], 'its right side': [662, 275] },
+    };
+    const tall = ([x, y]) => [((x / 960) * 1600 - 46) / 890, (520 + (y / 540) * 900) / 1978], wide = ([x, y]) => [x / 960, y / 540];
+    try {
+      for (const [w, h] of [[1280, 720], [1920, 1080], [390, 844], [667, 375], [320, 568], [768, 1024], [1024, 768]]) {
+        for (const [k, v] of [['innerWidth', w], ['innerHeight', h]]) Object.defineProperty(window, k, { value: v, configurable: true, writable: true });
+        C.style.cssText = `right:auto;bottom:auto;width:${w}px;height:${h}px`;
+        for (const [id, marks] of Object.entries(SEE)) {
+          const e = A.entry('ui', 'load_' + id); if (!e) continue;
+          ui.showRealmCard('Duskwick', id, id === 'sailing' ? text('home.tip.sailing') : ''); await ui.cardArt(id);
+          const u = /url\("(.+?)"\)/.exec(B.style.backgroundImage)[1], im = await file(u), s = Math.max(w / im.naturalWidth, h / im.naturalHeight), [px, py] = getComputedStyle(B).backgroundPosition.split(' ').map((v) => parseFloat(v) / 100);
+          used.push(`${w}x${h} ${u.split('/').pop()}`);
+          const low = C.querySelector('.lt').getBoundingClientRect().top - C.getBoundingClientRect().top;
+          for (const [what, p] of Object.entries(marks)) {
+            const q = (u === e.tall ? tall : wide)(p), x = q[0] * im.naturalWidth * s + (w - im.naturalWidth * s) * px, y = q[1] * im.naturalHeight * s + (h - im.naturalHeight * s) * py;
+            if (!(x > w * 0.02 && x < w * 0.98 && y > 0 && y < h)) bad.push([w, h, id, what, Math.round(x), Math.round(y)]);
+            else if (id === 'sailing' && y > low) bad.push([w, h, id, what, 'under the name']);
+          }
+        }
+      }
+    } finally { for (const [k, d] of size) Object.defineProperty(window, k, d); C.style.cssText = ''; ui.hideRealmCard(); }
+    t.note('files', used); t.eq(JSON.stringify(bad), '[]', 'in the picture'); t.eq([innerWidth, innerHeight].join(), [document.documentElement.clientWidth, document.documentElement.clientHeight].join(), 'the window has its size back');
   }],
   ['what holds a crossing up: he lands from his hop first; a fight says so; the land he is in closes the chart; no hidden land is sailed to (S-081)', async (t) => {
     const { game, ui, pl, D } = t, { S, off } = ready(t), C = ui.sailChart, swaps = () => t.events(EV.REALM).length, over = async () => { for (let i = 0; i < 3000 && (game.realms.busy || game.trans); i++) { if (game.trans && game.trans.phase !== 'hold') t.frames(1); else await t.wait(10); } };
@@ -166,7 +196,7 @@ export const sailTests = [
       // every hidden land, on the full chart
       D.chart.shut(); Object.assign(S.flags, { ch8: true, ch13: true, ch14: true, act2done: true, act3done: true }); S.items.chart = 1; n = swaps(); toChart(t);
       for (const q of C.view.nodes) if (q.id !== 'home' && !(REALMS[q.id] && !REALMS[q.id].hidden)) { C.sel = q.id; ui.feed.clear(); C.pick(); t.ok(q.state === 'fog' && ui.sailTo === null && ui.menu === 'chart', q.id + ': fog, and no question', q); if (q.line) t.ok(ui.feedEl.textContent.includes(text(q.line)), q.id + ': why'); }
-      t.eq(REALMS.duskwick.hidden ? C.node('duskwick').state : 'fog', 'fog', 'Duskwick among them'); t.eq(swaps(), n, 'nobody sails');
+      t.eq(C.view.nodes.filter((q) => q.state === 'fog').length > 5, true, 'most of them are'); t.eq(swaps(), n, 'nobody sails');
     } finally { for (const k of ['ch8', 'ch13', 'ch14', 'act2done', 'act3done']) delete S.flags[k]; delete S.items.chart; off(); pl.frozen = false; if (game.realms.id !== 'home') await D.realm('home'); }
   }],
   ['the page closed under the sailing card: before the swap he is saved on this jetty, after it on the other, and Continue finds him there (S-081)', async (t) => {

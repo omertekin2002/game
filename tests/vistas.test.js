@@ -103,10 +103,11 @@ describe('sketching', () => {
   test('"(n/N)": the posts that stand where the save can go, as the Completion page has them', () => {
     const S = fresh();
     expect(tally(S, STATS, REALMS)).toEqual({ found: 0, total: 3 });
-    mark(S, 'vista', 'home:v1'); mark(S, 'vista', 'home:v4'); mark(S, 'vista', 'duskwick:v1');   // (no post stands for the first, and the second's land is still hidden)
+    mark(S, 'vista', 'home:v1'); mark(S, 'vista', 'home:v4'); mark(S, 'vista', 'duskwick:v1');   // (no post stands for the first, and nobody can be on the second's land before chapter 7 is done)
     expect(tally(S, STATS, REALMS)).toEqual({ found: 1, total: 3 });
     const row = (stats, realms) => { const all = completionV2(S, stats, realms).groups.flatMap((g) => g.rows).filter((r) => r.k === 'vistas'); return { found: all.reduce((n, r) => n + r.found, 0), total: all.reduce((n, r) => n + r.total, 0) }; };
     expect(row(STATS, REALMS)).toEqual({ found: 1, total: 3 });
+    S.flags.ch7 = true; expect([tally(S, STATS, REALMS), row(STATS, REALMS)]).toEqual([{ found: 2, total: 5 }, { found: 2, total: 5 }]); delete S.flags.ch7;   // S-091
     const dusk = (hidden) => ({ ...REALMS, duskwick: { id: 'duskwick', name: 'Duskwick', kind: 'overworld', parent: null, hidden } }), two = { ...STATS, duskwick: { ...STATS.cloudbell, vistas: ['duskwick:v1', 'duskwick:v2'] } };
     expect([tally(S, two, dusk(true)), tally(S, two, dusk(false)), row(two, dusk(false))]).toEqual([{ found: 1, total: 3 }, { found: 2, total: 5 }, { found: 2, total: 5 }]);
     expect(openViews(S, two, dusk(false))).toEqual(['home:v1', 'home:v2', 'home:v3', 'duskwick:v1', 'duskwick:v2']);

@@ -106,7 +106,7 @@ export const REALMS = {
       { x: 17, z: -39, yaw: 2.68, pitch: -0.05 }, { x: 37, z: -39, yaw: 2.6, pitch: -0.05 },
     ],
   },
-  // S-073: the two Hollows of home (js/realms/hollows/*.js), one-room puzzle caves behind the stumps of the Woods' fairy rings. Not
+  // S-073: the two Hollows of home (js/realms/hollows/*.js), puzzle caves behind the stumps of the Woods' fairy rings. Not
   // hidden: their doors wait for the Lantern (js/content/portals.js HOLLOW_DOORS). Their walls are Under the Roots', so `bundle` names
   // its art. The views: the entry looking north, the prize looking south, the two near corners looking across
   hollow_home_1: {
@@ -125,6 +125,28 @@ export const REALMS = {
     views: [
       { x: -5, z: 3, yaw: Math.PI, pitch: 0 }, { x: -5, z: -11, yaw: 0, pitch: 0 },
       { x: -13, z: 3, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
+    ],
+  },
+  // S-093: Duskwick's two Hollows, behind the Spiral doors S-086a set in the dunes and the third terrace (W.portals `duskwick:hollow1`, `hollow2`; the
+  // Lantern opens them). Out with their land since S-091 (tests/hollows.test.js holds the three together); before `ch7` neither counts, for their land's `open` is asked (js/completion.js). Rock and floors
+  // are their land's; H03's walls are Under the Roots', so it loads both bundles. H03 is the first Deep Hollow, three rooms in a row (S-093b): 78 m. The views of H04: as home's, its third
+  // a tile up, clear of its lever
+  hollow_duskwick_1: {
+    id: 'hollow_duskwick_1', name: 'The Ember-Sand Hollow', kind: 'hollow', size: 78, seed: 40378, recipe: 'dungeon', data: 'hollow_duskwick_1', bundle: ['duskwick', 'under_roots'],
+    palette: 'hollow_duskwick_1', music: 'hollow', hidden: false, parent: 'duskwick', arrive: 'entry', tod: 0.5,
+    beds: { dungeon: { drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] } },
+    views: [   // the entry looking north, the Wax Cellar from its door and from its far bank, the Reading Nook from its door
+      { x: -20, z: -12, yaw: Math.PI, pitch: 0 }, { x: -8, z: -28, yaw: 0.52, pitch: 0 },
+      { x: 8, z: -14, yaw: -2.55, pitch: 0 }, { x: 12, z: -12, yaw: 2.68, pitch: 0 },
+    ],
+  },
+  hollow_duskwick_2: {
+    id: 'hollow_duskwick_2', name: 'The Coral Shelf Hollow', kind: 'hollow', size: 48, seed: 40379, recipe: 'dungeon', data: 'hollow_duskwick_2', bundle: 'duskwick',
+    palette: 'hollow_duskwick_2', music: 'hollow', hidden: false, parent: 'duskwick', arrive: 'entry', tod: 0.5,
+    beds: { dungeon: { drone: [62, 0.04, 280], ev: [['ambDrip', 0.12, -1]] } },
+    views: [
+      { x: -5, z: 3, yaw: Math.PI, pitch: 0 }, { x: -5, z: -11, yaw: 0, pitch: 0 },
+      { x: -13, z: 1, yaw: 2.4, pitch: 0 }, { x: 3, z: 3, yaw: -2.4, pitch: 0 },
     ],
   },
   // S-077: Puddle's Grotto (js/realms/interiors/puddles_grotto.js), down the village well. A home interior like the cottages, but a cave with water in it,
@@ -175,13 +197,13 @@ export const REALMS = {
       { x: -8.6, z: -5, yaw: -1.35, pitch: -0.3 }, { x: -7, z: -9, yaw: Math.PI / 2, pitch: 0 },
     ],
   },
-  // S-083: Duskwick, the first land beyond home (js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick). Hidden until
-  // S-091 ships chapter 8. `open`: when the chart may list it; `bollard`: where the Dandelion ties up (S-081); `lit`: what ends
+  // S-083: Duskwick, the first land beyond home (js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick). Out since
+  // chapter 8 (S-091): from here on its prints are frozen, and what comes later comes in post-passes. `open`: when the chart may list it; `bollard`: where the Dandelion ties up (S-081); `lit`: what ends
   // its dimness (S-085: until then its track and its town's bed miss a voice, js/realms/duskwick.js). The views: the jetty spawn, the Tower's headland from the saddle, the
   // Coco Grove toward Wickhaven, the whole isle from the height of the Tower's window ledge
   duskwick: {
     id: 'duskwick', name: 'Duskwick', kind: 'overworld', size: 448, seed: 40211, recipe: 'lagoon',
-    palette: 'duskwick', music: 'duskwick', hidden: true, open: 'flag:ch7', parent: null, arrive: 'jetty',
+    palette: 'duskwick', music: 'duskwick', hidden: false, open: 'flag:ch7', parent: null, arrive: 'jetty',
     tod: null, bundle: 'duskwick', enemies: 'duskwick', dash: true, benches: BENCH_NAMES, rootgate: true,
     bollard: { x: -6, z: 140 },
     tracks: DUSKWICK_TRACKS, beds: DUSKWICK_BEDS, lit: 'flag:beacon:duskwick',

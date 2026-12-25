@@ -162,8 +162,8 @@ counted in home's "chests" row (see [Completion](#completion)).
 | 3 | autosave (`S.realm = { id, spawn }`) | < 5 ms |
 | 4 | `teardown(current)` unless it becomes the resident parent | < 120 ms |
 | 5 | `Assets.loadRealm(id)` (lazy bundle; missing keys fall back to procedural) | network |
-| 6 | `generateRealm(id)`; reuse the resident parent with no generation when returning to it | ≤ 1.2 s; < 100 ms back to a resident parent |
-| 7 | build terrain, water, Scenery; `modules.onWorld(W, prev)`; warm up the realm's new materials only | ≤ 0.5 s |
+| 6 | `generateRealm(id)`, for a land sailed to in the world worker while the card is up (S-087b, decision 58); reuse the resident parent with no generation when returning to it | ≤ 1.2 s; < 100 ms back to a resident parent |
+| 7 | build terrain, water, Scenery; `modules.onWorld(W, prev)`; warm up the realm's new materials only (a land's, for the most part, at the jetty before he sails: S-087b) | ≤ 0.5 s |
 | 8 | place Pip at the spawn on walkable ground, facing `spawn.facing`; restore the boat if `S.boat.realm === id` | - |
 | 9 | fade in 0.35 s; region card of the arrival region; `EV.REALM { id, prev, spawn, how }` | 0.35 s |
 
@@ -284,7 +284,7 @@ conditions. "Verb · Name" is the prompt pill.
 | `<land>:jetty` | each overworld → chart | Sail · the *Dandelion* | always once the land is reached | S-081 |
 | `<land>:rootgate` | each land with a root-gate → root-gate menu | Enter · Root-gate | `travel:<land>:gate` opened | S-182 |
 | `<land>:hollow<n>` | land → `hollow_<land>_<n>` | Enter · Spiral door | the Hollow's gate condition ([dungeons.md#hollows](./dungeons.md#hollows)) | per land |
-| `duskwick:tower` | duskwick → `lamplighters_tower` | Enter · The Lamplighters' Tower | `flag:towerOpen` (locked before: "Locked from the inside. Something is ticking in there.") | S-162 |
+| `duskwick:tower` | duskwick → `lamplighters_tower` | Enter · The Lamplighters' Tower | `flag:towerOpen` (before it `Knock · Tower Door`, "Locked. From the inside. Something in there is ticking.", a door of `W.interact` and no `locked.say`: R16, reconciled S-094) | S-162 |
 | `duskwick:library` | duskwick → `wick_library` | Enter · Granny Wick's Library | `flag:ch8` | S-167 |
 | `duskwick:hundred_lamps` | duskwick → `hundred_lamps` | Enter · The Hundred Lamps | `flag:mainEnding` | S-297 |
 | `pinewhistle:pine` | pinewhistle → `whistlehollow` | Enter · Whistlehollow | the isle's quest step `mq-pinewhistle>=3` | S-103 |
@@ -502,7 +502,6 @@ game code to decide what is unlocked.
 | `sword>=<n>` | `S.swordLevel ≥ n` | `sword>=2` |
 | `gems>=<n>` | `S.coins ≥ n` | `gems>=250` |
 | `ending` / `mainEnding` / `trueEnding` | the bloom (v6 `S.ending`) / `flag:mainEnding` / `flag:trueEnding` | `ending` |
-| `tbc` | runtime, S-068b until S-091: `flag:ch7` and every land but home still fog on the chart | `tbc` |
 | `act>=<n>` | derived act: 1 until `flag:ch7`, 2 until `flag:act2done`, 3 until `flag:act3done`, 4 until `flag:mainEnding`, 5 after | `act>=3` |
 
 **Effects.** An array of strings applied in order by `apply(S, effects)`; it returns the list of events to emit.
@@ -522,7 +521,7 @@ game code to decide what is unlocked.
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
-| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`); the page itself shows by its own condition | any |
+| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`; S-090b: or a note of `js/content/mote-notes.js`); the page itself shows by its own condition | any |
 
 **Nothing earned is taken back** (tone rule 7): there is no effect that clears a story, `gate:` or `seen:` flag, takes a
 tool, a key item that was a reward, a collectible or gems outside a purchase. The content lint fails an effect that
@@ -571,10 +570,11 @@ entry, and on any `set:` of a `story` flag from two different places.
 
 | Pattern | Set when | Example |
 |---|---|---|
-| `met:<npc>` | the first Talk with that NPC ends | `met:granny_wick` |
+| `met:<npc>` | the first Talk with that NPC ends | `met:wick` (the cast id: R14, reconciled S-094) |
 | `seen:<lineId>` | a `once` dialogue entry is shown | `seen:hoot.star` |
 | `inst:<n>` | Shellby's myth instalment n is told (story owns beat flags, [story.md#shellby-instalments](./story.md#shellby-instalments)) | `inst:2` |
 | `scene:<sceneId>` | a scene finishes the first time (replay is listed in the journal from then on) | `scene:I.6` |
+| `trace:hollow:<land>` | the note in that land's Deep Hollow was read (S-093b) | `trace:hollow:duskwick` |
 | `gate:<realm>:<id>` | a gate object is opened for good (thornvine cut, soft earth dug, ice melted, star door opened, ivy found, receiver lit) | `gate:home:thorn-peaks` |
 | `bells:<realm>` | all bell targets of a land rung | `bells:home` |
 | `mem:<n>` | memory n (1-12) watched (story.md's spelling, settled in S-031) | `mem:7` |
@@ -614,7 +614,7 @@ dynamic `import()` loaded with the realm.
 **Entry shape** (`js/content/dialogue/<realm>.js`):
 
 ```js
-{ id: 'duskwick.granny_wick.chart', npc: 'granny_wick',
+{ id: 'duskwick.wick.chart', npc: 'wick',
   when: ['flag:ch8', '!flag:beat:beacon1'],     // condition
   lines: ['cc.wick.chart.1', 'cc.wick.chart.2'], // text ids, shown in order (one box each)
   frame: 'default',                               // see frames below
@@ -713,12 +713,12 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
 `js/quests.js` (pure, S-036). A quest is data:
 
 ```js
-{ id: 'mq-ch8', n: 8, kind: 'main', realm: 'duskwick', title: 'qt.ch8.title', owner: 'granny_wick',
+{ id: 'mq-ch8', n: 8, kind: 'main', realm: 'duskwick', title: 'qt.ch8.title', owner: 'wick',
   start: 'flag:ch7',                       // condition: becomes active (auto) or offered (side: on Talk)
   steps: [
     { id: 'arrive', text: 'qt.ch8.s1', target: { realm: 'duskwick', spawn: 'jetty' },
       done: 'realm:duskwick.visited', on: 'REALM', hint: ['ht.ch8.s1.n', 'ht.ch8.s1.a'] },
-    { id: 'meet', text: 'qt.ch8.s2', target: { npc: 'granny_wick' }, done: 'met:granny_wick', on: 'TALK_END', hint: [...] },
+    { id: 'meet', text: 'qt.ch8.s2', target: { npc: 'wick' }, done: 'met:wick', on: 'TALK_END', hint: [...] },
     ...],
   reward: ['give:chart', 'gems:+0'], set: ['set:ch8'], journal: 'qj.ch8' }   // `set` applies on done
 ```
@@ -732,6 +732,9 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
   current step's `on` matches (or is omitted) and its `done` holds, move to the next step (several in a row if they all
   hold). A step can never be failed. A quest that ships in parts has `doneWhen`, what the whole of it leaves true: stored `'done'` while that fails, it opens again at its first unfinished step (`mq-ch7`; R31, reconciled S-070). The last step applies `reward` and `set`, marks `'done'`, emits `QUEST`, and shows
   "✿ {title}" in the feed (side: "✿ Side story done: {title}").
+- **`before`** (S-091b): a step may carry `before: [{ id, until, text, obj, short, vars, target, hint, minutes }]`, a land's
+  set piece: while the step is current the first entry whose `until` does not hold is shown in its place (line, compass,
+  journal, hint); the step's own `done` alone ends it, so saved step indices never shift.
 - **Objective line and compass.** `objective(S, realm)` returns, in order: (1) the active **main** quest's current step
   if its target is in this realm or reachable from it; (2) the **tracked** quest (`track`); (3) today's rules
   (`hud/nav.js` fallback, e.g. "The isle is blooming ✿"). The compass points at `target`: `npc` (its current scheduled
@@ -796,7 +799,7 @@ interactive element passes `G.debug.hud.audit()` at 1080p and 390 × 844.
 | **Quests** | four sections: Main (the current chapter's quest on top), Side, Activities, Done. Each row: title, owner portrait, realm chip. Detail: the current step text, the last 3 done steps struck through, `Track` (sets `track`), `Show on map` (drops the marker), **Ask the Tree** | S-037 |
 | **Items** | Tools (the 10 slots in earning order; empty slots are leaf outlines), Key items, Consumables (potions, buns), Upgrades, Keepsakes worn (hood trim). Detail: icon, name, desc, numbers (e.g. "Light: 6 m"). Selecting a tool sets it as the equipped tool | S-037 |
 | **Bestiary** | 38 enemies and 15 bosses ([creatures.md#bestiary](./creatures.md#bestiary)): painted card, name, realm, "Seen" / "Poofed × n" or "Calmed × n", Hoot's note, and Clover's crayon tip after the first poof or calm (steps/M05-M08.md R18). Unseen entries show "???" and a silhouette | S-046 |
-| **Lore** | sub-lists: The Myth (Shellby's instalments heard), Keepsakes (44), Bottles (12), Lamp Logs (30), Memories (12), Mote's Letters (12), Dormy's Stories (7), Scenes (replay). Unfound entries show their slot number only | S-038, S-075 |
+| **Lore** | sub-lists: The Myth (Shellby's instalments heard), Keepsakes (44), Bottles (12), Lamp Logs (30), Notes signed M ("Mote" once he is named, S-090b), Memories (12), Mote's Letters (12), Dormy's Stories (7), Scenes (replay). Unfound entries show their slot number only | S-038, S-075 |
 | **Map** | This land (today's map card for the current realm) and World (the chart). Pads reach this tab through the map card | S-080 |
 | **Completion** | see [Completion](#completion) | S-074 |
 
@@ -1220,7 +1223,7 @@ for the whole game.
 | The Whistling Pine | pinewhistle, Whistlehollow's last room | `whistlehollow:mossmantle` | `beacon:pinewhistle` | the pine sings (wind-flute layer joins the land's music; knot-holes glow in turn) | `a` (N-NW) | an Acornet squirrel |
 | The Great Arch | archwater, the Undertow Grotto's last room (opens onto the Moon Pool) | `undertow_grotto:gloop` | `beacon:archwater` | the tide turns: `tide:archwater` → 1 over 2.5 s; the Raft floats | `b` (E-SE) | a rafter otter |
 | Tumble Hill | threemills, the Granary Vaults' last room (the granary sun-lamp) | `granary_vaults:honksworth` | `beacon:threemills` | the three mills' sails turn; wheat sways gold | `d` (W-SW) | a Haybury mouse |
-| The Lamplighters' Tower | duskwick, the Tower's lamp room | `lamplighters_tower:wickwork` | `beacon:duskwick` | the great lamp's beam sweeps; Wicklings wake (drowsy idles stop) | `c` (S-SE) | Flick |
+| The Lamplighters' Tower | duskwick, the Tower's lamp room | `lamplighters_tower:wickwork` | `beacon:duskwick` | the great lamp's beam sweeps; the Wicklings, awake since the Lamp Round, dance of an evening | `c` (S-SE) | Flick |
 
 **Kindling flow** (`[E] Kindle · Beacon`, needs the Lantern lit and the Warden calmed):
 
@@ -1409,7 +1412,7 @@ their land's pattern tier ([creatures.md#tiers](./creatures.md#tiers)), so the f
 | 4 shipped heart chests (`hc_meadow`, `hc_shores`, `hc_peaks`, `hc_woods`) | +4 | 7 | Act I |
 | Miso's Heart Container (120 gems, `shopHeart`) | +1 | 8 | Act I |
 | The Lamplighters' Tower's heart chest (floor 4-5) | +1 | 9 | ch12 |
-| Kinako's Heart Container (300 gems, `kinako_heart`) | +1 | 10 | from ch8 |
+| Kinako's Heart Container (300 gems, `kinako_heart`) | +1 | 10 | from the first visit to Duskwick (R37, reconciled S-094) |
 | 24 heart petals (6 per heart) | +4 | **14** | across the game |
 
 Typical: 8 at the end of Act I, 10 at the end of Act II, 12 at the end of Act III, 14 at 100 %.
@@ -1507,7 +1510,7 @@ test asserts:
 
 1. **fixed sources ≥ 105 % of one-time sinks** for the full planned table. For the content shipped so far, fixed sources plus
    drops (15 gems per shipped hour) fail below 90 % of the sinks whose stock rule can hold, and warn below 105 %: Kinako's 700
-   gems of goods arrive before the isles that pay for them (steps/M09-M12.md R41);
+   gems of goods arrive before the isles that pay for them (R41, reconciled S-094; at the close of M12: 103.2 %, a warning);
 2. **per act, warn only:** the fixed sources reachable by the end of each act ≥ 90 % of the sinks unlocked by then (a
    log line, not a failure, so a step can land in between);
 3. no single one-time price exceeds 1,000 gems;
@@ -1584,12 +1587,12 @@ test recomputes; it never edits a total by hand.
 | Miso | Potion belt (2nd) | 600 | `flag:act2done` and the 1st belt owned |
 | Miso | 12 Nook furnishings | 80 | 3 at `flag:wennaAwake`; 4 at the acorn milestones (25/50/75/100); the other 5 one per act from Act II |
 | Miso | the Hundred-Year Hanky | 1,000 | `flag:mainEnding`: "Limited edition~ There is only one. There has only ever been one." |
-| Kinako (Floating Bazaar; docks at the jetty of the land with the most recent beacon or stone, and at Puffin Post) | Potion | 30 | always |
-| Kinako | Heart Container | 300 | from his first appearance (`flag:ch8`) |
+| Kinako (Floating Bazaar; at Duskwick's bazaar pier (24, 114) from `realm:duskwick.visited` on, one land a day from the second land on (M13), as in [cast.md#kinako](./cast.md#kinako): R38, reconciled S-094) | Potion | 30 | always |
+| Kinako | Heart Container | 300 | from his first appearance, which is Pip's first visit to Duskwick and not `flag:ch8` (R37, reconciled S-094) |
 | Kinako | Bright Wick | 400 | `item:lantern` |
 | Kinako | Swift Fluff | 400 | `ability:glide` |
 | Kinako | Sling quick-draw | 300 | `ability:sling` |
-| Kinako | 4 Nook furnishings (Cloud Beanbag, Constellation Ceiling, Puffin Post Letter Rack, Lamplighter's Globe) | 80 | one when he first docks (`flag:ch8`), one at `stones>=1`, one at `stones>=3`, one at `flag:mainEnding`; the eight land pieces he used to sell are found in prize chests |
+| Kinako | 4 Nook furnishings (Cloud Beanbag, Constellation Ceiling, Puffin Post Letter Rack, Lamplighter's Globe) | 80 | none before the Nook has slots for them (S-302; R37, reconciled S-094); then one at once, one at `stones>=1`, one at `stones>=3`, one at `flag:mainEnding`; the eight land pieces he used to sell are found in prize chests |
 | Hazel | Cinnamon bun | 10 | `met:hazel` (carry 5) |
 | Nell | *Dandelion* Sail / Lamp / Bell | 200 each | `flag:ch14` |
 | Master Scoria | Starsteel forging | 600 | ss-38's forging step |
@@ -1635,7 +1638,7 @@ Every step is verified headlessly on this machine: `bun test` for pure modules a
 ```json
 { "id": "ch8", "start": "saves/ch8-start.json", "realm": "duskwick", "spawn": "jetty",
   "steps": [
-    { "do": "talk", "npc": "granny_wick" },
+    { "do": "talk", "npc": "wick" },
     { "do": "scene.skip" },
     { "do": "warpTo", "anchor": "duskwick:tower_stair" },
     { "do": "wait", "s": 2 },
@@ -2040,3 +2043,24 @@ CANON left these open; this file decides them. A later writer who needs a differ
     of the swap (four seconds on a jetty with crabs about, and Pip cannot move), so neither the clock nor the playtime counts them. The land's name stands low on it, over the tip, clear of the boat; on an upright phone the picture shows Pip and the bow. *Arriving home* while there is no jetty
     (a tester's save) is by the Great Tree. *In the middle of a hop* he lands first. *Nell* is in every other land at any hour, whoever brought Pip there, with one line; what she says at home needs `in:home` now. *Her boat* is drawn at every land's bollard, tied to it:
     without her the prompt pointed at open water. *The sandbox* arrives at its new `jetty` spawn; its World's own `spawn` stays the centre stone, which the frozen print holds. *A quest's step on another isle* has its way by sea (`wayTo`), for S-091's "Sail to Duskwick".
+55. **Chapter 8 and the lands across the sea as built** (2026-12-25, S-091). *Order*: no step of `mq-ch8` names an event. Pip can knock at the Tower and climb it before he has met Granny Wick; with `on` as in the step's table the quest would have waited for
+    a `TALK_END` or a `SCENE_END` that was long over. *A Talk that is a scene* (`start: 'talk:<npc>'`) begins as Use is pressed, with no Talk around it. *What counts*: a land's finds are in "(n/N)", the Completion page, "Secret found n/N" and the Lore tab once the save can sail there (`REALMS.<id>.open`,
+    Duskwick from `ch7` on), not from a new game on: an island of Act I keeps its 100 %, as Under the Roots' chests wait for Wenna. *After the chapter* the line asks `darkBeacons` (`js/chart.js`), which holds until three beacons burn. `tbc`, the placeholder quest and Nell's fog line are gone (44).
+    *A target up a stair* has its height: at the Tower's foot the line says 12 m, not 1. The chart, and each page Granny Wick hands over, is a beat item with a mesh of its own; the pages have a Read again button in the Items tab.
+56. **The quest `before` field as built** (2026-12-25, S-091b). An entry has an `obj`, `short` and `vars` like a step, and
+    points where the step does when it names no `target`. *Lamps*: the flags are `cc.lamp1`-`cc.lamp8`, the counter `cc.lamps`
+    and `cc.lampRound`, which the scene sets. *With the Lantern down* a stilt lamp offers `Look · Lamp` and says what it
+    wants, as a dungeon's lamp does without the Lantern; a hint names the tool key. *A save past Granny Wick* gets all of
+    them on load (`settle`), silently. The chapter runner has a verb `lamps`.
+57. **Shops with a seller** (2026-12-25, S-092). `js/shops.js` has a seller each: title, face, words, rows, state, purchase; Miso's is `js/data.js` `shop` as it was. A row of Kinako's (`js/content/shops/kinako.js`) that is one of a kind is sold
+    out once its item is in `S.items` (`kinako_heart`, `bright_wick`, `swift_fluff`, `quick_draw`, kind `upgrade`, listed in the Items tab); a row whose tool Pip has not got yet does not show. His Heart Container and wick are in stock from
+    the first Talk on (steps/M09-M12.md R37), not from `flag:ch8`. The Lantern's line in the Items tab says 9 m with the wick in it. The ledger as built, with the Coral Shelf Hollow's 60 gems (S-093b):
+    1,215 fixed and 136.5 of drops (9.1 built hours) for 1,310 of goods, 103.2 %, about what R41 expected and still a warning (under 105 %), not a failure.
+    *One press too many* (its review): the counter opens on the press that closes the seller's last line, and the next one of whoever hurries bought the row under it, up to 400 gems with no way back. Both shops now sell only once they have been left alone for
+    0.6 s; a press before that chooses the row at most and starts the 0.6 s again. No question "are you sure" and no second tap: a purchase is still one press.
+58. **The first voyage to a land** (2026-12-25, S-087b). *Both* of the step's ways are built, the warm-up at the jetty and the World from the worker: either alone leaves the first voyage over 1.5 s (1.56-1.62 with the warm-up only, 1.62-1.71 with the worker only), and the worker is what takes the later ones from the limit to half of it.
+    *What to warm is not a list*: the worker sends a sample of the land's World and the land's own builders are given that, so a new prop, find or person of a land is warmed by being in it. A module that draws something of its own names it (`standIns`).
+    *Not `warmLate`*: that one runs behind the title, slice after slice; at the jetty the picture moves, so `warmAhead` takes one slice a frame, and never touches the lights of the scene being played (they would have every material in view looked up again).
+    *What the driver takes long over waits for the chart*, which every voyage opens: at first the ground's program alone (40-70 ms), since its reviews every one whose link takes 20 ms and more, 11 steps of 111. Beside a walking Pip they cost one page in three a frame (33 ms), and frames of 50 and 67 with another program at work;
+    under the chart four or five frames of 33 to 50 ms in its first second, where nothing moves. *Every piece is short*: the long builders (the Tower, the houses, Kinako's boat, Mote, the moths, the cat, the chest) let go in between, so no slice was over 10 ms on 24 walks up the jetty, and one frame in all was lost. *Measured on foot*: put at the bollard and standing still, he had lost none before either. *Near* is 32 m from the bollard, the jetty and the sand before it: enough for a runner, and nobody in the village fetches 2 MB for an isle he is not on his way to.
+    *Its bundle goes back* when he walks away (it is in the browser's cache by then), what was compiled and modelled stays for the page. *Who sails at once* waits for the rest behind the card, which stays up in any case, until 2 s of its 4 are gone (`CROSSING.ready`). *A phone or browser that cannot link beside the page* makes only the models ahead. *Home* is as it was: its way back is out of this step.

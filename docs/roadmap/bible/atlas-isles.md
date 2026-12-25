@@ -73,11 +73,12 @@ differ.
 | `placeIsleSites` | `seed * 71 + 19` | `W.sites` (named natural features, quest props) | finds step |
 | `placeIsleCurios` | `seed * 71 + 21` | `W.curios` (Look / Read texts) | finds step |
 | `placeIsleGates` | `seed * 71 + 23` | gate objects for later tools (`W.gates`) | finds step; extra entries in later tool steps |
+| `placeIslePeople` | `seed * 71 + 25` (draws nothing: every spot is exact) | `W.npcSpots`, `W.spots`, the houses' doors in `W.interact` | S-088, S-092 |
 | `placeIsleFill` | `seed * 71 + 29` | `W.curios` (coverage fill only; runs last) | finds step |
 | `placeIsleFishing` | `seed * 73 + 1` | `W.fishSpots` | S-206 |
 | `placeIsleDash` | `seed * 73 + 3` | `W.courses` | S-112, S-133, S-154 |
 | `placeIsleRook` | `seed * 73 + 5` | `W.courses` (kind `rook`) | S-113, S-133, S-154 |
-| `placeIsleStories` | `seed * 73 + 7` | `W.storyMarks` | each side-story step |
+| `placeIsleStories` | `seed * 73 + 7` | `W.storyMarks`, and what they offer in `W.interact` | S-091b (Duskwick's stilt lamps, exact spots: draws nothing), each side-story step; the isles' chain steps for Mote's traces (`<land>:mote-trace`, S-090b) |
 | `placeIsleThornglass` | `seed * 73 + 9` | `W.gates` (kind `thornglass`) | S-233 |
 | `placeIsleNight` | `seed * 73 + 11` | `W.gates` (kind `stardoor`) | S-208 |
 | `placeBuried` (isles only) | `seed * 73 + 13` | `W.gates` (kind `soft_earth`) when an isle's finds step left no mound record | S-181 |
@@ -406,7 +407,7 @@ night Wickhaven's lanterns are half lit and the moths are drowsy; the Tower's wi
 | Land | ≈ 0.08 km² (test band: 74,000-86,000 m² reachable at high water) |
 | Recipe | `lagoon` (`js/realms/recipes/lagoon.js`) |
 | Palette · music | `duskwick` · `duskwick` (dusk marimba) |
-| Unlock | chart sailing from Nell's Jetty after `lanternGot` (ch7); realm `hidden: true` until S-091 sets `ch8` |
+| Unlock | chart sailing from Nell's Jetty after `lanternGot` (ch7); open since S-091 (`open: 'flag:ch7'`) |
 | Spawns | `jetty` (−8, 128) facing 0°; `tower` (124, −104) facing 225° (dungeon 5 exit); `rootgate` before the root-gate's door (about (50.8, −100.6)) facing 157°; `vault` (146, −134) facing 200° (Hundred Lamps exit) |
 | Tide | two-state from S-122: `tide:duskwick` (default high); one tide stone at the lagoon mouth |
 | Steps | S-083 recipe · S-084 props · S-085 art · S-086 finds · S-087 perf · S-088 people · S-089 enemies · S-090 Lamp Thief glimpse · S-091 ch8 · S-092 Kinako · S-093 Hollows · S-133 Dash and Lagoon Lights · S-162-S-165 Tower · S-167/S-168 side stories · S-297-S-299 Hundred Lamps |
@@ -506,8 +507,7 @@ across at 18 m on the south-west face, a glass lamp room 3.5 m tall at the top h
 at 2.4×), a conical slate cap with the Spiral finial. **The outer stair**: six straight flights of bridge deck
 (1.2 m wide, rope rail), each ~7 m long and 3 m high, a switchback on two lines up the west face (x 120.0 and 118.6, z −120.5 to −127.5; R40, reconciled S-087) from the door to the
 **window ledge** (a 3 × 2.4 m balcony at h 32 under the window). The door (121, −119) faces 225°; it shows a brass
-gear-lock with a moth face: `Look · A locked door` → "The door is locked from the inside. Something behind it is
-ticking." It becomes `[E] Enter · the Lamplighters' Tower` at `towerOpen` (`./story.md#beacon-3`), portal to dungeon
+gear-lock with a moth face: `[E] Knock · Tower Door` → "Locked. From the inside. Something in there is ticking." (story.md's line; R16, reconciled S-094). It becomes `[E] Enter · the Lamplighters' Tower` at `towerOpen` (`./story.md#beacon-3`), portal to dungeon
 5 (`./dungeons.md#d5`).
 
 **Tower states.** Before ch8 (seen only on home's horizon card c): window lit at night. From ch8: window dark, lamp
@@ -593,13 +593,14 @@ water). Letter: Bottle 1, Oona's (`./lore.md#bottle-1`, key `duskwick:1`; R7, re
 
 **Lamp Logs** (5): `log-1` given by Granny Wick in ch8 (Long House door); `log-2` given at the first-beacon beat when
 she reads it over the chart (`./story.md#beacon-1`); placed niches (`kit_log_niche`): `log-3` the Tower base,
-north-west wall, (122, −127) r 2; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` Coral Steps, behind a
-star door on the Reef Shelf (170, 80) r 8 (Starsong, night only, S-208). Default numbers 1-5 (text in
-`./lore.md#lamp-logs`). By lore.md's numbers they are Logs 1 and 2 (given) and, in the slots `log-3`, `log-4`, `log-5`, Logs 4, 9 and 10; the star door of the last is a sealed stand-in (`gate_star_door`) until S-208 opens it (R7, R32, reconciled S-087).
+north-west wall, (122, −127) r 2; `log-4` Ember Sands, the hot-pool terrace wall (−112, −58) r 6; `log-5` in the Reading
+Nook of the Ember-Sand Hollow since S-093b (it lay behind the star door on the Reef Shelf (170, 80): [decision 41](#decisions)). Default numbers 1-5 (text in
+`./lore.md#lamp-logs`). By lore.md's numbers they are Logs 1 and 2 (given) and, in the slots `log-3`, `log-4`, `log-5`, Logs 4, 9 and 10 (R7, reconciled S-087).
 
 **Hollow doors** (`kit_hollow_door`; rooms in `./dungeons.md#hollows`): `hollow-1` Ember Sands, in a dune bank
 (−96, 4) r 8, the Lantern Hollow (dark-room puzzle); `hollow-2` Coral Steps, in the 9 m riser (128, 92) r 8, the
-push-block Hollow. Names come from `./dungeons.md#hollows`.
+push-block Hollow. Names come from `./dungeons.md#hollows`. Both are built (S-093): with the Lantern the doors open, the lamp over one burns once its Hollow
+is solved, and the map card draws a gold spiral there.
 
 **Benches** (`kit_bench`): `bench-1` Jetty Bench, Wick Square south rail (−2, 97) on deck; `bench-2` Knoll Bench,
 Candle Knoll summit (24, −26); `bench-3` Tower Bench, saddle top (80, −88); `bench-4` Pool Bench, hot pools
@@ -620,7 +621,7 @@ home). Sealed stub until ch13 (`./systems.md#travel`).
 | glide gap | Tower window ledge → Lantern Stack | Leaf Glider (the ledge is open from ch8) | chest-7 |
 | soft earth × 2 | 6 m terrace; hot pools | Digging Paws | chest-8, chest-9 |
 | thornglass | top terrace north end | Starsteel Sword | chest-10 |
-| star door | Reef Shelf | Starsong (night) | log-5 |
+| star door | Reef Shelf | Starsong (night) | nothing yet: S-208 puts a find behind it (log-5 until S-093b) |
 | Tower door | (121, −119) | `towerOpen` (3 beacons) | dungeon 5 |
 | Vault gate | top of the Vault Stair | `mainEnding` | the Hundred Lamps (`./dungeons.md#o4`) |
 | sealed root-gate | (52, −112) | ch13 or Digging Paws | root-gate travel |
@@ -680,7 +681,7 @@ Fill pool for `placeIsleFill` (if needed): empty lamp-stand, moth kite.
 **People** (S-088, S-092; looks in `./cast.md`): Granny Wick (`./cast.md#granny-wick`) day at the Long House door
 (−34, 101), dusk at the Tower foot (124, −104); Flick (`./cast.md#flick`) on Wick Square by the mast (−4, 84); six
 Wicklings at (−16, 82), (0, 94), (−50, 92), (40, 90), (−8, 50) and soaking in the hot pools (−116, −48); Kinako
-(`./cast.md#kinako`) on the bazaar pier (20, 108) when the Bazaar is docked.
+(`./cast.md#kinako`) on the bazaar pier (20, 108) when the Bazaar is docked. As built: decisions 39 and 43.
 
 **Activities and story marks:** Clover's Dash course start post at the north shore head (−2, 34) (route below);
 Lagoon Lights float point on Wick Square's north rail (−8, 79) (`./side-content.md#act-lagoon-lights`); fishing spots
@@ -891,7 +892,7 @@ Grid 12 × 12 cells (448 m). Expected **≈ 62 land cells** at high water, ≈ 6
 | South-east beach by the mouth (θ 150°-175°) | 3 | the Mouth Rocks site, tide stone, fishing spot (later) |
 
 **As built** (S-086b, `tests/realm-coverage.test.js`): 73 land cells, find 53, view 14, path 2, **fill 4** (5.5 %); 91 points of
-interest on 84,860 m² (68 wanted), 74 of them this file's own list.
+interest on 84,860 m² (68 wanted), 74 of them this file's own list. **At the close of M12**, with the people and the eight stilt lamps: find 55, view 12, path 2, fill 4; 106 points of interest.
 
 Expected result: find ≈ 44, view ≈ 8, path ≈ 10, **fill 0-3 (≤ 12 % = 7)**. If the fill passes 7, add lamp-stands to P5
 or a curio cluster on the south-east beach; never raise the fill cap. Low-tide state: the four flats cells pass by
@@ -2350,7 +2351,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     den, Hoist Key, sluice wheels and hay avalanche. `./story.md#ch9-11` owns the dialogue and wins on any conflict.
 11. **Three of Pinewhistle's ten acorns sit in the Acornets' hoard** until ss-19, then are replanted at three flagged
     spots.
-12. **One star door (Starsong night find) per isle**: Duskwick log-5, Pinewhistle acorn-10, Archwater acorn-9,
+12. **One star door (Starsong night find) per isle**: Duskwick log-5 (until S-093b, decision 41), Pinewhistle acorn-10, Archwater acorn-9,
     Threemills chest-3. **One thornglass per isle**: Duskwick chest-10, Pinewhistle chest-14, Archwater acorn-8,
     Threemills chest-14. Duskwick's chest-10 ships in S-086 behind a temporary rock collider that S-233 swaps for the
     thicket.
@@ -2506,7 +2507,7 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     - A Sleeping Acorn has no prompt and no way to be woken before the Sunglass (S-161). The snore is the step's (a breath of low noise every 4 s), not `./art-audio.md`'s hum; with each one a golden z drifts up.
     - `vista-1`'s easel stands at the ledge's south corner: the other end is the way off it to the Lantern Stack (chest-7's leap). From it one looks at the isle and the lagoon; home is 126° further
       round, behind the stair, so no single view holds both. The painting does. Hoot's two captions are 111 and 106 characters: the limit for captions is 130, since four isles' have more than 100.
-    - Log 10 is neither offered nor heard while its star door is shut (a log record's `gate`).
+    - Log 10 is neither offered nor heard while its star door is shut (a log record's `gate`). (Since S-093b the alcove is empty: decision 41.)
     - The lines of the sites hang at what one can walk up to: Gull Stack's at the brink of the plateau, the Tube's on the rock beside its mouth. The Vault door's is there, and nobody gets to it before S-297.
     - Seventeen curios beyond the sixteen (the table under #duskwick-poi), and four of the fill pool. "Reaches a point of interest" along a path means: comes within 6 m of it; the planks of the boardwalks carry a path on.
     - Points of interest: 74 as #duskwick-poi counts them (the Long House's door in place of the Vault's, which is a site already), 91 with the seventeen.
@@ -2523,3 +2524,23 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     to fill a run; a post is one piling from the sea bed to 1.0 m over the deck, 0.3 m thick, with a turn of rope (35); a bollard 0.5 m (70); a crate of nets (111). Rope rails are drawn from post to post. Home's planks
     take the sun-bleached `#c8a878` of `home_jetty`, not the kit's old plank `#9b7b56`. Home's whole jetty is under 2,400 triangles. The post is S-084a's, its rope closed at the top (34): one piling for every land.
     The planks have no ink of their own: a line round each ran together into one black slab from 8 m on, looking along the deck. The dark board draws the seams, and one line goes round the deck's outer edge (`deckInk`).
+39. **Wickhaven's people, as built** (2026-12-24, S-088; `js/realms/duskwick/people.js`). Everybody stands on the table's own spot, but for these. On a 3 m boardwalk somebody in the middle is a cork: Mallow is at (−8.7, 50), Wickling 1 at (−49.6, 91.7) and Wickling 2 at (40, 89.7),
+    by the ropes, with 1.3 m and more to walk past. The bather's point (−116, −48) is on the path P2 and in no pool: she sits in the nearest one, the largest, at (−127.4, −51.95), across from its way in, up to her apron. Granny Wick stands at (−34, 99.5), 1.5 m before the
+    Long House's door, where the land's spawn `library` is too, and at dusk on the spawn `tower`: whoever opens those ways in moves one of the two. The door itself is reached past her. Her hour at the Tower's foot is no second point of interest. With the eight, 99 points of
+    interest; the fill pass still helps the same four cells. The eight house doors are `Knock · Door`, 3.1 m from the middle of their decks.
+40. **The horizon from Duskwick** (2026-12-25, S-091; #horizon). Home's card is 200 m wide at 337.5°, Archwater's and Threemills' as wide as from home. The painting of home had seven lamps burning in the Tree. They are taken out of it: the crown gets its lanterns one by one from the first beacon on, and until then nothing shines there. The
+    glow in the crown, (0.50, 0.22, 0.05), comes with `lanterns>=1`. The sky isle stands over Archwater's card, 135 m up, as the chart has them.
+41. **The star door's alcove on the Reef Shelf is empty** (2026-12-25, S-093b). The Deep Hollow takes Duskwick's Log 10 (`log-5` above; dungeons.md [§7](./dungeons.md#hollows)), so the star door `star-1` keeps nothing. It stands as it did, shut and asleep, and nobody can
+    open it before S-208, which has to put a find behind it (pacing rule 5: one for the Starsong an isle). The land's totals are fixed, so that has to be one of the isle's own moved there; an acorn suits best, as on Pinewhistle and Archwater. Of the isle's points of interest that leaves 106 (decision 39's eight people and decision 42's eight lamps among them); 68 are wanted.
+42. **Wickhaven's stilt lamps as built** (2026-12-25, S-091b; `js/realms/duskwick/stories.js`; 41 is S-093b's). Most of the
+    step's eight points lie over water, so each post stands on the nearest deck by a rail, where the walks stay open:
+    (-10.3, 97.45), (-21.6, 92.3), (-29.6, 88.85), (-21.55, 78.45), (-6.85, 72), (5.55, 78.45), (14, 91.05) and, before the
+    Long House, (-36.3, 100.5). The first is the jetty's lamp that S-084b put there: it comes on by itself no longer, but
+    with the round. They are the kit's `kit_jetty_lamp` (2.6 m; the step's `kit_lamp_post` is the same post by another name),
+    which makes 23 of 24 instanced types. *Light*: warm `#ffb765` rather than `#ffd27a`, which bleached the planks at dusk; a
+    painted round of light on the deck under each, since only the four nearest get real light. The Long House's round door
+    can stand open: a room behind it, painted in code (books, a lamp, a rug), until S-167 builds the inside.
+43. **The Bazaar's mooring as built** (2026-12-25, S-092; `js/props-bazaar.js`, about 3,500 triangles). The boat lies across the pier's end, 1.1 m off it, her bow to the jetty and her counter to whoever comes down the pier. S-084b's two
+    striped poles stood where her hull is: they moved to (17.5, 117.6) and (30.6, 111.1), before her bow and behind her stern (they are drawn only, and in no print). The hand-painted board stands on the awning and is painted on both sides, so
+    that it can be read from the jetty too. Hull plum with a cream line and a gold rail, for his waistcoat. The third-person camera keeps out of her hull (`solid` with `body: false`); no body meets it. It is needed at
+    the pier's end with the boom drawn out; at its usual length the camera does not come that far. The awning has the brief's two colours; one paper lantern hangs at its corner toward the stern, the bell at the other.

@@ -354,6 +354,7 @@ async function main() {
       await talkToNpc('miso', 'open the shop');
       let e = await shopState();
       if (!e.open) fail(`Miso's shop did not open after her lines: ${JSON.stringify(e)}`);
+      await waitFor('the counter to sell (0.6 s after it opened)', () => performance.now() > window.G.ui.shop.quiet);
       const bought = e.heart && e.sword === 2;
       if (!bought && e.rows.map((r) => r.name).join() !== 'Potion,Heart Container,Shiny Sword') fail(`before the heart and sword are sold the shop shows ${JSON.stringify(e.rows)}`);
       if (e.plushies.length || e.shown.length) fail(`plushies before any were bought: ${JSON.stringify(e)}`);

@@ -19,16 +19,18 @@ import { EV } from '../js/events.js';
 import { KINDS as QUEST_KINDS, N_RANGE, QUESTS } from '../js/quests.js';
 import { VARS as DIALOGUE_VARS, VAR_TOKENS } from '../js/dialogue.js';
 import { HOME_PORTALS, JETTY_PORTAL, ROOT_DOOR } from '../js/content/portals.js';
+import { STATS } from '../js/realms/stats.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import NOOK from '../js/realms/interiors/nook.js';
 import { activityEffects } from '../js/content/activities.js';
 import { FRIENDS, friend } from '../js/content/friends.js';
+import { MOTE_NOTES, moteNote, noteEffects } from '../js/content/mote-notes.js';
 import { TOWER_DOOR } from '../js/realms/duskwick/tower.js';
 import { WENNA_STAGES, wennaSeen } from '../js/content/wenna.js';
 
 // ---------------------------------------------------------------- the lint
 // The realms the lint knows, and their regions: home's are REGIONS, an interior's its rooms (the Nook: S-066, mq-ch7's first step).
-const REALM_REGIONS = { home: REGIONS.map((r) => r.id), nook: NOOK.rooms.map((r) => r.id) };
+const REALM_REGIONS = { home: REGIONS.map((r) => r.id), nook: NOOK.rooms.map((r) => r.id), duskwick: STATS.duskwick.regions.map((r) => r.split(':')[1]) };
 // the three guardians keep their v6 keys; a realm's boss joins BOSS_KEYS only once js/boss/defs.js is loaded (with a page's globals),
 // so its key is read from its def's file
 const DEF_KEYS = new Set(readdirSync(new URL('../js/boss/', import.meta.url)).flatMap((f) => [...readFileSync(new URL('../js/boss/' + f, import.meta.url), 'utf8').matchAll(/^ {2}id: '([a-z_]+:[a-z_]+)', realm:/gm)].map((m) => m[1])));
@@ -90,7 +92,7 @@ function lintEffect(effect, where = {}) {
     case 'quest': if (!QUEST_IDS.has(p.id)) bad('unknown quest ' + p.id); else if (QUEST_IDS.get(p.id).adapter) bad('quest ' + p.id + ' is a read-only adapter'); break;
     case 'collect': if (where.kind !== 'collectible') bad('collect: is for the collectible\'s own pickup'); break;
     case 'travel': if (where.kind !== 'travel') bad('travel: is for travel anchors'); break;
-    case 'journal': if (!friend(p.id)) bad('unknown page ' + p.id); break;   // S-090
+    case 'journal': if (!friend(p.id) && !moteNote(p.id)) bad('unknown page ' + p.id); break;   // S-090, S-090b
   }
   return out;
 }
@@ -147,8 +149,8 @@ function lintDialogue(entries) {
 // lints): the activity tiers (S-158a), Wenna's stages and what a Talk with her sets (S-065), the friends' pages and the Tower's door (S-090). The lint itself is tested on
 // planted rows below.
 const CONTENT = {   // conditions: [cond, src]; effects: [effect, src, where]
-  conditions: [...WENNA_STAGES.map((s) => [s.when, 'wenna ' + s.id]), ...FRIENDS.map((f) => [f.when, 'friend ' + f.id])],
-  effects: [...activityEffects(), ['inc:wennaLine', 'wenna'], ...WENNA_STAGES.flatMap((s) => s.lines.map((l) => ['set:' + wennaSeen(l), 'wenna ' + l])), ...TOWER_DOOR.set.map((e) => [e, 'the Tower door', {}])],
+  conditions: [...WENNA_STAGES.map((s) => [s.when, 'wenna ' + s.id]), ...FRIENDS.map((f) => [f.when, 'friend ' + f.id]), ...MOTE_NOTES.map((n) => [n.when ?? null, n.id])],
+  effects: [...activityEffects(), ['inc:wennaLine', 'wenna'], ...WENNA_STAGES.flatMap((s) => s.lines.map((l) => ['set:' + wennaSeen(l), 'wenna ' + l])), ...TOWER_DOOR.set.map((e) => [e, 'the Tower door', {}]), ...MOTE_NOTES.flatMap((n) => noteEffects(n).map((e) => [e, n.id]))],
 };
 
 // The dialogue tables: js/content/dialogue/<realm>.js, each `export default [entries]` (systems.md#dialogue). home.js
@@ -273,9 +275,9 @@ const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
  *  exist, and a `done`; obj ≤ 32 and short ≤ 15 characters with every {var} filled as '99'; `on` an EV key; vars VARS
  *  providers; start, done and doneWhen pass the condition lint; reward and set pass the effect lint (no take: of a tool or key
  *  item); a textIf entry (S-066) is [a condition, { text, obj, short }] under the same rules; an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
- *  A placeholder (S-068b) is a title and nothing else.
  *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
  *  (the answer may carry one) */
+/** S-091b: an entry of a step's `before` is linted like a step whose `done` is its `until`; it has an id of its own among the step's, and says how many minutes it takes (tools/hours.mjs) */
 function lintQuests(quests) {
   const out = [], ids = new Set(), ns = new Map();
   const fill = (id) => text(id, Object.fromEntries(TEXT_VARS.map((v) => [v, '99'])));
@@ -297,11 +299,10 @@ function lintQuests(quests) {
     for (const x of lintCond(q.start ?? null)) bad('start ' + x);
     for (const x of lintCond(q.doneWhen ?? null)) bad('doneWhen ' + x);
     for (const x of [...[].concat(q.reward ?? []), ...[].concat(q.set ?? [])].flatMap((e) => lintEffect(e))) bad('effect ' + x);
-    if (q.placeholder) { if (q.placeholder !== true || (q.steps || []).length || (q.start ?? null) !== null || adapter !== null || (q.reward || []).length || (q.set || []).length) bad('a placeholder is a title alone'); continue; }
     if (!Array.isArray(q.steps) || !q.steps.length) { bad('no steps'); continue; }
     const sids = new Set();
-    q.steps.forEach((st, i) => {
-      const at = 'step ' + (st && st.id ? st.id : i);
+    const lintStep = (st, i, own = '') => {
+      const at = own + 'step ' + (st && st.id ? st.id : i);
       if (!st || typeof st.id !== 'string' || !st.id) bad(`step ${i}: no id`);
       else if (sids.has(st.id)) bad(at + ': duplicate step id');
       else sids.add(st.id);
@@ -339,7 +340,13 @@ function lintQuests(quests) {
       }
       if (st.on !== undefined && !Object.hasOwn(EV, st.on)) bad(`${at}: on names no EV key ${st.on}`);
       for (const v of st.vars ?? []) if (!Object.hasOwn(DIALOGUE_VARS, v) || !VAR_TOKENS[v]) bad(`${at}: unknown var ${v}`);
-    });
+      if (own) return;
+      for (const [k, b] of (st.before ?? []).entries()) {
+        if (b && (!(b.minutes > 0) || b.done !== undefined || b.on !== undefined || b.before !== undefined)) bad(`${at}: before ${b.id}: it has minutes, and no done, on or before of its own`);
+        lintStep(b && { ...b, id: b.id && `${st.id}/${b.id}`, done: b.until }, k, 'before ');
+      }
+    };
+    q.steps.forEach((st, i) => lintStep(st, i));
     if (adapter !== null) for (const [where, c] of conds) if (atoms(c).some((a) => /^!?quest:/.test(a))) bad(`${where}: an adapter reads no quest: atom`);
   }
   return out;
@@ -492,7 +499,7 @@ describe('the content lint on today\'s content', () => {
   });
   test('S-036: every quest passes the quest lint, and every table in js/content/quests is registered', async () => {
     const tables = await questTables();
-    expect(tables.map((x) => x.file)).toEqual(['js/content/quests/home.js']);
+    expect(tables.map((x) => x.file)).toEqual(['js/content/quests/duskwick.js', 'js/content/quests/home.js']);
     const quests = tables.flatMap((x) => x.quests);
     expect(lintQuests(quests)).toEqual([]);
     expect(quests.map((q) => q.id).sort()).toEqual(Object.keys(QUESTS).sort());
@@ -528,6 +535,8 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
         't.enter: enter: names another realm than its own', 't.enter: step 0: unknown text id ui.nope', 't.enter: step 0: unknown text id ui.nope2', 't.enter: step 0: tIf flag:nope:t: unknown flag nope:t',
         't.chest: a chest\'s scene starts on CHEST_OPEN, is whole, and is in the chest\'s realm']],
       ['handoverScene', () => lintScenes([handoverScene(dummy)]), ['handover-dummy: when boss:test:dummy: unknown boss test:dummy']],
+      ['lintQuests (before)', () => lintQuests([{ id: 'mq-set', n: 51, kind: 'main', title: 'qt.mq-act1.title', start: null, steps: [step({ id: 's', before: [{ id: 'b', until: 'flag:nope:z', text: 'qt.no', obj: 'ht.mq-act1.dusk.a', hint: ['qt.mq-act1.dusk'], done: null }] })] }])
+        .map((x) => x.replace(/ is \d+ characters.*/, ' is long')), ['mq-set: step s: before b: it has minutes, and no done, on or before of its own', 'mq-set: before step s/b: unknown text id qt.no', 'mq-set: before step s/b: done flag:nope:z: unknown flag nope:z', 'mq-set: before step s/b: the hint is [nudge, answer]', 'mq-set: before step s/b: obj is long']],
       ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only',
         'mq-test: step b: textIf flag:nope:y: unknown flag nope:y', 'mq-test: step b: textIf: unknown text id qt.no', 'mq-test: step b: textIf has no obj, and the step\'s own would say something else', 'mq-test: step b: textIf obj is 77 characters, over 32']],
     ];
@@ -711,6 +720,8 @@ function lintText(tables) {
       if (text.includes('!!') && !id.includes('.kinako.')) bad(id, '7e "!!" is Kinako\'s');
       // S-068a: a promise that ends "...eventually.", and mackerels for hours, are Nell's (her notes at the jetty too)
       if (/\.{3} ?eventually\b|\bmackerels?\b/i.test(text) && !/\.nell\.|^home\.jetty\.post\./.test(id)) bad(id, '7e "...eventually." and mackerels are Nell\'s');
+      // S-088: the candle's "Hm. Hm.", "Can I light it?" and the yawn belong to Granny Wick, Flick and the Wicklings
+      for (const [re, who, whose] of [[/\bHm\. Hm\./, /\.wick\./, 'Granny Wick\'s'], [/\bcan I light it\b/i, /\.flick\./, 'Flick\'s'], [/\bm+mh\b/i, /\.(taper|mallow|dimmity|wickling)\./, 'the Wicklings\'']]) if (re.test(text) && !who.test(id)) bad(id, `7e ${re.source.replace(/\\b|\\/g, '')} is ${whose}`);
       // S-077: "(tiny voice)" opens every line of Puddle's and nobody else's; a ribbit is Mayor Ribbit's, and Puddle's once
       if (text.includes('(tiny voice)') !== /\.puddle\./.test(id) || (/\.puddle\./.test(id) && !text.startsWith('(tiny voice) '))) bad(id, '7e "(tiny voice)" is how Puddle\'s lines begin');
       if (/\bRIBBIT\b|\bRibbit!|\bribbit\b|\bCroak\./.test(text) && !/\.(ribbit|puddle)\.|^home\.scene\./.test(id)) bad(id, '7e a croak is Mayor Ribbit\'s, and once his nephew\'s');
@@ -729,7 +740,7 @@ const textTables = async () => Promise.all(readdirSync(TEXT_DIR).filter((f) => f
 describe('the content lint on the text tables (rules 7a-7e)', () => {
   test('7a-7e: every table in js/text/en passes', async () => {
     const tables = await textTables();
-    expect(tables.map((t) => t.file)).toEqual(['best', 'cc', 'home', 'items', 'lore', 'quests', 'side-home', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
+    expect(tables.map((t) => t.file)).toEqual(['best', 'cc', 'home', 'items', 'lore', 'mote', 'quests', 'side-home', 'ui', 'under_roots'].map((s) => `js/text/en/${s}.js`));
     expect(lintText(tables)).toEqual([]);
     // S-077: Puddle croaks in one line of the whole game
     expect(tables.flatMap((t) => Object.entries(t.table)).filter(([id, s]) => /\.puddle\./.test(id) && /ribbit\b/i.test(s.replaceAll('Uncle Ribbit', ''))).map(([id]) => id)).toEqual(['side.ss07.puddle.3']);
@@ -765,6 +776,9 @@ describe('the text lint catches a bad table (tests/fixtures/text/bad.js)', () =>
       `${file}: home.7e.reef: 7e "...eventually." and mackerels are Nell's`,
       `${file}: home.7e.tiny: 7e "(tiny voice)" is how Puddle's lines begin`,
       `${file}: home.7e.croak: 7e a croak is Mayor Ribbit's, and once his nephew's`,
+      `${file}: home.7e.candle: 7e Hm. Hm. is Granny Wick's`,
+      `${file}: home.7e.light: 7e can I light it is Flick's`,
+      `${file}: home.7e.yawn: 7e m+mh is the Wicklings'`,
       `${file}: home.npc.puddle.loud: 7e "(tiny voice)" is how Puddle's lines begin`,
       `${file}: home.npc.pip.hello: 7e Pip never speaks`,
     ]);

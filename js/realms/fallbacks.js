@@ -34,7 +34,11 @@ const portrait = (ch) => 'F-glyph:' + ch;
 export const ITEM_CELLS = [['key_small', '⚷'], ['key_boss', '⚿'], ['map_dungeon', '▤'], ['compass', '✧'], ['ships_bell', '♫'],
   ['hanky_miso', '❀'], ['hanky_shellby', '❀'], ['bun', '◎'],
   // S-057, row 1: the tools (js/items.js icon)
-  ['lantern', '✺'], ['glider', '❧'], ['tide_bell', '♩'], ['hook', '✾'], ['sunglass', '☼'], ['mitts', '◒'], ['starsong', '♬'], ['sling', '✹']];
+  ['lantern', '✺'], ['glider', '❧'], ['tide_bell', '♩'], ['hook', '✾'], ['sunglass', '☼'], ['mitts', '◒'], ['starsong', '♬'], ['sling', '✹'],
+  // S-091, row 2: the last tools, the swords, the rod and the two charts
+  ['gloves', '✋'], ['cloudstep', '☁'], ['sword_wood', '⚔'], ['sword_shiny', '⚔'], ['sword_starsteel', '⚔'], ['rod', '⚲'], ['chart', '⌖'], ['chart_clover', '⌖'],
+  // S-092, the first of row 5: Kinako's upgrades
+  ['bright_wick', '☀'], ['swift_fluff', '❋'], ['quick_draw', '✹']];
 /** an atlas cell's own fallback glyph by key ('icons_items:key_small' → '⚷'), for a caller with no glyph of its own (the
  *  item-get portraits: js/ui.js say through js/hud/icons.js) */
 export const CELL_GLYPH = Object.fromEntries(ITEM_CELLS.map(([k, g]) => ['icons_items:' + k, g]));
@@ -128,6 +132,7 @@ export const FALLBACKS = {
   'billboards.horizon_isle_d': 'F-none',
   'billboards.horizon_isle_e': 'F-none',
   'billboards.horizon_isle_f': 'F-none',
+  'billboards.horizon_home': 'F-none',   // S-091
   'billboards.horizon_window': 'F-canvas:radial gradient #ffd98a (js/sky.js drawFallback)',   // S-064
   'billboards.boat_far': 'F-canvas:a warm dot #ffd36b in its glow (js/scene-fx.js)',   // S-066
   'billboards.fx_streak': 'F-canvas:vertical gradient #fff1c4 (js/scene-fx.js)',   // S-066
@@ -148,8 +153,8 @@ export const FALLBACKS = {
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
   'billboards.card_fx_zpuff': 'F-canvas:a soft cream z with a lilac edge (js/acorns-mod.js zTex)',   // S-086b
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
-  'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/props-interior.js windowCard)',   // S-056b
-  'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/props-interior.js windowCard)',
+  'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/window-card.js)',   // S-056b
+  'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/window-card.js)',
   // S-085, Duskwick's cards: home's grass and flowers grow there without the first; the others are drawn (js/realms/air-cards.js DRAWN)
   'billboards.duskwick_card_palmfrond': 'F-home:grass_cards',
   'billboards.duskwick_card_lagoonglow': 'F-canvas:a ring of teal dots (js/realms/air-cards.js)',
@@ -178,6 +183,10 @@ export const FALLBACKS = {
   'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
   'models.npc_puddle': MESH,                      // S-077 (js/models.js frogDef)
   'models.npc_duck': MESH,                        // S-068b (js/models.js birdDef)
+  'models.npc_wick': MESH,                        // S-088 (js/moth.js)
+  'models.npc_flick': MESH,
+  'models.npc_wickling': MESH,
+  'models.npc_kinako': MESH,                      // S-092 (js/cat.js)
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
@@ -200,6 +209,7 @@ export const FALLBACKS = {
   'models.enemy_sizzle_beetle': MESH,             // S-089 (js/models.js enemyDef)
   'models.enemy_coco_clonk': MESH,
   'models.npc_mote': MESH,                        // S-090 (js/models.js starkinDef)
+  'models.prop_scrap_lamp': MESH,                 // S-090b (js/props.js scrapLampModel)
   'models.tool_lantern': MESH,                    // S-057 (js/models.js lanternBuilt)
   'models.heal_glowmoss': MESH,                // S-011 (js/props.js healMossModel)
   'models.heal_spring': MESH,                  // S-011 (js/props.js healSpringModel)
@@ -247,6 +257,12 @@ export const FALLBACKS = {
   'models.int_oil_pipe': MESH,
   'models.int_wick_wheel': MESH,
   'models.int_wick_rim': MESH,
+  'models.int_wall_low': MESH,                    // S-093 (js/props-dungeon.js LOOSE_PIECES)
+  'models.int_lantern_post': MESH,
+  'models.int_floor_roots': MESH,
+  'models.int_reliquary': MESH,                   // S-093b (js/props-dungeon.js HOLLOW_PIECES)
+  'models.int_page_stone': MESH,
+  'models.int_jar_stone': MESH,
   'models.int_root_curtain': MESH,                // S-062 (js/props-interior.js root_curtainParts)
   'models.kit_spiral_door_stump': MESH,           // S-073 (js/props.js hollowDoorBuilt)
   'models.home_bed': MESH,                        // S-054, the house furniture (js/props-interior-home.js)
@@ -264,9 +280,11 @@ export const FALLBACKS = {
   'models.duskwick_coconut_pile': MESH,
   'models.prop_duskwick_tower': MESH,             // S-084b, its landmarks (js/realms/props/duskwick-tower.js, duskwick-landmarks.js)
   'models.prop_duskwick_wick_mast': MESH,
+  'models.duskwick_chimney': MESH,
   'models.prop_duskwick_old_fan': MESH,
   'models.prop_duskwick_stilt_house': MESH,
   'models.prop_duskwick_long_house': MESH,
+  'models.prop_duskwick_bazaar_boat': MESH,       // S-092 (js/props-bazaar.js)
   'models.kit_ruin_pillar': MESH,                 // S-082b
   'models.kit_ruin_arch': MESH,
   'models.kit_ruin_lampstump': MESH,
@@ -347,11 +365,14 @@ export const FALLBACKS = {
   'ui.ui_wenna_glow': 'F-canvas:CSS radial gradient #ffe9a8 (styles.css #wenna-glow)',   // S-065
   'ui.portrait_puddle': 'F-canvas:a #8a5a30 disc with a P in Fredoka (js/hud/portraits.js)',   // S-077
   'ui.portrait_nell': 'F-canvas:a #c2563f disc with an N in Fredoka (js/hud/portraits.js)',   // S-068a
+  'ui.portrait_kinako': 'F-canvas:a #6b4a8c disc with a K in Fredoka (js/hud/portraits.js)',   // S-092
+  'ui.portrait_wick': 'F-canvas:a #5a3d6b disc with a W in Fredoka (js/hud/portraits.js)',   // S-088
+  'ui.portrait_flick': 'F-canvas:a #2b2238 disc with an F in Fredoka (js/hud/portraits.js)',
   'ui.ui_frame_wenna_corner': 'F-none',        // S-065: her frame without the ornament
   'ui.ui_journal_cover': 'F-canvas:CSS two-page spread (js/hud/journal.js)',   // S-037b
   'ui.ui_letter_paper': 'F-canvas:CSS sheet in the bottle\'s paper colour with an inset border (styles.css #lettercard)',   // S-075a
   'ui.ui_logpage': 'F-canvas:CSS ruled page (styles.css #lettercard .lpage)',
-  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1: one per cell (CELL_GLYPH)
+  'ui.icons_items': 'F-glyph:' + ITEM_CELLS.map(([, g]) => g).join(' '),   // S-052b row 4, S-057 row 1, S-091 row 2, S-092 the first of row 5: one per cell (CELL_GLYPH)
   'ui.ui_chart_world': 'F-canvas:a parchment sheet with home as a green isle (js/hud/chart-card.js draw)',   // S-080
   'ui.icons_lands': 'F-canvas:a coloured dot per land (js/chart.js CHART_NODES dot)',
   'ui.icons_hud': 'F-glyph:♫ z @ ◍ ♨ ◈ ∩ ≈ ◉ ✺ ★ ❧ ≈ ○ ⚿ ☁',   // one per cell, each caller's glyph (the fog is drawn: js/hud/chart-card.js)

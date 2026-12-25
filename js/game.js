@@ -9,7 +9,8 @@ import { syncPost } from './world-post.js';
 import { HOME_REALM, SAVE_VERSION, freshState, loadSave } from './save.js';
 import { REALMS } from './realms/index.js';
 import { RealmManager } from './realms/manager.js';
-import { realmSave } from './realms/place.js';
+import { realmSave, standable } from './realms/place.js';
+import { penetration } from './phys.js';
 import { rollDay } from './sky-home.js';
 import { bestKey, bump } from './bestiary.js';
 import { Player } from './player.js';
@@ -19,7 +20,7 @@ import { Boss } from './bosses.js';
 import { U } from './toon.js';
 import { Halos } from './fx.js';
 import { buildMapCanvas } from './terrain.js';
-import { clamp, Ease, len2 } from './util.js';
+import { clamp, Ease, len2, TAU } from './util.js';
 import { BENCH_TP_PITCH } from './travel.js';
 import { view as TV } from './tune.js';
 import { Emitter, EV } from './events.js';
@@ -213,8 +214,8 @@ export class Game {
     if (same) for (const id in this.vines) { const o = vines[id], v = this.vines[id]; if (o) { v.k = o.k; v.target = o.target; v.g.visible = v.k > 0.02; v.g.scale.set(1, Math.max(0.01, v.k), 1); } }
     const scale = this.halos ? this.halos.uScale.value : null;   // view.applyFov's pixel scale
     if (this.halos) this.halos.dispose();
-    // (haloOut: how far along its rot a lamp's halo hangs: under a lantern's arm unless the lamp says otherwise)
-    const lanterns = (W.lamps || []).map((l) => { const d = l.haloOut ?? 0.52; return { x: l.x + Math.cos(l.rot) * d, y: l.y + (l.halo ?? 2.04), z: l.z - Math.sin(l.rot) * d, size: 3.2, color: 0xffb860 }; });
+    // (haloOut: how far along its rot a lamp's halo hangs: under a lantern's arm unless the lamp says otherwise; bare: its glow is somebody else's, S-091b)
+    const lanterns = (W.lamps || []).filter((l) => !l.bare).map((l) => { const d = l.haloOut ?? 0.52; return { x: l.x + Math.cos(l.rot) * d, y: l.y + (l.halo ?? 2.04), z: l.z - Math.sin(l.rot) * d, size: 3.2, color: 0xffb860 }; });
     this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
     if (scale != null) this.halos.uScale.value = scale;
     // villagers: the same W keeps each one (a talk, a scene or an errand may hold it: Ribbit's parade follow is set on the
@@ -284,6 +285,22 @@ export class Game {
       if (sp && i < 0) this.npcs.push(new NPC(def, sp));
       else if (!sp && i >= 0) this.npcs.splice(i, 1)[0].dispose();
     }
+  }
+  /** Pip has just been put down (RealmManager.swap: an arrival, Continue): where somebody stands, as Granny Wick does on the Tower's spawn of an evening (S-088), he goes to the nearest free
+   *  ground round that one, on the same floor, looking the way he did → did he have to? A touch is clear: he had walked up to her and saved. (In play nobody comes so near him: watched) */
+  stepAside() {
+    const pl = this.player, { x: px, y, z: pz } = pl.pos, r = pl.r, W = this.world;
+    const inside = (n, x, z) => !n.follow && !n.flight && Math.abs(n.pos.y - y) <= 2 && len2(n.pos.x - x, n.pos.z - z) < n.berth + r - 0.01;
+    const n = this.npcs.find((q) => inside(q, px, pz));
+    if (!n) return false;
+    const dx = px - n.pos.x, dz = pz - n.pos.z, a0 = len2(dx, dz) > 0.05 ? Math.atan2(dx, dz) : n.facing;   // the side he is on; right on her spot: before her
+    for (let d = n.berth + r + 0.02; d < 6; d += 0.4) for (let k = 0; k < 24; k++) {
+      const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (TAU / 24), x = n.pos.x + Math.sin(a) * d, z = n.pos.z + Math.cos(a) * d;
+      if (!standable(W, x, z, y) || Math.abs(pl.floorAt(x, z, y) - y) > 0.5 || (W.inArena && W.inArena(x, z, 1)) || penetration(W, x, z, r, y) > 0.01 || this.npcs.some((q) => inside(q, x, z))) continue;
+      pl.warp(x, z, y);
+      return true;
+    }
+    return false;
   }
   /** would the player see somebody come or go at (x, z): in the picture and not a speck far off, or within two steps of Pip? */
   watched(x, z) {
@@ -529,7 +546,7 @@ export class Game {
     // a villager following Pip (Ribbit's parade) is not solid for him: he trails right behind, so Pip turning back in a
     // narrow spot would find the way out blocked (he also steps aside, npcs.js followUpdate)
     const high = this.world.highDecks;   // (S-084b: nor one on the ground under a stair Pip is up on)
-    for (const n of this.npcs) if (!n.follow && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.berth));
+    for (const n of this.npcs) if (!n.follow && !n.flight && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.berth));
     // r2 actors: the boss body stays solid while it dies (until it is gone), sized to keep the FP eye out of its mesh
     const fb = this.fight && this.fight.boss;
     if (fb && !fb.dead && fb.lift < 1) out.push(rec(pool, out.length, fb.pos.x, fb.pos.z, fb.colliderR ?? fb.r * 0.85));

@@ -21,7 +21,7 @@
 //   the audit          the tab folded, unfolded and on a row, the strip on the card whichever tab is open
 //   the keys           a chest, a pouch, a visit and a dungeon's chest count as the game saves them; the tracker's percentage
 // S-076, Hoot's vistas (the rules are tests/vistas.test.js, the places tests/world.test.js):
-//   the prompt         Sketch by each post with the look on its view; none 25° aside, up, down or two steps off; both cameras
+//   the prompt         Sketch by each post with the look on its view; none 25° aside, up, down or two steps off, but with the look on the easel itself; both cameras
 //   sketching          the pencil and its sound, the card, "(n/3) · +5 gems", the post's card and the Board; again: nothing paid
 //   ends early         a menu, a line, dizziness, quitting and a realm swap under the pencil: paid once, said, nothing left over
 //   the tenth          its page and its note in the Field Notes' Lore tab, each sketch large with its caption
@@ -660,9 +660,9 @@ export default function register(suite) {
         D.press('view', 0); t.frames(2); t.eq(J.tab, 'completion', 'and it is the last');
         let r = readTab(ui);
         t.eq(r.total, `${tally(S).pct}% of everything`, 'the whole percentage');
-        t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens he has not seen folded, the whole game');
+        t.eq(r.groups.map((g) => [g.id, g.title, g.sub, g.open].join('|')).join(' '), 'home|Starseed Isle||true cloudbell|Cloudbell Gardens|Not yet visited|false duskwick|Duskwick|Not yet visited|false game|Whole game||true', 'home unfolded, the gardens and Duskwick (S-091), which he has not seen, folded, the whole game');
         t.eq(JSON.stringify(r.groups[0].rows), JSON.stringify({ Chests: '10/21', Keepsakes: '2/4', Hollows: '0/2', Vistas: '0/3', Regions: '✓5/5', Benches: '0/5', Guardians: '✓3/3', Errands: '1/2' }), 'home, row by row');
-        t.eq(JSON.stringify(r.groups[2].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/8', 'Side stories': '0/1', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '✓1/1' }), 'and the whole game');
+        t.eq(JSON.stringify(r.groups[3].rows), JSON.stringify({ Story: '✓3/3', Hearts: '6/9', 'Side stories': '0/1', Activities: '0/1', Plushies: '0/4', Rematches: '0/4', Bestiary: '✓11/11', Bottles: '1/2', 'Lamp Logs': '0/4' }), 'and the whole game');
         t.eq(ui.journalEl.querySelector('.jmargin').textContent, text('hoot.margin.completion.1'), 'Hoot has a word in the margin (act 2 brings none of its own: js/hints.js marginNote)');
         t.eq(J.sel, 0, 'on the first heading');
         const left = [...ui.journalEl.querySelectorAll('.jcleft li')].map((e) => e.textContent.replace(/^[^A-Za-z]+/, ''));
@@ -683,16 +683,16 @@ export default function register(suite) {
         const n = J.rows.length;
         D.press('jump', 0); t.frames(1); t.ok(J.rows.length === n && ui.menu === 'journal', 'A on a row does nothing');
         D.press('navUp', 0); t.frames(1); D.press('navUp', 0); t.frames(1); D.press('navUp', 0); t.frames(1);
-        t.ok(J.rows[J.sel].row && J.rows[J.sel].row.k === 'bottles', 'up from the first heading: the last row', J.rows[J.sel]);
+        t.ok(J.rows[J.sel].row && J.rows[J.sel].row.k === 'logs', 'up from the first heading: the last row', J.rows[J.sel]);
         D.press('potion', 0); t.frames(2); t.eq(J.tab, 'lore', 'LB goes back a tab');
         t.ok(JSON.stringify(S) === before && !t.events('save').length, 'the save is as it was, and nothing was saved', t.events('save').length);
         D.press('dash', 0); t.frames(2); t.eq(ui.menu, null, 'B closes');
         input.setDevice('keyboard');
         r = openTab(t);
-        t.eq(r.groups.map((g) => g.open).join(), 'false,true,true', 'what he folded stays folded');
+        t.eq(r.groups.map((g) => g.open).join(), 'false,true,false,true', 'what he folded stays folded');
         ui.closeMenu(true); t.frames(1);
         load(t, JSON.parse(before));
-        t.eq(openTab(t).groups.map((g) => g.open).join(), 'true,false,true', 'after a load everything is as at first');
+        t.eq(openTab(t).groups.map((g) => g.open).join(), 'true,false,false,true', 'after a load everything is as at first');
       } finally { input.setDevice('keyboard'); if (ui.menu) ui.closeMenu(true); t.frames(1); }
     }],
 
@@ -702,7 +702,7 @@ export default function register(suite) {
       const shown = () => { const l = box(L); return [...L.querySelectorAll('.jrow')].filter((e) => { const b = box(e); return b.top >= l.top - 1 && b.bottom <= l.bottom + 1; }).map((e) => e.dataset.k || e.dataset.g); };
       try {
         openTab(t);
-        for (const [high, want] of [[230, ['cloudbell', 'regions']], [560, ['game', 'story', 'hearts', 'activities', 'plushies', 'rematches', 'bestiary', 'bottles']], [230, ['game', 'story', 'hearts']]]) {
+        for (const [high, want] of [[230, ['cloudbell', 'regions']], [560, ['game', 'story', 'hearts', 'activities', 'plushies', 'rematches', 'bestiary', 'bottles', 'logs']], [230, ['game', 'story', 'hearts']]]) {
           L.style.cssText = `height:${high}px;max-height:none;align-self:start`;
           const h = want[0];
           if (readTab(ui).groups.find((g) => g.id === h).open) { heading(ui, h).click(); t.frames(1); }
@@ -802,16 +802,18 @@ export default function register(suite) {
       } finally { if (ui.menu) ui.closeMenu(true); await D.realm('home'); t.frames(5); }
     }],
 
-    ['Sketch is offered by each post with the look on its view, in both cameras; 25° aside, too high, too low or two steps off it is not', async (t) => {
+    ['Sketch is offered by each post with the look on its view, in both cameras; 25° aside, too high, too low or two steps off it is not; the look on the easel itself has it too', async (t) => {
       const { game, D } = t, bad = [];
       await fresh(t);
       for (const mode of ['fp', 'tp']) for (const [i, id] of ['home:v1', 'home:v2', 'home:v3'].entries()) {
         D.setView(mode); t.frames(2);
         const label = (o) => { const g = by(t, id, o); return g ? g.label : null; }, want = 'Sketch · ' + NAMES[i], see = (name, o, yes) => { const l = label(o); if ((l === want) !== yes || (!yes && /Sketch/.test(l || ''))) bad.push([mode, id, name, l]); };
         see('on the view', {}, true); see('15° aside', { yaw: 15 }, true); see('12° down', { pitch: -12 }, true); see('on the other side of the easel', { back: -1 }, true);
-        for (const yaw of [25, -25, 180]) see(yaw + '° aside', { yaw }, false);
+        // (he stands 1.1 m back and 0.55 m to the side of it: 25° that way he looks straight at the easel, playtest of M12; the third person's crosshair may be on it or just past it)
+        if (mode === 'fp') see('25° aside, on the easel itself', { yaw: 25 }, true);
+        for (const yaw of mode === 'fp' ? [-25, 60, 180] : [-25, 180]) see(yaw + '° aside', { yaw }, false);
         see('17° up', { pitch: 17 }, false); see('17° down', { pitch: -17 }, false); see('two steps back', { back: 2.1 }, false);
-        if (mode === 'fp') { const g = by(t, id, { yaw: 25 }); if (g) bad.push([id, '25° aside: a prompt', g.label]); }
+        if (mode === 'fp') { const g = by(t, id, { yaw: -25 }); if (g) bad.push([id, '25° aside: a prompt', g.label]); }
       }
       t.eq(bad.length, 0, 'wrong: ' + JSON.stringify(bad));
     }],

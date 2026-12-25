@@ -218,7 +218,7 @@ versions, the Jamboree and the Moonmere silver variants are not separate entries
   integer 0-9999. Silver Moonmere variants count toward their home species.
 - **The row counts an entry when it is poofed (enemy) or calmed / met (boss)**. Mote and Pelagia and Tutor Scarabelle
   count on the encounter's end, since none of them is "poofed".
-- Page layout: the painted card (384 × 384), the name, the land(s) as small chips, **Hoot's note** (the lore: kind,
+- Page layout: the painted card (384 × 384, shown as large as leaves room for the words: art-audio decision 57), the name, the land(s) as small chips, **Hoot's note** (the lore: kind,
   cheerful and often wrong), **Clover's crayon** (the real tip, in a hand-drawn font, added only after the first
   poof or calm), and the counts "Seen" and "Poofed × n" (a guardian: "Calmed × n"). Before first sight the entry is a
   silhouette with "???". An entry whose `ENEMY` row names `from`, a story flag, is not listed at all before that flag
@@ -418,7 +418,7 @@ Each entry: id · archetype · HP · radius · movement · emerge · gem tier ·
   emissive belly; animation leg patter, wind-up glow pulse, flipped-on-back wiggle; poly 900 / 3,000. Card: *a round
   black-and-gold dome beetle with a softly glowing ember-orange belly, little stubby legs, standing on warm black sand
   with a curl of steam.*
-- **Bestiary:** Hoot: "The Sizzle Beetle warms its tummy on hot sand to keep its eggs cosy. It has no eggs. It just
+- **Bestiary:** Hoot: "The Sizzle Beetle warms its tummy on hot sand to keep its eggs cozy. It has no eggs. It just
   likes it." Clover: "Make it charge into a rock. Then it's upside down!"
 
 <a id="enemy-coco-clonk"></a>
@@ -2171,3 +2171,6 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
 60. **Up on a stair or a balcony** (2026-12-24, join of S-084b and S-089): creatures on the ground neither notice nor reach a Pip more than 2.5 m over
     them on a high deck, and forget him as he climbs; a coconut cracks on the planks. A monkey under the Tower used to hit him 18 m up,
     where he cannot "close in". Slopes and terraces are as before: only planks over ground one walks on count.
+61. **A beetle in a corner** (2026-12-25, S-091b). A Sizzle Beetle that scuttles into something turns round, as before; with
+    something else close behind it, too, it takes a free way to the side. In the gap between a Hollow door's bank and a bush it
+    used to go to and fro on one spot for some seconds (6 of 286 beetles set down there; now none of 1,500).

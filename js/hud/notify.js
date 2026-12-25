@@ -24,7 +24,7 @@ export class Feed {
   push(text, o = {}) {
     const now = performance.now(), life = (o.life || TH.feedLife) * 1000;
     if (o.key) {
-      const l = this.lines.find((q) => q.key === o.key && !q.out && now - q.t0 < TH.feedMerge * 1000 + life);
+      const l = this.lines.find((q) => q.key === o.key && !q.out && !q.kept && now - q.t0 < TH.feedMerge * 1000 + life);
       if (l) {
         l.n += o.n || 1; l.t0 = now; l.life = life;
         l.txt.innerHTML = fmtKeys(o.fmt ? o.fmt(l.n) : text, { html: true });
@@ -38,7 +38,8 @@ export class Feed {
     const l = { e, txt, key: o.key || null, n: o.n || 1, t0: now, life, out: false };
     this.lines.push(l);
     const max = this.max || TH.feedMax;
-    while (this.lines.filter((q) => !q.out).length > max) this.retire(this.lines.find((q) => !q.out));
+    const live = (q) => !q.out && !q.kept;
+    while (this.lines.filter(live).length > max) this.retire(this.lines.find(live));
     return l;
   }
   retire(l) { if (!l || l.out) return; l.out = true; l.e.classList.add('out'); setTimeout(() => { l.e.remove(); this.lines = this.lines.filter((q) => q !== l); }, 320); }
@@ -46,12 +47,16 @@ export class Feed {
   frame(held = false) {
     const now = performance.now(), dt = now - this.at;
     this.at = now;
-    for (const l of this.lines) if (held) l.t0 = Math.min(now, l.t0 + dt); else if (!l.out && now - l.t0 > l.life) this.retire(l);
+    for (const l of this.lines) if (held || l.kept) l.t0 = Math.min(now, l.t0 + dt); else if (!l.out && now - l.t0 > l.life) this.retire(l);
   }
+  /** a scene (js/ui.js sceneUp): the lines there are step aside with the time they have left, and come back after it; its own show meanwhile */
+  keep(on) { for (const l of this.lines) { l.kept = on && !l.out; l.e.classList.toggle('kept', on); } }
   clear() { for (const l of this.lines) l.e.remove(); this.lines = []; }
 }
 
 // ------------------------------------------------------------------ region card + boss lower-third
+/** does a scene script run (js/cutscenes.js startScene)? */
+const inScene = (g) => !!(g && g.cutscene && g.cutscene.type === 'scene' && !g.cutscene.ended);
 export class Notices {
   constructor(ui) {
     this.ui = ui;
@@ -61,14 +66,15 @@ export class Notices {
   }
   /** region chapter card in the notification slot; first visit adds the vista painting. Suppressed while the boss card
    *  or a boss intro is up (they never share the screen). `held` (S-067, a chapter's: js/quests-mod.js): it stays until hideBanner, and
-   *  a region's card that comes meanwhile waits for it */
-  showBanner(title, sub, { held = false } = {}) {
+   *  a region's card that comes meanwhile waits for it. None comes over a scene: it waits until play is calm (frame) */
+  showBanner(title, sub, { held = false, fresh } = {}) {
     const g = G.game;
     if (this.bossUp || (g && g.fight && g.fight.phase === 'intro')) return false;
-    if (this.held && !held) { this.next = [title, sub]; return true; }
     // the world's own region table and visit keys (S-027): a card for a region not yet visited in this realm adds its vista
     const RS = (g && g.regions) || [], ri = RS.findIndex((r) => r.name === title), R = RS[ri];
-    const first = !!(g && g.S && ri >= 0 && !g.S.visited[g.visitKey ? g.visitKey(ri) : ri]);
+    const first = fresh ?? !!(g && g.S && ri >= 0 && !g.S.visited[g.visitKey ? g.visitKey(ri) : ri]);   // (as it was when the card was asked for)
+    if (this.held && !held) { this.next = [title, sub, { fresh: first }]; return true; }
+    if (inScene(g)) { if (!held) this.later = [title, sub, { fresh: first }]; return !held; }   // (a chapter's asks again by itself)
     const B = this.banner, vu = first && R ? iconUrl('vista_' + R.id) : null;
     B.querySelector('.t').textContent = fmtKeys(title);
     B.querySelector('.s').textContent = fmtKeys(sub || '');
@@ -82,19 +88,27 @@ export class Notices {
     try { const O = this.ui.objEl; this.ui.bannerExtra = Math.max(0, B.offsetTop + B.offsetHeight - (O.offsetHeight ? O.offsetTop + O.offsetHeight : 0)); } catch (e) { /* ignore */ }
     this.ui.bannerUntil = performance.now() + (first ? TH.bannerT + 0.8 : TH.bannerT) * 1000 + 450;
     clearTimeout(this.bannerT);
-    this.held = held; this.next = null;
+    this.held = held; this.next = this.later = null; this.shown = [title, sub, { fresh: first }];
     if (!held) this.bannerT = setTimeout(() => B.classList.remove('show'), (first ? TH.bannerT + 0.8 : TH.bannerT) * 1000);
     return true;
   }
-  hideBanner() { clearTimeout(this.bannerT); this.held = false; this.next = null; this.banner.classList.remove('show'); this.ui.bannerUntil = Math.min(this.ui.bannerUntil || 0, performance.now() + 450); }
+  hideBanner() { clearTimeout(this.bannerT); this.held = false; this.next = this.later = null; this.banner.classList.remove('show'); this.ui.bannerUntil = Math.min(this.ui.bannerUntil || 0, performance.now() + 450); }
   /** is a card up (or on its way out)? */
   get bannerUp() { return this.banner.classList.contains('show'); }
+  /** a scene begins: the card goes at once, and a region's with more than half its time to go, or waiting behind a chapter's, comes again after it (the chapter's own: js/quests-mod.js) */
+  park() {
+    if (!this.bannerUp) return;
+    const l = this.held ? this.next : (this.ui.bannerUntil || 0) - performance.now() > TH.bannerT * 500 ? this.shown : null;
+    this.hideBanner();
+    this.later = l;
+  }
   /** the held card's time is over: it goes, and a region's that came meanwhile takes its place */
   releaseBanner() { const n = this.next; this.hideBanner(); if (n) this.showBanner(...n); }
   /** the card covers the upper centre, where flyers rise and wind up: it fades as soon as a fight starts around Pip (an
    *  enemy within TH.bannerThreat m has noticed him; telegraphs and hurts hide it from hud.js). Cheap: only while it is up */
   frame(g) {
     if (this.banner.classList.contains('show') && g && g.player && this.threat(g)) this.hideBanner();
+    if (this.later && g && g.playing && !inScene(g) && !g.trans && !g.fight && !this.ui.dlg && !this.bannerUp && !(g.sceneQueue && g.sceneQueue.length) && g.view.shotW < 0.01 && !this.threat(g)) this.showBanner(...this.later);
   }
   /** is such an enemy about? (no card is put up meanwhile that can wait: js/quests-mod.js) */
   threat(g) {

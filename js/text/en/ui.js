@@ -4,6 +4,9 @@ export default {
 
   // Hoot's Field Notes (S-037a, js/hud/journal.js)
   'ui.journal.title': 'Hoot\'s Field Notes',
+  'ui.journal.more': 'more ▾',
+  'ui.journal.more.jlist': 'More of the list below',
+  'ui.journal.more.jdbody': 'More of this page below',
   'ui.journal.tab.quests': 'Quests',
   'ui.journal.tab.items': 'Items',
   'ui.journal.tab.bestiary': 'Bestiary',
@@ -32,6 +35,9 @@ export default {
   'ui.lore.myth': 'The Myth',
   'ui.lore.wenna': 'Wenna said',   // S-065
   'ui.lore.keepsakes': 'Keepsakes',
+  'ui.lore.notes': 'Notes signed M',   // S-090b
+  'ui.lore.notes.mote': 'Mote',   // …once he has said his name
+  'ui.lore.note.n': 'Note {n}',
   'ui.lore.sketchbook': 'Hoot\'s Sketchbook',
   'ui.lore.scenes': 'Scenes',
   'ui.lore.unfound': 'Keepsake {n} · ???',
@@ -219,7 +225,9 @@ export default {
   'ui.sail.ask': 'Sail to {name}?',   // S-081: an open land picked at a jetty
   'ui.sail.yes': 'Yes',
   'ui.sail.no': 'Not yet',
-  // the story goes on past the fog (js/chart.js tbc): the objective line and chapter 8's row in the journal, until S-091
+  // after chapter 8 (S-091, js/chart.js darkBeacons): the objective line while there is an isle to sail to for its beacon, and while there is none yet
+  'ui.obj.beacon': 'Relight a beacon',
+  'ui.obj.beacon.short': 'The jetty',
   'ui.tbc': 'To be continued ✿',
   'ui.nook.plaque.read': 'Plaque',   // S-056b: a keepsake shelf's
   'ui.nook.plaque.count': '{name} · {n} of 4',
@@ -275,6 +283,12 @@ export default {
   'dg.latch.back': 'The bar drops back across the big door.',
   'dg.flip.name': 'Old wheel',
   'dg.barred': 'The big key turns, but a bar still holds the door.',
+  // a Hollow's second stage (S-093b): the cage over its prize, and what it waits for
+  'dg.hollow.cage.name': 'Root cage',
+  'dg.hollow.cage': 'Four roots, shut tight round the prize.',
+  'dg.hollow.cage.home_1': 'Four roots, shut tight round the petal. Something heavy on the square plate might change their minds.',
+  'dg.hollow.cage.home_2': 'Four roots, shut tight round the petal. Their buds lean to the lanterns on either side.',
+  'dg.hollow.cage.duskwick_2': 'Four roots, shut tight round the gems. They lean to the crystal in the corner, and will not open with shy lights about.',
   'dg.ur.hatch.light': 'Roots hold the lid shut. They lean toward every bit of light.',
   'dg.ur.hatch.lamp': 'Roots hold the lid shut. A pipe runs from it to the lantern by the bud.',
   'dg.ur.barred': 'The big key turns, but a stone bar still holds the door. The square plate in this room lifts it.',

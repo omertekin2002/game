@@ -5,12 +5,9 @@ import { EV } from './events.js';
 import { CFG, SAVE_KEY } from './data.js';
 import { loadSave } from './save.js';
 import { loadAll, Assets } from './assets.js';
-import { generateRealm, PALETTES } from './realms/index.js';
+import { generateRealm } from './realms/index.js';
 import { attachPost } from './world-post.js';
-import { World } from './world.js';
-import { CellGrid } from './world-collide.js';
-import { Noise, RNG } from './util.js';
-import { REGIONS } from './data.js';
+import { askWorker, hydrateWorld } from './world-ask.js';
 import { buildMapCanvas, seedNoiseGrain } from './terrain.js';
 import { buildWorldView } from './world-view.js';
 import { installPropModels } from './props.js';
@@ -50,48 +47,16 @@ function softwareGl(renderer) {
 function homeWorld(seed) {
   const q = location.search;
   const here = () => { const w = generateRealm('home', { seed }); attachPost(w); w._src = 'main'; return w; };
-  if (typeof Worker !== 'function' || /[?&]noworker=1/.test(q)) return nextFrame().then(here);
-  return new Promise((resolve) => {
-    let wk = null, timer = 0, settled = false;
-    const out = (w) => { if (settled) return; settled = true; clearTimeout(timer); resolve(w); };
-    const fail = (why) => {
-      if (settled) return;
-      if (G.debugAllowed) console.warn('[Starseed] world worker:', why, '— generating on the main thread');
-      try { if (wk) wk.terminate(); } catch (e) { /* gone */ }
-      out(null);
-    };
-    // the Pages build (tools/build-pages.mjs) bundles the worker and defines STARSEED_BUNDLE; local dev runs the source
-    const file = typeof STARSEED_BUNDLE !== 'undefined' ? './world-worker.bundle.js' : './world-worker.js';
-    try { wk = new Worker(new URL(file, import.meta.url), { type: 'module' }); } catch (e) { fail(e); return; }
-    timer = setTimeout(() => fail('no world after 30 s'), 30000);
-    // (after the World arrives the worker may still be writing it to IndexedDB: it closes itself when done)
-    wk.onmessage = (e) => {
-      const d = e.data || {};
-      if (!d.world) { fail(d.error || 'no world'); return; }
+  return askWorker({ seed, cache: !/[?&]nocache=1/.test(q) && typeof indexedDB !== 'undefined', detail: true }, {
+    warn: (why) => { if (G.debugAllowed) console.warn('[Starseed] world worker:', why, '— generating on the main thread'); },
+    read(d) {
+      if (!d.world) throw new Error('no world');
       // the terrain's noise / grain bytes came along: terrain.js makes its shared textures from them
       if (d.detail) { try { seedNoiseGrain(d.detail.noise, d.detail.grain); } catch (err) { /* computed here instead */ } }
-      try { out(hydrateWorld(d.world, d.src)); } catch (err) { fail(err); }
-    };
-    wk.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); fail((e && e.message) || 'worker error'); };
-    wk.onmessageerror = () => fail('message could not be read');
-    wk.postMessage({ seed, cache: !/[?&]nocache=1/.test(q) && typeof indexedDB !== 'undefined', detail: true });
-  }).then((w) => w || nextFrame().then(here));
-}
-/** a structured-clone World (worker / IndexedDB) made whole again: the class prototypes come back (World, the collider
- *  hash and placement grids, the noise) and the tables decorateHome links by reference (palette, regions); the object
- *  graph inside (c.prop, o.collider, the hash's cells) survived the clone as it was. W.rng (a closure) is a fresh one:
- *  nothing reads home's after generate → World */
-function hydrateWorld(w, src) {
-  Object.setPrototypeOf(w, World.prototype);
-  for (const k of ['cHash', '_ph']) if (w[k] && typeof w[k] === 'object') Object.setPrototypeOf(w[k], CellGrid.prototype);
-  if (w.noise && typeof w.noise === 'object') Object.setPrototypeOf(w.noise, Noise.prototype);
-  w.rng = new RNG(w.seed * 7 + 3);
-  w.palette = PALETTES.home;
-  w.regions = REGIONS;
-  if (w.realm !== 'home' || !(w.H instanceof Float32Array) || !Array.isArray(w.props) || !Array.isArray(w.deco) || !Array.isArray(w.colliders) ||
-    !w.cHash || !Array.isArray(w.cHash.cells) || !w._postAttached) throw new Error('incomplete World from the worker');
-  w._src = src;
-  return w;
+      if (d.world.realm !== 'home') throw new Error('not home');
+      return hydrateWorld(d.world, d.src);
+    },
+  }).done.then((w) => w || nextFrame().then(here));
 }
 let titleUp;
 // the service worker registers once the title is up (?nosw=1 removes it right away, even if the boot then fails)
@@ -226,7 +191,7 @@ async function boot() {
       if (game.state === 'title') renderer.render(scene, camera);   // the plaza again behind the title (the slices drew a corner)
     },
   };
-  const swGl = softwareGl(renderer);
+  const swGl = (game.softGl = softwareGl(renderer));   // (S-087b: js/land-ahead.js asks too)
   let late = null;
   if (swGl) {
     ui.setLoading(0.97, 'Brewing potions...');
