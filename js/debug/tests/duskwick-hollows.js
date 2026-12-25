@@ -132,7 +132,7 @@ export function duskHollowTests({ enter, put, settle }) {
       await read();
       t.ok(game.ui.menu === 'letter' && game.ui.letterEl.querySelector('.ltitle').textContent === 'Wickhaven', 'the page about the town'); t.ok(store.get(SAVE_KEY).collect.log['duskwick:10'] === true, 'found and saved with the card up');
       t.frames(20); await read(); t.frames(4);   // (a card just up takes no press)
-      t.ok(!game.ui.menu && feed(game).some((l) => /^✿ Lamp Log 10 \(1\/3\)$/.test(l)), 'folded up, it counts once', feed(game)); t.frames(10); t.eq(label(game), null, 'and is not offered again');
+      t.ok(!game.ui.menu && feed(game).some((l) => /^✿ Lamp Log 10 \(1\/4\)$/.test(l)), 'folded up, it counts once', feed(game)); t.frames(10); t.eq(label(game), null, 'and is not offered again');
       for (const m of ['tp', 'fp']) { D.setView(m, { instant: true }); t.ok(go(t, 27, 3.9, 0.2), 'to the jam jar'); const o = V.storyMarks[0].lamp; for (let i = 0; i < 2; i++) { D.aimAt(o.x, o.y + 0.14, o.z); t.frames(10); } t.eq(label(game), 'Read · Note', m + ': its prompt'); }
       await read();
       t.eq(game.ui.dlg && game.ui.dlg.lines.join(), text('lore.hollow.duskwick'), 'the note'); t.ok(S.flags['trace:hollow:duskwick'] === true && store.get(SAVE_KEY).flags['trace:hollow:duskwick'] === true, 'read and saved with its box up');

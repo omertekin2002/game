@@ -10,6 +10,7 @@ import { store } from '../../core.js';
 import { t as text } from '../../text/index.js';
 import { GLINT } from '../../mote-traces.js';
 import { scorchCanvas } from '../../props.js';
+import { isTrace } from '../../realms/dress.js';
 import { spiralPoints } from '../../spiral.js';
 import { sharedOutline } from '../../toon.js';
 import { TUNE } from '../../tune.js';
@@ -178,7 +179,7 @@ export function traceTests({ enter, settle }) {
       D.mote.untrace(); D.mote.trace(...AT); t.frames(2, { draw: true });
       const mem = info.memory.geometries, kids = M.root.children.length;
       for (let i = 0; i < 3; i++) { D.mote.untrace(); D.mote.trace(...AT); t.frames(2, { draw: true }); }
-      t.eq(`${info.memory.geometries - mem} ${M.root.children.length - kids} ${W.storyMarks.length}`, '0 0 1', 'put there again three times: nothing left behind');
+      t.eq(`${info.memory.geometries - mem} ${M.root.children.length - kids} ${W.storyMarks.filter(isTrace).length}`, '0 0 1', 'put there again three times: nothing left behind');
       // a model in its slot: its `note` is the paper, and it has no ink
       for (const k of ['seen:mote-note-1', 'beacon:pinewhistle', 'beacon:archwater']) D.flags.set(k, null);
       await filled(t, { prop_scrap_lamp: [1, { jar: [[0.14, 0.2, 0.14, 0, 0.1, 0]], note: [[0.05, 0.08, 0.01, 0, 0.06, 0]] }] }, async () => {
@@ -188,7 +189,7 @@ export function traceTests({ enter, settle }) {
         for (const k of ['seen:mote-note-1', 'seen:mote-note-2']) D.flags.set(k, true); D.flags.set('beacon:pinewhistle', 1); D.flags.set('beacon:archwater', 2); t.frames(20);
         t.eq(paper.visible, false, 'and without it once there is none to read'); D.mote.untrace();
       });
-      D.mote.trace(...AT); D.mote.untrace(); t.eq(`${W.storyMarks.length} ${M.items.length} ${M.spots.length} ${M.root.children.length}`, '0 0 0 0', 'and gone');
+      D.mote.trace(...AT); D.mote.untrace(); t.eq(`${W.storyMarks.filter(isTrace).length} ${M.items.length} ${M.spots.length} ${M.root.children.length}`, '0 0 0 0', 'and gone');
     })],
   ];
 }
