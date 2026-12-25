@@ -63,7 +63,7 @@ export default {
   'qt.mq-ch8.arrive.obj': 'Sail to Duskwick',
   'qt.mq-ch8.arrive.short': 'Duskwick',
   'ht.mq-ch8.arrive.n': 'Nell knows the way.',
-  'ht.mq-ch8.arrive.a': 'Talk to Nell at the jetty and pick Duskwick on the chart.',
+  'ht.mq-ch8.arrive.a': 'Press {interact} at the mooring post on the jetty, then pick Duskwick on the chart.',
   'qt.mq-ch8.meet': 'Find out why Wickhaven is so sleepy.',
   'qt.mq-ch8.meet.obj': 'Find out why the town is sleepy',
   'qt.mq-ch8.meet.short': 'The Long House',

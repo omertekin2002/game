@@ -168,6 +168,7 @@ export const vm = {
   leftItem: [-0.2, -0.18, -0.42, 0.12, 0.95, 0.12, -0.45, -0.75, 0.48], leftItemS: 0.58, leftGrip: 0.05, leftGlow: [0xffd98a, 0.05],
   raysS: 0.28, raysK: 0.8,    // fx_raysburst card behind it: size (m), additive strength
   heldS: 0.62,                // TP: Pip's overhead item group scale (the item itself is built at 1.3)
+  heldLight: 1.6,             // TP: no lamp lights that item as from nearer than this (m): Pip's night light hangs beside it
   rimTP: 1.6,                 // TP: Pip's toon rim × this (art §3; 1.0 in FP, where only his shadow is seen)
   // r2: TP presentation of A (rad; the hit test is untouched): the swing opens toward the camera's side, tilts up in front,
   // its follow-through wraps up over the far shoulder; the world trail's crescent tilts toward the camera

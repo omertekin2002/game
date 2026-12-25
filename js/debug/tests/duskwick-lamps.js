@@ -91,10 +91,11 @@ export function lampTests({ enter, put }) {
       start([1, 2, 3, 4, 5, 6, 7, 8]); S.flags['cc.lampRound'] = true; t.frames(1); for (i = 0; i < 900 && F.flight; i++) t.frames(1); t.ok(!F.flight && len(F.pos, F.home) < 0.3 && Math.abs(F.pos.y - W.ground(F.pos.x, F.pos.z)) < 0.02, 'home, on her feet', [i, F.pos.toArray()]);
       D.standAt('flick'); t.frames(6); await t.wait(130); t.press('interact'); t.frames(4); t.eq(said(t), text('cc.npc.flick.lit'), 'and where he is wanted'); t.dlgDone();
     })],
-    ['the Lamp Round: its scene: the eight burn up one after the other, every moth opens her wings, the round door swings open and Granny Wick is before it; then she has her first word (S-091b)', async (t) => visit(t, async (W, L, npc) => {
+    ['the Lamp Round: its scene: the eight burn up one after the other, every moth opens her wings, the round door swings open and Granny Wick is before it; then she has her first word (S-091b)', async (t) => visit(t, async (W, L, npc, start) => {
       const { game, ui, D } = t, S = game.S, wick = npc('wick'), moths = game.npcs.filter((n) => /^wickling_/.test(n.id) && n.id !== 'wickling_3'), inside = W.spots.find((q) => q.id === 'duskwick:spot-wick-inside');
       D.setView('fp', { instant: true }); put(t, -8, 76, -8, 90); t.near(len(wick.pos, inside), 0, 0.05, 'she is indoors'); t.eq([L.doorK, L.use.off].join(), '0,false', 'the door is shut');
       put(t, -33, 99.6, -34, 101.4); t.D.aimAt(-34, 2.8, 101.4); t.frames(6); t.eq(game.target && game.target.label, 'Knock · Long House', 'a knock');
+      start([1, 2, 3, 4, 5, 6, 7, 8]);   // (the eighth only now: the scene is asked for twice a second, and could begin before the knock was looked at)
       let i = 0; for (; i < 200 && !on(game); i++) t.frames(1); t.ok(on(game), 'it begins', i);
       const flash = new Map(), wide = new Map(); let open = 0, shutAtFirst = null, out = null, high = 0, seen = 0;
       const heard = await hearing(t, () => { const [n, lines] = play(t, (k) => {
@@ -108,7 +109,7 @@ export function lampTests({ enter, put }) {
       t.eq([S.flags['cc.lampRound'], S.flags[SEEN], store.get(SAVE_KEY).flags['cc.lampRound']].join(), 'true,true,true', 'done, and saved'); t.near(len(wick.pos, W.npcSpots.wick), 0, 0.05, 'she stands before her door', wick.pos.toArray());
       t.frames(40); t.eq([L.doorK, L.use.off, game.player.state, game.view.mode].join(), '1,true,normal,fp', 'it stays open, and he is free'); t.eq(ui.objText.textContent.split('\u00a0·')[0], text('qt.mq-ch8.meet.obj'), 'the step is itself again');
       put(t, wick.pos.x + Math.sin(wick.facing) * 1.6, wick.pos.z + Math.cos(wick.facing) * 1.6, wick.pos.x, wick.pos.z); D.aimAt(wick.pos.x, wick.pos.y + 0.7, wick.pos.z); t.frames(4); await t.wait(130); t.press('interact'); t.frames(1); t.eq(game.cutscene && game.cutscene.id, 'ch8-granny', 'and she has her first word');
-    }, { lit: [1, 2, 3, 4, 5, 6, 7, 8] })],
+    }, { lit: [1, 2, 3, 4, 5, 6, 7] })],
     ['the Lamp Round: the scene skipped at any moment leaves the save of the watched one; cut off by quitting it comes again; watched again it changes nothing (S-091b)', async (t) => visit(t, async (W, L, npc, start) => {
       const { game, ui, D } = t, begin = () => { for (let i = 0; i < 300 && !on(game); i++) t.frames(1); return on(game); }, put0 = () => put(t, -8, 76, -8, 90);
       put0(); t.ok(begin(), 'watched'); play(t); t.frames(5); const want = core(game.S);

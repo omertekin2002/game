@@ -558,10 +558,10 @@ Quest `mq-ch8` "Duskwick", steps `arrive`, `meet`, `door`, `stair`, `report`; do
 
 | Step | Done when | Journal text | Hint nudge | Hint answer |
 |---|---|---|---|---|
-| 0 | arrived in Duskwick | Sail to Duskwick. | Nell knows the way. | Talk to Nell at the jetty and pick Duskwick on the chart. |
-| 1 | talked to Granny Wick | Find out why Wickhaven is so sleepy. | The moths all point the same way when they yawn. | Granny Wick lives at the top of the stilt town in Wickhaven, under the biggest lamp. |
+| 0 | arrived in Duskwick | Sail to Duskwick. | Nell knows the way. | Press {interact} at the mooring post on the jetty, then pick Duskwick on the chart. |
+| 1 | talked to Granny Wick | Find out why Wickhaven is so sleepy. | The moths all point the same way when they yawn. | Granny Wick lives in the Long House at the south-west corner of Wick Square. She stands at its door by day. |
 | 2 | tried the Tower door | Visit the Lamplighters' Tower. | It's the tallest thing on the isle. | Walk north-east to Tower Head and try the door. |
-| 3 | `thiefSeen` | Climb the Tower's outside stair. | The door won't open, but the stair goes up. | Follow the stone stair that winds round the outside of the Tower. |
+| 3 | `thiefSeen` | Climb the Tower's outside stair. | The door won't open, but the stair goes up. | Follow the wooden stair that zig-zags up the Tower's west side. |
 | 4 | `ch8` | Tell Granny Wick what you saw. | Someone old will want to hear this. | Go back to Granny Wick in Wickhaven. |
 
 **Arrival (step 0).** The chart sailing card (4-6 s, [systems.md#travel](./systems.md#travel)), then Duskwick's jetty.
@@ -1793,7 +1793,8 @@ radial gradient in the listed colours.
     they wait for is set, and a player may quit between Sir Rollo's word and the end of his scene. Sir Rollo sits only until Pip leaves the dungeon, so his line from `jettyOpen` on could never be heard sitting; he says it, once, as he is first woken after it. The item-get is one page (`item.get.lantern.1`), as the scene has it.
 38. **Chapter 8 as built** (2026-12-25, S-091; 37 is S-090b's). `ch8-granny` begins when Pip first Talks to Granny Wick, whoever he was looking for; it is all or nothing like I.6. He is put 2.2 m before her on the side she looks to, so the picture has both of them, the Long House's door and the water. Her fifth line comes
     after the sound of the page she gets out: five boxes in a row would be over rule 8's four. The two item-gets are read after the scene, watched or skipped. While a step sends Pip to her (up to `meet`, and `report`) she stays at her door at dusk too; between the two her hour at the Tower's foot is as it was, and a Pip who climbs
-    then passes her. Between the scene and the report she says her everyday line. The step `door` is done by the knock alone. The compass labels are "The Long House", "The Tower", "The stair", "Granny Wick". After the chapter, "To be continued ✿" stays under the compass, with no point on it, until one of the three isles is there.
+    then passes her. Between the scene and the report she says her everyday line. The step `door` is done by the knock alone. The compass labels are "The Long House", "The Tower", "The stair", "Granny Wick". Three hint answers of the table are not the first ones: her house is by R14 and the stair by R40
+    (steps/M09-M12.md), and `arrive` names the mooring post, because a Talk with Nell opens no chart and she is on the jetty only from 5:00 to 18:00, while chapter 7 ends in the evening. After the chapter, "To be continued ✿" stays under the compass, with no point on it, until one of the three isles is there.
 39. **The Lamp Round as built** (2026-12-25, S-091b; #set-pieces). *Order*: free, as the step says; the compass and Flick
     both point at the nearest lamp that is dark. *Flick* calls to him by herself when he has come and when four burn, and has
     a word more once all eight do ("All eight! You lit ALL EIGHT!"), with her old hello's end, so that he knows where to go. Her

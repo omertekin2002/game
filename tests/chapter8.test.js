@@ -9,14 +9,14 @@ import { chartView } from '../js/chart.js';
 import { afterTalk, pick, talkLines } from '../js/dialogue.js';
 import { count, item, itemText } from '../js/items.js';
 import { matchFlag } from '../js/content/flags.js';
-import { NPC_LOOKS } from '../js/content/looks.js';
 import { SceneRun, canStart, getScene, keptOnSkip, whole } from '../js/scenes.js';
-import { QUESTS, advance, hudObjective, reopen, start, stepOf } from '../js/quests.js';
+import { QUESTS, advance, hudObjective, questMarker, reopen, start, stepOf } from '../js/quests.js';
 import { chapterDue, doneToast } from '../js/quests-mod.js';
+import { portalState } from '../js/portals.js';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { wayTo } from '../js/realms/route.js';
 import { freshState, loadSave } from '../js/save.js';
-import { t } from '../js/text/index.js';
+import { allText, t } from '../js/text/index.js';
 
 // js/hud/nav.js loads js/core.js, which needs a window (as tests/chapter7.test.js does it)
 const NAMES = ['window', 'location'];
@@ -89,10 +89,16 @@ describe('the quest', () => {
     expect([chapterDue(S).id, chapterDue(ch8(0, { 'seen:banner.mq-ch8': true })), doneToast(Q)]).toEqual(['mq-ch8', null, '✿ Duskwick']);
     expect([matchFlag('ch8').key, reopen(ch8('done'))]).toEqual(['ch8', []]);
   });
-  test('its words are the bible\'s; the hint to her door is R14\'s and the stair\'s R40\'s', () => {
-    for (const s of Q.steps) { expect(chapter).toContain(t(s.text)); expect(chapter).toContain(t(s.hint[0])); }
-    for (const id of ['arrive', 'door', 'report']) expect(chapter).toContain(t(`ht.mq-ch8.${id}.a`));
-    expect(NPC_LOOKS.wick).toBeDefined();
+  test('its words are the bible\'s and the step\'s, nudges and answers too; the answer to her door is R14\'s and the stair\'s R40\'s', () => {
+    const spec = flat(read('docs/roadmap/steps/M09-M12.md')), table = spec.slice(spec.indexOf('Quest `mq-ch8`'), spec.indexOf('Scene `ch8-granny` (start')), raw = (id) => allText()[id] ?? '';
+    for (const s of Q.steps) for (const id of [s.text, ...s.hint]) expect([id, raw(id).length > 5, chapter.includes(raw(id)), table.includes(raw(id))]).toEqual([id, true, true, true]);
+    expect([t('ht.mq-ch8.meet.a'), t('ht.mq-ch8.stair.a')]).toEqual(['Granny Wick lives in the Long House at the south-west corner of Wick Square. She stands at its door by day.', 'Follow the wooden stair that zig-zags up the Tower\'s west side.']);
+  });
+  test('the answer to "Sail to Duskwick" sends Pip to what opens the chart at any hour: the mooring post, not Nell, who has gone home by evening', () => {
+    expect(allText()['ht.mq-ch8.arrive.a']).toMatch(/\{interact\} at the mooring post/);
+    expect(allText()['ht.mq-ch8.arrive.a']).not.toMatch(/Nell/);
+    expect(H.jetty.portal).toMatchObject({ how: 'sail', verb: 'Sail' });
+    expect(portalState(H.jetty.portal, ch8(0))).toBe('open');
   });
   /** what each deed sets, and the event it comes with */
   const DEEDS = { sail: ['REALM', (S) => { S.travel['chart:duskwick'] = true; }], granny: ['SCENE_END', (S) => { apply(S, GRANNY.after); S.flags['scene:ch8-granny'] = true; }],
@@ -114,7 +120,8 @@ describe('the quest', () => {
     const wick = { id: 'wick', pos: { x: -34, z: 99.5 } };
     const at = (W, S) => { const o = hudObjective(S, W.realm, { W, npcs: W === D ? [wick] : [], way: (r) => wayTo(W, S, r, { x: 0, z: 0 }) }); return [o.text, o.short, o.x, o.z, !!o.way]; };
     const door = D.interact.find((i) => i.set && i.set.includes('set:towerKnocked'));
-    expect(hudObjective(ch8(3), 'duskwick', { W: D, npcs: [] }).y).toBe(D.sites.towerF4.y);   // (up there: at the stair's foot he is not a metre away)
+    const up = hudObjective(ch8(3), 'duskwick', { W: D, npcs: [] });
+    expect([up.y, questMarker(up).y]).toEqual([D.sites.towerF4.y, D.sites.towerF4.y]);   // (up there: at the stair's foot he is not a metre away; the metres on the screen: js/debug/tests/duskwick-ch8.js)
     const jetty = H.portals.find((p) => p.id === 'home:jetty') || H.jetty.portal, bollard = D.portals.find((p) => p.how === 'sail');
     const W = { ...H, realm: 'home', portals: [...H.portals.filter((p) => p !== jetty), jetty] };
     expect(at(W, ch8(0))).toEqual(['Sail to Duskwick', 'Duskwick', jetty.x, jetty.z, true]);

@@ -352,7 +352,7 @@ const findRows = (land, L) => [...finds(land, Object.fromEntries(Object.entries(
 /** every row of what is built, from the game's own tables: { milestone, where, id, kind, minutes, note } */
 function builtRows() {
   const rows = [
-    ...QUESTS.filter((q) => !q.placeholder).flatMap(questRows),
+    ...QUESTS.flatMap(questRows),
     ...DUNGEONS.flatMap((d) => [...dungeonRows(d), ...(d.boss ? rematch(d.id) : [])]),
     ...Object.keys(BOSSES).flatMap((id) => [row('home:' + id, 'boss', RATES.boss), row('rematch:' + id, 'rematch', RATES.boss)]),
     ...SCENES.filter((d) => !/^ss\d\d-/.test(d.id)).map((d) => scene(d.id, sceneSeconds(d))[0]),   // (a side story's minutes have its scenes)

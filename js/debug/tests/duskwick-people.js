@@ -143,9 +143,9 @@ export function peopleTests({ enter, put, settle }) {
         t.ok(w.halo.visible && w.halo.parent === w.root && day > 0.03, 'by day a faint glow round it', day);
         w.cueWait = 0; const round = []; for (let i = 0; i < 90; i++) { t.frames(1); round.push(w.halo.material.opacity); } t.ok(Math.max(...round) > day * 1.4, 'which swells with the match', [day, Math.max(...round)]); t.near(round.at(-1), day, 0.005, 'and sinks again');
         D.setTime(22); t.frames(30); t.ok(w.halo.material.opacity > 0.4 && w.halo.material.opacity > day * 3, 'strong at ten in the evening', w.halo.material.opacity);
+        const f = npc('flick'); f.def = { ...f.def, wander: 0 }; f.resetHome();   // (she keeps still from here on: a stroll toward him, and she buzzes)
         const paper = npc('flick').halo; put(t, npc('flick').home.x + 5, npc('flick').home.z + 5); t.frames(4); t.ok(paper.visible && paper.material.opacity > 0.25, 'and round Flick\'s lantern', paper.material.opacity);
         D.setTime(12); t.frames(30);
-        const f = npc('flick'); f.def = { ...f.def, wander: 0 }; f.resetHome();   // (she keeps still for this)
         f.cueWait = 0; put(t, f.home.x + 5.2, f.home.z + 4.2, f.home.x, f.home.z); t.frames(60); t.eq(count('wingBuzz'), 0, 'Flick, 6.7 m off: nothing');
         put(t, f.home.x + 3.6, f.home.z + 3.4, f.home.x, f.home.z); t.eq(count('wingBuzz'), 1, '5 m: a buzz');
         const k = []; for (let i = 0; i < 50; i++) { t.frames(1); k.push(glow(f)); }

@@ -2539,7 +2539,8 @@ needs no code change.
 - Materials (`toon.js`): `toonMat(o)` (toon ramp; options `nearFade` (default on: fragments nearer than 0.32 m dither out,
   gone at 0.10 m; `false` for the viewmodel; `[a, b]` a band of its own, which `userData.nearFade` moves), `instFade: [a, b]` (instances shrink by camera distance), `lod` + `lodBand`
   (Bayer crossfade between full model and proxy), `cut` (canopy cutaway), `glowLum: [lo, hi]` (only what is light in the map
-  glows, a uniform)); `outlineMat(o)` (inverted-hull ink in pixels
+  glows, a uniform), `lightMin` (m, a uniform: no point light lights it as from nearer; the item Pip holds over his head,
+  `TUNE.vm.heldLight`, or his night light beside it burns it out to white)); `outlineMat(o)` (inverted-hull ink in pixels
   at 1080p, never thinner near the eye than the world-space width, capped at 8 px, faded per kind's far band; options
   `px, w, far, lodBand, lod, instFade, cut`); `sharedOutline(kind)`, `radialProfile`, `setHullProfile` (an instanced hull is
   not drawn while the eye is inside its model + 0.45 m), shared uniforms `U` (`uRes, uPxK, uPassK, uCutK, uCutBand,
@@ -2834,8 +2835,8 @@ disc with the initial) where a sprite would be, in third person or from afar as 
 
 `js/scenes.js` is the pure runner (step order, flags, skip; `tests/scenes.test.js`); `SceneMixin` in `js/cutscenes.js`
 is the runtime (camera presets, dialogue boxes, poses, fades, events, input lock). The Catchers' three handovers
-(`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034); `js/content/scenes/duskwick.js` holds the Lamp
-Thief's glimpse, `ch8-thief` (S-090), which plays once Duskwick opens.
+(`handover-woods`, `-shores`, `-peaks`) are the shipped scripts (S-034); `js/content/scenes/duskwick.js` holds chapter 8's
+three: `ch8-granny` (S-091), `ch8-lampround` (S-091b) and the Lamp Thief's glimpse, `ch8-thief` (S-090).
 
 - **Scene**: `{ id, realm, title, start, when, cast, skippable, replay, steps, after, endFace, eye?, seen? }`. `start`
   (`START_RE`): `auto`, `call`, `talk:<npc>`, `event:<EV name>` or `enter:<anchor>` (`enter:w:<anchor>`: Pip steps within the scene's `r` m of it, 2 unless it says, on its floor; S-067: `enter:<realm>`, he is in it, just arrived or Continuing there, and `enter:room:<id>`, he is in that room of its dungeon; `walkIns()`, `sceneEntered`, asked every step). `cast` maps actor ids to anchors.

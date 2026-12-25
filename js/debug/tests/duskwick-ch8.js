@@ -109,6 +109,14 @@ export function chapterTests({ enter, put }) {
       t.eq(ui.objText.textContent, 'To be continued ✿', 'the line, while no other isle is there'); t.eq(ui.obj, null, 'and no point on the compass');
       t.ok(!(await talk(t, wick)) && ui.dlg.lines[0] === text('cc.npc.wick.ch8'), 'and from now on she tells him to sit down'); t.dlgDone();
     }, { hour: 19, flags: { 'met:wick': true, [SEEN]: true, towerKnocked: true, thiefSeen: true, 'scene:ch8-thief': true }, items: { chart: 1, 'log:1': 1 } })],
+    ['chapter 8: at the foot of the Tower\'s stair the line and the compass count the metres up to its fourth flight, not only those along the ground (S-091)', async (t) => visit(t, 3, async (W) => {
+      const { game, ui, D } = t, at = W.sites.towerF4, p = game.player.pos;
+      put(t, at.x - 6, at.z, at.x, at.z); game.ui.markersDirty = true; t.frames(40, { draw: true });
+      const flat = Math.round(len(p, at)), all = Math.round(Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z)), pill = ui.compassEl.querySelector('.cmk.obj');
+      t.ok(at.y - p.y > 10 && all > flat + 5, 'he is far below it', { flat, all });
+      t.eq(ui.objText.textContent, text('qt.mq-ch8.stair.obj') + '\u00a0· ' + all + '\u00a0m', 'the line'); t.eq(pill && pill.lastChild.textContent, all + '\u00a0m', 'the pill on the compass');
+      D.teleport(at.x, at.z, 0, 0); p.y = at.y; game.player.prev.copy(p); game.player.resync(); t.frames(40, { draw: true }); t.ok(/· [01]\u00a0m$/.test(ui.objText.textContent), 'up there he has arrived', ui.objText.textContent);
+    }, { flags: { 'met:wick': true, [SEEN]: true, towerKnocked: true, 'scene:ch8-thief': true }, items: { chart: 1, 'log:1': 1 } })],
     ['the horizon from Duskwick (S-091): the Great Tree\'s isle north-north-west, Archwater and Threemills, dark at night until their beacons burn, over the one sheet the home sky has', async (t) => visit(t, 'done', async () => {
       const { game, D } = t, F = game.S.flags, P = game.sky.sprites, T = SKY_TABLES.duskwick, there = T.cards.filter((c) => Assets.billboards[c.key]), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
       t.frames(3, { draw: true }); const cards = () => D.sky.cards();

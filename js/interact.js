@@ -28,7 +28,7 @@ import { t as text, txt } from './text/index.js';
 import { keepsakeRealm } from './content/keepsakes.js';
 import { REALMS } from './realms/index.js';
 import { reachable } from './completion.js';
-import { combat as TC, actors as TA } from './tune.js';
+import { combat as TC, actors as TA, vm as TV } from './tune.js';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), D2R = Math.PI / 180;
 /** degrees: how far round the pedestal from her front, and how far a turn, the look still goes up to Wenna's face (S-065); how
@@ -158,7 +158,7 @@ export const InteractMixin = {
     pl.vel.set(0, 0);
     if (this.view.mode === 'tp') pl.turnTo(this.view.yaw + Math.PI); // TP: show the item to the camera
     this.clearHeldItem();
-    const mat = toonMat({ glow: true, glowBase: 0.4, rim: 0.6 });
+    const mat = toonMat({ glow: true, glowBase: 0.4, rim: 0.6, lightMin: TV.heldLight });
     const g = meshWithOutline(built, mat, sharedOutline('char'));
     g.traverse((m) => { m.castShadow = false; });
     g.scale.setScalar(1.3);
