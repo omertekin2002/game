@@ -8,7 +8,7 @@ import { TAU, clamp, hash2, lerp } from './util.js';
 
 /** length, beam, deck height; the stall's ends (x), its roof's profile [z, y] from the back to the front; the mast's place and top; where the bell hangs; the sign's middle and size */
 export const BOAT = { len: 12, beam: 5, deck: 0.82, stall: [-3.7, 1.35], roof: [[-1.75, 2.72], [-1.1, 3.06], [-0.2, 3.24], [0.9, 3.08], [2.15, 2.62]], mast: [2.2, 7], bell: [1.72, 2.5, 1.72], sign: [-1.18, 3.95, 5, 1.25] };
-const STRIPE = [0xe8b84e, 0xb9553f], WOOD = 0x9c6a42, WOODD = 0x6f4528, WOODL = 0xc3925c, PLUM = 0x6b4a8c, GOLD = 0xe2a62c, CREAM = 0xfff0d8, TEAL = 0x2f9a92, CORAL = 0xff8f7a, AQUA = 0x7fd3d0;
+const STRIPE = [0xe8c46a, 0xb55d4c], WOOD = 0x9c6a42, WOODD = 0x6f4528, WOODL = 0xc3925c, PLUM = 0x6b4a8c, GOLD = 0xe2a62c, CREAM = 0xfff0d8, TEAL = 0x2f9a92, CORAL = 0xff8f7a, AQUA = 0x7fd3d0;
 const c1 = new THREE.Color(), c2 = new THREE.Color();
 const mix = (a, b, k) => c1.set(a).lerp(c2.set(b), clamp(k, 0, 1)).getHex();
 
@@ -82,8 +82,9 @@ function stall(b) {
     const x = x0 + 0.42 + i * (x1 - x0 - 0.84) / 6, k = hash2(i, j, 5), c = [CORAL, AQUA, 0xffd98a, 0x9cc46a, 0xc9b6ec, CREAM][Math.floor(hash2(i, j, 9) * 6)], h = 0.2 + 0.2 * hash2(i, j, 2);
     if (k < 0.4) jar(x, y, -1.2, 0.09 + 0.03 * k, h, c, GOLD); else if (k < 0.7) b.box(0.34, h, 0.26, c, { x, y: y + h / 2, z: -1.2, ry: k - 0.5, outline: false }); else b.sphere(0.15, c, { x, y: y + 0.13, z: -1.2, ws: 6, hs: 4, outline: false });
   }
-  // a paper lantern at each front corner
-  for (const x of [x0 - 0.1, x1 + 0.1]) if (x < 0) { b.cyl(0.012, 0.012, 0.2, WOODD, { x, y: 2.6, z: 1.86, seg: 4, outline: false }); b.sphere(0.17, 0xffb45a, { x, y: 2.38, z: 1.86, sy: 1.15, ws: 7, hs: 5, glow: 0.9 }); b.cyl(0.07, 0.07, 0.05, WOODD, { x, y: 2.57, z: 1.86, seg: 7, outline: false }); }
+  // a paper lantern at the front corner toward her stern; at the other one hangs the bell
+  const lx = x0 - 0.1;
+  b.cyl(0.012, 0.012, 0.2, WOODD, { x: lx, y: 2.6, z: 1.86, seg: 4, outline: false }); b.sphere(0.17, 0xffb45a, { x: lx, y: 2.38, z: 1.86, sy: 1.15, ws: 7, hs: 5, glow: 0.9 }); b.cyl(0.07, 0.07, 0.05, WOODD, { x: lx, y: 2.57, z: 1.86, seg: 7, outline: false });
   // the bell's arm
   const [bx, by, bz] = BOAT.bell; b.tube([[x1, by - 0.12, 1.75], [x1 + 0.1, by + 0.07, 1.74], [bx, by + 0.05, bz]], 0.028, WOODD, { tseg: 4, rs: 4 });
 }

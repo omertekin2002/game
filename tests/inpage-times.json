@@ -141,8 +141,10 @@
   "G.debug.duskwick (S-091b): lightAll kindles what is dark by real Uses, unlightAll makes it all cold again": 30.5,
   "Kinako's Floating Bazaar (S-092): he and his boat are at the pier from the first visit on, and gone while they are elsewhere; the bell clangs every 20 s, is heard across the lagoon and no further than 150 m, and the flags snap with it; not in a Talk": 7.9,
   "Kinako's counter (S-092): his hello once, then his one line; Potion and Heart Container without the Lantern, the Bright Wick with it, never the fluff or the quick-draw; too few gems; bought once, kept by the save; Miso's counter as it was": 24.9,
+  "one press too many at a counter (S-092): the presses that hurry through the last line buy nothing, by key, click or tap, however many; left alone for 0.6 s it sells; Kinako's and Miso's": 33.9,
   "the Bright Wick (S-092): the Lantern's light reaches 9 m instead of 6, measured, and a Dimling 8.5 m off can be hit by it": 29.3,
-  "the pier with the boat at its end (S-092): past Kinako on foot in both cameras, never aboard and never off the planks, the third-person camera never in her hull; from six places round her at most 200 draw calls in the main pass and 300 in all": 10.6
+  "the pier with the boat at its end (S-092): past Kinako on foot in both cameras, never aboard and never off the planks, the third-person camera never in her hull, drawn out as far as it goes too; from six places round her at most 200 draw calls in the main pass and 300 in all": 22.5,
+  "a GLB for the boat (S-092): it takes the place of the hull and the stall, its keel 0.6 m under the water, rides as she does and is inked near by only; the board, the bell and the flags stay the game's": 15.6
  },
  "realm": {
   "terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere": 33.1,

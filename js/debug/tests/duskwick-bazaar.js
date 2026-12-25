@@ -1,5 +1,5 @@
 // The `duskwick` suite's tests of Kinako's Floating Bazaar (S-092; js/debug/tests/duskwick.js spreads them in): he and his boat at the pier, seen and heard; Talk and the counter with and without the Lantern,
-// by real presses; what the heart and the wick do; the pier with the boat at its end, in both cameras; and what it all costs to draw.
+// by real presses, one too many of them too; what the heart and the wick do; the pier with the boat at its end, in both cameras; and what it all costs to draw. counterLayout is `travel-layout`'s.
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { Assets } from '../../assets.js';
@@ -8,6 +8,8 @@ import { NPC_LOOKS } from '../../content/looks.js';
 import { REALMS } from '../../realms/index.js';
 import { check } from '../../shops.js';
 import { t as text } from '../../text/index.js';
+import { sharedOutline } from '../../toon.js';
+import { filled } from './glb-slots.js';
 
 const len = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), errsOf = (game) => JSON.stringify(Object.fromEntries(game.modErrs)), K = (k) => text('cc.shop.kinako.' + k);
 
@@ -37,6 +39,8 @@ export function bazaarTests({ enter, put }) {
   };
   const rows = (ui) => [...ui.shopEl.querySelectorAll('.shop-item')].map((e) => e.querySelector('.nm').textContent + ' ' + e.querySelector('.pr').textContent.trim() + (e.classList.contains('sel') ? ' *' : ''));
   const msg = (ui) => ui.shopEl.querySelector('.msg').textContent;
+  /** the counter sells once it has been left alone for 0.6 s (js/ui.js hurried) */
+  const ready = (t) => t.wait(630);
 
   return [
     ['Kinako\'s Floating Bazaar (S-092): he and his boat are at the pier from the first visit on, and gone while they are elsewhere; the bell clangs every 20 s, is heard across the lagoon and no further than 150 m, and the flags snap with it; not in a Talk', async (t) => visit(t, async (W, him, S) => {
@@ -78,13 +82,13 @@ export function bazaarTests({ enter, put }) {
         t.ok(!!ui.shop, mode + ': and the counter opens'); t.eq(ui.shopEl.querySelector('h2').textContent.replace(/^K(?=Kinako)/, ''), 'Kinako\'s Floating Bazaar', 'his name over it');
         t.eq(ui.shopEl.querySelector('.sface .pface') ? 'painted' : 'disc', Assets.url('ui', 'portrait_kinako') ? 'painted' : 'disc', 'and his face');
         t.eq(rows(ui).join(' | '), 'Potion 30 * | Heart Container 300', mode + ': without the Lantern'); t.eq(msg(ui), K('open'), 'his greeting');
-        t.press('down'); t.frames(2); t.eq(ui.shop.sel, 1, mode + ': one row down'); t.press('interact'); t.frames(2);
+        await ready(t); t.press('down'); t.frames(2); t.eq(ui.shop.sel, 1, mode + ': one row down'); t.press('interact'); t.frames(2);
         t.eq([S.coins, S.maxHp, !!S.items.kinako_heart, msg(ui)].join('|'), ['100', '16', 'false', K('poor')].join('|'), mode + ': too few gems for the heart: nothing bought, and he says so');
         ui.closeShop(); t.frames(4); t.ok(!him().talking && game.playing, mode + ': and back to the pier');
       }
       t.eq(store.get(SAVE_KEY).flags['met:kinako'], true, 'met, and saved');
       S.items = { ...had, lantern: 1 }; delete S.items.kinako_heart; delete S.items.bright_wick; S.abilities = { ...ab, lantern: true }; S.coins = 760;
-      D.setView('fp', { instant: true }); D.standAt('kinako'); await talk(t);
+      D.setView('fp', { instant: true }); D.standAt('kinako'); await talk(t); await ready(t);
       t.eq(rows(ui).join(' | '), 'Potion 30 * | Heart Container 300 | Bright Wick 400', 'with the Lantern: the wick too');
       for (const e of ui.shopEl.querySelectorAll('.shop-item')) { const r = e.getBoundingClientRect(), p = ui.shopEl.getBoundingClientRect(); t.ok(r.left >= p.left && r.right <= p.right, 'a row within the card'); t.ok(!!e.querySelector('img, .sico'), 'with its picture'); }
       const click = (i) => { ui.shopEl.querySelector(`.shop-item[data-i="${i}"]`).click(); t.frames(2); };
@@ -100,6 +104,32 @@ export function bazaarTests({ enter, put }) {
       // the other counter
       ui.openShop(S, () => '', () => {}); t.eq([ui.shopEl.querySelector('h2').textContent, msg(ui), ui.shopEl.querySelector('[data-leave]').textContent, !!ui.shopEl.querySelector('h2 .sface')].join('|'), 'Miso\'s Shop|What catches your eye?|Bye, Miso!|false', 'Miso\'s is hers'); ui.closeShop();
       t.eq(check('kinako', { id: 'potion', price: 30 }, S), 'full', 'and the rule agrees');
+    })],
+
+    ['one press too many at a counter (S-092): the presses that hurry through the last line buy nothing, by key, click or tap, however many; left alone for 0.6 s it sells; Kinako\'s and Miso\'s', async (t) => visit(t, async (W, him, S) => {
+      const { game, D, ui } = t, have = () => [S.coins, S.potions, !!S.items.kinako_heart, !!S.items.bright_wick, S.shopHeart, S.swordLevel].join(), was = { shopHeart: S.shopHeart, swordLevel: S.swordLevel };
+      S.items.lantern = 1; S.abilities.lantern = true; S.shopHeart = false; S.swordLevel = 1; S.coins = 1000; S.potions = 0; S.maxHp = 16; S.hp = 5;
+      const none = have(), point = (e, type) => { const r = e.getBoundingClientRect(); e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 5, pointerType: 'touch', clientX: r.left + 9, clientY: r.top + 9 })); };
+      const surplus = {
+        key: () => { t.press('interact'); t.frames(2); }, swing: () => { t.press('attack'); t.frames(2); },
+        click: () => { ui.shopEl.querySelector('.shop-item[data-i="1"]').click(); t.frames(2); },
+        // (a tap whose click the guard for ghost clicks takes away: the finger alone keeps the counter waiting)
+        finger: () => { point(ui.shopEl.querySelector('.shop-item[data-i="2"]'), 'pointerdown'); t.frames(2); },
+      };
+      try {
+        D.setView('fp', { instant: true });
+        for (const how in surplus) {
+          D.standAt('kinako'); await talk(t); t.ok(!!ui.shop, how + ': the counter is open');
+          // four at 250 ms: the last of them a second after it opened
+          for (let i = 1; i <= 4; i++) { await t.wait(250); surplus[how](); t.eq([have(), !!ui.shop].join(), none + ',true', `${how}: press ${i} too many buys nothing`); }
+          if (how === 'finger') { surplus.click(); t.eq(have(), none, 'nor does the click it ends in'); }
+          t.eq(msg(ui), K('open'), how + ': he is still asking');
+          await ready(t); t.press('interact'); t.frames(2); t.ok(have() !== none && msg(ui) !== K('open'), how + ': left alone, he sells', [have(), msg(ui)]);
+          ui.closeShop(); t.frames(4); S.coins = 1000; S.potions = 0; delete S.items.kinako_heart; delete S.items.bright_wick;
+        }
+        ui.openShop(S, (it) => game.buy(it, 'miso'), () => {}); t.frames(2); for (const how of ['key', 'click']) { await t.wait(250); surplus[how](); t.eq(have(), none, 'Miso, ' + how + ': nothing either'); }
+        await ready(t); surplus.click(); t.eq([S.coins, S.shopHeart].join(), '880,true', 'and hers sells too'); ui.closeShop();
+      } finally { Object.assign(S, was); }
     })],
 
     ['the Bright Wick (S-092): the Lantern\'s light reaches 9 m instead of 6, measured, and a Dimling 8.5 m off can be hit by it', async (t) => visit(t, async (W, him, S) => {
@@ -121,8 +151,8 @@ export function bazaarTests({ enter, put }) {
       } finally { if (e) t.clearEnemies(); D.freezeAI(false); D.light.clear(); }
     })],
 
-    ['the pier with the boat at its end (S-092): past Kinako on foot in both cameras, never aboard and never off the planks, the third-person camera never in her hull; from six places round her at most 200 draw calls in the main pass and 300 in all', async (t) => visit(t, async (W, him) => {
-      const { game, D } = t, A = W.bazaar, c = Math.cos(A.rot), s = Math.sin(A.rot), hull = (q) => { const dx = q.x - A.x, dz = q.z - A.z, u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < 5.6 && Math.abs(v) < 2.1 && q.y < 2.4; }, p = t.pl.pos;
+    ['the pier with the boat at its end (S-092): past Kinako on foot in both cameras, never aboard and never off the planks, the third-person camera never in her hull, drawn out as far as it goes too; from six places round her at most 200 draw calls in the main pass and 300 in all', async (t) => visit(t, async (W, him) => {
+      const { game, D } = t, A = W.bazaar, c = Math.cos(A.rot), s = Math.sin(A.rot), hull = (q) => { const dx = q.x - A.x, dz = q.z - A.z, u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < 5.6 && Math.abs(v) < 2.45 && q.y < 3.3; }, p = t.pl.pos;
       for (const mode of ['fp', 'tp']) {
         D.setView(mode, { instant: true });
         const N = him(), dx = 0.4472, dz = 0.8944, off = 0.95;   // along the pier, by its west rail
@@ -134,6 +164,14 @@ export function bazaarTests({ enter, put }) {
         for (let a = 0; a < 6.3; a += 0.35) { D.look(a, -0.1); t.frames(8); if (hull(game.camera.position)) bad++; }
         t.eq(bad, 0, mode + ': the camera is never inside the boat');
       }
+      // from the pier's end with the boom at its longest: with her solid never in her, and without it these same views are
+      const tp = game.view.tp, boom = tp.boom, solid = game.bazaar.solid[0], inside = (on) => {
+        let n = 0; solid.active = on;
+        for (const o of [-1, 0, 1]) for (const yaw of [2.45, 2.8, 3.15, 3.5]) for (const pitch of [-0.1, 0.2, 0.5]) { D.teleport(12 + 0.4472 * 17.5 + 0.8944 * o, 96 + 0.8944 * 17.5 - 0.4472 * o, yaw, pitch); D.look(yaw, pitch); t.frames(14); if (hull(game.camera.position)) n++; }
+        return n;
+      };
+      try { D.setView('tp', { instant: true }); game.view.zoom(4000); t.ok(tp.boom > boom, 'the boom drawn out', [tp.boom, boom]); t.eq(inside(true), 0, 'drawn out: never inside the boat'); const n = inside(false); t.ok(n >= 12, 'it is her solid that keeps it out', n); }
+      finally { solid.active = true; tp.boom = boom; }
       const R = REALMS.duskwick, views = R.views, f = (x, z) => ({ x, z, yaw: Math.atan2(24 - x, 114 - z), pitch: 0 });
       try {
         R.views = [f(-8, 132), f(-8, 105), f(4, 92), f(14.5, 101), f(-30, 90), f(44, 89)];
@@ -143,5 +181,48 @@ export function bazaarTests({ enter, put }) {
       t.ok(D.bazaar().draws <= 10, 'the boat is few draw calls', D.bazaar().draws);
       const L = NPC_LOOKS.kinako; t.eq(L.acc.includes('captainCap'), true, 'and he has his cap on');
     })],
+
+    ['a GLB for the boat (S-092): it takes the place of the hull and the stall, its keel 0.6 m under the water, rides as she does and is inked near by only; the board, the bell and the flags stay the game\'s', async (t) => visit(t, async (W) => {
+      const { game, THREE } = t, B = game.bazaar, A = W.bazaar, ours = () => [B.board, B.bell, B.cloth].map((o) => { let n = 0; B.boat.traverse((q) => { if (q === o || q.material === o) n++; }); return n; }).join(), was = B.boat.children.length, own = B.boat.children[0].children[0].geometry;
+      const heights = () => { const lo = new Set(), b = new THREE.Box3(); for (let i = 0; i < 230; i++) { t.frames(1); if (i % 10 === 0) { B.boat.updateMatrixWorld(true); b.setFromObject(B.boat.children[0]); lo.add([b.min.y, b.max.y]); } } return [...lo].reduce((s, v) => [s[0] + v[0] / lo.size, s[1] + v[1] / lo.size], [0, 0]); };
+      try {
+        await filled(t, { prop_duskwick_bazaar_boat: [7, { hull: [[1.7, 1, 0.7, 0, 0.5, 0]] }] }, async () => {
+          B.onWorld(W); put(t, 16, 104, 24, 114); t.frames(4); t.ok(B.docked && B.group.visible, 'she is in');
+          const lines = []; B.boat.children[0].traverse((o) => { if (o.material === sharedOutline('prop')) lines.push(o); });
+          t.eq([lines.length, lines.every((o) => o.visible), B.boat.children.length, ours()].join(), [1, true, was, '1,1,1'].join(), 'the model in place of ours, inked; the board, the bell and the flags as they were');
+          const [lo, hi] = heights(); t.near(lo, -0.6, 0.12, 'its keel under the water'); t.near(hi, 6.4, 0.12, 'as tall as the slot has it');
+          put(t, A.x - 70, A.z - 30, A.x, A.z); t.frames(4); t.eq(lines.some((o) => o.visible), false, 'no ink from far off');
+        });
+      } finally { B.onWorld(W); t.frames(4); }
+      t.eq([B.boat.children.length, B.boat.children[0].children[0].geometry === own, ours()].join(), [was, true, '1,1,1'].join(), 'and ours is back');
+    })],
   ];
 }
+
+/** `travel-layout` (heavy: CI runs it on the desktop, on a phone, at 320 × 568 and at 667 × 375): a counter's card at this viewport. Rows with room for their words, and what the seller says and the way out always in sight */
+export const counterLayout = [
+  ['the counters on this screen (S-092): Kinako\'s and Miso\'s seven rows, before and after a buy: the title, the words said and the way out in the card and on the screen, no row\'s text squeezed, every row to be scrolled to', async (t) => {
+    const { game, ui, input } = t, S = game.S, keep = JSON.stringify(S), was = input.lastDevice;
+    if (innerWidth <= 600 || innerHeight <= 500) input.setDevice('touch');
+    const seen = (what) => {
+      const P = ui.shopEl, box = P.getBoundingClientRect(), I = P.querySelector('.items'), rows = [...P.querySelectorAll('.shop-item')], within = (r, o) => r.top >= o.top - 1 && r.bottom <= o.bottom + 1 && r.left >= o.left - 1 && r.right <= o.right + 1;
+      t.ok(within(box, { left: 0, top: 0, right: innerWidth, bottom: innerHeight }), what + ': the card on the screen', box.toJSON());
+      for (const q of ['h2 > span:last-child', '.wallet', '.msg', '[data-leave]']) { const r = P.querySelector(q).getBoundingClientRect(); t.ok(r.height > 0 && within(r, box), `${what}: ${q} in sight`, [r.top, r.bottom, box.top, box.bottom]); }
+      const list = I.getBoundingClientRect(), sel = P.querySelector('.shop-item.sel').getBoundingClientRect(), low = ui.lay === 'desk' ? box : list;
+      t.ok(sel.top >= low.top - 1 && sel.bottom <= low.bottom + 1, what + ': the chosen row in sight', [sel.top, sel.bottom, low.top, low.bottom]);
+      for (const e of rows) { const d = e.querySelector('.ds').getBoundingClientRect(), r = e.getBoundingClientRect(), pr = e.querySelector('.pr').getBoundingClientRect(); t.ok(d.width >= 100 && d.right <= pr.left && pr.right <= r.right, `${what}: ${e.querySelector('.nm').textContent}: room for its words`, [d.width, d.right, pr.left, pr.right, r.right]); }
+    };
+    try {
+      Object.assign(S.items, { lantern: 1 }); Object.assign(S.bosses, { woods: true, shores: true, peaks: true, 'under_roots:rollo': true }); S.flags.wennaAwake = true; S.plushies = {}; S.potions = 0; S.maxHp = 16; S.shopHeart = false; S.swordLevel = 1;
+      for (const k of ['kinako_heart', 'bright_wick']) delete S.items[k];
+      for (const [who, n] of [['kinako', 3], ['miso', 3], ['miso', 7]]) {
+        if (n === 7) { S.shopHeart = true; S.swordLevel = 2; }
+        S.coins = 2000; ui.openShop(S, (it) => game.buy(it, who), () => {}, who); await t.wait(700); t.frames(2);   // (the card has grown to its size)
+        t.eq(ui.shopEl.querySelectorAll('.shop-item').length, n, `${who}: ${n} rows`); seen(`${who}, ${n} rows`);
+        for (let i = 0; i < n; i++) { t.press('down'); t.frames(2); await t.wait(140); seen(`${who}, ${n} rows, row ${ui.shop.sel} chosen`); t.press('interact'); t.frames(2); await t.wait(140); seen(`${who}, ${n} rows, row ${ui.shop.sel} asked for`); }
+        t.ok([...ui.shopEl.querySelectorAll('.shop-item.out')].length >= (who === 'miso' && n === 3 ? 2 : n - 1), who + ': sold out', S.coins);
+        ui.closeShop(); await t.wait(300);
+      }
+    } finally { if (ui.shop) ui.closeShop(); input.setDevice(was); const q = JSON.parse(keep); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, q); game.player.setSword(S.swordLevel); t.frames(4); }
+  }],
+];

@@ -2537,4 +2537,5 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     can stand open: a room behind it, painted in code (books, a lamp, a rug), until S-167 builds the inside.
 43. **The Bazaar's mooring as built** (2026-12-25, S-092; `js/props-bazaar.js`, about 3,500 triangles). The boat lies across the pier's end, 1.1 m off it, her bow to the jetty and her counter to whoever comes down the pier. S-084b's two
     striped poles stood where her hull is: they moved to (17.5, 117.6) and (30.6, 111.1), before her bow and behind her stern (they are drawn only, and in no print). The hand-painted board stands on the awning and is painted on both sides, so
-    that it can be read from the jetty too. Hull plum with a cream line and a gold rail, for his waistcoat. The third-person camera keeps out of her hull (`solid` with `body: false`); no body meets it.
+    that it can be read from the jetty too. Hull plum with a cream line and a gold rail, for his waistcoat. The third-person camera keeps out of her hull (`solid` with `body: false`); no body meets it. It is needed at
+    the pier's end with the boom drawn out; at its usual length the camera does not come that far. The awning has the brief's two colours; one paper lantern hangs at its corner toward the stern, the bell at the other.

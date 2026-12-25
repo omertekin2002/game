@@ -157,6 +157,11 @@ jobs:
       - name: Travel layout at 1920x1080 and on a portrait phone (390x844)
         if: matrix.id == 'travel' && !cancelled()
         run: INPAGE_VIEWPORT=1920x1080 node tests/inpage.mjs travel-layout && INPAGE_VIEWPORT=390x844 node tests/inpage.mjs travel-layout
+      - name: The shops' counters on the smallest phone (320x568) and on a phone held sideways (667x375)
+        if: matrix.id == 'travel' && !cancelled()
+        run: INPAGE_VIEWPORT=320x568 node tests/inpage.mjs travel-layout && INPAGE_VIEWPORT=667x375 node tests/inpage.mjs travel-layout
+        env:
+          INPAGE_OPTS: '{"only":"S-092"}'
       - name: Journal layout on a small phone held sideways (667x375)
         if: matrix.id == 'story-species-journal' && !cancelled()
         run: node tests/inpage.mjs journal-layout

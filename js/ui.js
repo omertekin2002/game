@@ -62,6 +62,8 @@ const gemFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const potFb = '<svg class="cfb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4l4 5v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7l4-5Z" fill="#ff9fb6" stroke="#4a2c1a" stroke-width="2" stroke-linejoin="round"/></svg>';
 const cimg = (key, fb) => { const u = spriteUrl(key); return u ? `<span class="ci">${fb}<img src="${u}" alt="" draggable="false" onerror="this.remove()"></span>` : `<span class="ci">${fb}</span>`; };
 const NAME_COL = { npc_turtle: '#7a9a4a', npc_frog: '#d84a3a', npc_cat: '#f59a50', npc_bunny: '#f08aa0', npc_owl: '#8a5a7a', npc_mole: '#8a5a3a', ...Object.fromEntries(Object.entries(FACES).map(([k, f]) => [k, f[0]])) };
+/** the counter sells only once it has been left alone this long (ms, UI.hurried) */
+const SHOP_QUIET = 600;
 /** a shop row's picture without the art (S-092; a plushie's is a ♡, an atlas cell has its own) */
 const SHOP_GLYPH = { potion: '◉', heart_container: '♥', sword_shiny: '⚔' };
 const TIPS = ['Look at something and press {interact} to talk or read.', 'Your compass knows where the next guardian is.', 'Hop over shockwave rings!',
@@ -170,6 +172,7 @@ export class UI {
     // shop: a full-screen backdrop (no click reaches the world) holding the panel
     this.shopWrap = el('div', 'overlay hidden', '<div class="panel" id="shop"></div>', R); this.shopWrap.id = 'shopwrap';
     this.shopEl = $('#shop', this.shopWrap);
+    this.shopWrap.addEventListener('pointerdown', () => { if (this.shop) this.hurried(); });   // (beside a row, or its click still to come, it counts too)
     // overlay cards
     this.pauseEl = this.overlay('pause', `<div class="card panel"><h2>Paused</h2><div class="pseeds"></div><div class="track ptrack" aria-label="Completion"></div><div class="small sub"></div><div class="menu">
       <button class="btn" data-i="0">Resume</button><button class="btn" data-i="1">Settings</button><button class="btn" data-i="2">Controls</button>
@@ -1151,7 +1154,7 @@ export class UI {
   /** the counter of `seller` (js/shops.js: 'miso', 'kinako') */
   openShop(S, onBuy, onClose, seller = 'miso') {
     if (!this.ptrOn) { this.ptrOn = true; document.addEventListener('mousemove', this.onPtr, { passive: true }); }
-    this.shop = { S, onBuy, onClose, seller, sel: 0, msg: SHOPS[seller].open, mx: this.ptrX, my: this.ptrY };
+    this.shop = { S, onBuy, onClose, seller, sel: 0, msg: SHOPS[seller].open, mx: this.ptrX, my: this.ptrY, quiet: performance.now() + SHOP_QUIET };
     this.renderShop();
     this.showOverlay(this.shopWrap, true);
     uiSfx('uiOpen');
@@ -1159,7 +1162,7 @@ export class UI {
   renderShop() {
     const sh = this.shop;
     if (!sh) return;
-    const S = sh.S, dev = deviceKind(), who = SHOPS[sh.seller], items = who.items(S);
+    const S = sh.S, dev = deviceKind(), who = SHOPS[sh.seller], items = who.items(S), was = $('.items', this.shopEl), top = was ? was.scrollTop : 0;
     sh.sel = Math.min(Math.max(0, sh.sel), items.length - 1);
     const hint = dev === 'touch' ? 'Tap an item to buy it' : dev === 'pad' ? '↑↓ choose · {ok} buy · {back} leave' : '↑↓ choose · {interact} or click to buy · {pause} leave';
     this.shopEl.innerHTML = `<div class="shead"><h2>${isFace(who.face) ? `<span class="sface">${faceHtml(who.face)}</span>` : img(who.face)}<span>${esc(who.title)}</span></h2><div class="counter wallet">${cimg('coin', gemFb)}<b>${S.coins}</b></div></div>
@@ -1170,8 +1173,9 @@ export class UI {
       }).join('')}</div><div class="sfoot"><div class="msg">${esc(fmtKeys(sh.msg))}</div><div class="hint">${fmtKeys(hint, { html: true })}</div>
       <button class="btn sm" data-leave>${esc(who.bye)}</button></div>`;
     this.shopEl.dataset.seller = sh.seller;
+    $('.items', this.shopEl).scrollTop = top;   // (on a phone the list scrolls by itself)
     this.shopEl.querySelectorAll('.shop-item').forEach((e) => {
-      e.addEventListener('click', () => { sh.sel = +e.dataset.i; this.buySelected(); });
+      e.addEventListener('click', () => { sh.sel = +e.dataset.i; if (this.hurried()) this.renderShop(); else this.buySelected(); });
       // hover selects only when the pointer really moved: re-rendered rows appearing under a resting cursor (arrow keys,
       // purchases) get synthetic hover events, which used to snap the keyboard selection back to that row
       e.addEventListener('mousemove', (ev) => {
@@ -1182,6 +1186,13 @@ export class UI {
     });
     $('[data-leave]', this.shopEl).addEventListener('click', () => this.closeShop());
   }
+  /** is this press one more of those that hurried through his or her words? The counter opens on the press that closes the last box, under the same finger, and nothing bought can be given back: so
+   *  it sells once SHOP_QUIET has gone by since it opened, or since the last such press */
+  hurried() {
+    const sh = this.shop, now = performance.now(), is = now < sh.quiet;
+    if (is) sh.quiet = now + SHOP_QUIET;
+    return is;
+  }
   buySelected() {
     const sh = this.shop;
     if (!sh) return;
@@ -1191,6 +1202,7 @@ export class UI {
     if (st !== 'ok') { sh.msg = who[st]; sfx('error'); }
     else { sh.msg = sh.onBuy(it); sfx('buy'); }
     this.renderShop();
+    $('.shop-item.sel', this.shopEl).scrollIntoView({ block: 'nearest' });
     $('.msg', this.shopEl).scrollIntoView({ block: 'nearest' });   // (a tall list on a small phone: her answer is under it)
   }
   updateShop(input) {
@@ -1198,7 +1210,7 @@ export class UI {
     if (!sh) return;
     const nav = input.menuNav();
     if (nav) { const n = SHOPS[sh.seller].items(sh.S).length; sh.sel = (((sh.sel + nav) % n) + n) % n; uiSfx('uiMove'); this.renderShop(); const r = this.shopEl.querySelector('.shop-item.sel'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); }   // wraps over the rows on show; a tall list scrolls to the row
-    if (input.menuPressed('attack') || input.menuPressed('interact') || input.menuPressed('jump')) this.buySelected(); // keys/pad; canvas clicks never reach here
+    if (input.menuPressed('attack') || input.menuPressed('interact') || input.menuPressed('jump')) { if (!this.hurried()) this.buySelected(); } // keys/pad; canvas clicks never reach here
     else if (input.cancel()) this.closeShop();
   }
   closeShop() {

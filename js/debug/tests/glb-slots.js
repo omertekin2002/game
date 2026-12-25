@@ -8,7 +8,7 @@ import { sharedOutline } from '../../toon.js';
 
 const REALM = 's079_slots', mod = (game, name) => game.modules.find((m) => m && m.name === name);
 /** `fn()` with the slots { key: [height, { node: [[w, h, d, x, y, z], …] }] } filled */
-async function filled(t, slots, fn) {
+export async function filled(t, slots, fn) {
   const { THREE } = t, M = window.ASSET_MANIFEST.models;
   for (const [key, [height, nodes]] of Object.entries(slots)) {
     const scene = new THREE.Group();

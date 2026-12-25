@@ -1243,7 +1243,9 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land #shop h2 { font-size: 22px; } #ui.lay-land #shop h2 :is(img, .sface) { width: 40px; height: 40px; }
 #ui.lay-land #shop .items { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; gap: 6px; }
 #ui.lay-land #shop .sfoot { grid-column: 1; grid-row: 2; text-align: left; }
-#ui.lay-land .shop-item { padding: 6px 10px; gap: 10px; }
+#ui.lay-land #shop .items { max-height: calc(100dvh - 54px - var(--st) - var(--sb)); overflow: hidden auto; margin-inline: -8px; padding: 2px 8px; }   /* (the card less its padding and border: only the list scrolls) */
+#ui.lay-land .shop-item { padding: 6px 10px; gap: 10px; flex: none; }
+@media (max-width: 640px) { #ui.lay-land .shop-item.out .pr { white-space: normal; width: min-content; line-height: 1.05; text-align: right; font-size: 16px; } }
 #ui.lay-land .shop-item .nm { font-size: 16px; } #ui.lay-land .shop-item .ds { font-size: 12px; }
 #ui.lay-land #ending .card { padding: 14px 24px; } #ui.lay-land #ending .et { font-size: 24px; }
 #ui.lay-land #dizzy .dt { font-size: 32px; }
@@ -1315,6 +1317,18 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-port #mapview canvas.cchart { height: auto; }
 #ui.lay-port #sailview canvas.cchart { width: calc(100vw - 76px); }
 #ui.lay-port .shop-item .ds { font-size: 12px; }
+/* a portrait phone: only the list scrolls, so the words at the counter and the way out are always in sight; "SOLD OUT" stands on two lines, for the row's text needs the width */
+#ui.lay-port #shop { display: flex; flex-direction: column; overflow: hidden; }
+#ui.lay-port #shop :is(.shead, .sfoot, .shop-item) { flex: none; }
+#ui.lay-port #shop .items { flex: 0 1 auto; min-height: 0; overflow: hidden auto; margin-inline: -8px; padding: 4px 8px; }
+#ui.lay-port #shop h2 { font-size: 23px; line-height: 1.15; }
+#ui.lay-port .shop-item.out .pr { white-space: normal; width: min-content; line-height: 1.1; text-align: right; }
+@media (max-width: 374px) {
+  #ui.lay-port #shop { padding: 12px 14px; }
+  #ui.lay-port #shop h2 { font-size: 21px; line-height: 1.1; gap: 8px; } #ui.lay-port #shop h2 :is(img, .sface) { width: 44px; height: 44px; }
+  #ui.lay-port .shop-item { padding: 8px 10px; gap: 10px; } #ui.lay-port .shop-item > :is(img, .sico) { width: 38px; height: 38px; }
+  #ui.lay-port .shop-item .nm { font-size: 17px; line-height: 1.15; } #ui.lay-port .shop-item .pr { font-size: 16px; }
+}
 /* seven rows and more (S-061b) keep Miso's words, the keys and the way out in sight in a 720 px high window */
 @media (max-height: 860px) { #shop .items.more { gap: 6px; } #shop .items.more .shop-item { padding: 4px 14px; } #shop .items.more .shop-item > :is(img, .sico) { width: 40px; height: 40px; } }
 /* the plushie rows: tighter rows on phones so the list and the Bye button fit a portrait screen */

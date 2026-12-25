@@ -14,11 +14,13 @@
 //           by day, through the dusk and by night.
 //           S-081: sailing to another land and back (js/debug/tests/travel-sail.js).
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
-//           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone.
+//           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone; the shops'
+//           counters (S-092; at 320x568 and 667x375 too)
 import { store } from '../../core.js';
 import { SAVE_KEY } from '../../data.js';
 import { EV } from '../../events.js';
 import { audit } from '../../hud/hud.js';
+import { counterLayout } from './duskwick-bazaar.js';
 import { sheetReady } from '../../hud/icons.js';
 import { REALMS } from '../../realms/index.js';
 import { benchFront } from '../../travel.js';
@@ -1082,5 +1084,6 @@ export default function register(suite) {
       const bad = out.filter((x) => x[1]);
       t.eq(JSON.stringify(bad), '[]', 'forbidden overlaps (' + innerWidth + '×' + innerHeight + ')');
     }],
+    ...counterLayout,   // S-092
   ], { desc: 'the benches\' card, the map with a bench chosen and the chart at this viewport (S-080)', prepare: { view: 'fp', pose: 'spawn' }, heavy: true });
 }

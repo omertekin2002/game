@@ -22,7 +22,7 @@ export function lampTests({ enter, put }) {
     const start = (n = lit, q = step) => {
       Object.assign(game.S, structuredClone(had), { ending: true, introDone: true, seeds: { woods: 2, peaks: 2, shores: 2 }, quests: { 'act-sledding': 0, 'mq-ch7': 'done', 'mq-ch8': q }, items: { lantern: 1 }, abilities: { lantern: true }, travel: { 'chart:duskwick': true },
         flags: { wennaAwake: true, lanternGot: true, 'scene:i6-wenna-wakes': true, nellHome: true, jettyOpen: true, ch7: true, bloomDusk: true, equip: 1, 'seen:banner.mq-ch7': true, 'seen:banner.mq-ch8': true, 'met:flick': true, 'seen:cc.flick.half': true, ...Object.fromEntries(n.map((k) => [lampFlag(k), true])), ...(n.length ? { 'cc.lamps': n.length } : null), ...flags } });
-      D.setTime(hour); D.freezeTime(true); D.freezeAI(true); t.clearEnemies(); game.spawnT = 1e9; L.onSession(); game.syncFolk(true); game.lantern.raised = false; game.ui.markersDirty = true;
+      D.setTime(hour); D.freezeTime(true); D.freezeAI(true); t.clearEnemies(); game.spawnT = 1e9; game.ui.feed.clear(); L.onSession(); game.syncFolk(true); game.lantern.raised = false; game.ui.markersDirty = true;
     };
     start();
     try { await fn(W, L, (id) => game.npcs.find((n) => n.id === id), start); t.eq(errsOf(game), e0, 'no module error'); } finally {

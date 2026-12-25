@@ -68,8 +68,8 @@ describe('the boat', () => {
     for (const g of [B.body.geo, B.bell.geo]) for (const k of ['position', 'normal']) expect(g.attributes[k].array.every(Number.isFinite)).toBe(true);
   });
   test('the awning in the two stripes of the brief', () => {
-    const c = B.body.geo.attributes.color, near = (hex) => { const w = new Color(hex); let n = 0; for (let i = 0; i < c.count; i++) if (Math.hypot(c.getX(i) - w.r, c.getY(i) - w.g, c.getZ(i) - w.b) < 0.16) n++; return n; };
-    for (const hex of ['#e8c46a', '#b55d4c']) expect([hex, near(hex) > 200]).toEqual([hex, true]);
+    const c = B.body.geo.attributes.color, near = (hex) => { const w = new Color(hex); let n = 0; for (let i = 0; i < c.count; i++) if (Math.hypot(c.getX(i) - w.r, c.getY(i) - w.g, c.getZ(i) - w.b) < 1e-3) n++; return n; };
+    for (const hex of ['#e8c46a', '#b55d4c']) expect([hex, STEP.includes(hex), near(hex) > 200]).toEqual([hex, true, true]);
   });
   test('the flags hang by their upper edge from still strings, move with time, further when the bell rings, and stay within their sphere', () => {
     const L = flagList(), g = flagGeo(L), P = () => Float32Array.from(g.attributes.position.array), a = (waveFlags(g, L, 1), P()), b = (waveFlags(g, L, 1.4), P());
@@ -90,6 +90,10 @@ describe('at the pier', () => {
     expect(z1).toBeGreaterThan(BOAT.beam / 2 + 0.3); expect(z1).toBeLessThan(5); expect(z0).toBeGreaterThan(z1 + 15);   // (+z is the counter's side; 17.9 m of pier straight away from it)
     for (const b of W.bridges) for (const s of [-1, 0, 1]) for (let k = 0; k <= b.len; k += 0.5) { const x = b.ax + b.dx * k + b.dz * s * b.w / 2, z = b.az + b.dz * k - b.dx * s * b.w / 2, [u, v] = local(x, z); expect([b.id, Math.abs(u) < 6.2 && Math.abs(v) < 2.6]).toEqual([b.id, false]); }
     for (const m of W.moorings) { const [u, v] = local(m.x, m.z); expect(Math.abs(u) > 6.3 || Math.abs(v) > 2.7).toBe(true); expect(Math.hypot(u, v)).toBeLessThan(8); }
+    // the houses on the decks beside her, wall by wall, and what they stand on: as far off as their own reach asks
+    const near = W.colliders.filter((q) => ['duskwick_stilt_house', 'stilt'].includes(q.kind) && Math.hypot(q.x - A.x, q.z - A.z) < 25), kinds = new Set();
+    for (const q of near) { const [u, v] = local(q.x, q.z), r = q.shape === 'obb' ? Math.hypot(q.hx, q.hz) : q.r; kinds.add(q.kind); expect(r).toBeGreaterThan(0.1); expect([q.kind, q.x, q.z, Math.max(Math.abs(u) - 6.2, Math.abs(v) - BOAT.beam / 2 - 0.1) > r]).toEqual([q.kind, q.x, q.z, true]); }
+    expect([...kinds].sort()).toEqual(['duskwick_stilt_house', 'stilt']);
     // water enough for her all round
     for (let u = -6; u <= 6; u++) for (const v of [-2, 0, 2]) { const c = Math.cos(A.rot), n = Math.sin(A.rot); expect(W.hAt(A.x + u * c + v * n, A.z - u * n + v * c)).toBeLessThan(-0.9); }
     // her line goes to the bollard on the pier

@@ -2055,3 +2055,5 @@ CANON left these open; this file decides them. A later writer who needs a differ
     out once its item is in `S.items` (`kinako_heart`, `bright_wick`, `swift_fluff`, `quick_draw`, kind `upgrade`, listed in the Items tab); a row whose tool Pip has not got yet does not show. His Heart Container and wick are in stock from
     the first Talk on (steps/M09-M12.md R37), not from `flag:ch8`. The Lantern's line in the Items tab says 9 m with the wick in it. The ledger as built: 1,155 fixed and 130 of drops for 1,310 of goods, 98.1 %, a warning by R41, not a failure
     (R41 expected about 103 %: the drops are counted on 8.7 built hours, not on M12's 10).
+    *One press too many* (its review): the counter opens on the press that closes the seller's last line, and the next one of whoever hurries bought the row under it, up to 400 gems with no way back. Both shops now sell only once they have been left alone for
+    0.6 s; a press before that chooses the row at most and starts the 0.6 s again. No question "are you sure" and no second tap: a purchase is still one press.
