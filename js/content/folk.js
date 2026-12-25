@@ -35,8 +35,9 @@ export const FOLK = [
 
 export const PLACES = {
   nell: [{ spot: 'home:spot-nell-jetty', when: ['flag:jettyOpen', 'hour>=5', 'hour<18'] }],
-  // at dusk she goes and looks at the Tower's window (S-088), but stays at her door while chapter 8 sends Pip to her (S-091: its steps up to `meet`, and `report`)
-  wick: [{ spot: 'duskwick:spot-wick-tower', when: ['hour>=18', 'hour<21', { any: ['flag:ch8', [atStep('mq-ch8', 'door'), '!' + atStep('mq-ch8', 'report')]] }] }],
+  // she sleeps in the Long House, behind its shut door, from the chapter's beginning until the stilt lamps burn (S-091b). At dusk she goes and looks at the Tower's window (S-088), but stays at her door
+  // while chapter 8 sends Pip to her (S-091: its steps up to `meet`, and `report`)
+  wick: [{ spot: 'duskwick:spot-wick-inside', when: [atStep('mq-ch8', 'arrive'), '!' + atStep('mq-ch8', 'door'), '!flag:cc.lampRound'] }, { spot: 'duskwick:spot-wick-tower', when: ['hour>=18', 'hour<21', { any: ['flag:ch8', [atStep('mq-ch8', 'door'), '!' + atStep('mq-ch8', 'report')]] }] }],
   ribbit: [{ stage: 'ribbit', when: ['flag:seen:home.ribbit.jetty', '!flag:jettyOpen'] }],   // called Pip to the beach: he waits there for his speech
 };
 

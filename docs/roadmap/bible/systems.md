@@ -731,6 +731,9 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
   current step's `on` matches (or is omitted) and its `done` holds, move to the next step (several in a row if they all
   hold). A step can never be failed. A quest that ships in parts has `doneWhen`, what the whole of it leaves true: stored `'done'` while that fails, it opens again at its first unfinished step (`mq-ch7`; R31, reconciled S-070). The last step applies `reward` and `set`, marks `'done'`, emits `QUEST`, and shows
   "✿ {title}" in the feed (side: "✿ Side story done: {title}").
+- **`before`** (S-091b): a step may carry `before: [{ id, until, text, obj, short, vars, target, hint, minutes }]`, a land's
+  set piece: while the step is current the first entry whose `until` does not hold is shown in its place (line, compass,
+  journal, hint); the step's own `done` alone ends it, so saved step indices never shift.
 - **Objective line and compass.** `objective(S, realm)` returns, in order: (1) the active **main** quest's current step
   if its target is in this realm or reachable from it; (2) the **tracked** quest (`track`); (3) today's rules
   (`hud/nav.js` fallback, e.g. "The isle is blooming ✿"). The compass points at `target`: `npc` (its current scheduled
@@ -2043,3 +2046,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
     a `TALK_END` or a `SCENE_END` that was long over. *A Talk that is a scene* (`start: 'talk:<npc>'`) begins as Use is pressed, with no Talk around it. *What counts*: a land's finds are in "(n/N)", the Completion page, "Secret found n/N" and the Lore tab once the save can sail there (`REALMS.<id>.open`,
     Duskwick from `ch7` on), not from a new game on: an island of Act I keeps its 100 %, as Under the Roots' chests wait for Wenna. *After the chapter* the line asks `darkBeacons` (`js/chart.js`), which holds until three beacons burn. `tbc`, the placeholder quest and Nell's fog line are gone (44).
     *A target up a stair* has its height: at the Tower's foot the line says 12 m, not 1. The chart, and each page Granny Wick hands over, is a beat item with a mesh of its own; the pages have a Read again button in the Items tab.
+56. **The quest `before` field as built** (2026-12-25, S-091b). An entry has an `obj`, `short` and `vars` like a step, and
+    points where the step does when it names no `target`. *Lamps*: the flags are `cc.lamp1`-`cc.lamp8`, the counter `cc.lamps`
+    and `cc.lampRound`, which the scene sets. *With the Lantern down* a stilt lamp offers `Look · Lamp` and says what it
+    wants, as a dungeon's lamp does without the Lantern; a hint names the tool key. *A save past Granny Wick* gets all of
+    them on load (`settle`), silently. The chapter runner has a verb `lamps`.

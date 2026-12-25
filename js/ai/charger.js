@@ -10,6 +10,10 @@ import { clamp, dampAngle, rand, angDiff, Ease } from '../util.js';
 import { actors as TA } from '../tune.js';
 import { STEP } from '../clock.js';
 import { walksPast } from '../phys.js';
+import { freeAhead } from './walk.js';
+
+/** a scuttling beetle that has bumped wants this much room (m) the way it turns; else one of these ways (rad off where it looked) */
+const ROOM = 1.8, SIDES = [2.2, -2.2, 1.6, -1.6, 2.8, -2.8, 1, -1];
 
 const PAD = TA.stripePad;       // 0.15 m: the lane's margin past the contact width (Pinch's rule)
 const TOUCH = 0.05;             // Enemy.contact's slack (m)
@@ -153,8 +157,8 @@ export default {
     // left is another critter in the way, which it only cools from)
     onBlocked: (e) => {
       if (e.state === 'charge') { if (e.p.bonkOpen > 0) { if (!brushed(e)) cooling(e); return; } e.state = 'rest'; e.st = 0.9; G.fx.dust(e.pos.x, e.pos.y, e.pos.z, 4); }
-      // (scuttling into something it turns round, once: the turn takes a moment)
-      else if (e.p.scuttle && e.state === 'idle' && e.bumpT <= 0) { e.bumpT = 0.9; e.wa = e.facing + Math.PI + rand(-0.7, 0.7); e.side = -(e.side || 1); e.st = rand(0.9, 1.4); }
+      // (scuttling into something it turns round, once: the turn takes a moment; S-091b: with something else close behind it, too, it takes a way out to the side, or it would go to and fro between the two)
+      else if (e.p.scuttle && e.state === 'idle' && e.bumpT <= 0) { e.bumpT = 0.9; e.wa = e.facing + Math.PI + rand(-0.7, 0.7); if (!freeAhead(G.world, e, e.wa, ROOM)) e.wa = SIDES.map((s) => e.facing + s).find((a) => freeAhead(G.world, e, a, ROOM)) ?? e.wa; e.side = -(e.side || 1); e.st = rand(0.9, 1.4); }
     },
     hurtsOnContact: (e, s) => s === 'charge',
     guarding: (e, a) => e.p.guard && (e.state === 'charge' || e.state === 'windup') && Math.abs(angDiff(e.facing, a)) < 1.0,

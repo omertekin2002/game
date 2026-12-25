@@ -25,6 +25,7 @@ export const FLAGS = [
   story('ch7', 'ch7 S-068b', 'the Interlude is over (mq-ch7 done); Duskwick is on the chart'),
   story('towerKnocked', 'ch8, S-090', 'Pip knocked on the Lamplighters\' Tower\'s locked door'),
   story('thiefSeen', 'ch8, S-090', 'the Lamp Thief glimpse played'),
+  story('cc.lampRound', 'ch8-lampround, S-091b', 'Wickhaven\'s eight stilt lamps burn, its moths are awake and Granny Wick\'s door is open'),
   story('ch8', 'ch8 quest done', 'the three isles are on the chart'),
   ...['pinewhistle', 'archwater', 'threemills'].map((l) => story('beacon:' + l, 'ch9-11 kindle', 'that isle\'s beacon relit; the value is its order 1-3')),
   story('beacon:duskwick', 'ch12', 'the Tower\'s great lamp kindled (value 4)'),
@@ -77,6 +78,9 @@ export const FLAGS = [
   { key: 'ss07.peeked', kind: 'family', setBy: 'the first Peek into the well with the Lantern, S-077 (js/interact.js)', doc: 'the bucket rope hangs in the well: Puddle\'s Grotto is open' },
   { key: 'ss07.lamps', kind: 'counter', setBy: 'Kindle in Puddle\'s Grotto, S-077 (js/dungeon-mod.js litFlag)', doc: 'its lanterns lit, 0-4' },
   { key: 'ss07.done', kind: 'family', setBy: 'giving Puddle his lily pad, S-077', doc: 'side story 7 is done: light in the grotto and in the well' },
+  // Wickhaven (S-091b, js/lamps-mod.js)
+  ...n('cc.lamp', 1, 8).map((key) => ({ key, kind: 'family', setBy: 'Kindle on that stilt lamp, S-091b', doc: 'that lamp burns, for good' })),
+  { key: 'cc.lamps', kind: 'counter', setBy: 'Kindle on a stilt lamp, S-091b', doc: 'how many of them burn, 0-8' },
   // knot:<n> is not stored (systems.md#flags): its count condition is the knot
 
   // ---- counters, toggles and choices

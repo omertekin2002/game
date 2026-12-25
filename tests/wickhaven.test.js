@@ -121,7 +121,11 @@ describe('who stands where', () => {
     const day = W.npcSpots.wick, dusk = W.spots.find((s) => s.id === 'duskwick:spot-wick-tower');
     expect([5, 12, 17.99, 18, 20.99, 21, 23.5, 0].map((h) => (at('wick', h) === day ? 'door' : at('wick', h) === dusk ? 'tower' : '?')).join()).toBe('door,door,door,tower,tower,door,door,door');
     // S-091: and in chapter 8 she waits at her door whenever the quest sends Pip to her: up to her scene, and for his report
-    expect(['arrive', 'meet', 'door', 'stair', 'report'].map((k, i) => { expect(QUESTS['mq-ch8'].steps[i].id).toBe(k); return at('wick', 19, W, { ...S({ ch7: true }), quests: { 'mq-ch8': i } }) === day ? 'door' : 'tower'; })).toEqual(['door', 'door', 'tower', 'tower', 'door']);
+    expect(['arrive', 'meet', 'door', 'stair', 'report'].map((k, i) => { expect(QUESTS['mq-ch8'].steps[i].id).toBe(k); return at('wick', 19, W, { ...S({ ch7: true, 'cc.lampRound': true }), quests: { 'mq-ch8': i } }) === day ? 'door' : 'tower'; })).toEqual(['door', 'door', 'tower', 'tower', 'door']);
+    // S-091b: but until the stilt lamps burn she sleeps in the Long House, at any hour
+    const inside = W.spots.find((s) => s.id === 'duskwick:spot-wick-inside');
+    expect([0, 1, 2].flatMap((i) => [12, 19, 2].map((h) => at('wick', h, W, { ...S({ ch7: true }), quests: { 'mq-ch8': i } }) === inside))).toEqual([true, true, true, true, true, true, false, false, false]);
+    expect(W.isReached(W.reach, inside.x, inside.z, true)).toBe(false);
     expect(turn(day.rot, Math.atan2(-8 - day.x, 88 - day.z))).toBeLessThan(0.02);
     expect([dusk.x, dusk.z]).toEqual([124, -104]);
     expect(turn(dusk.rot, Math.atan2(126 - 124, -124 + 104))).toBeLessThan(0.02);
@@ -130,7 +134,7 @@ describe('who stands where', () => {
   });
   test('the pass draws nothing and moves nothing: the finds lie where they lay, and without it nobody is there', () => {
     const bare = generateRealm('duskwick', { placeIslePeople: false }), list = (w) => JSON.stringify([w.waystones, w.chests, w.secrets, w.gates, w.acorns, w.vistas, w.logs, w.bottles, w.curios.filter((c) => !c.fill), [...w.walk].length]);
-    expect([Object.keys(bare.npcSpots).length, bare.interact.filter((i) => i.house).length, bare.spots.length]).toEqual([0, 0, 1]);
+    expect([Object.keys(bare.npcSpots).length, bare.interact.filter((i) => i.house && i.house !== 'Long').length, bare.spots.length]).toEqual([0, 0, 1]);
     expect(list(bare)).toBe(list(W));
     for (const k of ['walk', 'reach']) expect(Buffer.compare(Buffer.from(W[k].buffer), Buffer.from(bare[k].buffer))).toBe(0);
     // a town that moved under somebody is noticed
@@ -175,7 +179,7 @@ describe('what they say', () => {
 });
 
 describe('the doors of the stilt houses', () => {
-  const doors = W.interact.filter((i) => i.house), rows = (() => { const s = read('docs/roadmap/bible/atlas-isles.md'), a = s.indexOf('| House | Before `act2done` | From `act2done` |'); return Object.fromEntries(s.slice(a, s.indexOf('\n\n', a)).split('\n').slice(2).map((l) => l.split('|').map((c) => c.trim())).map((c) => [c[1], [c[2], c[3]]])); })();
+  const doors = W.interact.filter((i) => i.house && i.house !== 'Long'), rows = (() => { const s = read('docs/roadmap/bible/atlas-isles.md'), a = s.indexOf('| House | Before `act2done` | From `act2done` |'); return Object.fromEntries(s.slice(a, s.indexOf('\n\n', a)).split('\n').slice(2).map((l) => l.split('|').map((c) => c.trim())).map((c) => [c[1], [c[2], c[3]]])); })();
   /** words alone: the table's quoting differs from the game's (a text begins with no quote mark of its own) */
   const words = (s) => s.replace(/["'‘’“”]/g, '').replace(/\s+/g, ' ').trim();
   test('one Knock at each of the eight, before its front, on its own deck, with the atlas\'s line before the end of Act Two and after it', () => {

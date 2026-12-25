@@ -213,8 +213,8 @@ export class Game {
     if (same) for (const id in this.vines) { const o = vines[id], v = this.vines[id]; if (o) { v.k = o.k; v.target = o.target; v.g.visible = v.k > 0.02; v.g.scale.set(1, Math.max(0.01, v.k), 1); } }
     const scale = this.halos ? this.halos.uScale.value : null;   // view.applyFov's pixel scale
     if (this.halos) this.halos.dispose();
-    // (haloOut: how far along its rot a lamp's halo hangs: under a lantern's arm unless the lamp says otherwise)
-    const lanterns = (W.lamps || []).map((l) => { const d = l.haloOut ?? 0.52; return { x: l.x + Math.cos(l.rot) * d, y: l.y + (l.halo ?? 2.04), z: l.z - Math.sin(l.rot) * d, size: 3.2, color: 0xffb860 }; });
+    // (haloOut: how far along its rot a lamp's halo hangs: under a lantern's arm unless the lamp says otherwise; bare: its glow is somebody else's, S-091b)
+    const lanterns = (W.lamps || []).filter((l) => !l.bare).map((l) => { const d = l.haloOut ?? 0.52; return { x: l.x + Math.cos(l.rot) * d, y: l.y + (l.halo ?? 2.04), z: l.z - Math.sin(l.rot) * d, size: 3.2, color: 0xffb860 }; });
     this.halos = new Halos(this.scene, this.fx.atlas, lanterns);
     if (scale != null) this.halos.uScale.value = scale;
     // villagers: the same W keeps each one (a talk, a scene or an errand may hold it: Ribbit's parade follow is set on the
@@ -529,7 +529,7 @@ export class Game {
     // a villager following Pip (Ribbit's parade) is not solid for him: he trails right behind, so Pip turning back in a
     // narrow spot would find the way out blocked (he also steps aside, npcs.js followUpdate)
     const high = this.world.highDecks;   // (S-084b: nor one on the ground under a stair Pip is up on)
-    for (const n of this.npcs) if (!n.follow && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.berth));
+    for (const n of this.npcs) if (!n.follow && !n.flight && !(high && Math.abs(n.pos.y - pl.pos.y) > 2)) out.push(rec(pool, out.length, n.pos.x, n.pos.z, n.berth));
     // r2 actors: the boss body stays solid while it dies (until it is gone), sized to keep the FP eye out of its mesh
     const fb = this.fight && this.fight.boss;
     if (fb && !fb.dead && fb.lift < 1) out.push(rec(pool, out.length, fb.pos.x, fb.pos.z, fb.colliderR ?? fb.r * 0.85));

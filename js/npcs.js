@@ -11,6 +11,8 @@
 // S-077: one of less than half a metre (Puddle, 12 cm) hops as high as he is, and a spot may lift him off the ground (his stool).
 // S-088: a moth (js/moth.js) flaps and folds her wings, a drowsy one droops, nods and turns to Pip slowly, with her lids half down (`drowse` 1; 0 wakes her: renderMoth); whoever is
 // shorter than Pip looks up at him.
+// S-091b: a drowsy moth wakes in the picture (wake: her head comes up, she stretches, a hop and a flutter); any of them can open her wings for a moment (spread); and one with wings that bear
+// her flies (`flight`: Flick, ahead of Pip on the Lamp Round; js/lamps-mod.js says where to).
 // A `cue` is a sound of their own and its visual twin (tickCue): Nell's reel clicks, and the tip of her rod twitches with it.
 import * as THREE from 'three';
 import { G, sfx } from './core.js';
@@ -31,6 +33,10 @@ const LAMP_GLOW = { w: 1.05, day: 0.1, night: 0.62 };
 const STILL = [20, 23];
 /** how far a drowsy moth's wings hang (rad) */
 const DROOP = 0.35;
+/** S-091b. A Wickling wakes over `up` s, stretches her wings over `t` s, and flutters; wings opened wide are open for `spread` s: `lift` rad up, and `open` times as large (they unfold) */
+const WAKE = { up: 0.7, t: 1.9, spread: 1.2, lift: 0.42, open: 1.5 };
+/** S-091b, a flight: the quickest (m/s), how soon she is up to it, how fast she rises and sinks, and her wings' beat (Hz) and swing (rad; less, and slower, with motion comfort) */
+const FLIGHT = { v: 8.5, k: 2.6, rise: 4, beat: 11, swing: 0.55 };
 let _quad = null;
 // catch-up hop: distances behind Pip and turns off straight behind (rad) tried, in order
 const CATCH_D = [TA.followCatch, TA.followCatch + 1], CATCH_K = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
@@ -78,6 +84,8 @@ export class NPC {
     this.tiny = !!look && look.h < 0.5;
     this.moth = !!look && look.rig === 'moth' ? look : null;
     this.drowse = this.moth && look.drowsy ? 1 : 0;   // S-088: 1 drowsy, 0 awake; whoever wakes a Wickling sets it (S-091b, S-165)
+    this.wakeT = this.spreadT = Infinity;             // S-091b: s since she began to wake; since her wings began to open (under 0: not yet)
+    this.flight = null;                               // S-091b: where she flies to, { x, y, z, face? }: her feet at y
     this.root = new THREE.Group();
     const glb = makeModel(def.model || def.key, this.tiny ? { outline: 'tiny' } : {});
     if (glb) { this.root.add(glb.group); this.nodes = {}; this.mats = glb.materials; this.glbGroup = glb.group; }
@@ -139,8 +147,41 @@ export class NPC {
   setFollow(on) { this.follow = !!on; if (on) this.homing = false; this.stuckT = 0; this.followT = 0; }
   /** stop following and walk back to his spot */
   goHome() { this.follow = false; this.homing = true; this.stuckT = 0; }
+  /** S-091b: she wakes, seen to: `wait` s from now (one that is awake already is only glad) */
+  wake(wait = 0) { if (this.moth) this.wakeT = -wait; }
+  /** S-091b: she opens her wings wide, `wait` s from now */
+  spread(wait = 0) { if (this.moth) this.spreadT = -wait; }
+  /** S-091b: awake or drowsy from now on, with nothing to be seen of the change */
+  setDrowsy(on) { this.drowse = on && this.moth && this.moth.drowsy ? 1 : 0; this.wakeT = Infinity; }
+  /** S-091b, each step: she wakes by and by; at the top of her stretch a hop, some dust off her wings and her own word for it */
+  tickWake(dt) {
+    this.spreadT += dt;
+    if (this.wakeT === Infinity) return;
+    const was = this.wakeT, t = (this.wakeT += dt);
+    if (t < 0) return;
+    if (this.drowse > 0) this.drowse = Math.max(0, Math.min(this.drowse, 1 - t / WAKE.up));
+    if (was < WAKE.up && t >= WAKE.up) {
+      this.bounce(2.8);
+      const at = { x: this.pos.x, y: this.pos.y + this.height * 0.8, z: this.pos.z };
+      sfx('hello', { ...at, vol: 0.8 }); sfx('wingBuzz', at);
+      if (G.fx) G.fx.sparkle(at.x, at.y, at.z, 0xffe6b0, 7, 0.35);
+      this.waved = true; this.waveT = 1.3;
+    }
+    if (t >= WAKE.t) this.wakeT = Infinity;
+  }
+  /** S-091b: a step of her flight: straight to where she is wanted, the slower the nearer, over water and ropes alike; there she looks to Pip (or to `face`) */
+  flyUpdate(dt, pl) {
+    const f = this.flight, dx = f.x - this.pos.x, dz = f.z - this.pos.z, d = len2(dx, dz), hold = this.talking;
+    const v = hold ? 0 : Math.min(FLIGHT.v, d * FLIGHT.k), to = f.face || pl.pos;
+    if (d > 1e-3) { this.pos.x += (dx / d) * Math.min(d, v * dt); this.pos.z += (dz / d) * Math.min(d, v * dt); }
+    this.pos.y += clamp((hold ? this.pos.y : f.y) - this.pos.y, -FLIGHT.rise * dt, FLIGHT.rise * dt);
+    this.lift = Math.max(0, this.pos.y - Math.max(0, G.world.ground(this.pos.x, this.pos.z)));   // (her shadow, on the planks or the water under her)
+    this.facing = dampAngle(this.facing, v > 1.2 ? Math.atan2(dx, dz) : Math.atan2(to.x - this.pos.x, to.z - this.pos.z), 7, dt);
+    this.state = 'idle';
+  }
   /** back on his spot at once, not following (a new session: Continue puts him home) */
   resetHome() {
+    if (this.flight) { this.flight = null; this.lift = 0; }
     this.follow = false; this.homing = false; this.backHop = null; this.talking = false; this.scenePose = null; this.stuckT = 0;
     this.pos.set(this.home.x, G.world.ground(this.home.x, this.home.z) + this.lift, this.home.z);
     this.prev.copy(this.pos);
@@ -257,6 +298,7 @@ export class NPC {
     this.hop = Math.max(0, this.hop + this.hopV * dt);
     if (this.hop === 0 && this.hopV < 0) this.hopV = 0;
     this.waveT = Math.max(0, this.waveT - dt);
+    if (this.moth) this.tickWake(dt);
     if (this.scenePose) return;   // scene script directs pose and facing until clearSceneParts
     const pl = G.player;
     const d = len2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z), toP = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
@@ -270,6 +312,7 @@ export class NPC {
       this.waved = true; this.waveT = 1.3;
       sfx('hello', { x: this.pos.x, y: this.pos.y + this.height * 0.8, z: this.pos.z, vol: 0.7 });
     }
+    if (this.flight) { this.backHop = null; this.flyUpdate(dt, pl); return; }
     if (this.backHop) {
       const s = Math.min(this.backHop.left, dt * 2.2);
       if (s > 0) moveCircle(G.world, this, this.backHop.x * s, this.backHop.z * s, mvOpts(this, pl));
@@ -338,7 +381,7 @@ export class NPC {
     p.y += this.hop;
     this.root.rotation.y = this.prevFacing + wrapAngle(this.facing - this.prevFacing) * alpha;
     if (this.still) {
-      const far = (p.x - C.x) ** 2 + (p.z - C.z) ** 2 > STILL[this.still.visible ? 0 : 1] ** 2;
+      const far = (p.x - C.x) ** 2 + (p.z - C.z) ** 2 > STILL[this.still.visible ? 0 : 1] ** 2 && !(this.wakeT < WAKE.t || this.spreadT < WAKE.spread || this.flight);   // (one that stirs is her whole self)
       this.still.visible = far; this.rig.visible = !far;
       if (far) { this.dozes(); this.still.rotation.z = this.drowse * 0.045 * Math.sin(time * Math.PI + this.ph); if (this.halo) this.shine(1); return; }
     }
@@ -389,6 +432,14 @@ export class NPC {
     if (n.lids) n.lids.visible = k > 0.5;
     // the wings: up from their rest, both alike; the right one waves
     let a = 0.04 * Math.sin(time * 1.6 + this.ph) - k * DROOP;
+    const up1 = (s, T) => (s > 0 && s < T ? Math.sin(Math.min(1, s / (T * 0.3)) * Math.PI / 2) * clamp((T - s) / (T * 0.35), 0, 1) : 0);   // up quickly, held, and down
+    const waking = this.wakeT > 0 && this.wakeT < WAKE.t, wide = Math.max(up1(this.spreadT, WAKE.spread), up1(this.wakeT, WAKE.t));
+    if (waking) n.head.rotation.x -= 0.35 * Math.sin(Math.min(1, this.wakeT / WAKE.t) * Math.PI);   // (she looks up first)
+    if (waking && this.wakeT > WAKE.up && !still) a += 0.2 * Math.sin(time * 46);
+    if (this.spreadT < WAKE.spread) n.head.rotation.x -= 0.25 * wide;
+    a += (WAKE.lift + k * DROOP) * wide;
+    n.armL.scale.setScalar(1 + (WAKE.open - 1) * wide); n.armR.scale.copy(n.armL.scale);
+    if (this.flight) a += 0.25 + (still ? 0.12 : FLIGHT.swing) * Math.sin(time * TAU * (still ? 2 : FLIGHT.beat));
     if (cue.stir && t < 1) a += cue.stir * Math.sin(Math.min(1, t / 0.9) * Math.PI) * (L.flutter && !still ? Math.sin(time * 40) : 1);
     if (L.flutter) a += (still ? 0.06 : 0.2) * Math.sin(time * TAU * L.flutter);
     if (walking) a += 0.18 * Math.abs(Math.sin(time * 9 + this.ph));

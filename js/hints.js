@@ -23,7 +23,7 @@ import { act, test } from './cond.js';
 import { completionV2, landOf } from './completion.js';
 import { REALMS } from './realms/index.js';
 import { STATS } from './realms/stats.js';
-import { active, quest, stepOf, stepVars, targetRealm } from './quests.js';
+import { active, quest, stepNow, stepOf, stepVars, targetRealm } from './quests.js';
 import { has, t } from './text/index.js';
 
 /** the voices Ask the Tree speaks in */
@@ -57,9 +57,9 @@ function stepHint(S, st) {
   return st ? pair(st.hint) : null;
 }
 
-/** quest q's current step when it is active and the step has a hint → { q, st, hint } or null */
+/** quest q's current step (S-091b: what is to be done before it, js/quests.js stepNow) when it is active and that has a hint → { q, st, hint } or null */
 function current(S, q) {
-  const i = q ? stepOf(S, q.id) : undefined, st = Number.isInteger(i) ? q.steps[i] : null, hint = stepHint(S, st);
+  const i = q ? stepOf(S, q.id) : undefined, st = Number.isInteger(i) ? stepNow(S, q.steps[i]) : null, hint = stepHint(S, st);
   return hint ? { q, st, hint } : null;
 }
 

@@ -413,6 +413,22 @@ function placeIsleCurios(W, F, R) {
   }
 }
 
+/** 7 of the stories' own stream, new RNG(seed * 73 + 7), after every find: what a chapter or a side story puts there (S-091b; F.stories, js/realms/duskwick/stories.js) → W.storyMarks, append-only.
+ *  A stilt lamp stands on the very spot of its row, by the rail of a deck, cold; what offers Kindle on it is a W.interact record of its own. `post`: a lamp of W.beacons that stands there already. And
+ *  the Long House's door, to knock at while it is shut. The pass draws nothing from its stream */
+function placeIsleStories(W, F) {
+  const out = (W.storyMarks = W.storyMarks || []), S = F.stories;
+  if (!S) return;
+  for (const l of S.lamps) {
+    const id = `${W.realm}:lamp-${l.n}`, [x, z] = l.at, y = W.bridgeAt(x, z), post = l.post ? (W.beacons || []).find((b) => b.id === l.post) : null;
+    if (y === null || (l.post ? !post || len2(post.x - x, post.z - z) > 0.01 : W.collidersSome(x, z, 0.3, (c) => c.body !== false && !c.bridge && shapeDist(c, x, z) < 0.3 && c.y1 > y + 0.05 && c.kind !== 'rail'))) throw new Error(`${W.realm}: no room for ${id} at (${x}, ${z}) any more`);
+    out.push({ id, kind: 'lamp', n: l.n, x, y: r3(y), z, rot: 0, s: 1, ...(post ? { post: post.id } : { solid: copy(KIT_SOLID.lamp) }) });
+    W.addInteract('kindle', x, z, { y: r3(y), r: 1.9, h: 3.3, tall: [0.7, 3.1, 0.42], lamp: id, name: 'cc.lamp.name', no: 'cc.lamp.no' });
+  }
+  const D = S.longDoor;
+  if (D) W.addInteract('door', D.x, D.z, { house: 'Long', name: 'Long House', say: 'cc.door.long', front: Math.PI, r: 1.7, h: 2.6 });
+}
+
 /** 29, last of all: one curio of the land's fill pool for every land cell that still has nothing in it (js/realms/coverage.js), at its most central good spot: a kite where a palm stands
  *  by, else one of the others in turn */
 function placeIsleFill(W, F, R) {
@@ -434,12 +450,12 @@ function placeIsleFill(W, F, R) {
 function placeIslePeople(W, F) {
   const P = F.people, reach = reachNow(W), at = (id, row) => {
     const [x, z] = row.at;
-    if (!stands(W, reach, x, z)) throw new Error(`${W.realm}: ${id} cannot stand at (${x}, ${z}) any more`);
+    if (!row.inside && !stands(W, reach, x, z)) throw new Error(`${W.realm}: ${id} cannot stand at (${x}, ${z}) any more`);
     return { x: r3(x), z: r3(z), rot: r4(toward(x, z, row.faces)), ...(row.lift ? { lift: row.lift } : null) };
   };
   if (!P) return;
   for (const id in P.spots) W.npcSpots[id] = at(id, P.spots[id]);
-  for (const id in P.also) (W.spots = W.spots || []).push({ id: `${W.realm}:spot-${id}`, ...at(id, P.also[id]) });
+  for (const id in P.also) (W.spots = W.spots || []).push({ id: `${W.realm}:spot-${id}`, ...at(id, P.also[id]) });   // (`inside`: behind a wall, where nobody gets to: heard, not seen)
   for (const d of P.doors) {
     const yaw = toward(d.x, d.z, d.toward), [x, z] = ahead(d.x, d.z, yaw, d.out), say = `cc.door.${d.id.toLowerCase()}.`;
     W.addInteract('door', r3(x), r3(z), { house: d.id, say: say + '1', later: { when: 'flag:act2done', say: say + '2' }, r: 1.5, h: 2.2 });
@@ -447,16 +463,17 @@ function placeIslePeople(W, F) {
 }
 
 /** the passes in the order they run: [name (spelt out: the Pages build shortens a function's own), its number c in the stream (atlas-isles.md#passes), itself]. S-086b's come after S-086a's, whatever
- *  their number: an acorn lies under the root-gate, a log behind the star door, and nothing that stood already has to move for them */
+ *  their number: an acorn lies under the root-gate, a log behind the star door, and nothing that stood already has to move for them. A fourth field: the stream's factor, where it is not the finds' 71 */
 export const PASSES = [['placeIsleBenches', 1, placeIsleBenches], ['placeIsleChests', 3, placeIsleChests], ['placeIsleKeepsakes', 5, placeIsleKeepsakes],
   ['placeIsleHollowDoors', 15, placeIsleHollowDoors], ['placeIsleRootGate', 17, placeIsleRootGate], ['placeIsleGates', 23, placeIsleGates],
-  ['placeIsleAcorns', 7, placeIsleAcorns], ['placeIsleVistas', 9, placeIsleVistas], ['placeIsleBottle', 11, placeIsleBottle], ['placeIsleLogs', 13, placeIsleLogs], ['placeIsleSites', 19, placeIsleSites], ['placeIsleCurios', 21, placeIsleCurios], ['placeIslePeople', 25, placeIslePeople], ['placeIsleFill', 29, placeIsleFill]];
+  ['placeIsleAcorns', 7, placeIsleAcorns], ['placeIsleVistas', 9, placeIsleVistas], ['placeIsleBottle', 11, placeIsleBottle], ['placeIsleLogs', 13, placeIsleLogs], ['placeIsleSites', 19, placeIsleSites], ['placeIsleCurios', 21, placeIsleCurios], ['placeIslePeople', 25, placeIslePeople], ['placeIsleFill', 29, placeIsleFill],
+  ['placeIsleStories', 7, placeIsleStories, 73]];
 
 /** lay finds table F on land W. o.<pass name> === false leaves that pass out */
 export function isleFinds(W, F, o = {}) {
   W._post = null;
   W.postReach();   // (the recipe's own walk grid, which every pass stamps the finds so far into)
-  for (const [name, c, pass] of PASSES) if (o[name] !== false) pass(W, F, new RNG(W.seed * 71 + c));
+  for (const [name, c, pass, k = 71] of PASSES) if (o[name] !== false) pass(W, F, new RNG(W.seed * k + c));
   W._post = null;
   Object.assign(_made, { W: null, n: -1, list: [] });   // (no world is kept alive by it)
 }

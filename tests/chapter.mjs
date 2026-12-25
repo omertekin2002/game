@@ -31,6 +31,7 @@
 //   see { boughs, layer, windows, hour }  what the world shows: the Great Tree's boughs in blossom (these and no others), the music's layer, and the isles' windows at that
 //                           hour ({ <land>: 1 lit | 0 dark }; the clock is put back)
 //   assert { cond }         js/cond.js test on the live save; fails when it does not hold
+//   lamps                   on Duskwick: G.debug.duskwick.lightAll, every stilt lamp that is dark kindled by a real Use, and whatever is said meanwhile read through (S-091b)
 //   sail { id }             from this land's jetty: Use on the bollard, land `id` picked on the chart, Yes, and the crossing waited out (S-091)
 //   give, tool              fail: not supported yet (out of scope for S-030)
 // At the end the game saves and the saved state is compared with `expect` (flags, items, quests, seeds, collect, realm,
@@ -194,6 +195,10 @@ async function pageStep([s, STEP]) {
       if (!r) return fail(`no anchor ${s.anchor} in ${game.realms.id}`);
       frame(2);
       return { ok: true, data: r };
+    }
+    case 'lamps': {
+      const r = D.duskwick ? await D.duskwick.lightAll() : null;
+      return r && r.ok ? { ok: true, data: r } : fail(`the stilt lamps were not lit: ${r ? r.why : 'no G.debug.duskwick'}`, r || where());
     }
     case 'realm': {
       const r = await D.realm(s.id, s.spawn ?? null);

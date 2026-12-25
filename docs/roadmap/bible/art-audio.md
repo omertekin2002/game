@@ -2451,3 +2451,7 @@ file without touching anything else.
     sheets `docs/art/ref/wick.webp` and `flick.webp` were not painted.
 51. **Row 2 of `icons_items`, and home on the horizon** (2026-12-25, S-091). The row is the third in the sheet (1024 × 384, 127 KB): `chart` is used now, the others wait for their steps. The item-get of a Lamp Log shows `icons_collect:lamp_log`. `horizon_home` is keyed with the seven painted lamps taken out
     (atlas-isles.md decision 40) and brought into the blue-lilac haze of the other six (`docs/art/prompts.md`); in the sky's sheet it is 368 px wide, or the sheet would have to double. The chart and the page in Pip's paws are built in code (`js/models.js chartBuilt`, `logPageBuilt`).
+52. **The Lamp Round's sounds and light** (2026-12-25, S-091b). `lampNote` (`o.n` 1-8: B flat, C, D, F, G, B flat, D, F, the
+    marimba of the land's own theme), over a softer `lantern_pop`; `doorOld`, the Long House's latch and hinges. The glow is
+    the kit's `fx_beacon_glow` with an amber tint (`Beacon.drive.warm`), not `horizon_window`, whose sprite is a lit window's
+    and lies in the sky's sheet: so the lamps cost no draw call of their own. No new painting.

@@ -2171,3 +2171,6 @@ Owner GLB briefs from this file (32 species, 12 new bosses, `seal_deckhand`, `dr
 60. **Up on a stair or a balcony** (2026-12-24, join of S-084b and S-089): creatures on the ground neither notice nor reach a Pip more than 2.5 m over
     them on a high deck, and forget him as he climbs; a coconut cracks on the planks. A monkey under the Tower used to hit him 18 m up,
     where he cannot "close in". Slopes and terraces are as before: only planks over ground one walks on count.
+61. **A beetle in a corner** (2026-12-25, S-091b). A Sizzle Beetle that scuttles into something turns round, as before; with
+    something else close behind it, too, it takes a free way to the side. In the gap between a Hollow door's bank and a bush it
+    used to go to and fro on one spot for some seconds (6 of 286 beetles set down there; now none of 1,500).

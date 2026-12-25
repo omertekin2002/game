@@ -624,6 +624,10 @@
     // S-082b (systems.md #collectibles): a keepsake of another land, not found yet, as Pip comes near it
     keepShimmer: function (t) { bell(t, 1047, 0.7, 0.3); bell(t + 0.12, 1568, 0.9, 0.28); return 1.05; },
     lampOn: function (t) { bell(t, 659, 1.0, 0.4); T({ t: t, f: 330, d: 0.3, v: 0.05 }); return 1.0; },
+    // S-091b, the Lamp Round: a stilt lamp of Wickhaven catches, on Duskwick's own marimba (o.n 1-8: a step of the scale of B flat each, so that the eight are a tune), and the Long House's round door,
+    // which has not been opened in a while: its latch, a creak of old hinges
+    lampNote: function (t, o) { var f = [466.2, 523.3, 587.3, 698.5, 784, 932.3, 1174.7, 1396.9][Math.max(1, Math.min(8, (o && o.n) || 1)) - 1]; T({ t: t, f: f, d: 0.5, v: 0.2, a: 0.002, rev: 0.35 }); T({ t: t, f: f * 4, d: 0.08, v: 0.045, a: 0.001 }); T({ t: t + 0.01, f: f / 2, d: 0.6, v: 0.08, a: 0.004, rev: 0.3 }); return 0.7; },
+    doorOld: function (t) { N({ t: t, d: 0.04, v: 0.2, a: 0.001, type: 'bandpass', f: 1900, q: 2 }); T({ t: t + 0.02, f: 240, f1: 150, d: 0.09, v: 0.16, type: 'triangle', a: 0.002 }); for (var i = 0; i < 5; i++) T({ t: t + 0.3 + i * 0.17, f: 250 + 32 * i, f1: 300 + 34 * i, d: 0.13, v: 0.035, a: 0.03, type: 'triangle', vib: [19, 22] }); return 1.3; },
     springBubble: function (t) { for (var i = 0; i < 3; i++) T({ t: t + i * 0.09, f: 400 + 120 * i, f1: 900, d: 0.08, v: 0.05 }); return 0.3; },
     wennaHum: function (t) { T({ t: t, f: 196, d: 0.9, v: 0.05 }); T({ t: t + 0.9, f: 262, d: 1.1, v: 0.05 }); return 2.0; },   // S-065: Wenna, near the pedestal
     plip: function (t) { T({ t: t, f: 1800, f1: 900, d: 0.08, v: 0.05 }); return 0.1; },   // S-077: the tiny frog in the well
@@ -779,7 +783,7 @@
     swingA: [2, 0.05], swingB: [2, 0.05], swingC: [2, 0.05], clink: [2, 0.05], squish: [3, 0.04], pop: [4, 0.03], tink: [3, 0.05],
     alert: [3, 0.08], announce: [2, 0.12], heartbeat: [1, 0.3], uiMove: [2, 0.03], uiTick: [2, 0.02], uiSlider: [2, 0.03],
     ambBird: [3, 0.2], ambCricket: [4, 0.05], ambGull: [2, 0.5], ambOwl: [1, 1], ambChime: [1, 2], ambTinkle: [2, 0.4], rumble: [3, 0.1], whistle: [3, 0.05],
-    cairnHum: [1, 3], wennaHum: [1, 3], reel: [1, 3], candleFwup: [1, 3], wingBuzz: [1, 1], plip: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
+    cairnHum: [1, 3], wennaHum: [1, 3], reel: [1, 3], candleFwup: [1, 3], wingBuzz: [2, 0.25], lampNote: [8, 0.05], doorOld: [1, 0.5], plip: [1, 3], thornRustle: [1, 2], moteTinkle: [2, 0.1], fall_whoops: [1, 0.3], splash_paddle: [1, 0.3], door_open: [2, 0.1], block_slide: [2, 0.1], switch_on: [2, 0.1], switch_off: [2, 0.1], bridge_rise: [1, 0.3], oil_run: [2, 0.2], latch_clunk: [1, 0.3],
     lanternOn: [1, 0.15], lanternOff: [1, 0.15], lantern_pop: [2, 0.1], petalChime: [2, 0.3], sketch: [1, 0.5], bottleClink: [1, 0.5], logChime: [1, 0.5], snore: [2, 0.6]
   };
   var DEF_LIM = [6, 0.02];

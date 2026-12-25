@@ -276,6 +276,7 @@ const ADAPTER_RE = /^(act1|errand:([a-z0-9_-]+))$/;
  *  item); a textIf entry (S-066) is [a condition, { text, obj, short }] under the same rules; an adapter is 'act1' or 'errand:<a shipped errand>', and its conditions read no quest: atom (stepOf would recurse).
  *  S-038b (systems.md#hints): a nudge names a place or a person, never a button sequence: no KEY_TOKENS token in hint[0]
  *  (the answer may carry one) */
+/** S-091b: an entry of a step's `before` is linted like a step whose `done` is its `until`; it has an id of its own among the step's, and says how many minutes it takes (tools/hours.mjs) */
 function lintQuests(quests) {
   const out = [], ids = new Set(), ns = new Map();
   const fill = (id) => text(id, Object.fromEntries(TEXT_VARS.map((v) => [v, '99'])));
@@ -299,8 +300,8 @@ function lintQuests(quests) {
     for (const x of [...[].concat(q.reward ?? []), ...[].concat(q.set ?? [])].flatMap((e) => lintEffect(e))) bad('effect ' + x);
     if (!Array.isArray(q.steps) || !q.steps.length) { bad('no steps'); continue; }
     const sids = new Set();
-    q.steps.forEach((st, i) => {
-      const at = 'step ' + (st && st.id ? st.id : i);
+    const lintStep = (st, i, own = '') => {
+      const at = own + 'step ' + (st && st.id ? st.id : i);
       if (!st || typeof st.id !== 'string' || !st.id) bad(`step ${i}: no id`);
       else if (sids.has(st.id)) bad(at + ': duplicate step id');
       else sids.add(st.id);
@@ -338,7 +339,13 @@ function lintQuests(quests) {
       }
       if (st.on !== undefined && !Object.hasOwn(EV, st.on)) bad(`${at}: on names no EV key ${st.on}`);
       for (const v of st.vars ?? []) if (!Object.hasOwn(DIALOGUE_VARS, v) || !VAR_TOKENS[v]) bad(`${at}: unknown var ${v}`);
-    });
+      if (own) return;
+      for (const [k, b] of (st.before ?? []).entries()) {
+        if (b && (!(b.minutes > 0) || b.done !== undefined || b.on !== undefined || b.before !== undefined)) bad(`${at}: before ${b.id}: it has minutes, and no done, on or before of its own`);
+        lintStep(b && { ...b, id: b.id && `${st.id}/${b.id}`, done: b.until }, k, 'before ');
+      }
+    };
+    q.steps.forEach((st, i) => lintStep(st, i));
     if (adapter !== null) for (const [where, c] of conds) if (atoms(c).some((a) => /^!?quest:/.test(a))) bad(`${where}: an adapter reads no quest: atom`);
   }
   return out;
@@ -527,6 +534,8 @@ describe('the lint catches a planted typo (one brief case per lint function)', (
         't.enter: enter: names another realm than its own', 't.enter: step 0: unknown text id ui.nope', 't.enter: step 0: unknown text id ui.nope2', 't.enter: step 0: tIf flag:nope:t: unknown flag nope:t',
         't.chest: a chest\'s scene starts on CHEST_OPEN, is whole, and is in the chest\'s realm']],
       ['handoverScene', () => lintScenes([handoverScene(dummy)]), ['handover-dummy: when boss:test:dummy: unknown boss test:dummy']],
+      ['lintQuests (before)', () => lintQuests([{ id: 'mq-set', n: 51, kind: 'main', title: 'qt.mq-act1.title', start: null, steps: [step({ id: 's', before: [{ id: 'b', until: 'flag:nope:z', text: 'qt.no', obj: 'ht.mq-act1.dusk.a', hint: ['qt.mq-act1.dusk'], done: null }] })] }])
+        .map((x) => x.replace(/ is \d+ characters.*/, ' is long')), ['mq-set: step s: before b: it has minutes, and no done, on or before of its own', 'mq-set: before step s/b: unknown text id qt.no', 'mq-set: before step s/b: done flag:nope:z: unknown flag nope:z', 'mq-set: before step s/b: the hint is [nudge, answer]', 'mq-set: before step s/b: obj is long']],
       ['lintQuests', () => lintQuests([quest]), ['mq-test: unknown kind quest', 'mq-test: unknown title id qt.nope', 'mq-test: start flag:nope:x: unknown flag nope:x', 'mq-test: effect take:lantern: take: is for consumable and delivery items only',
         'mq-test: step b: textIf flag:nope:y: unknown flag nope:y', 'mq-test: step b: textIf: unknown text id qt.no', 'mq-test: step b: textIf has no obj, and the step\'s own would say something else', 'mq-test: step b: textIf obj is 77 characters, over 32']],
     ];

@@ -9,6 +9,8 @@
 //    game.kit.beacon(id).setLit(on, animate): animate lights the panes one by one, clockwise, over KINDLE.panes s, then the glow
 //    blooms over KINDLE.bloom s, in the world's time: it waits under a menu. Nothing here is saved: the step that owns a beacon sets it from its flag (its record's `lit` is
 //    how a new world or session starts it).
+//    S-091b: Duskwick's stilt lamps (W.storyMarks of kind 'lamp', and the jetty's) are lamps like these; js/lamps-mod.js drives them (Beacon.drive: { lit 0..1, glow, swell, warm: how amber its glow is, 0..1 }), and their light is the
+//    sky's own lamps' (W.lamps), not this one.
 //  One pooled light at most (sky.reserveLight): the nearest lit one's, while Pip is within LIGHT.near m of it and it is dark enough to
 //    show (from dusk on, or indoors): held by day too it would keep all four lights of the pool in every shader for nothing.
 //  bindSpiral(m): the Spiral on a material's map: the painted kit_spiral once it has landed, the drawn one until then (or `drawn()`: a door in bark has its own, S-073).
@@ -52,7 +54,7 @@ export const PIECE = {
   glow: { kit_log_niche: [0.5, 0.2, 0.17, LOG_NICHE.spiral], kit_hollow_door: [1.5, 0.25, 0.6, HOLLOW_DOOR.lamp], kit_rootgate: [4.2, 0.1, 0.34, [0, ROOT_DOOR.y, ROOT_DOOR.face + 0.2]], gate_star_door: [3.6, 0, 0.16, [0, 1.7, STAR_DOOR.d / 2 + 0.1]] },
 };
 const LIT = ['kit_hollow_door', 'kit_rootgate', 'gate_star_door'];
-const CAP = 16, CARDS = 40, ID = 'kit';
+const CAP = 16, CARDS = 40, GLOWS = 28, ID = 'kit';
 
 const canvasTex = (c) => { if (!c) return null; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 let spiralFb = null;
@@ -157,7 +159,7 @@ function litMat() {
   m.uniforms.uTime = U.uTime;   // (the shared one, not a copy)
   return m;
 }
-/** round glows that face the camera, one a slot: aGlow = (strength, the height of the ground under it: it fades to nothing there,
+/** round glows that face the camera, one a slot: aGlow = (strength, the height of the ground under it, how amber: it fades to nothing there,
  *  instead of being cut off by it in a line) */
 function glowMat() {
   const map = { value: Assets.billboards.fx_beacon_glow || canvasTex(glowCanvas()) };
@@ -166,24 +168,24 @@ function glowMat() {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { map },
     vertexShader: /* glsl */`
-      attribute vec2 aGlow; varying vec2 vUv; varying float vA; varying float vUp;
+      attribute vec3 aGlow; varying vec2 vUv; varying float vA; varying float vUp; varying float vWarm;
       void main() {
         vec3 c = instanceMatrix[3].xyz; float s = instanceMatrix[0][0];
         vec4 mv = viewMatrix * vec4(c, 1.0);
         vec2 q = position.xy * s;
         mv.xy += q; mv.z += 0.1 * s;   // a little before the thing it lies round
-        vUv = uv;
+        vUv = uv; vWarm = aGlow.z;
         vUp = (c.y + viewMatrix[1][0] * q.x + viewMatrix[1][1] * q.y + viewMatrix[1][2] * 0.1 * s - aGlow.y) / (0.12 * s);   // (how high this corner really is)
         vA = aGlow.x * smoothstep(0.15 * s, 0.6 * s, -mv.z) * (1.0 - 0.7 * smoothstep(120.0, 280.0, -mv.z));   // no fog bank round the eye
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D map; varying vec2 vUv; varying float vA; varying float vUp;
+      uniform sampler2D map; varying vec2 vUv; varying float vA; varying float vUp; varying float vWarm;
       void main() {
         vec4 t = texture2D(map, vUv);
         float a = t.a * vA * smoothstep(0.0, 1.0, vUp);
         if (a < 0.004) discard;
-        gl_FragColor = vec4(t.rgb, a);
+        gl_FragColor = vec4(t.rgb * mix(vec3(1.0), vec3(1.0, 0.6, 0.24), vWarm), a);
         #include <colorspace_fragment>
       }`,
   });
@@ -201,6 +203,7 @@ export class Beacon {
     return on;
   }
   update(dt, night) {
+    if (this.drive) { this.lit = 8 * this.drive.lit; this.glow = this.drive.glow; return; }
     if (this.rec.lit === 'night' && this.t === Infinity) {   // (setLit(true) keeps it on by day too, setLit(false) hands it back to the dusk)
       const k = this.on ? 1 : smoothstep(0.2, 0.6, night);
       this.lit = 8 * k; this.glow = k;
@@ -273,7 +276,7 @@ export default {
     const pane = paneMat(), gold = inlayMat(), lit = litMat();
     this.inlay = mesh(inlayGeo(), gold, 'aFill', 2, 0);
     this.panes = [false, true].map((small) => mesh(panesGeo(small), pane, 'aLit', 1, 4));
-    this.glows = mesh(new THREE.PlaneGeometry(1, 1), glowMat(), 'aGlow', 2, 6);
+    this.glows = mesh(new THREE.PlaneGeometry(1, 1), glowMat(), 'aGlow', 3, 6, GLOWS);
     this.cards = mesh(new THREE.PlaneGeometry(1, 1), gold, 'aFill', 2, 0, CARDS);
     this.lit = Object.fromEntries(LIT.map((k) => [k, mesh(litGeo(k), lit, 'aOn', 1, 5)]));
     this.all = root.children.slice();
@@ -296,7 +299,7 @@ export default {
     const realm = (W && W.realm) || 'home';
     this.giveBack();
     this.benches = ((W && W.waystones) || []).map((b) => ({ b, key: benchKey(realm, benchNum(b.id)), fill: 0, t: null }));
-    this.beacons = ((W && W.beacons) || []).map((r) => new Beacon(r));
+    this.beacons = [...((W && W.beacons) || []), ...((W && W.storyMarks) || []).filter((m) => m.kind === 'lamp' && !m.post)].map((r) => new Beacon(r));
     for (const b of this.beacons) { b.foot = W.ground(b.rec.x, b.rec.z); b.col = W.colliders.find((c) => c.kind === 'beacon' && c.post === b.id) || null; }
     const list = (k) => (W && W[k]) || [], add = (kind, r) => this.pieces.push(new Piece(kind, r, W));
     this.pieces = [];
@@ -335,11 +338,11 @@ export default {
     return on;
   },
   /** slot n of mesh m: at (x, y, z), turned by yaw, scale s; its own numbers a (and b) */
-  put(m, x, y, z, yaw, s, a, b = null) {
+  put(m, x, y, z, yaw, s, a, b = null, c = 0) {
     const n = m.count;
-    if (n >= CAP) return;
+    if (n >= m.instanceMatrix.count) return;
     m.setMatrixAt(n, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_up, yaw), _s.setScalar(s)));
-    if (b === null) m.userData.attr.setX(n, a); else m.userData.attr.setXY(n, a, b);
+    if (b === null) m.userData.attr.setX(n, a); else if (m.userData.attr.itemSize > 2) m.userData.attr.setXYZ(n, a, b, c); else m.userData.attr.setXY(n, a, b);
     m.count = n + 1;
   },
   /** what covers piece q (`<id>:cover`: a root-gate's earth, which is solid, a log's page): there or gone */
@@ -372,7 +375,7 @@ export default {
       const breath = K === 'gate_star_door' ? 1 : 1 + 0.06 * Math.sin((this.t / GLOW.period) * TAU);
       if (L) this.put(L, r.x, r.y, r.z, q.yaw, q.s, Math.min(1, q.k * (K === 'kit_rootgate' ? 0.9 : 1) * breath));
       const cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), [x, y, z] = G[3], a = w * breath * lerp(G[1], G[2], night);
-      if (a > 0.01 && this.glows.count < CAP) q.halo = this.glows.count;
+      if (a > 0.01 && this.glows.count < GLOWS) q.halo = this.glows.count;
       if (a > 0.01) this.put(this.glows, r.x + (x * cs + z * sn) * q.s, r.y + y * q.s, r.z + (z * cs - x * sn) * q.s, 0, G[0] * q.s, a, r.y);
     }
   },
@@ -418,9 +421,9 @@ export default {
       const r = b.rec, s = r.s, k = s * (b.small ? JETTY_LAMP.s : 1), y = r.y + (b.small ? JETTY_LAMP.glass : BEACON.glass) * s;
       const breath = 1 + GLOW.breath * Math.sin((this.t / GLOW.period) * TAU);
       if (this.sees(r.x, y, r.z, 0.7 * s)) this.put(this.panes[b.small ? 1 : 0], r.x, r.y, r.z, r.rot, s, b.lit);
-      if (b.glow > 0.004 && this.sees(r.x, y, r.z, GLOW.size * k * 0.5)) this.put(this.glows, r.x, y, r.z, 0, GLOW.size * k * breath, b.glow * breath * lerp(GLOW.day, 0.55, night), b.foot);
+      if (b.glow > 0.004 && this.sees(r.x, y, r.z, GLOW.size * k * 0.5)) this.put(this.glows, r.x, y, r.z, 0, GLOW.size * k * breath * (b.drive ? b.drive.swell : 1), b.glow * breath * lerp(GLOW.day, 0.55, night), b.foot, b.drive ? b.drive.warm : 0);
       const pd = Math.hypot(pip.x - r.x, pip.z - r.z);
-      if (b.lit > 0.01 && pd < bd) { best = b; bd = pd; }
+      if (b.lit > 0.01 && pd < bd && !b.drive) { best = b; bd = pd; }
       b.shine = (0.35 * (b.lit / 8) + 0.65 * b.glow) * breath; b.k = k; b.top = y;
     }
     for (const m of all) if ((m.visible = m.count > 0)) { m.instanceMatrix.needsUpdate = true; m.userData.attr.needsUpdate = true; }

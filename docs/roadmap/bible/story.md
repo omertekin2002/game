@@ -651,7 +651,7 @@ quest step (S-091b adds the field), so no saved step index ever shifts.
 
 | Land | Set piece | What the player does | Before step | Step |
 |---|---|---|---|---|
-| Duskwick | **The Lamp Round** | relights Wickhaven's eight stilt lamps with the Lantern along the deck walk; each wakes the nearest moths; the eighth opens Granny Wick's door | `meet` (ch8) | S-091b |
+| Duskwick | **The Lamp Round** | relights Wickhaven's eight stilt lamps with the Lantern along the deck walk, Flick flying ahead; each wakes the nearest moths; the eighth opens Granny Wick's door | `meet` (ch8) | S-091b |
 | Pinewhistle | **The Night Crossing** | after Mossy Span, mist fills Misthollow at dusk; Pip follows six Acornets' whistles, by firefly-jar light, to the root door; Dimlings in two fog pockets | `door` | S-106c |
 | Archwater | **Floating the Raft** | works three winches round the beached Raft (6 s of cranking each) to haul it level onto log rollers, under telegraphed Squirt Urchin fire | `pearls` | S-127c |
 | Threemills | **Follow the Honks** | at dusk follows Lady Honksworth (walking ahead) across the hedgerows, clearing six hedge gaps, to her vault under the hay | `hoist` | S-148c |
@@ -1794,3 +1794,15 @@ radial gradient in the listed colours.
 38. **Chapter 8 as built** (2026-12-25, S-091; 37 is S-090b's). `ch8-granny` begins when Pip first Talks to Granny Wick, whoever he was looking for; it is all or nothing like I.6. He is put 2.2 m before her on the side she looks to, so the picture has both of them, the Long House's door and the water. Her fifth line comes
     after the sound of the page she gets out: five boxes in a row would be over rule 8's four. The two item-gets are read after the scene, watched or skipped. While a step sends Pip to her (up to `meet`, and `report`) she stays at her door at dusk too; between the two her hour at the Tower's foot is as it was, and a Pip who climbs
     then passes her. Between the scene and the report she says her everyday line. The step `door` is done by the knock alone. The compass labels are "The Long House", "The Tower", "The stair", "Granny Wick". After the chapter, "To be continued ✿" stays under the compass, with no point on it, until one of the three isles is there.
+39. **The Lamp Round as built** (2026-12-25, S-091b; #set-pieces). *Order*: free, as the step says; the compass and Flick
+    both point at the nearest lamp that is dark. *Flick* calls to him by herself when he has come and when four burn, and has
+    a word more once all eight do ("All eight! You lit ALL EIGHT!"), with her old hello's end, so that he knows where to go. Her
+    old hello is for whoever comes later. *Each lamp wakes the two moths whose places are nearest*; the bather in the hot
+    pool, 100 m off, wakes with the last. Awake they have new lines, no yawn in them (`cc.npc.*.awake`); the bible's lines
+    after `beacon:duskwick` go over them when that chapter comes. *Granny Wick* sleeps in the Long House until the scene, at
+    any hour: her door is shut, and nobody can talk to her before it. *The scene* shows two moths near by after the view over
+    the square, because from up there wings are specks; it brings Pip to the Long House, wherever the last lamp was, and she
+    comes out to him at its end, so that her first word is the next thing. *By day* a
+    lit lamp burns low instead of going out. *Tune*: each kindling plays the next step of the scale of B flat on Duskwick's
+    marimba, whichever lamp it is, and the evening plays all eight. The nudge and the answer are the step's; the compass label
+    is "Stilt lamp" (a label has 15 characters), the line "Relight the stilt lamps (3/8)".

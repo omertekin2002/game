@@ -6,7 +6,7 @@
 //   duskwick_old_fan      the frame of the great sea fan: its trunk and twelve branches; FAN_CARDS: where its six painted cards hang
 //   duskwick_stilt_house  a Wickling cabin: thatch with two feelers, a round teal door, round windows that shine at night
 //   duskwick_long_house   Granny Wick's: two storeys, a round end with a great window, book-painted shutters, a loft with a crooked chimney
-//   not prop types (js/realms/landmarks-view.js draws them): mothLantern(), vaultDoor()
+//   not prop types (js/realms/landmarks-view.js draws them): mothLantern(), vaultDoor(); longHouseDoor(), the Long House's door as it stands open (js/lamps-mod.js)
 // No assets.js here: the world worker loads this file through props.js.
 import * as THREE from 'three';
 import { GB } from '../../toon.js';
@@ -361,6 +361,30 @@ export function vaultDoor() {
   b.tube(Array.from({ length: 11 }, (_, i) => { const k = i / 10, a = k * 2.5 * TAU, r = 0.02 + 0.13 * k; return [Math.sin(a) * r, D.y + Math.cos(a) * r, 0.185]; }), 0.016, 0xc9a24a, { tseg: 22, rs: 3, outline: false });   // the Spiral
   b.box(3.3, 0.16, 0.7, 0, { y: 0.0, z: 0.42, colorFn: (x, y) => mix(0x8c7c5f, 0xc6b087, 0.3 + y * 4) });
   return b.build();
+}
+
+/** the Long House's round door, open (S-091b, js/lamps-mod.js), in the house's own frame: `room`, what is seen through it, laid over the painted door, warm from inside; `leaf`, the door itself about
+ *  `hinge`, its left edge as one looks at it from within */
+export function longHouseDoor() {
+  const r = 1.0, y = 1.26, z0 = LONG.round + 4.62, room = new GB(), leaf = new GB(), wall = (x, py) => { const d = Math.hypot(x, (py - y) - 0.1) / r; return mix(mix(0xf0a850, 0xb4602c, clamp(d * 1.5, 0, 1)), 0x3a2028, clamp((d - 0.55) * 2.4, 0, 1)); };
+  room.cyl(r + 0.02, r + 0.02, 0.17, 0x3a2740, { y, z: z0 + 0.105, rx: Math.PI / 2, seg: 24, open: true, outline: false });   // (its jamb)
+  room.add(new THREE.CircleGeometry(r + 0.02, 28), 0, { y, z: z0 + 0.19, outline: false, glow: 0.85, colorFn: wall });
+  // shelves of books to either side, a lamp on a table, a rug
+  const at = (x, py, w, h, c, k = 0, glow = 0.35) => card(room, w, h, c, { x, y: y + py, z: z0 + 0.195 + 0.004 * k, glow });
+  for (const e of [-1, 1]) for (const [py, w] of [[0.34, 0.42], [-0.02, 0.5], [-0.38, 0.42]]) {
+    at(e * 0.6, py, w, 0.035, 0x7a4b30, 1);
+    for (let i = 0; i < 5; i++) at(e * 0.6 + (i - 2) * w * 0.19, py + 0.105 + 0.02 * (i % 2), 0.066, 0.17 + 0.04 * ((i * 2 + (e > 0)) % 3), [0xb55d4c, 0x3fa79a, 0x8d7fb0, 0xe8c46a, 0xf4e6c0][(i + (py > 0) + (e > 0)) % 5], 2);
+  }
+  at(0, -0.44, 0.5, 0.045, 0x6a4028, 2); for (const x of [-0.2, 0.2]) at(x, -0.6, 0.04, 0.3, 0x6a4028, 2);
+  at(0, -0.36, 0.05, 0.12, 0xfff1d0, 3, 1); room.add(new THREE.CircleGeometry(0.055, 8), 0xfff6d8, { y: y - 0.26, z: z0 + 0.21, sy: 1.6, outline: false, glow: 1 });
+  room.add(new THREE.CircleGeometry(0.62, 18, Math.PI * 1.16, Math.PI * 0.68), 0xb55d4c, { y: y - 0.36, z: z0 + 0.197, outline: false, glow: 0.3 });
+  // the leaf, its face to +z while it is shut: planks, the painted book, brass; bare boards on its back
+  const X = r - 0.02;
+  leaf.cyl(X, X, 0.1, 0, { x: X, rx: Math.PI / 2, seg: 22, colorFn: (x, py) => mix(TOWN.door, 0x2a6f6c, clamp((0.2 - py) / 1.7, 0, 0.7)) });
+  for (const f of [1, -1]) { for (let i = -2; i <= 2; i++) card(leaf, 0.03, 2 * Math.sqrt(X * X - (i * X * 0.36) ** 2) - 0.12, 0x2f7f78, { x: X + i * X * 0.36, z: f * 0.054, ry: f > 0 ? 0 : Math.PI }); leaf.sphere(0.07, DUSK.brass, { x: X * 1.72, y: -0.08, z: f * 0.09, ws: 6, hs: 4, outline: false }); }
+  for (const e of [-1, 1]) card(leaf, 0.32, 0.42, e > 0 ? 0xf6ecd4 : 0xe6d6b6, { x: X + e * 0.16, y: 0.24, z: 0.075, ry: -e * 0.2 });
+  for (const py of [0.42, -0.42]) leaf.box(0.52, 0.09, 0.125, DUSK.brassDark, { x: 0.26, y: py, outline: false });
+  return { room: room.build(), leaf: leaf.build(), hinge: [-X, y, z0 + 0.25] };
 }
 
 /** what stands in the way, at scale 1 (addProp's `collider`). The Tower's wall is laid a storey at a time by the recipe, a chimney's columns by chimneySolid */

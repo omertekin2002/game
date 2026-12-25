@@ -10,6 +10,9 @@
 //    dungeon's map, by its id), { site } (S-091: a named spot of the land, W.sites), [x, z] or { realm } alone (S-067: somewhere in it, no point), with an optional realm. While that is another realm than Pip's the
 //    line points at the way there (stepPos). on: an EV key name ('TALK_END' ...), or omitted (any).
 //    doneWhen (S-066): what the finished quest leaves true, for a quest whose later steps ship later: reopen below
+//    before (S-091b): [{ id, until, text, obj, short, vars, target, hint, minutes }, ...] on a step: what is to be done before it can be, a land's set piece. While the step is current, the
+//    first of them whose condition `until` does not hold yet stands in the step's place wherever it is shown (stepNow: the objective line, the compass, the journal, Ask the Tree). The step's
+//    own `done` alone ends it, so no saved step number ever moves for one. minutes: how long it takes (tools/hours.mjs).
 //  adapter: null for a data quest (its step lives in S.quests[id]: an integer step, 'done', or absent = not started), or
 //    'act1' / 'errand:<id>' for a read-only quest derived from v6 fields: not started while `start` fails, else the
 //    number of leading steps whose `done` holds, 'done' when all do. Adapters never write S.quests.
@@ -174,12 +177,18 @@ export function stepText(S, st, key) {
   return st[key];
 }
 
+/** what step st asks of save S now (S-091b): the first entry of its `before` that is still to be done, with the step's own target if it names none, else the step itself */
+export function stepNow(S, st, ctx = {}) {
+  const b = st && Array.isArray(st.before) ? st.before.find((q) => !test(S, q.until, ctx)) : null;
+  return b ? { target: st.target, ...b } : st;
+}
+
 // ---------------------------------------------------------------- the objective line
 /** the realm quest q's step st has its target in (the quest's realm when the target names none) */
 export const targetRealm = (q, st) => (isObj(st.target) && typeof st.target.realm === 'string' ? st.target.realm : q.realm);
 
-function view(S, q, i) {
-  const def = q.steps[i];
+function view(S, q, i, ctx) {
+  const def = stepNow(S, q.steps[i], ctx);
   if (q.adapter === 'act1' && !def.target) return { legacy: true, id: q.id, step: i };
   return { quest: q, id: q.id, n: q.n, step: i, def, vars: stepVars(S, def), target: def.target || null };
 }
@@ -189,11 +198,11 @@ export function objective(S, realm = 'home', ctx = {}) {
   const here = (q, st) => { const r = targetRealm(q, st); return r === realm || (typeof ctx.reachable === 'function' && !!ctx.reachable(r)) || (typeof ctx.way === 'function' && !!ctx.way(r)); };
   for (const q of active(S)) {
     if (q.kind !== 'main') break;
-    const i = stepOf(S, q.id), st = q.steps[i];
-    if (st && here(q, st)) return view(S, q, i);
+    const i = stepOf(S, q.id), st = stepNow(S, q.steps[i], ctx);
+    if (st && here(q, st)) return view(S, q, i, ctx);
   }
   const n = flagValue(S, TRACK_FLAG), q = n ? byN(n) : null, i = q ? stepOf(S, q.id) : undefined;
-  if (q && Number.isInteger(i) && q.steps[i]) return view(S, q, i);
+  if (q && Number.isInteger(i) && q.steps[i]) return view(S, q, i, ctx);
   return null;
 }
 

@@ -132,9 +132,10 @@ jobs:
           - { id: dungeons-3, args: 'dungeons:3/4' }
           - { id: dungeons-4, args: 'dungeons:4/4' }
           - { id: act-home, args: 'act-home' }
-          - { id: duskwick-1, args: 'duskwick:1/3' }
-          - { id: duskwick-2, args: 'duskwick:2/3' }
-          - { id: duskwick-3, args: 'duskwick:3/3' }
+          - { id: duskwick-1, args: 'duskwick:1/4' }
+          - { id: duskwick-2, args: 'duskwick:2/4' }
+          - { id: duskwick-3, args: 'duskwick:3/4' }
+          - { id: duskwick-4, args: 'duskwick:4/4' }
           - { id: travel, args: 'travel' }
           - { id: collect, args: 'collect', view: 1920x1080 }
           - { id: collect-phone, args: 'collect', view: 390x844 }

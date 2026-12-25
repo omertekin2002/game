@@ -22,7 +22,8 @@ export function chapterTests({ enter, put }) {
     const had = structuredClone(Object.fromEntries(KEYS.map((k) => [k, game.S[k]]))), mode = game.view.mode, e0 = errsOf(game);
     const start = () => {
       Object.assign(game.S, structuredClone(had), { ending: true, introDone: true, seeds: { woods: 2, peaks: 2, shores: 2 },
-        flags: { wennaAwake: true, lanternGot: true, 'scene:i6-wenna-wakes': true, nellHome: true, jettyOpen: true, ch7: true, 'seen:banner.mq-ch7': true, 'seen:banner.mq-ch8': true, ...flags },
+        flags: { wennaAwake: true, lanternGot: true, 'scene:i6-wenna-wakes': true, nellHome: true, jettyOpen: true, ch7: true, 'seen:banner.mq-ch7': true, 'seen:banner.mq-ch8': true,
+          ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => ['cc.lamp' + n, true])), 'cc.lamps': 8, 'cc.lampRound': true, ...flags },   // (the Lamp Round behind him: duskwick-lamps.js, S-091b)
         quests: { 'act-sledding': 0, 'mq-ch7': 'done', 'mq-ch8': step }, items: { lantern: 1, ...items }, collect: { ...structuredClone(had.collect), log: {} }, travel: { 'chart:duskwick': true } });
       if (items['log:1']) game.S.collect.log['duskwick:1'] = true;
       D.setTime(hour); D.freezeTime(true); D.freezeAI(true); t.clearEnemies(); game.syncFolk(true); game.ui.markersDirty = true;

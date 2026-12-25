@@ -37,7 +37,7 @@
 //    from the asking until the journal closes (js/wenna-mod.js).
 import { G, spriteUrl } from '../core.js';
 import { BOSSES, NPCS } from '../data.js';
-import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepPos, stepText, stepVars, tracked } from '../quests.js';
+import { JOURNAL_SECTIONS, doneSteps, journalQuests, setTracked, stepNow, stepPos, stepText, stepVars, tracked } from '../quests.js';
 import { HINT_VOICES, askCtx, askHint, hintVoice, marginNote } from '../hints.js';
 import { has, t } from '../text/index.js';
 import { faceHtml, isFace } from './portraits.js';
@@ -85,7 +85,7 @@ function portrait(owner) {
 
 // ------------------------------------------------------------------ Ask the Tree (S-038b)
 /** the hint levels asked per save object (a new game or a load is a new S: its hints start unrevealed), each a Map
- *  '<questId>:<step>' or '<questId>:<step>:<nudge id>' → 1 | 2 (in memory only: never saved or counted) */
+ *  '<questId>:<step>' or '<questId>:<step>:<nudge id>' (a hint source's, or that of what is to be done before the step, S-091b) → 1 | 2 (in memory only: never saved or counted) */
 let ASKED = new WeakMap();
 let fly = null;   // the key just asked: its card plays the flutter once (a redraw does not replay it)
 /** save S's asked levels */
@@ -97,7 +97,8 @@ const ctxOf = (S, q, level) => askCtx(S, G.world, q.id, level);
 /** the key quest q's asked level at step is kept under: a hint source's hint has its own (see the header) */
 function askKey(S, q, step) {
   const h = askHint(S, ctxOf(S, q, 1));
-  return q.id + ':' + step + (h.source === 'source' ? ':' + h.id : '');
+  const st = q.steps[step], own = !st || stepNow(S, st) === st;
+  return q.id + ':' + step + (h.source === 'source' || !own ? ':' + h.id : '');
 }
 /** the asked level of quest q at step in save S (0: not asked) */
 export function askedLevel(S, q, step) { return asked(S).get(askKey(S, q, step)) || 0; }
@@ -138,7 +139,7 @@ registerTab({
     return rows;
   },
   select(r, el, S, J) {
-    const q = r.quest, done = r.step === 'done', st = done ? null : q.steps[r.step];
+    const q = r.quest, done = r.step === 'done', st = done ? null : stepNow(S, q.steps[r.step]);
     const past = doneSteps(q, r.step, 3).map((s) => `<li>${esc(fmtKeys(t(s.text, stepVars(S, s))))}</li>`).join('');
     // a target belongs to its own realm's map; from another realm it is the way there (S-067: the root door, a stair), or nothing: a village
     // errand is never projected onto another isle's chart

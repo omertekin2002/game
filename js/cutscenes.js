@@ -620,6 +620,11 @@ Object.assign(SCENE_EVENTS, {
   'fx.rootGlow'(game, step, c) { c.roots = true; if (game.rootLight) game.rootLight('spiral_root', 2.5); },
   /** the keepsakes in the Hollow (js/shelves-mod.js show): not there yet (`on: false`), then each into its niche */
   'shelves.show'(game, step, c) { c.shelves = true; if (game.keepsakes) game.keepsakes(step.on !== false); },
+  // ---- S-091b, the Lamp Round (js/lamps-mod.js): every stilt lamp burns up once, one after the other; every moth of the town opens her wings, the nearest to `at` first; the Long House's
+  // round door is shut for the picture (`on: false`) and swings open
+  'lamps.pulse'(game, step, c) { c.lamps = true; if (game.stiltLamps) game.stiltLamps.pulse(); },
+  'moths.open'(game, step, c) { const at = game.sceneAnchor(c, step.at || 'pip', _v); if (game.stiltLamps && at) game.stiltLamps.spread(at); },
+  'longhouse.open'(game, step, c) { c.lamps = true; if (game.stiltLamps) game.stiltLamps.door(step.on !== false); },
 });
 const SAID = new Set();
 /** the handler of an emit name, or null */
@@ -1064,7 +1069,7 @@ export const SceneMixin = {
       const sx = at.x + ux * 5, sz = at.z + uz * 5;
       P = _v.set(sx, this.world.ground(sx, sz), sz);
     }
-    let pos, look = at, from = null;
+    let pos, look = at, from = null, cutTo = false;
     if (preset === 'two') {
       pos = new THREE.Vector3(P.x + ux * SC.two - uz * SC.twoSide, P.y + SC.twoUp, P.z + uz * SC.two + ux * SC.twoSide);
       from = new THREE.Vector3(P.x, P.y + SC.twoUp, P.z);
@@ -1103,7 +1108,9 @@ export const SceneMixin = {
       const a = step.from ? this.sceneAnchor(c, step.from, new THREE.Vector3()) : cam.clone();
       if (!a) return 0;
       // up over the target (a quarter of the way in from where it starts, so it never looks straight down)
-      const b = new THREE.Vector3(at.x + (a.x - at.x) * 0.25, at.y + SC.crane, at.z + (a.z - at.z) * 0.25);
+      const own = step.to ? this.sceneAnchor(c, step.to, new THREE.Vector3()) : null;   // (S-091b: from a place of its own to another; a cut there, and with motion comfort it is there at once)
+      const b = own || new THREE.Vector3(at.x + (a.x - at.x) * 0.25, at.y + SC.crane, at.z + (a.z - at.z) * 0.25);
+      if (own) { c.eye = b; cutTo = true; if (this.settings.get('reduceMotion')) a.copy(b); }
       pos = a.clone();
       c.move = { kind: 'crane', t: 0, dur, a, b, at };
     } else if (preset === 'orbit') {
@@ -1113,7 +1120,7 @@ export const SceneMixin = {
     } else return 0;
     if (from && cine && cine.safe) cine.safe(from, pos.clone(), pos);   // never through a tree, a rock or the vine wall
     const fovH = Number.isFinite(step.fov) ? step.fov : preset === 'wide' ? SC.wideFovH : SC.fovH;
-    c.shot = view.setShot({ pos, look, fov: cine ? cine.shotFov(fovH) : 50, speed: shotIn(dur), snapIn: dur === 0, priority: 2 });   // (dur 0: a cut, with no frame between)
+    c.shot = view.setShot({ pos, look, fov: cine ? cine.shotFov(fovH) : 50, speed: shotIn(dur), snapIn: dur === 0 || cutTo, priority: 2 });   // (dur 0: a cut, with no frame between)
     return dur;
   },
   /** a shot of the free camera (S-066): at a card of the sky (`crane`: up to FLY.lookout; `orbit`: turning clockwise where it stands; `look`), or from
@@ -1212,6 +1219,7 @@ export const SceneMixin = {
     if (c.jetty && this.jetty) this.jetty.show(null);
     if (c.roots && this.rootLight) this.rootLight(null);
     if (c.shelves && this.keepsakes) this.keepsakes(null);
+    if (c.lamps && this.stiltLamps) this.stiltLamps.door(null);
     for (const o of c.hid || []) o.visible = true;
     for (const n of [...(c.moved || new Map()).keys()]) this.sceneGoesBack(c, n);
     if (c.seed) { this.scene.remove(c.seed); c.seed = null; }

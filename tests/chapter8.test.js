@@ -30,8 +30,8 @@ beforeAll(async () => {
 afterAll(() => { for (const [n, d] of before) { if (d) Object.defineProperty(globalThis, n, d); else delete globalThis[n]; } });
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-/** a save as chapter 7 leaves it, with chapter 8 at `step` */
-const ch8 = (step = 0, flags = {}, more = {}) => ({ ...freshState(CFG.seed), introDone: true, ending: true, seeds: { woods: 2, peaks: 2, shores: 2 }, flags: { wennaAwake: true, nellHome: true, lanternGot: true, 'seen:home.nell.lantern': true, jettyOpen: true, ch7: true, ...flags }, items: { lantern: 1 }, quests: { 'mq-ch7': 'done', 'mq-ch8': step }, ...more });
+/** a save as chapter 7 leaves it, with chapter 8 at `step` and Wickhaven's stilt lamps lit (what comes before that is tests/lamp-round.test.js's) */
+const ch8 = (step = 0, flags = {}, more = {}) => ({ ...freshState(CFG.seed), introDone: true, ending: true, seeds: { woods: 2, peaks: 2, shores: 2 }, flags: { wennaAwake: true, nellHome: true, lanternGot: true, 'seen:home.nell.lantern': true, jettyOpen: true, ch7: true, 'cc.lampRound': true, 'cc.lamps': 8, ...flags }, items: { lantern: 1 }, quests: { 'mq-ch7': 'done', 'mq-ch8': step }, ...more });
 const flat = (s) => s.replace(/\*/g, '').replace(/\s+/g, ' ');
 const story = flat(read('docs/roadmap/bible/story.md')), chapter = story.slice(story.indexOf('<a id="ch8">'), story.indexOf('<a id="ch9-11">'));
 const GRANNY = getScene('ch8-granny'), THIEF = getScene('ch8-thief'), Q = QUESTS['mq-ch8'];
@@ -47,7 +47,7 @@ describe('Granny Wick\'s scene', () => {
   test('it stands in for a Talk with her at the step `meet`, once, whatever is about; the critters outside the town keep nobody waiting', () => {
     const on = (S, o = {}) => canStart(GRANNY, S, { calm: true, realm: 'duskwick', ...o });
     expect([GRANNY.start, GRANNY.realm, whole(GRANNY), GRANNY.skippable, GRANNY.replay]).toEqual(['talk:wick', 'duskwick', true, true, true]);
-    expect([on(ch8(0)), on(ch8(1)), on(ch8(1, { towerKnocked: true })), on(ch8(2)), on(ch8(1, { 'scene:ch8-granny': true }))]).toEqual([false, true, true, true, false]);
+    expect([on(ch8(0)), on(ch8(1)), on(ch8(1, { towerKnocked: true })), on(ch8(2)), on(ch8(1, { 'scene:ch8-granny': true })), on(ch8(1, { 'cc.lampRound': false }))]).toEqual([false, true, true, true, false, false]);
   });
   test('Pip stands 2.2 m before her on the deck, on the side she looks to', () => {
     const [, x, z] = /^xyz:(-?[\d.]+),[\d.]+,(-?[\d.]+)$/.exec(GRANNY.steps.find((s) => s.who === 'pip').at).map(Number), w = D.npcSpots.wick, d = Math.hypot(x - w.x, z - w.z);

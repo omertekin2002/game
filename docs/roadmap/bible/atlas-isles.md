@@ -78,7 +78,7 @@ differ.
 | `placeIsleFishing` | `seed * 73 + 1` | `W.fishSpots` | S-206 |
 | `placeIsleDash` | `seed * 73 + 3` | `W.courses` | S-112, S-133, S-154 |
 | `placeIsleRook` | `seed * 73 + 5` | `W.courses` (kind `rook`) | S-113, S-133, S-154 |
-| `placeIsleStories` | `seed * 73 + 7` | `W.storyMarks` | each side-story step |
+| `placeIsleStories` | `seed * 73 + 7` | `W.storyMarks`, and what they offer in `W.interact` | S-091b (Duskwick's stilt lamps, exact spots: draws nothing), each side-story step |
 | `placeIsleThornglass` | `seed * 73 + 9` | `W.gates` (kind `thornglass`) | S-233 |
 | `placeIsleNight` | `seed * 73 + 11` | `W.gates` (kind `stardoor`) | S-208 |
 | `placeBuried` (isles only) | `seed * 73 + 13` | `W.gates` (kind `soft_earth`) when an isle's finds step left no mound record | S-181 |
@@ -2527,3 +2527,11 @@ CANON leaves these open; this file decides them. Each is a default a later step 
     interest; the fill pass still helps the same four cells. The eight house doors are `Knock · Door`, 3.1 m from the middle of their decks.
 40. **The horizon from Duskwick** (2026-12-25, S-091; #horizon). Home's card is 200 m wide at 337.5°, Archwater's and Threemills' as wide as from home. The painting of home had seven lamps burning in the Tree. They are taken out of it: the crown gets its lanterns one by one from the first beacon on, and until then nothing shines there. The
     glow in the crown, (0.50, 0.22, 0.05), comes with `lanterns>=1`. The sky isle stands over Archwater's card, 135 m up, as the chart has them.
+42. **Wickhaven's stilt lamps as built** (2026-12-25, S-091b; `js/realms/duskwick/stories.js`; 41 is S-093b's). Most of the
+    step's eight points lie over water, so each post stands on the nearest deck by a rail, where the walks stay open:
+    (-10.3, 97.45), (-21.6, 92.3), (-29.6, 88.85), (-21.55, 78.45), (-6.85, 72), (5.55, 78.45), (14, 91.05) and, before the
+    Long House, (-36.3, 100.5). The first is the jetty's lamp that S-084b put there: it comes on by itself no longer, but
+    with the round. They are the kit's `kit_jetty_lamp` (2.6 m; the step's `kit_lamp_post` is the same post by another name),
+    which makes 23 of 24 instanced types. *Light*: warm `#ffb765` rather than `#ffd27a`, which bleached the planks at dusk; a
+    painted round of light on the deck under each, since only the four nearest get real light. The Long House's round door
+    can stand open: a room behind it, painted in code (books, a lamp, a rug), until S-167 builds the inside.

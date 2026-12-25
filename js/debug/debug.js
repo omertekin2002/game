@@ -362,6 +362,7 @@ export const DebugMixin = {
           pt = { x: it.x, y: it.y + (TC.aimPts[kind] || [0.8])[0], z: it.z };
           if (kind === 'sign' && it.prop) front = it.prop.rot;
           else if (kind === 'chest') front = it.chest.rot;   // chests open from the front (the lid hinges at the back)
+          else if (it.front != null) front = it.front;
           else if (kind === 'door') { const h = W.houses.concat(W.shop ? [W.shop] : []).sort((a, b) => len2(a.x - it.x, a.z - it.z) - len2(b.x - it.x, b.z - it.z))[0]; front = h ? yawOf(it.x - h.x, it.z - h.z) : yawOf(W.spawn.x - it.x, W.spawn.z - it.z); }
           else front = yawOf(W.spawn.x - it.x, W.spawn.z - it.z);
         }

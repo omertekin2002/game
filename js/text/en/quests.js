@@ -69,6 +69,12 @@ export default {
   'qt.mq-ch8.meet.short': 'The Long House',
   'ht.mq-ch8.meet.n': 'The moths all point the same way when they yawn.',
   'ht.mq-ch8.meet.a': 'Granny Wick lives in the Long House at the south-west corner of Wick Square. She stands at its door by day.',
+  // what is to be done before `meet`: the Lamp Round (S-091b)
+  'qt.ch8.lamps': 'Relight Wickhaven\'s stilt lamps ({n}/8).',
+  'qt.ch8.lamps.obj': 'Relight the stilt lamps ({n}/8)',
+  'qt.ch8.lamps.short': 'Stilt lamp',
+  'ht.ch8.lamps.n': 'The lamps along the deck walk are dark, and so are the moths.',
+  'ht.ch8.lamps.a': 'Walk the deck walk from the jetty with the Lantern lit and press {interact} at each dark lamp post.',
   'qt.mq-ch8.door': 'Visit the Lamplighters\' Tower.',
   'qt.mq-ch8.door.obj': 'Visit the Lamplighters\' Tower',
   'qt.mq-ch8.door.short': 'The Tower',

@@ -6,6 +6,17 @@ export default {
   'cc.scene.thief.title': 'A Light on the Tower',
   'cc.scene.thief.1': 'A little cloaked light, and then nothing. It went straight up.',
   'cc.journal.thief.name': 'The Lamp Thief',
+  // the Lamp Round (S-091b)
+  'cc.lamp.name': 'Lamp',
+  'cc.lamp.no': 'The lamp wants a flame.',
+  'cc.lamp.hint': 'Press {tool} to raise your Lantern',
+  'cc.lamp.lit': 'Stilt lamps {n}/8',
+  'cc.door.long': 'No answer. Somebody inside is snoring, very politely.',
+  'cc.scene.lampround.title': 'The Lamp Round',
+  'cc.scene.lampround.1': 'Is that a flame I smell? Come in, little one, come in. Mind the step; it\'s older than I am.',
+  'cc.npc.flick.lamps': 'Oh! A visitor with a light! Could you... the lamps, I mean. We can\'t wake up without them. Nobody\'s had a flame since the night the Tower went out.',
+  'cc.npc.flick.half': 'Halfway! I can feel my wings again. Mostly the left one.',
+  'cc.npc.flick.lit': 'All eight! You lit ALL EIGHT! Great-Granny will want to see you. She wants to see everybody. She can\'t see very well.',
   // chapter 8 (S-091): Granny Wick at her door, and what she makes of what he saw
   'cc.scene.granny.title': 'The Last Lamplighter',
   'cc.scene.granny.01': 'A little one in a green hood. With a light in his hand. ...Oh, my. That\'s her light, isn\'t it?',
@@ -28,6 +39,13 @@ export default {
   'cc.npc.wickling.idle.1': '...mmh... is it lamp time?',
   'cc.npc.wickling.idle.2': '...mmh... the lamps are all so dim...',
   'cc.npc.wickling.idle.3': '...mmh... five more minutes...',
+  // awake again, by the light of the stilt lamps (S-091b)
+  'cc.npc.taper.awake': 'Oh! That\'s a lit lamp. I SELL oil for those. I\'d nearly forgotten what it was for.',
+  'cc.npc.mallow.awake': 'Look at that, I can see my own feet. And the punt! I left it somewhere in the middle of a yawn.',
+  'cc.npc.dimmity.awake': 'I\'m awake! Did you hear? Somebody is going round lighting all the lamps! ...Oh. It\'s you. I\'ll tell everyone anyway.',
+  'cc.npc.wickling.awake.1': 'Is it lamp time? It IS lamp time!',
+  'cc.npc.wickling.awake.2': 'The lamps! I can see the lamps! I can see YOU!',
+  'cc.npc.wickling.awake.3': 'I have slept so long that I\'m tired. ...No. No, I\'m not!',
   // the doors of the eight stilt houses, atlas-isles.md#duskwick-interiors word for word: .1 while Act Two lasts, .2 from its end (flag act2done)
   'cc.door.w1.1': 'A sleepy voice: \'Mmf. Is it lamp time? ...It isn\'t. Wake me when it\'s lamp time.\'',
   'cc.door.w1.2': '\'It\'s lamp time! It\'s ALWAYS lamp time now!\'',

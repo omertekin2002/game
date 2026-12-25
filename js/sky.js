@@ -952,7 +952,9 @@ export class Sky {
           const L = this.lampLights[j];
           if (k >= found) { L.intensity = 0; continue; }
           const l = top[k++];
-          L.position.set(l.x + Math.cos(l.rot) * 1.1, l.y + (l.light ?? 1.7), l.z - Math.sin(l.rot) * 1.1);
+          const out = l.out ?? 1.1;
+          L.position.set(l.x + Math.cos(l.rot) * out, l.y + (l.light ?? 1.7), l.z - Math.sin(l.rot) * out);
+          L.color.setHex(l.color ?? LAMP[0]); L.distance = l.reach ?? LAMP[1]; L.decay = l.decay ?? LAMP[2];   // (S-091b: a lamp may have its own)
           L.intensity = on * 6 * (l.power ?? 1) * (0.92 + 0.08 * Math.sin(time * 9 + j));
         }
       }

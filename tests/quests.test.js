@@ -7,10 +7,11 @@ import { CFG } from '../js/data.js';
 import { freshState, loadSave } from '../js/save.js';
 import { QUEST_IDS } from '../js/content/registry.js';
 import { apply, test as cond } from '../js/cond.js';
+import { askHint } from '../js/hints.js';
 import { t } from '../js/text/index.js';
 import {
   JOURNAL_SECTIONS, KINDS, N_RANGE, QUESTS, TRACK_FLAG, active, addQuests, advance, byN, doneSteps, hudObjective, journalQuests, objective, quest, questMarker,
-  removeQuests, reopen, setTracked, start, stepOf, stepText, targetPos, tracked,
+  removeQuests, reopen, setTracked, start, stepNow, stepOf, stepText, targetPos, tracked,
 } from '../js/quests.js';
 
 const FIXTURES = new URL('./fixtures/saves/', import.meta.url);
@@ -216,6 +217,38 @@ describe('a finished quest a later version gave more steps (S-066)', () => {
     expect(S.flags.ch7).toBeUndefined();
     expect(reopen(S)).toEqual(['mq-ch7']);
     expect(S.quests['mq-ch7']).toBe(1);
+  });
+});
+
+describe('what is to be done before a step (S-091b)', () => {
+  const HINT = (k) => ['ht.mq-ch8.' + k + '.n', 'ht.mq-ch8.' + k + '.a'];
+  const before = [{ id: 'one', until: 'flag:test:one', text: 'qt.mq-ch8.arrive', obj: 'qt.mq-ch8.arrive.obj', short: 'qt.mq-ch8.arrive.short', target: [1, 2], hint: HINT('arrive'), minutes: 5 },
+    { id: 'two', until: 'flag:test:two', text: 'qt.ch8.lamps', obj: 'qt.ch8.lamps.obj', short: 'qt.ch8.lamps.short', vars: ['stiltLamps'], hint: HINT('door'), minutes: 5 }];
+  const Q = { id: 'mq-set', n: 43, kind: 'main', realm: 'home', title: 'qt.mq-act1.title', start: null, steps: [
+    step('meet', { obj: 'qt.mq-ch8.report.obj', short: 'qt.mq-ch8.report.short', target: [7, 8], done: 'flag:test:met', hint: HINT('report'), before }), step('after', { obj: 'qt.mq-ch8.stair.obj', done: 'flag:test:after' })] };
+  const shown = (S) => { const o = hudObjective(S, 'home', {}), h = [1, 2].map((level) => askHint(S, { questId: 'mq-set', level }).id); return [o.text, o.short, o.x, o.z, ...h]; };
+  test('two entries show in their order, wherever the step is shown, then its own text; one without a target points where the step does', () => {
+    plant(Q);
+    const S = awake(); S.quests = { 'mq-set': 0 }; S.flags['cc.lamps'] = 3;
+    expect(shown(S)).toEqual(['Sail to Duskwick', 'Duskwick', 1, 2, ...HINT('arrive')]);
+    expect(stepNow(S, QUESTS['mq-set'].steps[0]).id).toBe('one');
+    S.flags['test:one'] = true;
+    expect(shown(S)).toEqual(['Relight the stilt lamps (3/8)', 'Stilt lamp', 7, 8, ...HINT('door')]);
+    // in whatever order they are done: the first that is not
+    delete S.flags['test:one']; S.flags['test:two'] = true;
+    expect(shown(S)[0]).toBe('Sail to Duskwick');
+    S.flags['test:one'] = true;
+    expect(shown(S)).toEqual(['Tell Granny Wick what you saw', 'Granny Wick', 7, 8, ...HINT('report')]);
+    expect(stepNow(S, QUESTS['mq-set'].steps[0])).toBe(QUESTS['mq-set'].steps[0]);
+  });
+  test('the step\'s own `done` alone ends it, and no saved number moves: a save already past it never sees them', () => {
+    plant(Q);
+    const S = awake(), T = awake(); S.quests = { 'mq-set': 0 }; S.flags['test:met'] = true; T.quests = { 'mq-set': 1 };
+    expect(advance(S, { type: 'TALK_END' }).map((r) => r.step)).toEqual([1]);
+    expect(hudObjective(S, 'home', {}).text).toBe('Climb the Tower\'s outside stair');
+    expect(hudObjective(T, 'home', {}).text).toBe('Climb the Tower\'s outside stair');
+    expect(doneSteps(QUESTS['mq-set'], 1, 3).map((s) => s.id)).toEqual(['meet']);
+    expect(QUEST_IDS.get('mq-set')).toEqual({ steps: 2, adapter: false });
   });
 });
 

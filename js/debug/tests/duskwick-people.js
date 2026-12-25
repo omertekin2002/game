@@ -153,7 +153,7 @@ export function peopleTests({ enter, put }) {
     })],
 
     ['the doors of the stilt houses (S-088): Knock at each of the eight from its plank, in both cameras; its line, and the other one once Act Two is over', async (t) => visit(t, async (W, npc, S) => {
-      const { game, D, ui } = t, doors = W.interact.filter((i) => i.house);
+      const { game, D, ui } = t, doors = W.interact.filter((i) => i.house && i.house !== 'Long');   // (the Long House's: duskwick-lamps.js)
       t.eq(doors.length, 8, 'eight');
       for (const [i, d] of doors.entries()) {
         const h = W.props.filter((p) => p.type === 'duskwick_stilt_house').sort((a, b) => len(a, d) - len(b, d))[0], a = Math.atan2(d.x - h.x, d.z - h.z);

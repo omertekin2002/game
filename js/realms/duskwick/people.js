@@ -1,7 +1,7 @@
 // Who lives in Wickhaven, and what its doors say (S-088; docs/roadmap/bible/atlas-isles.md#duskwick-poi "People", #duskwick-interiors, cast.md#granny-wick, #flick, #the-wicklings). Pure data over the
 // recipe's own numbers; js/realms/isle-finds.js placeIslePeople stands them on the finished land. Their names, looks and lines: js/content/folk.js, looks.js, dialogue/duskwick.js.
 //  spots: W.npcSpots[id], where somebody is by day: at [x, z], faces: the point looked at; lift: m over the ground (under 0: how deep she sits in a hot pool).
-//  also: somebody's other places, in W.spots under `<land>:spot-<id>` (js/content/folk.js PLACES says when).
+//  also: somebody's other places, in W.spots under `<land>:spot-<id>` (js/content/folk.js PLACES says when); inside: within a house's walls.
 //  doors: a house's door, `out` m from the middle of its deck toward its plank; its line is cc.door.<house>.1, from act2done on .2.
 export function duskwickPeople(T, L) {
   const [px, pz] = L.pools[0];
@@ -18,7 +18,8 @@ export function duskwickPeople(T, L) {
       // in the largest hot pool, across from its way in, up to her apron in it
       wickling_3: { at: [px - 1.9, pz - 1.2], faces: [px + 4, pz + 5], lift: -0.08 },
     },
-    also: { 'wick-tower': { at: [124, -104], faces: L.landmarks.towerhead } },
+    // (S-091b: asleep in the Long House until the stilt lamps burn)
+    also: { 'wick-tower': { at: [124, -104], faces: L.landmarks.towerhead }, 'wick-inside': { at: [-34, 104], faces: [-34, 90], inside: true } },
     doors: T.houses.map(([id, x, z, ax, az]) => ({ id, x, z, toward: [ax, az], out: 3.1 })),
   };
 }

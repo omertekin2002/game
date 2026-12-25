@@ -106,27 +106,27 @@ const mod = {
     L.raised = !L.on; L.pulse = 0;
     sfx(L.raised ? 'lanternOn' : 'lanternOff');
   },
-  /** up for KINDLE_T s, a flower of sparks at (x, y, z) and its chime */
-  pop(x, y, z) {
+  /** up for KINDLE_T s, a flower of sparks at (x, y, z) and its chime; soft (S-091b, one of many small lamps): fewer, and quieter */
+  pop(x, y, z, soft = false) {
     const g = this.game;
     this.L.pulse = Math.max(this.L.pulse, KINDLE_T);
-    sfx('lantern_pop', { x, y, z });
+    sfx('lantern_pop', { x, y, z, vol: soft ? 0.6 : 1 });
     // five petals of sparks opening toward Pip (0.5 s)
     const p = g.player.pos, a0 = Math.atan2(p.x - x, p.z - z), c = Math.cos(a0), s = Math.sin(a0);
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * TAU, v = 1.1 + 0.9 * Math.abs(Math.cos(a * 2.5)), u = Math.sin(a) * v, o = particleOpt();
+    for (let i = 0, n = soft ? 10 : 20; i < n; i++) {
+      const a = (i / n) * TAU, v = 1.1 + 0.9 * Math.abs(Math.cos(a * 2.5)), u = Math.sin(a) * v, o = particleOpt();
       o.x = x + s * 0.15; o.y = y; o.z = z + c * 0.15; o.vx = c * u; o.vy = Math.cos(a) * v; o.vz = -s * u; o.drag = 2.5;
       o.life = 0.5; o.size = 0.2; o.size1 = 0.06; o.color = i % 2 ? 0xffd98a : 0xfff4c8; o.shape = SHAPE.STAR; o.vr = 3;
       g.fx.add.spawn(o);
     }
-    g.fx.glow(x, y, z, LANTERN.colour, 1.3, 0.5);
+    g.fx.glow(x, y, z, LANTERN.colour, soft ? 0.9 : 1.3, 0.5);
   },
   kindle(o) {
     const g = this.game;
     if (!o) return false;
     if (o.wont || !hasAbility(g.S, ID)) { sfx('talk'); g.ui.say([text(o.wont || o.no)], {}); return false; }
     if (!o.light || !o.light()) return false;
-    this.pop(o.fx.x, o.fx.y, o.fx.z);
+    this.pop(o.fx.x, o.fx.y, o.fx.z, o.soft === true);
     return true;
   },
   afterStep(dt) {

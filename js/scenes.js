@@ -25,6 +25,7 @@
 //  firstLineAt(def): where a scene cut short resumes (the shot right before its first line, else that line).
 //  whole(def): a scene that starts by itself, or where Pip steps (or that says so: `whole`, S-067), is all or nothing (S-066, S-068b): nothing is saved while it runs, so one the player quits in the
 //    middle of never happened, and it starts again. staged(def): it puts Pip in his place itself (js/cutscenes.js).
+//  clearAir: [from, to] (S-091b): on a land whose fog opens aloft (a palette's `aloft`, js/atmo.js) it opens while the scene's camera is that high (m).
 //  hour (a scene's field, S-066): the hour it is played at when the clock's is lighter; the evening has come by its end (sceneHour).
 import { TOD_EDGES, test } from './cond.js';
 import home from './content/scenes/home.js';
@@ -49,7 +50,8 @@ export const ANCHOR_RE = /^(pip|pip\.head|(npc|actor):[a-z0-9_-]+|boss:[a-z0-9_-
 export const SCENE_EVENT_NAMES = ['item', 'fx.dizzyStars', 'music', 'toast', 'spawn', 'despawn', 'face', 'quest', 'open',
   'jetty.none', 'jetty.old', 'jetty.build',   // S-068b
   'warp', 'label', 'sky.windowsOn', 'sky.windowsOut', 'sky.streak', 'fx.skyGlint', 'actor.path', 'fx.rootDoorOpen', 'light',   // S-066
-  'fx.sparkDown', 'fx.rootGlow', 'shelves.show'];   // S-067
+  'fx.sparkDown', 'fx.rootGlow', 'shelves.show',   // S-067
+  'lamps.pulse', 'moths.open', 'longhouse.open'];   // S-091b
 export const isSceneEvent = (name) => typeof name === 'string' && (SCENE_EVENT_NAMES.includes(name) || /^sfx\.[A-Za-z0-9_]+$/.test(name));
 /** events that change the save (the item-get, a quest step, a dungeon entity opened): replay drops them, as it drops
  *  every emit marked persist */

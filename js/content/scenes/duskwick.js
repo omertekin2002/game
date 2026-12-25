@@ -3,14 +3,50 @@
 // (js/content/folk.js PLACES), with Pip put 2.2 m before her on the side she looks to. It is all or nothing (whole): cut off, she has it still to say; watched or
 // skipped, he has one chart and the Book's first page, held up one after the other. The places are the land's own: W.sites.towerF4, the top of the Tower's fourth flight, and W.sites.towerLedge, the
 // balcony under its window (S-084b), each { x, z, y } with y its floor.
+//  ch8-lampround (S-091b): the eighth stilt lamp burns. It starts by itself (or, cut off, again at the next Continue); In its first dark Pip comes to the Long House, beside the door, wherever the last lamp was, and the picture goes up over the north walk, whence the
+//  square, all eight lamps and the round door are in it; down among the moths; and to the door. Granny Wick, who slept behind it, comes out to her place on the landing.
 import { atStep } from '../quests/duskwick.js';
 
 const G = (n) => ({ say: 'wick', t: `cc.scene.granny.0${n}` });
 
 export default [
   {
+    id: 'ch8-lampround', realm: 'duskwick', title: 'cc.scene.lampround.title',
+    start: 'auto', when: ['in:duskwick', atStep('mq-ch8', 'meet'), 'flag:cc.lamps>=8', '!flag:cc.lampRound', 'calm'], seen: 'flag:cc.lampRound',
+    cast: { wick: 'npc:wick' }, skippable: true, replay: true, clearAir: [6, 11],
+    steps: [
+      { wait: 1.5 },   // (the last flame takes, in his own eyes)
+      { fade: 'out', dur: 0.35 },
+      { emit: 'warp', who: 'pip', at: 'xyz:-31.1,1.6,98.4', face: 'xyz:-34,1.6,101.4' },
+      { emit: 'warp', who: 'wick', at: 'xyz:-34,1.6,104', face: 'xyz:-34,1.6,96' },
+      { emit: 'longhouse.open', on: false },
+      { shot: 'crane', at: 'xyz:-7.6,2.4,87', from: 'xyz:-5,11.5,55', to: 'xyz:-4,18.5,46', dur: 5.6, fov: 64, go: true },
+      { fade: 'in', dur: 0.5 },
+      { wait: 0.5 },
+      { emit: 'lamps.pulse' },
+      { wait: 3.5 },
+      { shot: 'wide', at: 'xyz:-15.6,2.25,82.3', from: 'xyz:-13.5,2.2,86.1', dur: 1.7, fov: 58, go: true },
+      { wait: 0.2 },
+      { emit: 'moths.open', at: 'npc:wickling_taper' },
+      { wait: 1.45 },
+      { shot: 'wide', at: 'xyz:-0.3,2.25,93.9', from: 'xyz:-4.1,2.2,94.3', dur: 1.7, fov: 58, go: true },
+      { wait: 0.2 },
+      { emit: 'moths.open', at: 'npc:wickling_dimmity' },
+      { wait: 1.45 },
+      { shot: 'wide', at: 'xyz:-34.2,2.7,101.4', from: 'xyz:-30.4,3.1,93.4', dur: 3, fov: 56, go: true },
+      { wait: 0.7 },
+      { emit: 'longhouse.open' },
+      { wait: 1.3 },
+      { say: 'wick', t: 'cc.scene.lampround.1' },
+      { pose: 'wick', move: 'xyz:-34,1.6,99.5', face: 'xyz:-8,1.6,88' },
+      { wait: 0.6 },
+      { shot: 'pov', dur: 0.4 },
+    ],
+    after: ['set:cc.lampRound'],
+  },
+  {
     id: 'ch8-granny', realm: 'duskwick', title: 'cc.scene.granny.title',
-    start: 'talk:wick', whole: true, when: [atStep('mq-ch8', 'meet'), '!flag:scene:ch8-granny'],
+    start: 'talk:wick', whole: true, when: [atStep('mq-ch8', 'meet'), 'flag:cc.lampRound', '!flag:scene:ch8-granny'],
     cast: { wick: 'npc:wick' }, skippable: true, replay: true,
     steps: [
       { fade: 'out', dur: 0.3 },

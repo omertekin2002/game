@@ -14,7 +14,7 @@ export const GROUPS = ['act1', 'act2a', 'act2b', 'act3', 'finale', 'post'];
 /** the chapter that is tests/playthrough.mjs (home Act I, run as it is) */
 export const PLAYTHROUGH = 'ch0';
 /** the step verbs the runner knows; NOT_YET ones fail with their message until a later step adds them */
-export const VERBS = ['talk', 'use', 'sail', 'warpTo', 'realm', 'killBoss', 'flag', 'wait', 'scene.skip', 'card', 'see', 'assert'];
+export const VERBS = ['talk', 'use', 'sail', 'lamps', 'warpTo', 'realm', 'killBoss', 'flag', 'wait', 'scene.skip', 'card', 'see', 'assert'];
 export const NOT_YET = {
   give: 'verb give is not supported yet: tests/chapter.mjs adds it with the first chapter spec that needs it (out of scope for S-030)',
   tool: 'verb tool is not supported yet: tests/chapter.mjs adds it with the first chapter spec that needs it (out of scope for S-030)',

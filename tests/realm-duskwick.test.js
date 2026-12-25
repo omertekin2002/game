@@ -820,13 +820,13 @@ describe('the landmarks (S-084b)', () => {
     expect(M.max.y - M.min.y).toBeGreaterThan(0.33); expect(M.max.y - M.min.y).toBeLessThan(0.45); expect(M.max.y).toBeLessThan(0.1);   // it hangs from its origin
   });
 
-  test('twenty-two instanced types, the kit\'s with them, and what stands but once: four landmarks, seven pieces of the kit; at most 24 a land', () => {
+  test('twenty-three instanced types, the kit\'s with them, and what stands but once: four landmarks, six pieces of the kit; at most 24 a land', () => {
     expect(W.scatterTypes).toEqual(['boulder', 'bush', 'duskwick_chimney', 'duskwick_coconut_pile', 'duskwick_coral_shrub', 'duskwick_coral_small', 'duskwick_driftwood', 'duskwick_hot_pool_rim', 'duskwick_lamp_hook_post', 'duskwick_moth_lantern',
-      'duskwick_stilt_house', 'flowers', 'grass', 'kit_bench', 'kit_hollow_door', 'kit_jetty_post', 'kit_ruin_lampstump', 'pot', 'rock', 'shell', 'sign', 'tree_palm']);
-    expect(W.scatterTypes).toHaveLength(22);
+      'duskwick_stilt_house', 'flowers', 'grass', 'kit_bench', 'kit_hollow_door', 'kit_jetty_lamp', 'kit_jetty_post', 'kit_ruin_lampstump', 'pot', 'rock', 'shell', 'sign', 'tree_palm']);
+    expect(W.scatterTypes).toHaveLength(23);
     for (const t of ONCE) expect([t, of(t).length]).toEqual([t, 1]);
     // (the rule, systems.md #brief-gates: a type of which a land has one is not counted, so each of these must stand but once)
-    const kit = [...W.ruins.map((r) => r.kind), ...W.beacons.map((b) => (b.kind === 'lamp' ? 'kit_jetty_lamp' : 'kit_beacon')), ...W.rootGates.flatMap(() => ['kit_rootgate', 'kit_rootgate_plug']), ...W.gates.filter((g) => g.type === 'star_door').map(() => 'gate_star_door')];
+    const kit = [...W.ruins.map((r) => r.kind), ...W.beacons.filter((b) => b.kind !== 'lamp').map(() => 'kit_beacon'), ...W.rootGates.flatMap(() => ['kit_rootgate', 'kit_rootgate_plug']), ...W.gates.filter((g) => g.type === 'star_door').map(() => 'gate_star_door')];
     expect(kit.sort()).toEqual(ONE_OF.slice().sort());
     const drawn = new Set([...W.props, ...W.deco].map((p) => p.type).concat(W.ruins.map((r) => r.kind), 'kit_beacon', 'kit_jetty_lamp', 'duskwick_moth_lantern', 'kit_bench', 'kit_rootgate', 'kit_rootgate_plug', W.portals.flatMap((p) => p.piece || []), W.curios.flatMap((c) => c.prop || []), W.gates.flatMap((g) => (g.type === 'star_door' ? 'gate_star_door' : []))));
     expect([...drawn].sort()).toEqual([...W.scatterTypes, ...ONCE, ...ONE_OF].sort());

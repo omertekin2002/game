@@ -40,9 +40,10 @@ export const VARS = {
   shellsFound: errandFound('clover'),
   shellsTotal: errandTotal('clover'),
   grottoLamps: (S) => flagValue(S || {}, 'ss07.lamps'),   // S-077: the lanterns lit in Puddle's Grotto
+  stiltLamps: (S) => flagValue(S || {}, 'cc.lamps'),   // S-091b: Wickhaven's stilt lamps burning again
 };
 /** the {token} each VARS provider fills (a js/text/tokens.js TEXT_VARS name) */
-export const VAR_TOKENS = { seedsLeft: 'left', seedsPlaced: 'n', paradeLit: 'lit', paradeTotal: 'total', shellsFound: 'n', shellsTotal: 'total', grottoLamps: 'n' };
+export const VAR_TOKENS = { seedsLeft: 'left', seedsPlaced: 'n', paradeLit: 'lit', paradeTotal: 'total', shellsFound: 'n', shellsTotal: 'total', grottoLamps: 'n', stiltLamps: 'n' };
 
 const TABLE = [];
 
