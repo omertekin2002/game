@@ -280,6 +280,7 @@ export const FALLBACKS = {
   'models.duskwick_coconut_pile': MESH,
   'models.prop_duskwick_tower': MESH,             // S-084b, its landmarks (js/realms/props/duskwick-tower.js, duskwick-landmarks.js)
   'models.prop_duskwick_wick_mast': MESH,
+  'models.duskwick_chimney': MESH,
   'models.prop_duskwick_old_fan': MESH,
   'models.prop_duskwick_stilt_house': MESH,
   'models.prop_duskwick_long_house': MESH,

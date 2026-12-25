@@ -827,7 +827,7 @@ All of them follow the [anchor convention](#ids); no test checks them since the 
 | Sir Rollo | pill-bug of Under the Roots | C | [cast.md#sir-rollo](./cast.md#sir-rollo); fight [creatures.md#boss-rollo](./creatures.md#boss-rollo) |
 | Granny Wick | the last Lamplighter | C | [cast.md#granny-wick](./cast.md#granny-wick) |
 | Flick | Wickling apprentice | C | [cast.md#flick](./cast.md#flick) |
-| The Wicklings | moth folk of Wickhaven | C | [cast.md#the-wicklings](./cast.md#the-wicklings) |
+| The Wicklings; Taper, Mallow, Dimmity | moth folk of Wickhaven; the lamp-oil seller, the punter, the gossip | C | [cast.md#the-wicklings](./cast.md#the-wicklings) |
 | The Wickwork Moth | Tower automaton (Warden) | C | [creatures.md#boss-wickwork-moth](./creatures.md#boss-wickwork-moth) |
 | Elder Nutmeg | Acornet clan head | C | [cast.md#elder-nutmeg](./cast.md#elder-nutmeg) |
 | Professor Pinfeather | woodpecker scholar | C | [cast.md#professor-pinfeather](./cast.md#professor-pinfeather) |
@@ -902,6 +902,7 @@ All of them follow the [anchor convention](#ids); no test checks them since the 
 | Lamplighter benches; root-gates | every land | C | [systems.md#travel](./systems.md#travel); kit [atlas-isles.md#shared](./atlas-isles.md#shared) |
 | The Lamplighters' Tower; Granny Wick's Library | Duskwick | C | [atlas-isles.md#duskwick](./atlas-isles.md#duskwick) |
 | The Wick Mast; the Old Fan; the Three Chimneys; Candle Knoll; the Sizzle Sands Tube; the Coral Cupboard; the Reef Shelf; the Mouth Rocks; Gull Stack and Lantern Stack; the Black Cove; the Coco Grove; the Old Shore Walk | Duskwick | C | [atlas-isles.md#duskwick](./atlas-isles.md#duskwick) |
+| Wick Square; the Long House, Granny Wick's home; the bazaar pier with Kinako's Floating Bazaar (from the second land on, a day in each) | Wickhaven, on Duskwick | C | [atlas-isles.md#duskwick-wickhaven](./atlas-isles.md#duskwick-wickhaven); [cast.md#kinako](./cast.md#kinako) |
 | Jetty, Knoll, Tower, Pool and Fan Bench | Duskwick's benches | C | [atlas-isles.md#duskwick-finds](./atlas-isles.md#duskwick-finds) |
 | The Whistling Pine | Pinewhistle | C | [atlas-isles.md#pinewhistle](./atlas-isles.md#pinewhistle) |
 | The Great Arch and its Moon Pool | Archwater | C | [atlas-isles.md#archwater](./atlas-isles.md#archwater) |
@@ -920,6 +921,8 @@ All of them follow the [anchor convention](#ids); no test checks them since the 
 |---|---|---|---|
 | Under the Roots | d1 | C | [dungeons.md#d1](./dungeons.md#d1) |
 | the Root Stair, the Drip Hall, the Rolled Tunnel, the Echo Gallery, the Bud Chamber, the Dark Root Run, the Glow Pit, Sir Rollo's Rolling Hall, the Heartwood; the cellars' Wick Room and Oil Cellar; the Wick Wheel; the Root Lift | d1's rooms and works | C | [dungeons.md#d1](./dungeons.md#d1), [#d1-depth](./dungeons.md#d1-depth) |
+| The Glow-Ring Hollow; the Moonring Hollow | home's Hollows | C | [dungeons.md#hollows](./dungeons.md#hollows) |
+| The Ember-Sand Hollow, with the Wax Cellar and the Reading Nook; the Coral Shelf Hollow | Duskwick's Hollows | C | [dungeons.md#h03](./dungeons.md#h03); [#h04](./dungeons.md#h04) |
 | Whistlehollow | d2 | C | [dungeons.md#d2](./dungeons.md#d2) |
 | The Undertow Grotto | d3 | C | [dungeons.md#d3](./dungeons.md#d3) |
 | The Granary Vaults | d4 | C | [dungeons.md#d4](./dungeons.md#d4) |
@@ -1032,7 +1035,7 @@ player-facing text.
 |---|---|---|
 | Act I · The Sneeze (The Morning After, the three Starseeds, The Bloom, Wenna Wakes) | I.1-I.6 | [story.md#act-I](./story.md#act-I); [#I.1](./story.md#I.1), [#I.2](./story.md#I.2), [#I.5](./story.md#I.5), [#I.6](./story.md#I.6) |
 | The Interlude · Under the Roots | ch7 | [story.md#ch7](./story.md#ch7) |
-| Act II · The Dimming (Duskwick; the three isles; the midpoint; the Lamplighters' Tower) | ch8-ch12, beacon-1-3, II.M | [story.md#ch8](./story.md#ch8), [#ch9-11](./story.md#ch9-11), [#II.M](./story.md#II.M), [#ch12](./story.md#ch12) |
+| Act II · The Dimming (Duskwick, with the Lamp Round; the three isles; the midpoint; the Lamplighters' Tower) | ch8-ch12, beacon-1-3, II.M | [story.md#ch8](./story.md#ch8), [#ch9-11](./story.md#ch9-11), [#II.M](./story.md#II.M), [#ch12](./story.md#ch12) |
 | Act III · The Remembering (Into the Rootdeep, Past the Reef, the three Stair Stones, the Starstair) | ch13-ch18 | [story.md#ch13](./story.md#ch13), [#ch14](./story.md#ch14), [#ch15-17](./story.md#ch15-17), [#ch18](./story.md#ch18) |
 | Act IV · The Lantern Sky (the Starmeadow, the Ladder of Lights, the Second Sneeze) | ch19-ch21 | [story.md#ch19](./story.md#ch19), [#ch20](./story.md#ch20), [#ch21](./story.md#ch21) |
 | Chapter 22 · The Hundred-Year Night (true ending) | ch22 | [story.md#ch22](./story.md#ch22) |
@@ -1198,7 +1201,7 @@ are measured at 1920 x 1080 on the development laptop (AMD Ryzen 7 5700U, integr
 
 | Budget | Limit |
 |---|---|
-| Core precache (engine, home assets, UI, fonts) | <= 30 MB (28.1 MB at S-087; the build warns over it and fails over 40) |
+| Core precache (engine, home assets, UI, fonts) | <= 30 MB (28.1 MB at S-087, 28.4 at S-094; the build warns over it and fails over 40) |
 | One realm bundle under `assets/realms/<id>/` | <= 2.5 MB without GLBs; <= 4 MB once owner GLBs land |
 | Any texture | <= 1024² (key art is the only exception) |
 | Terrain layer | `_hd` 1024² + `_lo` 512², webp, about 120 KB + 40 KB, made seamless with `tools/make_seamless.py` |

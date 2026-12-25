@@ -713,7 +713,7 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
 
 - **id** `kinako`. **Cat · 1.1 m.** He. Miso's twin brother. Sails **Kinako's Floating Bazaar**.
 - **Palette:** fur sandy-beige `#e2c79a` with toffee stripes `#b8894a`, muzzle cream `#fff0d8`, waistcoat purple
-  `#6b4a8c` with gold trim `#f5c040`, neckerchief teal `#3fa79a`, captain's cap `#2b2238` with a small gold star badge,
+  `#6b4a8c` with gold trim `#f5c040`, neckerchief teal `#3fa79a`, captain's cap `#2b2238` with a small gold star badge (no letter: R26, reconciled S-094),
   badges (many) `#ff8f7a` / `#7fd3d0` / `#f2c94c`.
 - **Look:** Miso's shape in sandy beige, wide-open eyes (where Miso's are closed), a flashy purple waistcoat covered in
   pin badges, a teal neckerchief, a small dark captain's cap. Holds up one item at a time to the light.
@@ -725,9 +725,10 @@ Mochi · cottage 5 house_a (−25, −3), door (−22.5, −2.7), the Thistledow
   the end of ss-03 and at the ending festival.
 - **Schedule:** the bazaar docks in one unlocked land per in-game day. Rule: on the first day a land is unlocked it docks
   there; afterwards it rotates through unlocked lands in chart order, one per day (06:00 change). Granny Mochi and the
-  journal map always show today's dock. While a quest needs him, he stays put.
+  journal map always show today's dock. While a quest needs him, he stays put. **Until the second land ships** (M13; R38, reconciled
+  S-094) he is moored at Duskwick's bazaar pier from Pip's first visit on: `DOCKS` in `js/content/bazaar.js` has the one condition, for him and his boat.
 - **Stock:** heart container 300; Bright Wick 400 (Lantern 6 → 9 m); Swift Fluff 400 (glide 6 → 7.5 m/s); Sling
-  quick-draw 300; "the same ordinary spoon from every isle" (ss-18). Ledger: [systems.md#economy](./systems.md#economy).
+  quick-draw 300; four Nook furnishings from S-302 on; "the same ordinary spoon from every isle" (ss-18). What shows when: R37, reconciled S-094. Ledger: [systems.md#economy](./systems.md#economy).
 - **Arc:** the brother who sailed off. Twenty years ago the twins argued over whose name went first on the shop sign;
   he took the bazaar and left. ss-03 ends with the joint sign; at the ending festival he docks at home for good on
   festival days.
@@ -945,12 +946,13 @@ Wicklings are moon-moth folk; all use the `moth` rig (S-088) and realm tag `dusk
   allowed for her. Calls Pip "young lamplighter" from the first beacon. Signature: "Light's not for keeping, dear.
   It's for passing on." / "Somebody is collecting them. Somebody who knows exactly where to look."
 - **Sound cue:** a match strike and a soft *fwup* of a candle every 30 s; a brightening glow in her window as the twin.
-- **Spots:** `duskwick.library` Granny Wick's Library, the ground floor of the Lamplighters' Tower on Tower Head (her
-  home; its window is "the tower window" she kept lit for a century; the stair door up is locked from inside until
-  `towerOpen`) · `duskwick.tower_step` the Tower Head step outside her door · the Tower's lamp room (ch12 scene) ·
+- **Spots** (R14, reconciled S-094): her home is the Long House on Wickhaven's stilts (door (−34, 101); inside, Granny Wick's Library, S-167),
+  and she stands before its door by day · the Tower's foot from 18:00 to 21:00, looking up at the window she kept lit for a century (its
+  door is the locked one of chapter 8, shut from inside until `towerOpen`) · the Tower's lamp room (ch12 scene) ·
   the Crown (ch21: the Firstlight returns to her first) · home plaza at the ending festival and ch22.
-- **Schedule:** `[[7,'duskwick.library','work'],[18,'duskwick.tower_step','watch'],[21,'duskwick.library','sit'],
-  [1,'duskwick.library','sleep']]`.
+- **Schedule:** until schedules ship (S-174) `PLACES.wick` in `js/content/folk.js` (S-088, S-091): asleep inside the Long House until the Lamp
+  Round, then at its door, from 18:00 to 21:00 at the Tower's foot, but at her door whenever a quest step sends Pip to her. From S-167 on she works in the
+  Library from 7, sits there from 21 and sleeps from 1.
 - **Arc:** the last lit window. ch8 explains the beacons, gives the Lamplighter's Chart and Lamp Log 1; reads Lamp Log
   2 over the chart after the first beacon; "Three lights. That's enough to wake the old lamp." In ch12 Mote takes the
   Firstlight from her hands while she says no; she does not blame him ("He cried. Thieves don't cry, dear. Lost
@@ -1673,7 +1675,7 @@ so the per-view light budget is unchanged.
   cloak glowing softly."*
 - **Glow sprite:** `fx_mote_glow` (256² webp, alpha): *"a soft round pale-gold glow with a faint warm halo, additive,
   centred, transparent background"*. **Fallback** for every Mote key: a canvas radial gradient `#fff2c4` → transparent.
-- **ART BRIEF `npc_mote` (owner GLB, batch 14):** silhouette: a small rounded cone of cloak under a round glowing head,
+- **ART BRIEF `npc_mote` (owner GLB, batch 04: [briefs/batch-04.md](../briefs/batch-04.md) has the one to use, with the nodes the code really shows and hides; no arms):** silhouette: a small rounded cone of cloak under a round glowing head,
   hood optional, a trailing wisp instead of feet, three tiny jars at the hem. 1.0 m (+0.2 m hover). Materials: emissive
   body and face (unlit), cloak a painted patchwork texture (unlit-friendly, soft), jars emissive. Nodes `head`,
   `armL`, `armR`, `hood` (hideable). ≤ 5,000 tris. 2D: the turnaround with the house preamble. 3D: *"[3D preamble] a
@@ -1931,7 +1933,7 @@ CANON leaves these open; this file decides them. A later owner decision override
 10. **Digby's night planting** (22:00-23:00) is how the player discovers the "For Spring" gardener and starts ss-01.
 11. **Miso and Kinako's sulk** began twenty years ago over whose name goes first on the shop sign; it ends with
     "Miso & Kinako's — Nothing is refundable." Miso stitches and sells the 6 hood trims.
-12. **Kinako's bazaar rotation:** docks in a newly unlocked land on its first day, then one unlocked land per day in
+12. **Kinako's bazaar rotation** (from the second land on: R38, reconciled S-094): docks in a newly unlocked land on its first day, then one unlocked land per day in
     chart order; Granny Mochi and the journal map show where; it stays put while a quest needs it; at home every 7th day
     after the ending.
 13. **Named minor cast** (all original): the kits Bramble, Sorrel, Clem (the stowaway), Dot; the ducks Admiral Dabble,
@@ -1950,8 +1952,8 @@ CANON leaves these open; this file decides them. A later owner decision override
     grey-blue dish-cloth stands in until ss-25.
 16. **Pennywhistle woke** from a beacon spark a sheltering Lamplighter pressed into a brass button on the night of the
     Storm (given light); told as a happy memory, in daylight.
-17. **Granny Wick's Library is the ground floor of the Lamplighters' Tower** (her home; "the tower window"); the stair
-    door up is the locked one.
+17. **Granny Wick's Library is the Long House in Wickhaven**, not the ground floor of the Lamplighters' Tower as this said (atlas-isles.md
+    decision 15; R14, reconciled S-094): the Tower's own door has to be the locked one of chapter 8. Her window in the Tower stays "the tower window".
 18. **Plaza visitors:** Pinfeather (Pinewhistle), Rafferty (Archwater), Goody Gander (Threemills), Flick (the Tower),
     Pelagia (the Bell), Pitch (the Kettle), Sable (Saltglass), with the hours and anchors in
     [#plaza-visitors](#plaza-visitors). The Catchers' plaza anchors are (−9, −10), (13, −2) and (−6, 17).

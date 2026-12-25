@@ -589,7 +589,7 @@ Act I deepened (milestone M02, S-008 – S-014) makes the first act read as a st
 
 ## 9b. The acts
 
-The story has four acts and an ending after them, in 22 chapters (bible: docs/roadmap/bible/story.md). Act One, the Interlude and the first chapter of Act Two can be played;
+The story has four acts and an ending after them, in 22 chapters (bible: docs/roadmap/bible/story.md). Act One, the Interlude and the first chapter of Act Two can be played (about nine hours, by the model of `node tools/hours.mjs`);
 the rest is planned, and the table says what each act counts so that nothing built now stands in its way.
 
 | Act | Chapters | What Pip does, and in which order | Counted by | State |
@@ -616,6 +616,35 @@ the rest is planned, and the table says what each act counts so that nothing bui
   at the first new one, on the next Continue. Nothing is played twice and nobody has to start over. New steps go after the ones players already have, since a save holds the step's number; whatever
   else waits for a step asks for it by name.
 - **Which act it is** (`js/cond.js`) is worked out from the flags, never stored: Hoot's margin notes turn to Act Two when chapter 7 is done, the villagers' memory lines as soon as Pip has the Lantern.
+
+### Act Two: The Dimming
+
+Its first land and its first chapter can be played (M12); the rest is the plan (bible: docs/roadmap/bible/story.md#act-II), kept here so that Duskwick reads as the start of something.
+
+**The question of the act** is *who is taking the lights, and why?* Its feeling is worry, worn in sunshine. Each isle beyond home had a beacon that burned with a share of the Great Tree's light, and somebody has gathered them up.
+
+**The order.** Duskwick first: there Pip learns what a beacon is, gets the sea chart and sees who takes them. Then Pinewhistle, Archwater and Threemills **in any order**, a chapter each: the people, a dungeon with its tool, its Warden, and the beacon kindled. The Lamplighters' Tower last: three lights are
+enough to wake its old lamp. What comes with *one more* beacon is counted; what belongs to an isle stays there (above).
+
+**How a land is dim.** Never by its colours: a dim isle is sunny by day, and its people are tired, not hurt. It lacks a glow, a sound and a rhythm, and gets them back for good when its beacon burns:
+
+| Isle | The glow that is out | The sound that is missing | The rhythm that has stopped |
+|---|---|---|---|
+| **Duskwick** (built) | the Tower's lamp and window; two lanterns in three over the walks | the marimba of the land's own tune; most of the moths' rustle | the town's day: its people stand drowsy at every hour |
+| Pinewhistle | the knot-holes of the Whistling Pine | the song of the pine | the saws of the mill; the squirrels cannot sleep |
+| Archwater | the lamp in the Great Arch | the sea is hushed, nothing spouts | the tide, stuck at low water with a village of rafts aground |
+| Threemills | the lamp in the granary's cupola | the fiddle, and the creak of the mills | the sails stand still |
+
+On Duskwick the Lamp Round (§9) already wakes the moths, before any beacon: small lights are Pip's to give from the start, and what the Tower brings back in chapter 12 is the rest.
+
+**The Lamp Thief** is met in steps, and is somebody a little sadder at each. He is never fought: nothing Pip does can hit him, and he takes nothing from Pip.
+
+1. *Duskwick* (chapter 8, built): something ticks behind the Tower's locked door, and a small hooded light looks down at Pip from the ledge, starts, and goes straight up (§9.1).
+2. *Each of the three isles* (to come): by the dark beacon a spiral toasted into the ground where somebody warm sat, and a jam jar with a note signed "M" (S-090b); on the first night a moving light high on the isle's landmark, gone when Pip comes near.
+3. *The second beacon* (to come): he comes down to it, cross and flickering, and says his name. From then on the game calls him by it.
+4. *The Tower* (chapter 12, to come): he asks for the last flame, is told no, takes it, and cries sparks. "Lost children do."
+
+**Between the beats** home goes on: the villagers, Nell and Wenna have a line for each of them, the isles on the horizon light their windows again one by one, and Kinako's bazaar is in another harbour every day once there are two.
 
 ## 9c. Collectibles, hearts and completion
 
@@ -661,7 +690,7 @@ sixth becomes a heart. Hearts stand in rows of seven. A hit costs half a heart i
 Getting about is meant to be a pleasure once and a convenience after that: the first way to a place is walked or sailed, and every way back is short. Nothing here costs anything, and nobody is ever stranded.
 
 - **On foot.** Every land is walked whole. What cannot be reached yet shows what will reach it, and that it can wait.
-- **Lamplighter benches** (§11a) are the land's own net: five at home, five on Duskwick, each with a view. Sitting down finds a bench, fills the hearts, saves and offers the found ones; the map offers them too, from anywhere outdoors in the same land. The Great Tree (at home) or the
+- **Lamplighter benches** (§11c) are the land's own net: five at home, five on Duskwick, each with a view. Sitting down finds a bench, fills the hearts, saves and offers the found ones; the map offers them too, from anywhere outdoors in the same land. The Great Tree (at home) or the
   land's jetty is always on the list. Finding a bench means having walked there. Not from indoors, in the air or with something on Pip's heels. After the main ending the list grows by the other lands' benches.
 - **Where Pip wakes** after a dizzy spell is the last bench he sat on in that land, else its jetty; at home always the Great Tree.
 - **The Lamplighter's Chart** (§9, §10) is the map card's World tab, from the evening Nell's Jetty is built: at first a sketch, then the painted chart. It shows where there is to go, how much of a land has been found and whether a bench is lit there, and lays fog over what is not open, with a line that
@@ -860,12 +889,6 @@ drop falls now and then and leaves a small gold ring. One thick root comes down 
 heartwood's foot, runs along the floor and goes out through the wall under a carved spiral (S-067: Wenna's light runs along both). A bud door is a round root door with a closed flower on it, in two halves that
 swing aside.
 
-**Kinako's Floating Bazaar** (S-092; bible: docs/roadmap/bible/cast.md#kinako). A brass bell clangs over the lagoon every 20 s, twice, and the flags on a mast snap in the wind with it: Miso's twin brother has tied up at Wickhaven's bazaar pier. His boat is a round-bellied plum-coloured
-barge with a striped awning, bunting, a counter full of jars, hats and one spoon on a cushion, and a board he painted himself: "Kinako's Floating Bazaar — limited edition!!" He is Miso's shape in sandy beige, wide awake where she is half asleep, in a purple waistcoat covered in pins, a teal neckerchief and
-a captain's cap, and he holds that spoon up to the light. "A CUSTOMER!!" (`!!` is his alone, as `~` is hers.) "You've met Miso? Don't tell her where I am!! ...Actually, do. No. Don't!!" `Shop · Kinako` opens the same counter as Miso's, with his name, his face and his words: a **Potion** (30, dearer than hers), a
-**Heart Container** (300, one whole heart more) and, for whoever has the Lantern, the **Bright Wick** (400): its light, and with it the reach in which a Dimling can be hit, goes from 6 to 9 m. Swift Fluff for the Leaf Glider and the quick-draw for the Sling come in stock with their tools. He stays at this pier
-until there is a second land to sail to; from then on he is in another one every day. Neither his counter nor Miso's sells before it has been left alone for 0.6 s: whoever hurries through the last line buys nothing by mistake. The rules: `js/shops.js`.
-
 **Puddle's Grotto** (S-077; the first side story, for whoever has the Lantern at the end of chapter 7's dungeon). The frog in the well has waved since the first day. Now a tiny *plip* and a ring on the water come from the well every 20 s,
 and `Peek · Well` says "Puddle waves. Then he points down, very seriously." (by night the lily pad is empty: "A tiny light glows far below."). A bucket rope hangs in the well from then on: `Enter · The well`; who looks down into the water can still Peek.
 Below it is a small wet cave of blue-grey rock in three rooms, dark until it is lit. A curtain of sleeping glowbuds wakes when the lit Lantern comes near. Four wall-lanterns want kindling, two in the Bucket Landing and two by the Lily Pond; a
@@ -886,12 +909,33 @@ runs along the floor from each lit lantern (from the plate) to the pit, and on o
 solves a Hollow: its spiral shines gold in the open stump from then on, a gold spiral marks it on the map, and inside the bridge stays up and the lights stay lit.
 The third ring is just a ring.
 
-**Duskwick's Hollows** (S-093, open with the isle). Its two round Spiral doors answer whoever carries the Lantern: `Enter · Spiral door`. In **the Ember-Sand Hollow**, behind the bank in the dunes, black sand glitters between walls of root and it
-is dark. Three unlit lanterns stand on crooked posts of driftwood, one by the way in and two beyond a pair of low walls that he walks round and looks over, and two shy lights drift between them; kindle all three and the bridge grows to a door. It is the first **Deep Hollow** (S-093b), three rooms in a row. In **the Wax Cellar**, dark too, a stone goes four times east onto a square plate, and two wall-lanterns are lit: the bridge there stands
-while the stone holds it, and for good once Pip has been over. Behind the next door is **the Reading Nook**, lit by torches, with a rug: the heart petal, a page of the Lamplighters' Book pinned to a stone (Lamp Log 10), a jam jar with a folded note (`Read · Note`: "Practised here first. Small lights.
-Jam jars are very forgiving. — M"; kept in the Lore tab), and a way out of its own to the same Spiral door. **The Coral Shelf Hollow**, behind
-the cliff of the third terrace, is light, black rock over pale coral sand: two carved stones and two square plates. Each stone goes one step toward the middle and twice south, and the bridge stands only while both lie on their plates; across it
-waits a bag of 60 gems in a root cage. As the bridge rises two shy lights rise beside the cage, solid only in the Lantern's light though the cave is bright, and on a root in the corner, a hop up, stands a crystal: with both lights gone and the crystal struck the cage opens. The lever puts both stones back. Roots cross the floor round that lever and inside the door, and no stone slides over them, so nobody can shut himself out. A solved Hollow lights the little lamp over its door and has its gold spiral on the map.
+## 11b. Duskwick
+
+The first land beyond home, open from the end of chapter 7. What a stranger should take home from it: a sunny isle of black sand and pink coral with a sleepy town on stilts, and one lamp that is out.
+
+| Region | Card | Ground and danger | Landmark | What waits there |
+|---|---|---|---|---|
+| **Wickhaven** | "Stilts, moths and lamplight" | decks over the lagoon; no creature comes near | the **Wick Mast**, 16 m | the people, the Long House, the bazaar pier, the Lamp Round; a keepsake, a bench, a chest under water |
+| **Tower Head** | "The last light" | a headland over the sea, by Candle Knoll; beetles and monkeys, but none on the Tower's stair | the **Lamplighters' Tower**, 28 m | the locked door, the stair, the Lamp Thief; the chest in the kerb ring, two benches, an easel on the balcony, a Lamp Log, the root-gate, the Vault door |
+| **Coral Steps** | "Mind the coral" | four terraces down to a reef; monkeys, some beetles | the **Old Fan**, 15 m | the sea cave, the Coral Shelf Hollow, tide pools, the star door, a keepsake, a bench |
+| **Ember Sands** | "Black sand, warm toes" | dunes and six hot pools; beetles, some monkeys | the **Three Chimneys**, 18 m | the Black Cove, the dark Tube, the Ember-Sand Hollow, an easel, a Lamp Log, a letter on the beach, a keepsake, a bench |
+
+**What each tool opens there.** An isle is worth coming back to, and says so from the first visit: what waits for a later tool is in plain sight.
+
+| With | In the game | Pip gets |
+|---|---|---|
+| what he comes with | now | 2 chests, 4 keepsakes, 5 benches, 2 vistas, the bottle, Lamp Logs 4 and 9, Lamp Log 1 from Granny Wick's hands |
+| the **Glowbud Lantern** (he has it) | now | the Lamp Round, 2 chests in the dark, both Hollows with a petal, 60 gems and Lamp Log 10 |
+| the Tide Bell | chapter 10 | the chest on the lagoon's bed |
+| the Leaf Glider | chapter 9 | the chest on the Lantern Stack |
+| the Thistle Hook | chapter 11 | the chest on Gull Stack |
+| the Sunglass | the end of Act Two | 6 Sleeping Acorns |
+| the Digging Paws | Act Three | 2 buried chests, and the root-gate |
+| the Starsong; the Starsteel Sword | Act Three | the star door; the chest in the coral heap |
+
+The same as a count: 10 chests (4 can be opened now), 4 keepsakes, 6 acorns, 2 Hollows, 2 vistas, 4 regions, 5 benches, a bottle and 4 Lamp Logs. No 40 × 40 m of the isle is without something to find, to see or to walk to: a test holds it (73 cells of land; 106 points of interest, where 68 were asked for).
+
+Its story is chapter 8 and the Lamp Round (§9); its creatures are in §7, its Bestiary's Lamp Thief in §9.1.
 
 **Duskwick** (S-083: the first land beyond home, open from the end of chapter 7, S-091). A palm isle round a lagoon that opens to
 the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a
@@ -926,7 +970,13 @@ last Lamplighter, stands at the door of the Long House, her mint wings folded ro
 that never keep still. "Can I light it?" Until their stilt lamps burn (the Lamp Round, section 9b) six Wicklings stand about with their eyes half shut and their wings hanging, sway a little, and yawn: Taper with her oil can on the square, Dimmity with a rumour behind her paw, Mallow leaning on his punt pole on the north boardwalk, one on each of the other two walks,
 and one soaking in the largest hot pool. When one stirs, dust glints off her wings. At each of the eight houses Pip can knock (`Knock · Door`): a sleepy voice, a note, a sign, and other words once Act Two is over.
 
-Finds on Duskwick (S-086a). Five Lamplighter benches, each looking at its region's landmark: Jetty Bench on the town's square, Knoll, Tower, Pool and Fan Bench.
+**Kinako's Floating Bazaar** (S-092; bible: docs/roadmap/bible/cast.md#kinako). A brass bell clangs over the lagoon every 20 s, twice, and the flags on a mast snap in the wind with it: Miso's twin brother has tied up at Wickhaven's bazaar pier. His boat is a round-bellied plum-coloured
+barge with a striped awning, bunting, a counter full of jars, hats and one spoon on a cushion, and a board he painted himself: "Kinako's Floating Bazaar — limited edition!!" He is Miso's shape in sandy beige, wide awake where she is half asleep, in a purple waistcoat covered in pins, a teal neckerchief and
+a captain's cap, and he holds that spoon up to the light. "A CUSTOMER!!" (`!!` is his alone, as `~` is hers.) "You've met Miso? Don't tell her where I am!! ...Actually, do. No. Don't!!" `Shop · Kinako` opens the same counter as Miso's, with his name, his face and his words: a **Potion** (30, dearer than hers), a
+**Heart Container** (300, one whole heart more) and, for whoever has the Lantern, the **Bright Wick** (400): its light, and with it the reach in which a Dimling can be hit, goes from 6 to 9 m. Swift Fluff for the Leaf Glider and the quick-draw for the Sling come in stock with their tools. He stays at this pier
+until there is a second land to sail to; from then on he is in another one every day. Neither his counter nor Miso's sells before it has been left alone for 0.6 s: whoever hurries through the last line buys nothing by mistake. The rules: `js/shops.js`.
+
+**What to find there** (S-086a, S-086b). Five Lamplighter benches, each looking at its region's landmark: Jetty Bench on the town's square, Knoll, Tower, Pool and Fan Bench.
 Ten chests with brass corners and a spiral lock plate, 30 gems in each but three. Two can be opened at once: one in the Black Cove behind the Chimneys, one in the middle of the ring on Candle Knoll. Two stand in the
 dark, in the Tube and in the sea cave; without the Lantern they are only `Look · Something in the dark`, hardly lighter than the rock round them, and the Lantern raises itself in there by day too. The other six are promises, seen long before they can be reached: one lies under
 clear water on the lagoon's bed beside the Long House, to be seen from its deck and from the walk before it (the Tide Bell), one stands on Gull Stack under a giant thistle (the Thistle Hook), one on the Lantern Stack beside a leaf-flag (the Leaf Glider, from the Tower's
@@ -935,12 +985,21 @@ lantern folded from sums, a warm pebble with a map on it and a lamp hook grown i
 A round Spiral door is set in a bank of the dunes and another in the cliff of the third terrace, each the way into a Hollow (S-093, above). On the north plain one of the Great Tree's roots breaks out of the ground in an arch
 that points toward home, with a little door packed shut with earth. A basalt stone with a wave carved on it stands by the mouth of the lagoon, and on the reef a door with a moon and seven stars closes an alcove.
 
-The rest of what there is to find there (S-086b). Six **Sleeping Acorns** lie about the isle, a hand high, breathing, their eyes shut: by an old palm's stump on Candle Knoll, between warm stones at the hot pools, in a box
+Six **Sleeping Acorns** lie about the isle, a hand high, breathing, their eyes shut: by an old palm's stump on Candle Knoll, between warm stones at the hot pools, in a box
 of flowers on a house's deck, on a terrace, under the great root's arch and by the half arch. Within 10 m one hears a soft snore every four seconds and sees a golden "z" of cloud drift up. Nothing wakes them
 yet: that is the Sunglass's (Act II's end). Two of Hoot's easels: **The Last Light** on the Tower's balcony, over the whole isle as far as the town (up there the haze clears), and **Steam and Stacks** on a dune before the Three Chimneys. Oona's
 letter, the first of the Bottle Chain, lies on the west beach. Three pages of the Lamplighters' Book: "The Firstlight" in the wall of the Tower, behind its stair; "The Spiral" in a bit of old wall between
 the hot pools; "Wickhaven" pinned to a stone in the Ember-Sand Hollow's Reading Nook (above; the alcove behind the star door is empty until S-208 puts something there). And small things to look at, for no reward: empty lamp-stands along the Old Shore Walk, a chalk moth, piles
 of counted coconuts, a kite stuck in a palm, signs, tide pools, driftwood, a stack of stones. They stand so that no 40 × 40 m of the isle is without something to find, to see or to walk to.
+
+**Duskwick's Hollows** (S-093, open with the isle). Its two round Spiral doors answer whoever carries the Lantern: `Enter · Spiral door`. In **the Ember-Sand Hollow**, behind the bank in the dunes, black sand glitters between walls of root and it
+is dark. Three unlit lanterns stand on crooked posts of driftwood, one by the way in and two beyond a pair of low walls that he walks round and looks over, and two shy lights drift between them; kindle all three and the bridge grows to a door. It is the first **Deep Hollow** (S-093b), three rooms in a row. In **the Wax Cellar**, dark too, a stone goes four times east onto a square plate, and two wall-lanterns are lit: the bridge there stands
+while the stone holds it, and for good once Pip has been over. Behind the next door is **the Reading Nook**, lit by torches, with a rug: the heart petal, a page of the Lamplighters' Book pinned to a stone (Lamp Log 10), a jam jar with a folded note (`Read · Note`: "Practised here first. Small lights.
+Jam jars are very forgiving. — M"; kept in the Lore tab), and a way out of its own to the same Spiral door. **The Coral Shelf Hollow**, behind
+the cliff of the third terrace, is light, black rock over pale coral sand: two carved stones and two square plates. Each stone goes one step toward the middle and twice south, and the bridge stands only while both lie on their plates; across it
+waits a bag of 60 gems in a root cage. As the bridge rises two shy lights rise beside the cage, solid only in the Lantern's light though the cave is bright, and on a root in the corner, a hop up, stands a crystal: with both lights gone and the crystal struck the cage opens. The lever puts both stones back. Roots cross the floor round that lever and inside the door, and no stone slides over them, so nobody can shut himself out. A solved Hollow lights the little lamp over its door and has its gold spiral on the map.
+
+## 11c. What stands on every land
 
 **Prize chests** (S-086a). In each land of Acts II and III three chests hold one thing found nowhere else instead of gems: a furnishing for the Nook, a trim for Pip's hood and a sticker for Hoot's Field Notes. Pip
 holds it up: "You found Candle Gold!" All three are listed under Keepsakes in the Field Notes; a sticker also sits in the corner of its land's map. Duskwick's are the Wickhaven Lantern String, Candle Gold
@@ -955,11 +1014,11 @@ anywhere outdoors in the same land, he can go to any bench he has found there, a
 one second of drifting leaves. Not while something is chasing him (a creature that has noticed him, or one right beside him; those that potter about farther off do not matter), not from indoors, not mid-hop. On the other lands the last bench
 he sat on is also where he wakes up when he gets dizzy; at home that is always the Great Tree.
 
-**Lamplighter beacons** (S-082a; built, only in the test realm until the isles have them). An eight-sided brass cage with round smoky
+**Lamplighter beacons** (S-082a). One on every isle; Duskwick's is the great lamp of the Tower, 2.4 times as large as the others, and dark until chapter 12. An eight-sided brass cage with round smoky
 panes, a pointed cap and a little spiral on it, on a stone plinth. Kindled, its panes light one after the other, then a warm glow
-opens round it and slowly breathes. A jetty has a small one on a post, which comes on at dusk.
+opens round it and slowly breathes. A jetty has a small one on a post, which comes on at dusk; Wickhaven has eight more of these, its stilt lamps, which Pip lights in the Lamp Round (§9).
 
-**What else the Lamplighters left** (S-082b; built, only in the test realm until the isles have them). All of it in the same pale stone,
+**What else the Lamplighters left** (S-082b; on Duskwick now, on the other isles as they open). All of it in the same pale stone,
 with the gold spiral that means "this leads somewhere" on everything that does:
 - **Ruins**: fluted pillars snapped at three heights, half an arch, a waist-high lamp-stand with an empty hook, and a ring of leaning
   kerb stones round a cracked slab, which Pip can walk over. Some can be looked at: a **curio** says `Look` or `Read` and what it is, gives a
@@ -1027,11 +1086,14 @@ Nook at most 59 and 83 k (both cameras). On the island the evening village after
 piece; ink that has faded out not at all). A test in `collect` holds the five fullest views to 200. A step that adds something to the village measures a grid of views again, since another one may have become the fullest. The Hollows, Duskwick's too, draw at most 52 calls and 59 k
 triangles, the lighthouse 47 and 68 k, Puddle's Grotto 57 and 71 k.
 
+**Duskwick with everybody in it** (S-094: the eight moths, Kinako and his boat, the stilt lamps lit, creatures about; the table's column is the land alone): its four fixed views draw at most 127 calls in the main pass and 165 in all, 0.48 M triangles, in 3.5 to 5.8 ms; the fullest place in the town, on a grid of views at
+22:00, is the jetty's head with 146 and 185. Tests hold both: the town in `duskwick`, the four views in `realm`.
+
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
 off and no menu open. Every checkpoint's full numbers are in `docs/roadmap/progress.md`.
 
-A land has budgets of its own beside the views: at most 1.2 s to generate (Duskwick about 0.65), 2.5 MB of art in its bundle (1.90), 24 kinds of instanced prop (22), and from an interior back to the island under 0.1 s (36-49 ms at the
-lighthouse, 65-88 before S-087). From one land to another is 1.5 s of work at most: 1.3-1.5 to Duskwick and back, but 2.3 the first time in a page, which S-087b mends before players can sail. The first download holds what the island needs, so that it plays offline from then on, and nothing else: **28.1 MB** of the charter's 30 (33.4 before S-087 left out the in-page tests and the spare art). Each land's art comes when the player first finds the way there.
+A land has budgets of its own beside the views: at most 1.2 s to generate (Duskwick 0.63-0.78), 2.5 MB of art in its bundle (1.96), 24 kinds of instanced prop (23), and from an interior back to the island under 0.1 s (36-49 ms at the
+lighthouse, 65-88 before S-087). From one land to another is 1.5 s of work at most: 1.3-1.5 to Duskwick and back, **but 2.3 the first time in a page, over the limit** and in players' hands since M12; the painted card hides it for its four seconds, and step S-087b is to mend it. The first download holds what the island needs, so that it plays offline from then on, and nothing else: **28.4 MB** of the charter's 30 (33.4 before S-087 left out the in-page tests and the spare art). Each land's art comes when the player first finds the way there.
 
 How it holds: a 300 m far plane with fog full before it, distance culling and tree LOD, a near-grass radius of 20 m, one
 2048² shadow map in a box ahead of the eye, point lights only at night, a device-pixel-ratio cap per quality (auto 1.5,

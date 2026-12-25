@@ -184,12 +184,26 @@ export function traceTests({ enter, settle }) {
       for (const k of ['seen:mote-note-1', 'beacon:pinewhistle', 'beacon:archwater']) D.flags.set(k, null);
       await filled(t, { prop_scrap_lamp: [1, { jar: [[0.14, 0.2, 0.14, 0, 0.1, 0]], note: [[0.05, 0.08, 0.01, 0, 0.06, 0]] }] }, async () => {
         D.mote.untrace(); D.mote.trace(...AT); t.frames(2, { draw: true });
-        const L = M.items[0].lamp, paper = L.getObjectByName('note'); let inked = 0; L.traverse((o) => { if (o.material === sharedOutline('prop') && o.visible) inked++; });
+        const L = M.items[0].lamp, paper = L.getObjectByName('note'); let inked = 0; L.traverse((o) => { if (o.visible && ['prop', 'char'].some((k) => o.material === sharedOutline(k))) inked++; });
         t.eq(`${!!paper} ${paper && paper.visible} ${inked}`, 'true true 0', 'a GLB jar with its paper, no ink');
         for (const k of ['seen:mote-note-1', 'seen:mote-note-2']) D.flags.set(k, true); D.flags.set('beacon:pinewhistle', 1); D.flags.set('beacon:archwater', 2); t.frames(20);
         t.eq(paper.visible, false, 'and without it once there is none to read'); D.mote.untrace();
       });
       D.mote.trace(...AT); D.mote.untrace(); t.eq(`${W.storyMarks.filter(isTrace).length} ${M.items.length} ${M.spots.length} ${M.root.children.length}`, '0 0 0 0', 'and gone');
     })],
+    ['mote, a GLB for him (S-094): under the hood two glints and no face, with it laid back his face; the parts a form has not are away', async (t) => {
+      const W = await enter(t);
+      if (!W) return;
+      const { D } = t, one = (y) => [[0.2, 0.1, 0.05, 0, y, 0.1]], shown = (m) => ['glints', 'hood', 'skull', 'face', 'eyes', 'cowl', 'brooch', 'pendant'].filter((k) => m.nodes[k].visible).join();
+      try {
+        await filled(t, { npc_mote: [1, { cloak: one(0.4), glints: one(0.8), hood: one(0.9), skull: one(0.75), face: one(0.76), eyes: one(0.77), cowl: one(0.6), brooch: one(0.58), pendant: one(0.57) }] }, async () => {
+          const m = D.mote.place('cloaked', 3); t.frames(2, { draw: true });
+          t.eq(shown(m), 'glints,hood,brooch', 'cloaked');
+          m.setState('open'); t.eq(shown(m), 'skull,face,eyes,cowl,brooch', 'open'); m.setState('bright'); t.eq(shown(m), 'skull,face,eyes,cowl,pendant', 'bright');
+          D.mote.clear(); t.frames(1);
+        });
+        const m = D.mote.place('cloaked', 3); t.ok(!!m.face && m.nodes.face.visible, 'ours has its face, dark in the shade'); D.mote.clear();
+      } finally { D.mote.clear(); t.resetPlayer(); t.frames(2); }
+    }],
   ];
 }

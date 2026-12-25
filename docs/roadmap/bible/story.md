@@ -586,7 +586,7 @@ not shipped). Granny Wick's tic and look: [cast.md#granny-wick](./cast.md#granny
 **The Tower door (step 2).** `[E] Knock · Tower Door`: "Locked. From the inside. Something in there is ticking." Toast
 nothing; the quest advances.
 
-**The glimpse (step 3).** Walk-in trigger at the top of the stair's fourth flight (h 26, the window ledge 6 m above: steps/M09-M12.md R15). Scene `ch8-thief` (14 s):
+**The glimpse (step 3).** Walk-in trigger at the top of the stair's fourth flight (h 26; the light sits on the window ledge 6 m above and rises over the cap: R15, reconciled S-094). Scene `ch8-thief` (14 s):
 
 ```js
 steps: [

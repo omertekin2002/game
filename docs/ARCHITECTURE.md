@@ -112,6 +112,7 @@ Grep rules (must stay empty): `grep -rnE "\.yawTarget|cam\.bias|cam\.yaw" js` an
 | `js/layer-tint.js` | a land's ground before its paintings land (S-083): the palette's `tint` over home's textures: `slotTint` (terrain), `tintOf` (grass cards), `mapColours` (the map), `texAvg` | §9a.7 |
 | `js/realms/props/duskwick.js`, `js/realms/scatter-table.js` | what grows and lies on Duskwick (S-084a, `docs/roadmap/bible/atlas-isles.md#duskwick-kit`): its own prop models (`MODELS`, `SOLID`), the shipped props in its colours (`SKINS`, `EXTRAS`), its painted tufts (`CARDS`); `scatterTable`, a land's scatter by a table of densities, and `bareMask` (pure) (`tests/realm-duskwick.test.js`) | §9a.8 |
 | `js/realms/duskwick.js`, `js/realms/air-cards.js` | Duskwick's own track and ambience beds (S-085; pure data for its `REALMS` row); what hangs in a land's air (`W.air`: steam, moths, light on the water): `airCards(W)` for `Scenery.buildAir`, `landCard(key)` (a painted card, or its drawing) | §9a.7, §9a.8 |
+| `tools/normalize_glb.mjs`, `tools/kit_mesh.mjs` | an owner's GLB made fit for its slot: on its feet, a unit high (most slots); or a kit mesh, its texture baked into its corners (S-094: the slots of the Lamplighter kit and of a land's props). Which one: the slot's brief, `docs/roadmap/briefs/` | §9a.10, §14.1 |
 | `tools/quilt_tile.py`, `tools/maps/` | art tools (S-085): a painted swatch re-laid as a seamless tile with no motif repeating inside it; a land's painted map laid out on the land as it is (`geometry.mjs`, one `.py` a land) | §14.1 |
 | `js/world-view.js` | the world's GPU view (S-019): `buildWorldView(W, scene)` → `{ terrain, water, scenery }` (main boots through it), `rebuildWorldView(game, o)`: disposes all three (`buildTerrain` / `buildWater` → `{ …, dispose() }`, `Scenery.dispose()`: what each build made, recorded with `own()`; shared materials and cached models stay), builds them again from the same World and hands them to `game.setWorld` (S-020: the core's world-bound state and, unless `o.modules === false`, every module's `onWorld` rebuild), then the WP7 warm-up; `G.debug.world.rebuild(o)` | §9a |
 | `js/world-post.js` | `attachPost(W)`: post-pass solids become colliders after generation (`POST_LISTS`), and the parts that come and go with the story, decks among them, are made ready (`W.post`); `syncPost(W, holds)` puts them there while their condition holds | §9.5, §9.6 |
@@ -1013,7 +1014,8 @@ in the kit's palette (`KIT`).
   `kit_hollow_door`, `kit_rootgate`, `gate_star_door`, with the covers `kit_log_page` and `kit_rootgate_plug`, are in `props.js` `PROP_BUILDERS` / `PROP_KIND` like any prop, so
   `Scenery` packs, culls, outlines and shadows them. A model may bring its own proxy, `lod: { geo, hull, band, ink }` (the bench: from
   24-31 m on, its ink line gone by 36 m, so one far off is one draw call); `buildInstanced` then uses that instead of fitting one. A GLB in the slot of the same name replaces the shape
-  (`paintedPart`: one mesh named after the slot, with `kit_village`'s vertex data) and keeps the code-built proxy.
+  (`paintedPart`: one mesh named after the slot, with `kit_village`'s vertex data) and keeps the code-built proxy. It reads no texture, no node and no `height`: `tools/kit_mesh.mjs` (S-094) makes such a mesh out of a textured GLB (its texture into the corners' colours, `_GLOW`,
+  `_INK`, set into the box of the slot's brief), and so for a land's own slots (`installLandModels`, 9a.8). Its briefs: `docs/roadmap/briefs/batch-04.md`; `tests/kit-mesh.test.js`.
 - **Records.** `Scenery.buildKit` draws `W.waystones`, `W.beacons` and the lists below, which are their own (`W.props` is in the frozen
   prints). `dressKit(W)` (`realms/dress.js`, run by `generateRealm` for every realm) fills in what a record leaves out: `y` (the ground),
   `rot`, `solid` (`KIT_SOLID`, `PIECE_SOLID`, `world-const.js`; `solid: null` for none; none for a beacon with a `y` of its own, which stands
@@ -1100,9 +1102,24 @@ in the kit's palette (`KIT`).
   | 6 | **Its jetty** (`addBerth`, 9a.9) and its chart row | the recipe's `postPasses`, `js/chart.js` | `tests/sail.test.js` |
   | 7 | **Creatures** (S-089, §10.7) and people (`W.npcSpots`), who count for the coverage | `js/realms/<land>/enemies.js`, `js/content/folk.js` | the `species` tests |
   | 8 | **Measure** (S-087): `await G.debug.perf.views('<land>', { tod })` by day and night, over a grid of places too (`{ views }`: the fullest view is seldom one of the four), `genMs`, the way there and back (`G.debug.chart.sail`), the build's sizes | `docs/roadmap/progress.md` | the budgets below |
+  | 9 | **Its story opens it** (S-088, S-091, S-091b, S-092): `hidden: false` with `open: '<condition>'`, its quest, scenes and lines, what lies on its horizon, its set piece, its counter | *Where chapter 8 lives*, below | a chapter test (§18a), the `duskwick` suite, `tests/chapter8.test.js` |
 
-  *What Duskwick costs*, for the next land to compare (1920 × 1080, `progress.md` has all of it): at most 109 main-pass calls, 134 in all and 0.45 M triangles of 200 / 300 / 1.3 M; generated in about 0.65 s of 1.2 (the finds 0.2 of it); 22 of 24 instanced types; bundle 1.90 of
-  2.5 MB, 1.05 of it the ground. The way there by sea takes 1.3-1.5 s of work under a card that stays four; the first time in a page about a second more, for its shaders and models: over the 1.5 s of a swap between lands, and S-087b's to mend before players can sail.
+  *What Duskwick costs*, for the next land to compare (1920 × 1080, `progress.md` has all of it). In its four views at most 109 main-pass calls, 134 in all and 0.45 M triangles as bare land (S-087), and 127, 165 and 0.48 M with its people, the boat and the lamps lit (S-094), of 200 / 300 / 1.3 M; over a grid in the town 146 and 185.
+  Generated in 0.63-0.78 s of 1.2 (the finds 0.2 of it); 23 of 24 instanced types; bundle 1.96 of 2.5 MB, 1.05 of it the ground. So leave a land about 40 calls, one type and 0.1 MB for whoever moves in. The way there by sea takes 1.3-1.5 s of work under a card that stays four;
+  the first time in a page 2.3 s, for its shaders and models. That is over the 1.5 s of a swap between lands, players can sail since S-091, and it is S-087b's to mend.
+
+  *Where chapter 8 lives*, for the next chapter to copy (the pattern in words: §15e "To add a chapter"):
+
+  | What | File | More in |
+  |---|---|---|
+  | the quest `mq-ch8`, five steps, the Lamp Round as a `before` of its second | `js/content/quests/duskwick.js`, with the helpers all quest tables share in `js/content/quest-steps.js` | §15e |
+  | the scenes `ch8-lampround`, `ch8-granny`, `ch8-thief` | `js/content/scenes/duskwick.js` | §15c |
+  | who says what and when; every word | `js/content/dialogue/duskwick.js`; `js/text/en/cc.js` (`cc.*`), `quests.js` (`qt.ch8.*`, hints) | §15b |
+  | who lives there, how they look, where they stand and at what hour | `js/content/folk.js` (`FOLK`, `PLACES`), `js/content/looks.js`, `js/realms/duskwick/people.js` | §10.6 |
+  | what is on its horizon, and which windows burn | a row of `SKY_TABLES`, `js/sky-home.js` | §14.3 |
+  | the stilt lamps and their module | `js/realms/duskwick/stories.js`, `js/lamp-round.js`, `js/lamps-mod.js` | §15c |
+  | Kinako: his rows and prices, when he is in, his boat | `js/content/shops/kinako.js` (through `SHOPS`, `js/shops.js`, and `SELLERS`, `js/content/economy.js`), `js/content/bazaar.js`, `js/bazaar-mod.js` | §10.6, §12b |
+  | its flags; its place on the chart and what comes after it | `js/content/flags.js`; `js/chart.js` (`CHART_NODES`, `ISLES`, `darkBeacons`) | §9.6 |
 
   *The passes after the recipe* (`isleFinds`, S-086a, b), each on `new RNG(seed × 71 + c)`; none is in the land's print. New ones for later steps take the `seed × 73 + c` family: the table and its next free number are in `atlas-isles.md#passes`.
 
@@ -2072,7 +2089,21 @@ one's own). **Cats** (S-092): `catParts(look)` (`js/cat.js`) has `eyes: 'shut'` 
 `npc.shows` keeps the walk's and the hello's swing off it. **Somebody who sells** has `shop: '<seller>'` in his row: Use says his lines, then `ui.openShop(S, onBuy, onClose, seller)` opens the counter. To add a shop: rows, a line in `SHOPS` (`js/shops.js`), a line in `SELLERS` (§12b). A row's `icon` is a sprite or an atlas cell.
 The counter opens on the press that closes his last line, so for `SHOP_QUIET` (0.6 s) after it, and after every further press in that time, no key, click or tap buys (`ui.hurried`; a test that buys by input waits 630 ms first, `ui.buySelected()` does not ask). On a phone only the list of rows scrolls.
 **The Floating Bazaar** (module `bazaar`): `DOCKS[<land>]` (`js/content/bazaar.js`) is the condition under which both he (`FOLK`) and the boat are there, asked four times a second. She bobs; every `BELL.every` s `bazaarBell` plays within `BELL.r` m (`ref`, `max`: the two options of `G.audio.sfx` for a sound that carries
-further than 45 m), the bell swings and the flags snap (`waveFlags` moves their corners on the page's side: 23 flags in one mesh). To moor her in another land: `addBazaar` in its recipe's `postPasses`, a line in `DOCKS`, a spot for him. To somebody under `TUNE.view.talk.lowH[1]` m the first-person talk camera bends down and leans in (`lowDip`, `lowNear`). A GLB in the manifest's `npc_<id>` slot replaces the rig. Spawning
+further than 45 m), the bell swings and the flags snap (`waveFlags` moves their corners on the page's side: 23 flags in one mesh). To moor her in another land: `addBazaar` in its recipe's `postPasses`, a line in `DOCKS`, a spot for him. To somebody under `TUNE.view.talk.lowH[1]` m the first-person talk camera bends down and leans in (`lowDip`, `lowNear`). A GLB in the manifest's `npc_<id>` slot replaces the rig, and is moved as a whole.
+
+  | Rig family | Built by | Who | Moved by |
+  |---|---|---|---|
+  | (none: a `case` of `npcDef`) | `js/models.js` | the six villagers when their painted models are missing | `NPC.render` |
+  | `bird` | `birdDef`, `js/models.js` | Nell, the ducks | `NPC.render`; her `pouch`, her `cue` |
+  | `frog` | `frogDef`, `js/models.js` | Puddle | `NPC.render`; his `pad`, `js/grotto-mod.js` |
+  | `moth` | `mothParts`, `js/moth.js` | Granny Wick, Flick, six Wicklings | `NPC.renderMoth` (wings, lids, lamp, candle, flight) |
+  | `cat` | `catParts`, `js/cat.js` | Kinako (and Miso without her model) | `NPC.render`; `npc.shows` |
+  | `starkin` | `starkinDef`, `js/models.js` | Mote, no `NPC`: he is unlit, in no list, and nothing hits him | `Starkin`, `js/starkin.js` (`STATES`: which nodes show; §15c) |
+
+  A family is a function of a look record (`js/content/looks.js`: `rig`, `h`, `pal`, `acc`, and what its header lists), so somebody new of a family that exists is data only. A new family: a row in `LOOK_RIGS` (`js/models.js`), its limits (1,600-1,800 triangles, two materials; Kinako's 5,370 are the exception, beside the painted Miso)
+  and a test of its own.
+
+Spawning
 (`spawn.js`, `trySpawnEnemy(game) → Enemy | null`): never in the village; never inside the view cone (hFOV/2 + 15°, from
 the camera in TP) closer than 24 m; weighted 2:1 toward the direction of travel; region tables from `REGIONS` (+ bats at
 night in the woods and meadow), at most `CFG.maxEnemies` 8 and the region's `max`; despawn only out of view beyond 44 m
@@ -2997,7 +3028,7 @@ three: `ch8-granny` (S-091), `ch8-lampround` (S-091b) and the Lamp Thief's glimp
   `pose … anim: 'startle'`; `actor.path { actor, to, dur | s }` flies him along a line, in `dur` s and faster and faster, or at `s` m/s. In
   code: `setState`, `flicker(s)`, `cry(s)`, `fly(to, o)`, `faceTo(x, z)`, `remove()`. He is in no list of enemies, bosses or villagers and has no
   collider, so no sword, lock, prompt or push finds him (`hittable` and `lockable` are false: charter A5). He is unlit and brings no
-  light: `fx_mote_glow` behind him and on the ground stand for it. A realm whose scenes bring one has him drawn once in the swap's warm-up.
+  light: `fx_mote_glow` behind him and on the ground stand for it. (A GLB in `npc_mote` gets neither the unlit material nor the flicker, and its node `face` is away while he is cloaked: S-094.) A realm whose scenes bring one has him drawn once in the swap's warm-up.
   `moteTinkle` plays from him every 0.6 s within 20 m, higher the nearer. `sky.streak` from an `actor:` is S-066's painted one, from where he is (its handler and `actor.path`'s are S-066's, above; both ask for a Starkin first).
 - **Mote's traces** (S-090b, module `mote-traces`; story.md#motes-traces): a land adds one row `{ id: '<land>:mote-trace', x, z }` to `W.storyMarks` in its `placeIsleStories`, the middle of the scorched
   spiral (0.8 m round), and is done. `dressTrace` (`js/realms/dress.js`) sets the lamp on its outermost turn where the ground is levellest, and a `solid` with `body: false` that only keeps grass off the scorch.
@@ -3365,7 +3396,7 @@ Its rules are `tests/vistas.test.js`, the places `tests/world.test.js`.
 The rest of the suite is in files of their own. `letters.js` (S-075a) plants bottles and Lamp Logs in the sandbox: their cues once per
 approach, the prompts, the card in its hand or in print, the save before the toast, a bottle afloat, a long page, a Continue with the
 card up, the Lore tab, and the shipped keepsake bottle on home. The card's fit, contrast and audit are in `journal-layout`.
-`lighthouse.js` (S-075b) has the lighthouse's door, the stair, the shelf, the lamp and the cameras. `glb-slots.js` (S-079) fills the model slots of the easel, the Board, the jetty and Puddle with a few boxes and looks at what stands there.
+`lighthouse.js` (S-075b) has the lighthouse's door, the stair, the shelf, the lamp and the cameras. `glb-slots.js` (S-079; its `filled` serves `duskwick` too, for the boat, the jam jar and Mote) fills the model slots of the easel, the Board, the jetty and Puddle with a few boxes and looks at what stands there.
 S-073's tests are in `hollows.js` (alone: `INPAGE_OPTS='{"only":"Hollows"}'`): the panel in the stump, shut, lit, open and left half open; both Hollows on foot
 with real Use and pushes, from the fairy ring to the petal and back; Save & Quit and dizzy half-way; the pit tried without its bridge; a gem bag.
 S-077's are in `grotto.js` (`INPAGE_OPTS='{"only":"Puddle"}'`): the well as shipped before the Lantern; side story 7 whole, on foot, from the Peek to Mayor Ribbit; by night; the pond; Save & Quit

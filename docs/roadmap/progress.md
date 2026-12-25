@@ -4,6 +4,48 @@ Dated close-out entries, newest first: the steps a milestone closed, its measure
 save size), its hours and its test results. Each `chore: close Mxx` and `perf: checkpoint n` step appends one entry in
 the format of [bible/charter.md#progress-template](bible/charter.md#progress-template).
 
+## 2026-12-25 · M12 Duskwick and chapter 8: Act II opens (S-088 - S-094)
+
+- **State: complete on `feat/m12` but for S-087b; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 33 jobs green, longest job ____ min · Pages: run ____.
+  *(whoever opens and merges the PR fills these in; "closed" goes here only once S-087b is in, or the owner has let the milestone go out without it)*
+- **Not built: S-087b**, the first voyage's shaders ready ahead. This close-out depends on it (it was added by perf checkpoint 2), nobody was given it, and it is feature work, which a close-out may not carry. What it leaves: the first voyage to Duskwick in a page is **2.30-2.32 s of work against 1.5**, on the development laptop,
+  under a card that stays four seconds; on a machine half as fast the card grows to about 4.5 s. Every later voyage is in or at the limit. With this release players can make that voyage
+- Steps: S-088 (`93192b2`), S-089 (`02dd7b5`), S-090 (`1308bc0`), S-090b (`26c02cf`), S-091 (`0bac320`), S-091b (`e59e115`), S-092 (`2947bcb`), S-093 (`c3b1c1a`), S-093b (`d5e8208`), S-094 (this close-out). S-089 and S-090 were built ahead and came with M11's branch; S-093, S-090b and S-093b were built beside the rest and joined in `0838b7c`, feat/m11 in `242836f`;
+  reviews fixed in `8bd8659`, `5e89fdb`, `b0a3cdc`, `0207228`, `e48b949`, `6b61867`, `d8f2e7f`, `37fbb38`, `b26c00d`, `bae8243`. Splits: S-091b, S-090b, S-093b as planned, S-087b open. Fallbacks used: none for the pictures; every new 3D thing is built in code and waits for its GLB (brief batch 04)
+- Hours: **+1.2 h modelled** (`node tools/hours.mjs`), and M11's 1.6 h on Duskwick, which nobody could reach before: **+2.8 h open to players**, where the plan had 2.0. Cumulative **9.1 h modelled**, all of it open (plan: 10.0). By bucket: main story 5.56 h (Act I 3.31, Interlude 1.58, Act II 0.66), side stories 0.33, optional dungeons and Hollows 0.70, exploration 1.24,
+  collectible hunting 0.54, activities 0.63, post-game 0.07, 100 % 9.08 h. The whole plan models at 91.4 h (floor 90; `tests/hours.test.js` green). CANON §11 buckets this milestone adds to: main story, optional dungeons and Hollows, exploration.
+  **Under the plan by more than 25 %**: chapter 8's main path is 0.66 h of its 1.0 h, because the Lamp Round takes about 8 minutes (a script walking straight: 65 s and a 17 s scene) where every land's set piece was to take 15 to 25 (story.md decision 40 leaves it to the owner)
+- Realms: shipped `duskwick` (from `ch7` on) with `hollow_duskwick_1` and `hollow_duskwick_2`, beside home, cloudbell, `nook`, `under_roots`, `hollow_home_1`, `hollow_home_2`, `lighthouse`, `puddles_grotto`. Still hidden: sandbox, sandbox_gates, sandbox_dungeon, sandbox_dark, sandbox_cottage (`debug: true`). No land is half built.
+  **Release check** on all seventeen committed saves and the end saves of ch5 to ch7: Duskwick is open on the chart from chapter 7's end on and fog before it; with every story flag set and the Lamplighter's Chart in hand Pinewhistle, Archwater, Threemills and the five lands after them are fog and cannot be sailed to; `act1` is the only act card.
+  `world-prints.json` is as on `main`, `duskwick.json` as M11 froze it; the prints of home's two Hollows changed with their second stage, as S-093b asks (old saves keep what they had)
+- Machine: hardware WebGL (`INPAGE_GPU=1`, AMD Radeon RENOIR through ANGLE), 1920 × 1080, dynamic resolution off; the views and voyages below are the join's (`35578c6`), the GPU times `bae8243`'s, best of four rounds on a quiet machine. Nothing since then draws anything new
+- **Duskwick with its people, the boat and creatures about**, before and after the Lamp Round, at noon and at 22:00 (budget 200 main, 300 total, 1.3 M; M11's numbers for the bare land in brackets):
+
+  | View | FP main / total | TP | Triangles, total | GPU median, FP · TP |
+  |---|---|---|---|---|
+  | 0 the jetty, over the town | 114 / 164 (90 / 125) | 122 / 165 (100 / 130) | 0.46 M | 4.96 · 5.79 ms |
+  | 1 the Tower from the saddle | 73 / 97 (70 / 91) | 80 / 101 (80 / 98) | 0.18 | 3.49 · 3.88 |
+  | 2 across the lagoon from the west | 127 / 160 (102 / 128) | 127 / 154 (109 / 131) | 0.48 | 4.90 · 5.51 |
+  | 3 the isle from the Tower's ledge | 100 / 122 (93 / 112) | 99 / 115 (92 / 107) | 0.37 | 3.95 · 4.39 |
+
+  Over a grid at 22:00 in third person, 8 ways each: the town (72 places) at most **146 / 185**, at the jetty's head, (-20, 140) looking south-east; the whole isle (85 places) 143 / 176. No 90th percentile was taken. 23 of 24 instanced types. Coverage: 73 land cells, 55 by a find, 12 by a view, 2 by a path, 4 (5.5 %) by a filled curio; 106 points of interest (68 wanted)
+- The two Hollows (budget 120 calls, 150 k triangles, both cameras): `hollow_duskwick_1` 43 / 52 main calls (FP / TP), 59 k triangles; `hollow_duskwick_2` 36 / 44, 56 k. The other realms are as M11 measured them
+- **genMs** (limit 1,200): duskwick 628-777 in the page. **Swaps** (limit 1,500): home → duskwick 1,360-1,540 and home again 1,260 on a quiet machine (1,500-1,690 and 1,400-1,720 while other tests ran), under a card that stays 4.0 s; **the first voyage in a page 2,300-2,320, over the limit**: S-087b, above
+- Precache: core **28.4 MB** (221 files; the charter's 30), 28.1 after M11; left out of the first download 5.3 MB in 24 files. Bundles: duskwick 1.96 MB (31 files), under_roots 0.65, sandbox 0.29 (limit 2.5)
+- Save: **v9**, unchanged. Fixtures, compact: a new game 0.6 KB, the end of chapter 7 1.96 KB, of chapter 8 2.49 KB, the largest (`v8-ch7`, migrated) 2.65 KB
+- Economy (`tests/economy.test.js`): shipped 1,215 gems and 136.5 of drops for 1,310 of things to buy, **103.2 %**: a warning (under 105) and not a failure (under 90), as R41 has it, because Kinako's 700 gems of goods come before the isles that pay for them. By the end of Act Two, as built, 1,125 for 1,310. The whole plan 119.7 %
+- Tests, local, on this close-out's own tree: `bun test` **1,692** pass (139 s); the Pages build and pwa; smoke, with and without art; the playthrough (134 s); on the GPU `duskwick` 22 + 22 + 22 + 23 = **89** (233, 201, 244, 241 s with others on the machine), `travel` 33 (92 s), `travel-layout` at 1920 × 1080 and 390 × 844, the counters' part of it at 320 × 568 and 667 × 375,
+  `realm` 48 (113 s), `collect` 62 at 1920 × 1080 (142 s) and 62 at 390 × 844 (137 s), `story` 19 and `species` 23, `wenna` 35 with `wenna-layout` 5, `journal` 17 with `journal-layout` 9, `act-home` 16; all eleven chapters: `ch1`-`ch7`, `act1-orders`, `sandbox` (115 s) and **`ch8`** (22 s); the chain of saves holds (`ch7-end` is `ch8-start`).
+  **Not run again on this tree** (last on the join, `bae8243` or before it, where they passed): `dungeons`, `bosses`, `tools`, the core suites, `wp1`-`wp9`, `act1`, the layout suites on the other phone sizes, opening, sky ride, the heavy suites. Since then the game's code changed in five lines, all for a GLB in a slot, and one word of text
+- CI: 33 jobs (6 `e2e`, 24 `inpage`, `unit`, `pwa`, `playthrough`): `duskwick-1` to `-4`, `travel` and `chapters 3` are new since `main` and **have never run on GitHub**; the times of some `duskwick` tests in `tests/inpage-times.json` are guesses until they have
+- Art: [briefs/batch-04.md](briefs/batch-04.md), 36 briefs (6 folk and a lamp, 2 creatures, 9 of Duskwick's landmarks, houses and small things, 13 of the Lamplighter kit, 6 pieces of the Hollows); every slot was tried with a GLB. Pictures added in M12: `portrait_wick`, `portrait_flick`, `portrait_kinako`, `horizon_home` and two rows of `icons_items`, 0.22 MB.
+  Never painted: the turnaround sheets of Granny Wick, Flick and Kinako
+- Notes: R14, R15, R16, R26, R36, R37, R38 and R41 are folded into the bible ("reconciled S-094"; R36 since S-087, R40 too). DESIGN has "Act Two: The Dimming" (§9b), a page for Duskwick (§11b) and what stands on every land (§11c); ARCHITECTURE "Where chapter 8 lives" (9a.12) and the rig families (10.6). Names: rows for the Wicklings, the Long House, the bazaar pier, the Hollows' rooms.
+  The 190 new texts were read; one was changed ("cozy", the in-game spelling, in the Sizzle Beetle's page).
+  **Trying a GLB in each of batch 04's slots** found four things, mended here: a generator's textured GLB was passed over in silence by 21 slots (`tools/kit_mesh.mjs` makes what they read; `tests/kit-mesh.test.js`), Mote's face showed white under his hood, his jam jar was inked black and its test looked for the wrong ink, the chimney had a brief and no slot.
+  **Owner decisions**: none new. Open, on their defaults: the names (CANON §15), R42 (the Interlude against 1.5 h), the length of the Lamp Round and of later set pieces (story.md decision 40).
+  Known gaps: the first voyage (S-087b); nobody has played M12 by hand with touch or a pad, or listened to `candleFwup`, `wingBuzz`, `lampNote`, `doorOld` and `bazaarBell` in place; Lamp Log 2, the acorns and six chests wait for later tools and chapters, in plain sight; warm voyages are at the limit, not under it
+
 ## 2026-12-24 · M11 Travel and the Duskwick land (S-080 - S-087); perf checkpoint 2
 
 - **State: complete on `feat/m11`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 31 jobs green, longest job ____ min · Pages: run ____.

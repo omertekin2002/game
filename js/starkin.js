@@ -80,7 +80,7 @@ export class Starkin {
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.name = 'starkin ' + this.id;
     this.root.userData.cull = { dist: Infinity };
     const glb = makeModel('npc_' + look.id);
-    if (glb) { this.model = glb.group; this.nodes = {}; for (const k of PARTS.concat('body', 'head')) { const n = glb.group.getObjectByName(k); if (n) this.nodes[k] = n; } this.mats = glb.materials; }
+    if (glb) { this.model = glb.group; this.nodes = {}; for (const k of PARTS.concat('body', 'head', 'face', 'wisp', 'cloak')) { const n = glb.group.getObjectByName(k); if (n) this.nodes[k] = n; } this.mats = glb.materials; }
     else {
       const R = instRig(starkinDef(look));
       this.model = R.root; this.model.scale.setScalar(look.h); this.nodes = R.nodes; this.cloth = R.mat;
@@ -104,6 +104,7 @@ export class Starkin {
     if (!K) throw new Error('starkin: no state ' + state);
     this.state = state; this.K = K;
     for (const k of PARTS) if (this.nodes[k]) this.nodes[k].visible = K.show.includes(k);
+    if (this.nodes.face && !this.face) this.nodes.face.visible = K.face === 1;   // (a GLB's face has no material of ours to darken: under the hood it is not there)
     if (this.nodes.mouth) this.nodes.mouth.rotation.z = state === 'bright' ? Math.PI : 0;   // the worried arc upside down: a smile
     // his light is painted in its own colours; a state with a core of its own multiplies them
     this.tint = new THREE.Color(1, 1, 1);

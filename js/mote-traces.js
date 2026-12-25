@@ -78,7 +78,7 @@ export default {
   add(o) {
     if (!o.lamp) dressTrace(this.game.world, o);
     const it = { o, note: null, glint: GLINT.every * 0.5 }, L = o.lamp;
-    const glb = Assets.has('models', 'prop_scrap_lamp') ? makeModel('prop_scrap_lamp', { cast: false }) : null;
+    const glb = Assets.has('models', 'prop_scrap_lamp') ? makeModel('prop_scrap_lamp', { cast: false, outline: 'prop' }) : null;
     it.lamp = glb ? glb.group : new THREE.Mesh(scrapLampModel(false).geo, this.mat);
     if (glb) glb.group.traverse((m) => { if (m.material === sharedOutline('prop')) m.visible = false; });   // (no ink on a model's glass either)
     it.paper = glb ? glb.group.getObjectByName('note') || null : null;

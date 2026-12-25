@@ -322,6 +322,7 @@ window.ASSET_MANIFEST = {
     // -long-house), on the same terms, their front +z (the Tower stands unturned: its door to the south-west, the frame of its stair with it, its planks and ropes not):
     // prop_duskwick_tower: { src: 'assets/realms/duskwick/prop_duskwick_tower.glb', height: 28, realm: 'duskwick' },
     // prop_duskwick_wick_mast: { src: 'assets/realms/duskwick/prop_duskwick_wick_mast.glb', height: 16, realm: 'duskwick' },
+    // duskwick_chimney: { src: 'assets/realms/duskwick/duskwick_chimney.glb', height: 18, realm: 'duskwick' },
     // prop_duskwick_old_fan: { src: 'assets/realms/duskwick/prop_duskwick_old_fan.glb', height: 15, realm: 'duskwick' },
     // prop_duskwick_stilt_house: { src: 'assets/realms/duskwick/prop_duskwick_stilt_house.glb', height: 6.5, realm: 'duskwick' },
     // prop_duskwick_bazaar_boat: { src: 'assets/realms/duskwick/prop_duskwick_bazaar_boat.glb', height: 7, realm: 'duskwick' },   // S-092: Kinako's (js/props-bazaar.js; bow at +x, the counter to +z, afloat at y 0)

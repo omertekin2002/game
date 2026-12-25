@@ -299,7 +299,8 @@ Briefs only, no generation. Whenever the owner wants, they:
    named nodes the brief lists;
 3. drop the file into `assets/` and fill the brief's manifest key (with `height` and `realm`) in `assets/manifest.js`,
    or ask an agent to do that step;
-4. run `node tools/normalize_glb.mjs` and the in-page view the brief names; the code fallback stays as the fallback.
+4. run the tool the brief names (`node tools/normalize_glb.mjs`, or `node tools/kit_mesh.mjs` for the Lamplighter kit and a land's
+   props, whose slots read no textured GLB; some briefs ask for neither) and its in-page test; the code fallback stays as the fallback.
 
 No code change is needed for a GLB to replace its procedural model. Choosing to run a batch, and which generator to
 use, is the owner's call and never blocks a step.

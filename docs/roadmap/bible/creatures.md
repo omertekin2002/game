@@ -418,7 +418,7 @@ Each entry: id · archetype · HP · radius · movement · emerge · gem tier ·
   emissive belly; animation leg patter, wind-up glow pulse, flipped-on-back wiggle; poly 900 / 3,000. Card: *a round
   black-and-gold dome beetle with a softly glowing ember-orange belly, little stubby legs, standing on warm black sand
   with a curl of steam.*
-- **Bestiary:** Hoot: "The Sizzle Beetle warms its tummy on hot sand to keep its eggs cosy. It has no eggs. It just
+- **Bestiary:** Hoot: "The Sizzle Beetle warms its tummy on hot sand to keep its eggs cozy. It has no eggs. It just
   likes it." Clover: "Make it charge into a rock. Then it's upside down!"
 
 <a id="enemy-coco-clonk"></a>

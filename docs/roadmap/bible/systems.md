@@ -284,7 +284,7 @@ conditions. "Verb · Name" is the prompt pill.
 | `<land>:jetty` | each overworld → chart | Sail · the *Dandelion* | always once the land is reached | S-081 |
 | `<land>:rootgate` | each land with a root-gate → root-gate menu | Enter · Root-gate | `travel:<land>:gate` opened | S-182 |
 | `<land>:hollow<n>` | land → `hollow_<land>_<n>` | Enter · Spiral door | the Hollow's gate condition ([dungeons.md#hollows](./dungeons.md#hollows)) | per land |
-| `duskwick:tower` | duskwick → `lamplighters_tower` | Enter · The Lamplighters' Tower | `flag:towerOpen` (locked before: "Locked from the inside. Something is ticking in there.") | S-162 |
+| `duskwick:tower` | duskwick → `lamplighters_tower` | Enter · The Lamplighters' Tower | `flag:towerOpen` (before it `Knock · Tower Door`, "Locked. From the inside. Something in there is ticking.", a door of `W.interact` and no `locked.say`: R16, reconciled S-094) | S-162 |
 | `duskwick:library` | duskwick → `wick_library` | Enter · Granny Wick's Library | `flag:ch8` | S-167 |
 | `duskwick:hundred_lamps` | duskwick → `hundred_lamps` | Enter · The Hundred Lamps | `flag:mainEnding` | S-297 |
 | `pinewhistle:pine` | pinewhistle → `whistlehollow` | Enter · Whistlehollow | the isle's quest step `mq-pinewhistle>=3` | S-103 |
@@ -570,7 +570,7 @@ entry, and on any `set:` of a `story` flag from two different places.
 
 | Pattern | Set when | Example |
 |---|---|---|
-| `met:<npc>` | the first Talk with that NPC ends | `met:granny_wick` |
+| `met:<npc>` | the first Talk with that NPC ends | `met:wick` (the cast id: R14, reconciled S-094) |
 | `seen:<lineId>` | a `once` dialogue entry is shown | `seen:hoot.star` |
 | `inst:<n>` | Shellby's myth instalment n is told (story owns beat flags, [story.md#shellby-instalments](./story.md#shellby-instalments)) | `inst:2` |
 | `scene:<sceneId>` | a scene finishes the first time (replay is listed in the journal from then on) | `scene:I.6` |
@@ -614,7 +614,7 @@ dynamic `import()` loaded with the realm.
 **Entry shape** (`js/content/dialogue/<realm>.js`):
 
 ```js
-{ id: 'duskwick.granny_wick.chart', npc: 'granny_wick',
+{ id: 'duskwick.wick.chart', npc: 'wick',
   when: ['flag:ch8', '!flag:beat:beacon1'],     // condition
   lines: ['cc.wick.chart.1', 'cc.wick.chart.2'], // text ids, shown in order (one box each)
   frame: 'default',                               // see frames below
@@ -713,12 +713,12 @@ save-changing `emit` dropped. Every scene is replayable (tone rule 8) except the
 `js/quests.js` (pure, S-036). A quest is data:
 
 ```js
-{ id: 'mq-ch8', n: 8, kind: 'main', realm: 'duskwick', title: 'qt.ch8.title', owner: 'granny_wick',
+{ id: 'mq-ch8', n: 8, kind: 'main', realm: 'duskwick', title: 'qt.ch8.title', owner: 'wick',
   start: 'flag:ch7',                       // condition: becomes active (auto) or offered (side: on Talk)
   steps: [
     { id: 'arrive', text: 'qt.ch8.s1', target: { realm: 'duskwick', spawn: 'jetty' },
       done: 'realm:duskwick.visited', on: 'REALM', hint: ['ht.ch8.s1.n', 'ht.ch8.s1.a'] },
-    { id: 'meet', text: 'qt.ch8.s2', target: { npc: 'granny_wick' }, done: 'met:granny_wick', on: 'TALK_END', hint: [...] },
+    { id: 'meet', text: 'qt.ch8.s2', target: { npc: 'wick' }, done: 'met:wick', on: 'TALK_END', hint: [...] },
     ...],
   reward: ['give:chart', 'gems:+0'], set: ['set:ch8'], journal: 'qj.ch8' }   // `set` applies on done
 ```
@@ -1412,7 +1412,7 @@ their land's pattern tier ([creatures.md#tiers](./creatures.md#tiers)), so the f
 | 4 shipped heart chests (`hc_meadow`, `hc_shores`, `hc_peaks`, `hc_woods`) | +4 | 7 | Act I |
 | Miso's Heart Container (120 gems, `shopHeart`) | +1 | 8 | Act I |
 | The Lamplighters' Tower's heart chest (floor 4-5) | +1 | 9 | ch12 |
-| Kinako's Heart Container (300 gems, `kinako_heart`) | +1 | 10 | from ch8 |
+| Kinako's Heart Container (300 gems, `kinako_heart`) | +1 | 10 | from the first visit to Duskwick (R37, reconciled S-094) |
 | 24 heart petals (6 per heart) | +4 | **14** | across the game |
 
 Typical: 8 at the end of Act I, 10 at the end of Act II, 12 at the end of Act III, 14 at 100 %.
@@ -1510,7 +1510,7 @@ test asserts:
 
 1. **fixed sources ≥ 105 % of one-time sinks** for the full planned table. For the content shipped so far, fixed sources plus
    drops (15 gems per shipped hour) fail below 90 % of the sinks whose stock rule can hold, and warn below 105 %: Kinako's 700
-   gems of goods arrive before the isles that pay for them (steps/M09-M12.md R41);
+   gems of goods arrive before the isles that pay for them (R41, reconciled S-094; at the close of M12: 103.2 %, a warning);
 2. **per act, warn only:** the fixed sources reachable by the end of each act ≥ 90 % of the sinks unlocked by then (a
    log line, not a failure, so a step can land in between);
 3. no single one-time price exceeds 1,000 gems;
@@ -1587,12 +1587,12 @@ test recomputes; it never edits a total by hand.
 | Miso | Potion belt (2nd) | 600 | `flag:act2done` and the 1st belt owned |
 | Miso | 12 Nook furnishings | 80 | 3 at `flag:wennaAwake`; 4 at the acorn milestones (25/50/75/100); the other 5 one per act from Act II |
 | Miso | the Hundred-Year Hanky | 1,000 | `flag:mainEnding`: "Limited edition~ There is only one. There has only ever been one." |
-| Kinako (Floating Bazaar; docks at the jetty of the land with the most recent beacon or stone, and at Puffin Post) | Potion | 30 | always |
-| Kinako | Heart Container | 300 | from his first appearance (`flag:ch8`) |
+| Kinako (Floating Bazaar; at Duskwick's bazaar pier (24, 114) from `realm:duskwick.visited` on, one land a day from the second land on (M13), as in [cast.md#kinako](./cast.md#kinako): R38, reconciled S-094) | Potion | 30 | always |
+| Kinako | Heart Container | 300 | from his first appearance, which is Pip's first visit to Duskwick and not `flag:ch8` (R37, reconciled S-094) |
 | Kinako | Bright Wick | 400 | `item:lantern` |
 | Kinako | Swift Fluff | 400 | `ability:glide` |
 | Kinako | Sling quick-draw | 300 | `ability:sling` |
-| Kinako | 4 Nook furnishings (Cloud Beanbag, Constellation Ceiling, Puffin Post Letter Rack, Lamplighter's Globe) | 80 | one when he first docks (`flag:ch8`), one at `stones>=1`, one at `stones>=3`, one at `flag:mainEnding`; the eight land pieces he used to sell are found in prize chests |
+| Kinako | 4 Nook furnishings (Cloud Beanbag, Constellation Ceiling, Puffin Post Letter Rack, Lamplighter's Globe) | 80 | none before the Nook has slots for them (S-302; R37, reconciled S-094); then one at once, one at `stones>=1`, one at `stones>=3`, one at `flag:mainEnding`; the eight land pieces he used to sell are found in prize chests |
 | Hazel | Cinnamon bun | 10 | `met:hazel` (carry 5) |
 | Nell | *Dandelion* Sail / Lamp / Bell | 200 each | `flag:ch14` |
 | Master Scoria | Starsteel forging | 600 | ss-38's forging step |
@@ -1638,7 +1638,7 @@ Every step is verified headlessly on this machine: `bun test` for pure modules a
 ```json
 { "id": "ch8", "start": "saves/ch8-start.json", "realm": "duskwick", "spawn": "jetty",
   "steps": [
-    { "do": "talk", "npc": "granny_wick" },
+    { "do": "talk", "npc": "wick" },
     { "do": "scene.skip" },
     { "do": "warpTo", "anchor": "duskwick:tower_stair" },
     { "do": "wait", "s": 2 },

@@ -153,7 +153,8 @@
   "its Hollows (S-093): both solutions by G.debug.dungeon.solve: the game and the solver agree after every step, and after the lever too": 19.1,
   "mote-trace (S-090b): a scrap lamp on Candle Knoll: note 1, with a beacon lit note 2, then an empty jar; both in the Lore tab with Hoot's word on each, still there after a Continue": 40.6,
   "mote-trace, a land's own row (S-090b): { id, x, z } in W.storyMarks is lamp, scorch and note; with the look between them the lamp answers, the spiral only when it is clearly meant": 17,
-  "mote-trace, its look (S-090b): lamp and scorch on the picture in one draw each, nothing compiled as the paper goes, no light and no shadow, cold by night; it glints while a note waits; he walks through it": 39.0
+  "mote-trace, its look (S-090b): lamp and scorch on the picture in one draw each, nothing compiled as the paper goes, no light and no shadow, cold by night; it glints while a note waits; he walks through it": 39.0,
+  "mote, a GLB for him (S-094): under the hood two glints and no face, with it laid back his face; the parts a form has not are away": 10
  },
  "realm": {
   "terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere": 33.1,

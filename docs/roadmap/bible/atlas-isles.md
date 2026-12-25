@@ -507,8 +507,7 @@ across at 18 m on the south-west face, a glass lamp room 3.5 m tall at the top h
 at 2.4×), a conical slate cap with the Spiral finial. **The outer stair**: six straight flights of bridge deck
 (1.2 m wide, rope rail), each ~7 m long and 3 m high, a switchback on two lines up the west face (x 120.0 and 118.6, z −120.5 to −127.5; R40, reconciled S-087) from the door to the
 **window ledge** (a 3 × 2.4 m balcony at h 32 under the window). The door (121, −119) faces 225°; it shows a brass
-gear-lock with a moth face: `Look · A locked door` → "The door is locked from the inside. Something behind it is
-ticking." It becomes `[E] Enter · the Lamplighters' Tower` at `towerOpen` (`./story.md#beacon-3`), portal to dungeon
+gear-lock with a moth face: `[E] Knock · Tower Door` → "Locked. From the inside. Something in there is ticking." (story.md's line; R16, reconciled S-094). It becomes `[E] Enter · the Lamplighters' Tower` at `towerOpen` (`./story.md#beacon-3`), portal to dungeon
 5 (`./dungeons.md#d5`).
 
 **Tower states.** Before ch8 (seen only on home's horizon card c): window lit at night. From ch8: window dark, lamp
@@ -893,7 +892,7 @@ Grid 12 × 12 cells (448 m). Expected **≈ 62 land cells** at high water, ≈ 6
 | South-east beach by the mouth (θ 150°-175°) | 3 | the Mouth Rocks site, tide stone, fishing spot (later) |
 
 **As built** (S-086b, `tests/realm-coverage.test.js`): 73 land cells, find 53, view 14, path 2, **fill 4** (5.5 %); 91 points of
-interest on 84,860 m² (68 wanted), 74 of them this file's own list.
+interest on 84,860 m² (68 wanted), 74 of them this file's own list. **At the close of M12**, with the people and the eight stilt lamps: find 55, view 12, path 2, fill 4; 106 points of interest.
 
 Expected result: find ≈ 44, view ≈ 8, path ≈ 10, **fill 0-3 (≤ 12 % = 7)**. If the fill passes 7, add lamp-stands to P5
 or a curio cluster on the south-east beach; never raise the fill cap. Low-tide state: the four flats cells pass by
