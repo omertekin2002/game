@@ -1,6 +1,6 @@
 // Starseed Isle service worker: the body of _site/sw.js. tools/build-pages.mjs writes `VERSION` (a hash of every site
 // file's contents), `PRECACHE` ([relative URL, SRI integrity] for every core file: every site file not under
-// assets/realms/) and `BUNDLES` ({ realmId: [[relative URL, integrity], …] }, the files under assets/realms/<realmId>/,
+// assets/realms/, but for the few the build leaves out on purpose, S-087: they come from the network if ever asked for) and `BUNDLES` ({ realmId: [[relative URL, integrity], …] }, the files under assets/realms/<realmId>/,
 // S-029) above this code. Only the Pages build has a service worker: running from the repo never registers one
 // (js/pwa.js).
 //

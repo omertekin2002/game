@@ -26,6 +26,38 @@ import { EV } from './events.js';
 import { view as TV, actors as TA, hud as TH } from './tune.js';
 import { frozenTick } from './debug/debug.js';
 
+/** an arena's vine wall round its own middle: seven wavy tubes, leaves, glowing pink buds, two posts */
+function vineShape(a) {
+  const b = new GB();
+  const half = 0.36;
+  for (let k = 0; k < 7; k++) {
+    const pts = [];
+    for (let s = 0; s <= 8; s++) {
+      const t = s / 8;
+      const ang = a.entAng - half + t * half * 2;
+      const r = a.r + 1.0 + Math.sin(t * Math.PI * 3 + k) * 0.35;
+      pts.push([Math.sin(ang) * r, 0.2 + k * 0.42 + Math.sin(t * Math.PI * 4 + k * 1.3) * 0.25, Math.cos(ang) * r]);
+    }
+    b.tube(pts, 0.12, k % 2 ? 0x5aa83a : 0x6fc04a, { tseg: 28, rs: 6, glow: 0.25 });
+  }
+  for (let k = 0; k < 18; k++) {
+    const t = (k + 0.5) / 18;
+    const ang = a.entAng - half + t * half * 2;
+    const r = a.r + 1.0;
+    const y = 0.3 + (k % 7) * 0.42;
+    b.sphere(0.16, 0x9ad04e, { x: Math.sin(ang) * r, y, z: Math.cos(ang) * r, sx: 1.6, sy: 0.4, rz: k, ry: ang, ws: 8, hs: 5, glow: 0.3 });
+    if (k % 3 === 0) b.sphere(0.12, 0xffd0f0, { x: Math.sin(ang) * (r + 0.15), y: y + 0.2, z: Math.cos(ang) * (r + 0.15), ws: 8, hs: 6, glow: 0.9, outline: false });
+  }
+  for (const side of [-1, 1]) {
+    const ang = a.entAng + side * half;
+    b.cyl(0.25, 0.32, 3.3, 0x4a8a2a, { x: Math.sin(ang) * (a.r + 1), y: 1.6, z: Math.cos(ang) * (a.r + 1), glow: 0.15 });
+  }
+  return b.build();
+}
+/** arena → its wall's shape (S-087: the way home from an interior builds the island's three again, and the shape was a third of that swap). The World's
+ *  arenas are its keys, so the arrays go with it; dispose() only frees their GPU copies, and a drawn one uploads them again */
+const vineBuilt = new WeakMap();
+
 export const FightMixin = {
   /** the loaded realm's bosses → [[id, arena]]: each BOSS_DEFS entry whose realm is the world's ('home' on the home
    *  island) and whose arena.anchor is in W.arenas, in BOSS_DEFS order */
@@ -48,31 +80,9 @@ export const FightMixin = {
     const mat = (this.vineMat = toonMat({ glow: true, nightGlow: false, glowBase: 1, occ: true }));
     for (const [id, a] of this.realmBosses()) {
       if (isHall(a)) { this.vines[id] = { g: new THREE.Group(), k: 0, target: 0 }; continue; }
-      const b = new GB();
-      const half = 0.36;
-      for (let k = 0; k < 7; k++) {
-        const pts = [];
-        for (let s = 0; s <= 8; s++) {
-          const t = s / 8;
-          const ang = a.entAng - half + t * half * 2;
-          const r = a.r + 1.0 + Math.sin(t * Math.PI * 3 + k) * 0.35;
-          pts.push([Math.sin(ang) * r, 0.2 + k * 0.42 + Math.sin(t * Math.PI * 4 + k * 1.3) * 0.25, Math.cos(ang) * r]);
-        }
-        b.tube(pts, 0.12, k % 2 ? 0x5aa83a : 0x6fc04a, { tseg: 28, rs: 6, glow: 0.25 });
-      }
-      for (let k = 0; k < 18; k++) {
-        const t = (k + 0.5) / 18;
-        const ang = a.entAng - half + t * half * 2;
-        const r = a.r + 1.0;
-        const y = 0.3 + (k % 7) * 0.42;
-        b.sphere(0.16, 0x9ad04e, { x: Math.sin(ang) * r, y, z: Math.cos(ang) * r, sx: 1.6, sy: 0.4, rz: k, ry: ang, ws: 8, hs: 5, glow: 0.3 });
-        if (k % 3 === 0) b.sphere(0.12, 0xffd0f0, { x: Math.sin(ang) * (r + 0.15), y: y + 0.2, z: Math.cos(ang) * (r + 0.15), ws: 8, hs: 6, glow: 0.9, outline: false });
-      }
-      for (const side of [-1, 1]) {
-        const ang = a.entAng + side * half;
-        b.cyl(0.25, 0.32, 3.3, 0x4a8a2a, { x: Math.sin(ang) * (a.r + 1), y: 1.6, z: Math.cos(ang) * (a.r + 1), glow: 0.15 });
-      }
-      const g = meshWithOutline(b.build(), mat, sharedOutline('propOcc'));
+      let built = vineBuilt.get(a);
+      if (!built) vineBuilt.set(a, (built = vineShape(a)));
+      const g = meshWithOutline(built, mat, sharedOutline('propOcc'));
       g.position.set(a.x, a.h, a.z);
       g.visible = false;
       g.scale.set(1, 0.01, 1);

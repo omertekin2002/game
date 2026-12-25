@@ -398,14 +398,14 @@ Archwater, Duskwick ([story.md#I.6](./story.md#I.6), its decision 7; R2, reconci
 
 **ART BRIEF `horizon_isle_e`** (image) · a distant teakettle-shaped volcano isle: a round cone with a spout-like
 side vent breathing a thin curl of steam, terraced flanks, a little forge town at its foot with warm chimneys,
-black-sand beach · 896 × 448 webp, alpha, isle sits on the bottom edge, hazy blue distance · palette `#3b3540`
+black-sand beach · 1024 × 307 webp (the shipped card size; R17, reconciled S-087), alpha, isle sits on the bottom edge, hazy blue distance · palette `#3b3540`
 `#e66f4f` `#f4d1a6` `#8fc7a0` · Prompt: "a distant small volcanic island shaped a little like a teakettle, a gentle
 steam curl from a side vent, terraced green flanks, tiny warm-lit forge village at its foot, seen across the sea from
 far away, soft atmospheric haze, painterly storybook style, transparent background above the waterline" · Fallback:
 none drawn (the shipped rule: no stand-in for painted isles).
 
 **ART BRIEF `horizon_isle_f`** (image) · a long pale low isle of salt dunes with glinting glass ridges and a
-half-buried bell tower standing up out of the sand · 896 × 448 webp, alpha · `#efe3c8` `#c9a46b` `#8ec9d8` `#b55d4c`
+half-buried bell tower standing up out of the sand · 1024 × 307 webp, alpha · `#efe3c8` `#c9a46b` `#8ec9d8` `#b55d4c`
 · Prompt: "a distant flat island of pale salt dunes with glinting glassy ridges and an old half-buried stone bell
 tower poking out of the sand, seen across the sea from far away, hazy, painterly storybook style, transparent
 background above the waterline" · Fallback: none drawn.
@@ -1156,7 +1156,7 @@ drawn through an ink-outline shader into a canvas):
 
 **ART BRIEF `hoots_board`** · a wooden corkboard on two posts with a little roof, pinned sketches and a brass owl
 knob · 2.2 × 1.4 m board, 2.3 m tall · `#a8723e` wood, `#c9a06a` cork, `#c9a14a` brass · toon · ≤ 300 tris ·
-Fallback: `box` board + posts. **`vista_post`** · a short post with a round sign painted with an owl eye, 1.3 m,
+Fallback: `box` board + posts. **`vista_post`** (built as `kit_vista`, one easel with an owl's face for every land, `./atlas-isles.md#kit-vista`; R13, reconciled S-087) · a short post with a round sign painted with an owl eye, 1.3 m,
 `#6e4526`, sign `#f6e6c8` with `#5a3a24` ink, ≤ 80 tris; fallback `cyl` + disc with a canvas eye. Shared with every
 land.
 
@@ -1699,3 +1699,8 @@ CANON left these open; this file decides them. Writers of the other bible files 
     `[E] Climb · Bucket rope` hangs without a door round it. **The well keeps both its prompts**: from the first Peek on `Enter · The well` is what a level look finds, and a look down into the water still Peeks.
     By night, once the story is done, the water's gold has a soft light over it as well, or it could not be told from the Lantern's own light on the water.
     The **shy stones** are cushions of 1.94 m, not round ones of 1.6 m: all of their tiles is floor, and between round ones Pip stood on open water. Moss at their corners closes the gap where four meet.
+58. **The evening village within its budget, and the way home** (2026-12-24, S-087; its review on the 25th). The village after chapter 7 took up to 219 main-pass calls of 200 at 22:00 and 206 at noon, fullest from its north side looking back over it: (24, -11), (16, -11), (8, -35), (0, -27). Nothing in it was
+    moved or left out. An ink line that has faded to nothing by its distance is not drawn (no pixel changes); a chest is one shape while its lid rests; far ground is drawn up to four terrain chunks at a time; the five cottages and the shop are one shape; a villager or a finch more than 30 m from the
+    camera is one still shape that turns and sways (`docs/ARCHITECTURE.md` 14, "Fewer, larger pieces"). Now at most **188** there, 242 in all, and no view of a grid over the whole island (183 places every 16 m, 192 every 8 m round the plaza, 8 ways each) is over 191; `collect` holds the five fullest.
+    There are some ten calls to spend, and which view is the fullest changes with what is added: Kinako, a festival or a new villager measures the grid again (`G.debug.perf.views('home', { views, tod: 22 })`).
+    *Back from the lighthouse* the swap takes 36-49 ms (65-88 before): the arenas' vines and the sled run keep the shapes they are built from (`docs/ARCHITECTURE.md` 9a.4).

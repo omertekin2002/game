@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GB, meshWithOutline, sharedOutline, toonMat } from '../toon.js';
 import { clamp, damp, smoothstep, TAU } from '../util.js';
 import { rosette, styles } from './flowers.js';
+import { stillFor, stillOf } from '../still.js';
 
 const { sin, cos } = Math;
 const ink = 0x2d2037, cream = 0xfff3d4, peach = 0xff9076, orange = 0xe87c25, gold = 0xffca44;
@@ -50,7 +51,9 @@ export function makeFinch(florist) {
       { x: dir * 0.12 + i * 0.049, y: 0.046, z: i ? 0.09 : 0.111, sy: 0.89, sz: 1.93, ry: 0.39 * i, ...detail });
   }
   body.position.y = 0.067;
-  root.add(mesh(feet), body);
+  const rig = new THREE.Group();
+  rig.add(mesh(feet), body);
+  root.add(rig);
   const b = new GB();
   tail(b, mantle, wing, spot);
   b.sphere(0.324, mantle, { y: 0.263, sy: 0.855, sz: 0.88, ws: 16, hs: 11 });
@@ -104,6 +107,8 @@ export function makeFinch(florist) {
     wings.push(g);
   }
 
+  wings.forEach((w, i) => (w.rotation.z = i ? 0.12 : -0.12));
+  const still = stillOf(rig, root.name);   // S-087: from afar, in one piece
   let near = 0, turn = 0, hello = -1;
   function greet() { hello = 0; }
   function animate(t, dt, calm, angle, distance) {
@@ -124,7 +129,9 @@ export function makeFinch(florist) {
     wings[0].rotation.z = -0.12 + 0.04 * idle - wave * (1.57 + 0.72 * sin(hello * 19));
     wings[1].rotation.z = 0.12 - 0.04 * idle + 0.41 * wave;
   }
-  return { root, greet, animate };
+  /** d2: the camera's distance squared */
+  function seen(d2) { if (still && stillFor(still, rig, d2)) still.rotation.copy(body.rotation); }
+  return { root, greet, animate, seen };
 }
 
 // A little blushing pear with a green leaf, for Pip's item-get pose.

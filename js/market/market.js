@@ -44,6 +44,11 @@ export default {
       bird.animate(g.time, dt, g.ui.reduced, angle, Math.hypot(dx, dz));
     }
   },
+  /** S-087: whole or in parts, by where the camera is this frame */
+  afterCamera() {
+    const c = this.game.camera.position;
+    for (const s of this.stalls) this.birds[s.kind].seen((c.x - s.x) ** 2 + (c.z - s.z) ** 2);
+  },
   use(stall) {
     const g = this.game;
     if (!g.playing || !this.stalls.includes(stall) || !g.player.grounded || g.fight || g.toolHeld) return;

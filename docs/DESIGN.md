@@ -652,6 +652,23 @@ sixth becomes a heart. Hearts stand in rows of seven. A hit costs half a heart i
 4. **100 % means every row is full.** Until then it stops at 99, however little is missing.
 5. **It never says where.** A land unfolded says how many of each kind are still to go. (Once a row is three quarters full, a later step names the region, never the spot.)
 
+## 9d. Travel
+
+Getting about is meant to be a pleasure once and a convenience after that: the first way to a place is walked or sailed, and every way back is short. Nothing here costs anything, and nobody is ever stranded.
+
+- **On foot.** Every land is walked whole. What cannot be reached yet shows what will reach it, and that it can wait.
+- **Lamplighter benches** (§11a) are the land's own net: five at home, five on Duskwick, each with a view. Sitting down finds a bench, fills the hearts, saves and offers the found ones; the map offers them too, from anywhere outdoors in the same land. The Great Tree (at home) or the
+  land's jetty is always on the list. Finding a bench means having walked there. Not from indoors, in the air or with something on Pip's heels. After the main ending the list grows by the other lands' benches.
+- **Where Pip wakes** after a dizzy spell is the last bench he sat on in that land, else its jetty; at home always the Great Tree.
+- **The Lamplighter's Chart** (§9, §10) is the map card's World tab, from the evening Nell's Jetty is built: at first a sketch, then the painted chart. It shows where there is to go, how much of a land has been found and whether a bench is lit there, and lays fog over what is not open, with a line that
+  says so. What nobody has spoken of has no name on it.
+- **Sailing** on the *Dandelion* (§9) is how one gets to another isle, and home again: from the bollard at any jetty, at any hour, without a price. The crossing is one painted card of four to six seconds with Nell's tune; behind it the other land is made ready. Whoever is on another isle finds Nell and
+  her boat waiting at its jetty.
+- **The compass** leads across the sea too: to the jetty here while the goal is on another isle, out of a house or a cave first.
+- **To come**: root-gates (S-182), the leaf glider, and the *Dandelion* sailed by hand in the Glassway (Act Three).
+
+*Now:* all of the above is open to players. The sketch hangs on the map from the evening the jetty is built; from chapter 8 on (S-091) the *Dandelion* sails to Duskwick and home again, with five benches at either end. The other isles are still in the fog.
+
 ## 10. HUD and menus
 
 The HUD is HTML over the canvas in a cream-and-brown storybook style (Fredoka, rounded panels, soft shadows), with
@@ -980,25 +997,28 @@ Settings are stored per device, separate from the save, and survive a new game.
 
 ## 14. Performance budgets
 
-| Budget (1920×1080, integrated GPU of the development laptop) | Target | WP7 sweep (before M01) | Checkpoint 1 (S-047, 2026-12-12) |
-|---|---|---|---|
-| Frame rate, worst eye-level view | ≥ 60 fps | 60 fps in all 72 sweep views (36 per view mode) | 59-62 fps in all 72 sweep views (rAF in headless Chromium on the iGPU) |
-| Main-pass GPU time | ≤ 8.5 ms median, ≤ 11 ms 90th percentile | median view 5.6 ms (first person) / 6.2 ms (third person); worst view 7.9 ms, worst 90th percentile 8.8 ms | median view 5.3 ms (first person) / 5.8 ms (third person); worst view 7.3 ms (`woods-S`, both cameras), worst 90th percentile 9.1 ms (TP `arena-peaks-N`); each view's best of two or three sweeps |
-| Draw calls, main pass | ≤ 200 | - | ≤ 200: worst TP `arena-woods-S` 200, FP `arena-woods-S` 196; the boss fights' worst frame 199 (TP Frostbun; Captain Pinch's bubble volley was 205 before projectiles were instanced) |
-| Draw calls (+ viewmodel + shadow) | ≤ 300 (hard 350) | ≤ 223 in the sweep; ≤ 231 in the M01 arena views during a fight (`docs/roadmap/progress.md`) | ≤ 230 (`arena-woods-S`); fights ≤ 224 |
-| Triangles | ≤ 1.3 M | ≤ 1.19 M | ≤ 1.09 M total, ≤ 0.96 M main pass (`arena-woods-S`) |
-| HUD CPU per frame | ≤ 0.3 ms (95th percentile) | in-page test `wp6` | 0.2 ms with the journal open on each tab (`wp6-heavy`), no long tasks |
-| Viewmodel pass GPU | ≤ 0.3 ms at rest and swinging | in-page test `wp2-heavy` | not re-measured |
-| First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` | not re-measured |
+| Budget (1920×1080, integrated GPU of the development laptop) | Target | WP7 sweep (before M01) | Checkpoint 1 (S-047, 2026-12-12) | Checkpoint 2 (S-087, 2026-12-24): home after chapter 7; Duskwick |
+|---|---|---|---|---|
+| Frame rate, worst eye-level view | ≥ 60 fps | 60 fps in all 72 sweep views (36 per view mode) | 59-62 fps in all 72 sweep views (rAF in headless Chromium on the iGPU) | 60-61 fps in all 72 sweep views |
+| Main-pass GPU time | ≤ 8.5 ms median, ≤ 11 ms 90th percentile | median view 5.6 ms (first person) / 6.2 ms (third person); worst view 7.9 ms, worst 90th percentile 8.8 ms | median view 5.3 ms (first person) / 5.8 ms (third person); worst view 7.3 ms (`woods-S`, both cameras), worst 90th percentile 9.1 ms (TP `arena-peaks-N`); each view's best of two or three sweeps | home: median view 5.2 ms (first person) / 5.5 ms (third person), worst 7.9 ms (`woods-S`, both cameras), worst 90th percentile 8.4 ms (FP `meadow-E`), each view's best of three sweeps; Duskwick 4.2-6.2 ms, worst 90th percentile 9.4 ms (across the lagoon, one run) |
+| Draw calls, main pass | ≤ 200 | - | ≤ 200: worst TP `arena-woods-S` 200, FP `arena-woods-S` 196; the boss fights' worst frame 199 (TP Frostbun; Captain Pinch's bubble volley was 205 before projectiles were instanced) | home 188 (TP, the evening village from its north side, back past the Tree; 219 there before the step's last fixes), no view of a grid over the island over 191; Duskwick 109 (TP, across the lagoon) |
+| Draw calls (+ viewmodel + shadow) | ≤ 300 (hard 350) | ≤ 223 in the sweep; ≤ 231 in the M01 arena views during a fight (`docs/roadmap/progress.md`) | ≤ 230 (`arena-woods-S`); fights ≤ 224 | home 242, Duskwick 134 |
+| Triangles | ≤ 1.3 M | ≤ 1.19 M | ≤ 1.09 M total, ≤ 0.96 M main pass (`arena-woods-S`) | home 1.27 M total (from the Woods, east over the island; 1.24 before), 1.06 M in the village; Duskwick 0.45 M |
+| HUD CPU per frame | ≤ 0.3 ms (95th percentile) | in-page test `wp6` | 0.2 ms with the journal open on each tab (`wp6-heavy`), no long tasks | 0.2-0.3 ms with the journal open on each tab, no long tasks |
+| Viewmodel pass GPU | ≤ 0.3 ms at rest and swinging | in-page test `wp2-heavy` | not re-measured | **0.35-0.36 ms**, over by 0.05 in both of two runs on a machine others were using; to be measured again on a calm one |
+| First-sight shader hitches | none: every shader is compiled before the title | in-page test `wp7-hitch` | not re-measured | none: no new program at the first night, creatures, view switches or boss |
 
 A dungeon room or a house has budgets of its own: ≤ 120 draw calls and ≤ 150 k triangles in any view, no shadow pass, 120 m of far plane, and at
 most 150 ms to generate. Under the Roots draws at most 87 calls and 86 k triangles in its four fixed views, 104 and 89 k once Pip has his Lantern and has lit the lamps, 89 and 88 k with Sir Rollo busy in his hall; the
-Nook at most 51 and 80 k (M08 and M09, both cameras). On the island the evening village after chapter 7 is the fullest view: 201 main-pass calls in third person, from the plaza due north, one over the target. One view beats it at night: from Hoot's easel by the Peaks bridge, over the
-village, the way he asks Pip to look, 207 (first person) and 206, seven over the target and well under the hard cap (252 of 350 in all; M10). At noon it is 193. The Hollows draw at most 44 calls and 56 k
+Nook at most 59 and 83 k (both cameras). On the island the evening village after chapter 7 is the fullest view, seen from its north side back over it: 188 main-pass calls in third person where it was 219 (S-087 draws far ground four chunks at a time, the six buildings as one, and whoever stands more than 30 m off in one
+piece; ink that has faded out not at all). A test in `collect` holds the five fullest views to 200. A step that adds something to the village measures a grid of views again, since another one may have become the fullest. The Hollows draw at most 44 calls and 56 k
 triangles, the lighthouse 47 and 68 k, Puddle's Grotto 57 and 71 k.
 
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
 off and no menu open. Every checkpoint's full numbers are in `docs/roadmap/progress.md`.
+
+A land has budgets of its own beside the views: at most 1.2 s to generate (Duskwick about 0.65), 2.5 MB of art in its bundle (1.90), 24 kinds of instanced prop (22), and from an interior back to the island under 0.1 s (36-49 ms at the
+lighthouse, 65-88 before S-087). From one land to another is 1.5 s of work at most: 1.3-1.5 to Duskwick and back, but 2.3 the first time in a page, which S-087b mends before players can sail. The first download holds what the island needs, so that it plays offline from then on, and nothing else: **28.1 MB** of the charter's 30 (33.4 before S-087 left out the in-page tests and the spare art). Each land's art comes when the player first finds the way there.
 
 How it holds: a 300 m far plane with fog full before it, distance culling and tree LOD, a near-grass radius of 20 m, one
 2048² shadow map in a box ahead of the eye, point lights only at night, a device-pixel-ratio cap per quality (auto 1.5,

@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { cachePrefix, registerServiceWorker, requestBundle, swPlan } from '../js/pwa.js';
-import { SW_MARKER, bundleOf, checkPwa } from '../tools/build-pages.mjs';
+import { SW_MARKER, bundleOf, checkPwa, debugOnly } from '../tools/build-pages.mjs';
 
 describe('swPlan', () => {
   test('the build marker registers, nothing else does', () => {
@@ -263,6 +263,27 @@ describe('checkPwa (tools/build-pages.mjs)', () => {
     // a core file in a bundle
     msg = (await checkPwa(d, core(pre).slice(1), { ...bundles, sandbox: [...bundles.sandbox, ['index.html', INTEGRITY]] })).join('\n');
     expect(msg).toMatch(/bundle "sandbox" entry "index\.html" is not under assets\/realms\/sandbox\//);
+  });
+
+  test('S-087: a file left out of the first download on purpose passes, unless a list names it too or it is a realm\'s', async () => {
+    const [d, pre] = await site({ extra: { 'js/chunk-tests.js': 't', 'assets/spare.png': 's', 'assets/realms/sandbox/a.webp': 'a' } });
+    const bundles = { sandbox: [['assets/realms/sandbox/a.webp', INTEGRITY]] }, left = ['js/chunk-tests.js', 'assets/spare.png'], lean = core(pre).filter(([p]) => !left.includes(p));
+    expect(await checkPwa(d, lean, bundles, left)).toEqual([]);
+    expect((await checkPwa(d, lean, bundles)).join('\n')).toMatch(/site file js\/chunk-tests\.js is not precached/);   // (nobody said so)
+    expect((await checkPwa(d, core(pre), bundles, left)).join('\n')).toMatch(/assets\/spare\.png is left out of the first download, but it is listed \(core\)/);
+    expect((await checkPwa(d, lean, {}, [...left, 'assets/realms/sandbox/a.webp'])).join('\n')).toMatch(/sandbox\/a\.webp is left out of the first download, but it is under assets\/realms\//);
+  });
+
+  test('S-087: debugOnly names the chunks that only js/debug/ leads to, and none that the game asks for too', () => {
+    const o = (entryPoint, ...imports) => ({ entryPoint, imports: imports.map(([path, kind]) => ({ path, kind })) });
+    const outputs = {
+      './main.bundle.js': o('js/main.js', ['./chunk-a.js', 'import-statement'], ['./chunk-ticket.js', 'dynamic-import']),
+      './chunk-a.js': o(undefined, ['./chunk-tests.js', 'dynamic-import'], ['./chunk-solve.js', 'dynamic-import']),
+      './chunk-ticket.js': o('js/skyride/ticket.js', ['./chunk-shared.js', 'import-statement']),
+      './chunk-tests.js': o('js/debug/tests.js', ['./chunk-a.js', 'import-statement'], ['./chunk-shared.js', 'import-statement'], ['./chunk-own.js', 'dynamic-import']),
+      './chunk-solve.js': o('js/debug/dungeon-solve.js'), './chunk-own.js': o('js/debug/tests/own.js'), './chunk-shared.js': o(undefined),
+    };
+    expect(debugOnly({ outputs })).toEqual(['js/chunk-own.js', 'js/chunk-solve.js', 'js/chunk-tests.js']);
   });
 
   test('a file directly in assets/realms/ belongs to no bundle', async () => {

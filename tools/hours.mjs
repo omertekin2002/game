@@ -305,7 +305,7 @@ export const PLANNED_HOURS = {
 /** the steps from M09 on that have no row above: they add no play of their own (engine, looks, people, tests, close-outs, shops), or they are built. A step
  *  that leaves PLANNED_HOURS comes here; tests/hours.test.js wants every step of INDEX.md in one of the two, so a new or split step is modelled */
 export const NO_ROW = `
-  S-064 S-065 S-066 S-067 S-068a S-068b S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-077 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-083 S-084a S-084b S-085 S-086a S-086b S-087 S-088 S-089
+  S-064 S-065 S-066 S-067 S-068a S-068b S-069 S-070 S-071 S-072 S-073 S-074 S-075a S-075b S-076 S-077 S-078 S-078b S-079 S-080 S-081 S-082a S-082b S-083 S-084a S-084b S-085 S-086a S-086b S-087 S-087b S-088 S-089
   S-090 S-090b S-091 S-091b S-092 S-094 S-095a S-095b S-097a S-097b S-098 S-099a S-100 S-102a S-108 S-109 S-116 S-118a S-118b S-119 S-120a S-121 S-122a S-127d S-130 S-133b
   S-137 S-139a S-139b S-140 S-142 S-143a S-150 S-151 S-157a S-157b S-159 S-160 S-161b S-161c S-162a S-166 S-170 S-173 S-174 S-176 S-177 S-178 S-179
   S-181a S-182 S-187 S-188 S-189 S-196 S-197 S-198 S-199 S-201a S-201b S-202 S-204 S-205b S-213 S-218b S-221 S-223a S-223b S-224 S-225 S-226 S-227a

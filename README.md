@@ -34,7 +34,7 @@ stay relative. Neither `js/`'s source modules nor `vendor/three/` ship: `bun run
 `tools/sw-template.js`, with the core precache list, one bundle per `assets/realms/<realmId>/` directory and a version
 hashed from their contents), adds the marker that lets `js/pwa.js` register it to `_site/index.html`, and fails if a
 web-manifest icon or a precache entry is missing or root-absolute, a file is in neither core nor exactly one bundle,
-core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 32 MB) and each bundle's. A realm's bundle is
+core is over 40.0 MB or a bundle over 2.5 MB. It prints core's size (about 28 MB; over 30 it warns) and each bundle's, and what ships but is not downloaded up front (the in-page tests, spare art). A realm's bundle is
 cached when the game first sees a portal to it or enters it, not at install. Pull requests run the same build and checks
 without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
@@ -42,8 +42,9 @@ without deploying. The repo's Pages source must be set to **GitHub Actions**.
 
 The published game is an installable web app: Chrome, Edge and Android offer *Install*, and Safari offers *Add to
 Home Screen*. It opens full screen with the starseed icon (`manifest.webmanifest`; the icons in `assets/ui/app-icon-*.png`
-come from `node tools/make-app-icons.mjs`). After one online visit, the whole game is stored in the browser (about
-32 MB), so it loads without a network, `?seed=` and the other URL flags included. A new deploy reaches players on
+come from `node tools/make-app-icons.mjs`). After one online visit, the home
+island is stored in the browser (about 28 MB), so the game loads without a network, `?seed=` and the other URL flags included.
+The art of a land or a cave of its own is stored once the game has seen the way there. A new deploy reaches players on
 their next load at the latest. Only files that changed are downloaded again, and the old copy is deleted. Only the
 Pages build has a service worker: `bun run start` and the tests never register one, so local development never serves
 stale files. `?nosw=1` skips the service worker and removes an installed one with its stored files, as an escape hatch

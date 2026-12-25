@@ -119,6 +119,8 @@ export const lighthouseTests = [
       t.eq(label(game), 'Look · Chalk marks', 'looking up at the marks');
       at(0);
       t.eq(label(game), 'Enter · Pinch\'s Lighthouse', 'looking level again, the door');
+      // S-087: what home builds again as he comes back (the arenas' vines, the sled run) it does not work out again: a third of the swap was that
+      const sled = game.modules.find((m) => m.name === 'sled'), shapes = () => [...Object.values(game.vines).flatMap((v) => v.g.children), ...sled.halves.flatMap((h) => [h.strip, ...h.post.children])], first = shapes().map((o) => [o, o.geometry]);
       await use(t);
       const N = game.world, e = N.spawns.entry, p = game.player.pos;
       if (!t.eq(game.realms.id, 'lighthouse', 'Use took Pip in')) return;
@@ -131,6 +133,8 @@ export const lighthouseTests = [
       const last = game.realms.last;
       t.ok(game.world === W && last.genMs === 0, 'the same home, nothing generated', last);
       t.ok(Math.hypot(p.x - sp.x, p.z - sp.z) < 0.05, 'on the sand before it', [p.x, p.z]);
+      const again = shapes();
+      t.ok(first.length >= 10 && again.length === first.length && again.every((o, i) => o !== first[i][0] && o.geometry === first[i][1]), 'new vines and a new sled run, of the shapes they had', [first.length, again.length]);
       const mine = () => cards.filter((c) => /^Pinch's Lighthouse/.test(c)).join('|');
       t.eq(mine(), 'Pinch\'s Lighthouse / Mind the stairs', 'its name card');
       at(0); await use(t); t.frames(60);

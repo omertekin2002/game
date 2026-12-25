@@ -958,7 +958,7 @@ Wicklings are moon-moth folk; all use the `moth` rig (S-088) and realm tag `dusk
   epilogue (the first apprentice in a century).
 - **Owns:** [ss-16 Granny Wick's Library](./side-content.md#ss-16) (the Lamp Logs: shelf of 30). Appears in: ss-17,
   ss-43 (her nameplate, Roll Call), ch8, ch12, ch21, ch22.
-- **Portrait:** `portrait_wick` (core: steps/M09-M12.md R36). *"A tiny, very old moon moth grandmother with large pale mint
+- **Portrait:** `portrait_wick` (core, no realm tag: she comes to home in ch22; R36, reconciled S-087). *"A tiny, very old moon moth grandmother with large pale mint
   wings with lilac eyespots ringed in gold folded around her like a cloak, a fluffy white collar, feathery antennae,
   round gold spectacles, a plum shawl, holding a tall brass lamplighter's pole with a tiny glowing lamp, a dry fond
   smile."*

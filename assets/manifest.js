@@ -13,6 +13,9 @@
 // realm:    any entry may carry realm: '<realmId>' (S-029): its file lives under assets/realms/<realmId>/ and ships in
 //           that realm's PWA bundle (cached when the player first finds the way there, not at install). The engine
 //           loads it when the realm is entered (Assets.loadRealm) and frees it when the realm leaves the resident set.
+// precache: false (S-087): the entry's files are not in the game's first download (tools/build-pages.mjs); the browser
+//           fetches them if they are ever asked for. For a spare that shows only when other art fails, and for art no code
+//           asks for yet: whoever starts to use one takes the tag off (tests/assets.test.js holds the list).
 window.ASSET_MANIFEST = {
   sprites: {
     bat: { src: 'assets/sprites/bat.png' },
@@ -43,14 +46,15 @@ window.ASSET_MANIFEST = {
     sword_wood: { src: 'assets/sprites/sword_wood.png' },
   },
   textures: {
-    grass: { src: 'assets/textures/grass.png' },
-    forest: { src: 'assets/textures/forest.png' },
-    meadow: { src: 'assets/textures/meadow.png' },
-    sand: { src: 'assets/textures/sand.png' },
-    snow: { src: 'assets/textures/snow.png' },
-    dirt: { src: 'assets/textures/dirt.png' },
-    water: { src: 'assets/textures/water.png' },
-    rock: { src: 'assets/textures/rock.png' },
+    // the eight first tiles: each key boots on its _hd key's lo file (js/assets.js BOOT_LO); these load only when that one fails
+    grass: { src: 'assets/textures/grass.png', precache: false },
+    forest: { src: 'assets/textures/forest.png', precache: false },
+    meadow: { src: 'assets/textures/meadow.png', precache: false },
+    sand: { src: 'assets/textures/sand.png', precache: false },
+    snow: { src: 'assets/textures/snow.png', precache: false },
+    dirt: { src: 'assets/textures/dirt.png', precache: false },
+    water: { src: 'assets/textures/water.png', precache: false },
+    rock: { src: 'assets/textures/rock.png', precache: false },
     grass_hd: { src: 'assets/textures/grass_hd.ktx2', lo: 'assets/textures/grass_hd_lo.ktx2', avg: [0.15073, 0.39122, 0.03789] },
     forest_hd: { src: 'assets/textures/forest_hd.ktx2', lo: 'assets/textures/forest_hd_lo.ktx2', avg: [0.04928, 0.10402, 0.00846] },
     meadow_hd: { src: 'assets/textures/meadow_hd.ktx2', lo: 'assets/textures/meadow_hd_lo.ktx2', avg: [0.37225, 0.55454, 0.12129] },
@@ -123,8 +127,8 @@ window.ASSET_MANIFEST = {
     card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
     card_fx_zpuff: { src: 'assets/sprites/card_fx_zpuff.webp' },   // S-086b: the puff over a Sleeping Acorn as it snores (js/acorns-mod.js), 128²; core: every land has them
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
-    nook_window: { src: 'assets/sprites/nook_window.webp', deferred: true },               // S-056b: the Woods path through the Nook's knot-hole windows (a round card)
-    nook_window_night: { src: 'assets/sprites/nook_window_night.webp', deferred: true },   // ... by night
+    nook_window: { src: 'assets/realms/under_roots/nook_window.webp', realm: 'under_roots' },   // S-056b: the Woods path through the Nook's knot-hole windows (a round card); with the walls the Nook wears (S-087)
+    nook_window_night: { src: 'assets/realms/under_roots/nook_window_night.webp', realm: 'under_roots' },   // ... by night; with the walls the Nook wears (S-087)
     decal_glowbud_door: { src: 'assets/realms/under_roots/decal_glowbud_door.webp', realm: 'under_roots' },   // S-062: the glowbud door's painted face (fallback: the code bud)
     fx_drip: { src: 'assets/realms/under_roots/fx_drip.webp', frames: 8, fps: 12, realm: 'under_roots' },     // S-062: a drop falling (5 frames), its gold ring (3), 64² each
     // S-085 Duskwick's cards: its grass and flowers (js/perf/grass.js, by the palette's `cards`), the glow on the lagoon at night, the moths of its
@@ -336,10 +340,10 @@ window.ASSET_MANIFEST = {
     // kit_spiral_door_stump: { src: 'assets/models/kit_spiral_door_stump.glb', height: 1 },
   },
   ui: {
-    title: { src: 'assets/ui/title.jpg' },
+    title: { src: 'assets/ui/title.jpg', precache: false },          // the last spare of title_fp_v2 (js/ui.js titleArt)
     icon: { src: 'assets/ui/icon.png' },
     title_fp_v2: { src: 'assets/ui/title_fp_v2.jpg', eager: true },   // first-person title painting (preferred)
-    title_fp: { src: 'assets/ui/title_fp.jpg' },
+    title_fp: { src: 'assets/ui/title_fp.jpg', precache: false },    // the first one
     loading_bg: { src: 'assets/ui/loading_bg.jpg', lo: 'assets/ui/loading_bg_lo.jpg' },
     ending_art: { src: 'assets/ui/ending_art.jpg' },
     vista_village: { src: 'assets/ui/vista_village.jpg' },
@@ -415,9 +419,9 @@ window.ASSET_MANIFEST = {
     // S-090 Mote, the Lamp Thief (js/content/friends.js; only the hooded face shows before he says his name, S-128): fallbacks a drawn gold blob, a soft gold round
     card_mote: { src: 'assets/ui/cards/card_mote.webp' },
     portrait_mote_cloaked: { src: 'assets/ui/portraits/portrait_mote_cloaked.webp' },
-    portrait_mote: { src: 'assets/ui/portraits/portrait_mote.webp' },
-    portrait_mote_cross: { src: 'assets/ui/portraits/portrait_mote_cross.webp' },
-    portrait_mote_bright: { src: 'assets/ui/portraits/portrait_mote_bright.webp' },
+    portrait_mote: { src: 'assets/ui/portraits/portrait_mote.webp', precache: false },   // (nobody shows it before S-128)
+    portrait_mote_cross: { src: 'assets/ui/portraits/portrait_mote_cross.webp', precache: false },   // (nobody shows it before S-128)
+    portrait_mote_bright: { src: 'assets/ui/portraits/portrait_mote_bright.webp', precache: false },   // (nobody shows it before S-128)
     card_boss_shroom: { src: 'assets/ui/cards/card_boss_shroom.webp' },
     card_boss_crab: { src: 'assets/ui/cards/card_boss_crab.webp' },
     card_boss_frost: { src: 'assets/ui/cards/card_boss_frost.webp' },

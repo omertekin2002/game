@@ -1625,7 +1625,7 @@ export default function register(suite) {
     ['the Nook\'s windows: the painted Woods path by day and by night (the drawn sky under ?noassets)', async (t) => {
       const { game, D } = t;
       await D.realm('nook'); t.frames(3);
-      const kit = mod(game).view.kit, has = Assets.has('billboards', 'nook_window') && Assets.has('billboards', 'nook_window_night');
+      const kit = mod(game).view.kit, has = !!Assets.entry('billboards', 'nook_window') && !!Assets.entry('billboards', 'nook_window_night');   // (S-087: they come with the Nook's bundle, before its room is built)
       D.setTime(12); t.frames(3);
       const map = () => kit.mats.window.map;
       t.eq(map().image.width, has ? 1024 : 384, has ? 'both paintings on the card' : 'the drawn card');
@@ -1637,10 +1637,13 @@ export default function register(suite) {
       D.setTime(22); t.frames(3);
       t.eq(map().offset.x, 0.5, 'night at 22:00');
       D.setTime(12); t.frames(3);
-      if (has) {   // the paintings are deferred art: one that lands after the room was built takes the drawn card's place
+      if (has) {   // one that lands after the room was built (its file failed the first time) takes the drawn card's place
         for (const k of ['nook_window', 'nook_window_night']) delete Assets.billboards[k];
         const off = Assets.onTex((k, tex, sec) => { if (sec === 'billboards') Assets.billboards[k] = tex; });   // (the loader keeps a file it has had: it announces it again, the slot is ours to fill)
-        await D.realm('home'); await D.realm('nook'); D.setTime(22); t.frames(3);
+        const load = Assets.loadRealm;
+        Assets.loadRealm = async () => ({ loaded: [], failed: ['nook_window', 'nook_window_night'] });
+        try { await D.realm('home'); await D.realm('nook'); } finally { Assets.loadRealm = load; }
+        D.setTime(22); t.frames(3);
         const late = mod(game).view.kit.mats.window;
         t.eq(late.map.image.width, 384, 'not here yet: the drawn card');
         await Assets.loadDeferred(['nook_window', 'nook_window_night']); off(); t.frames(3);

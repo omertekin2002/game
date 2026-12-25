@@ -65,7 +65,7 @@ Hoot's Field Notes: Quests, Items, Bestiary, Lore, Map, Completion).
 (band 84-112). Exploring every land fully takes 28-34 h; just setting foot in every region and seeing every landmark
 once takes 10-12 h. `tools/hours.mjs` and `tests/hours.test.js` (S-078b) prove the figure from the content tables.
 
-**Build.** 417 steps in 35 milestones, from `main` at `b79d73d` (save v6). Engine first (realms,
+**Build.** 418 steps in 35 milestones, from `main` at `b79d73d` (save v6). Engine first (realms,
 saves, story systems, combat and dungeon frameworks), then lands in story order. Main stays releasable after every
 PR: unbuilt isles are fog banks on the chart ("Nell won't risk the fog yet."), unfinished realms stay `hidden: true`,
 and an act card ships only with the content behind it. Main story complete at M32, true ending at M33, 100 % at M34,
@@ -328,30 +328,30 @@ those. The table is copied from INDEX.md's overview: copy it again when that cha
 | [M09](INDEX.md#m09) | Interlude | The Interlude II: Wenna wakes (Act I's turn ships) | S-064 - S-070 | 78-85 | 8 | [M09-M12](steps/M09-M12.md) | +0.4 h | 5.5 | +3 h (Interlude 2.0 h + home finds) |
 | [M10](INDEX.md#m10) | II | Collections, hearts and the Completion page | S-071 - S-079 | 86-96 | 11 | [M09-M12](steps/M09-M12.md) | +0.7 h | 6.2 | +1 h |
 | [M11](INDEX.md#m11) | II | Travel and the Duskwick land | S-080 - S-087 | 97-107 | 11 | [M09-M12](steps/M09-M12.md) | +1.6 h | 7.8 | 0 h visible |
-| [M12](INDEX.md#m12) | II | Duskwick and chapter 8: Act II opens | S-088 - S-094 | 108-117 | 10 | [M09-M12](steps/M09-M12.md) | +1.2 h | 9.0 | +2 h |
-| [M13](INDEX.md#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 118-141 | 24 | [M13-M14](steps/M13-M14.md) | +5.6 h | 14.6 | +5 h |
-| [M14](INDEX.md#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 142-149 | 8 | [M13-M14](steps/M13-M14.md) | +3.2 h | 17.8 | +3 h |
-| [M15](INDEX.md#m15) | II | Archwater and the midpoint | S-117 - S-130 | 150-171 | 22 | [M15-M17](steps/M15-M17.md) | +5.6 h | 23.4 | +4.5 h |
-| [M16](INDEX.md#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 172-180 | 9 | [M15-M17](steps/M15-M17.md) | +4.0 h | 27.4 | +3.5 h |
-| [M17](INDEX.md#m17) | II | Threemills; the Tower unlocks | S-138 - S-151 | 181-200 | 20 | [M15-M17](steps/M15-M17.md) | +5.7 h | 33.1 | +4.5 h |
-| [M18](INDEX.md#m18) | II | Threemills side stories and Village Works | S-152a - S-159 | 201-211 | 11 | [M18-M20](steps/M18-M20.md) | +2.9 h | 36.0 | +3.5 h |
-| [M19](INDEX.md#m19) | II | The Lamplighters' Tower and the end of Act II | S-160 - S-166 | 212-223 | 12 | [M18-M20](steps/M18-M20.md) | +2.6 h | 38.5 | +4 h |
-| [M20](INDEX.md#m20) | II | Act II aftercare: Duskwick stories, old beacons, Wenna and the Catchers | S-167a - S-173 | 224-232 | 9 | [M18-M20](steps/M18-M20.md) | +2.3 h | 40.9 | +2.5 h |
-| [M21](INDEX.md#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 233-249 | 17 | [M21-M23](steps/M21-M23.md) | +4.9 h | 45.8 | 0 h visible (+3.5 h shipped with chapter 13) |
-| [M22](INDEX.md#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 250-262 | 13 | [M21-M23](steps/M21-M23.md) | +3.0 h | 48.8 | +6 h |
-| [M23](INDEX.md#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 263-273 | 11 | [M21-M23](steps/M21-M23.md) | +2.8 h | 51.6 | +2 h |
-| [M24](INDEX.md#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 274-286 | 13 | [M24-M26](steps/M24-M26.md) | +4.9 h | 56.4 | +5 h |
-| [M25](INDEX.md#m25) | III | Glassway stories, the Merry Mabel and Moonmere | S-214a - S-221 | 287-298 | 12 | [M24-M26](steps/M24-M26.md) | +3.8 h | 60.3 | +4 h |
-| [M26](INDEX.md#m26) | III | Kettle Isle: the forge, the Belly and Starsteel | S-222 - S-235 | 299-319 | 21 | [M24-M26](steps/M24-M26.md) | +6.2 h | 66.5 | +5 h |
-| [M27](INDEX.md#m27) | III | Kettle stories, the Snowglobe and the parcel chain | S-236a - S-242 | 320-329 | 10 | [M27-M29](steps/M27-M29.md) | +3.6 h | 70.1 | +4.5 h |
-| [M28](INDEX.md#m28) | III | Saltglass Flats and the third stone | S-243 - S-257 | 330-351 | 22 | [M27-M29](steps/M27-M29.md) | +6.6 h | 76.7 | +5 h |
-| [M29](INDEX.md#m29) | III | Saltglass stories and the road to the sky | S-258a - S-261 | 352-356 | 5 | [M27-M29](steps/M27-M29.md) | +0.9 h | 77.6 | +2 h |
-| [M30](INDEX.md#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 357-370 | 14 | [M30-M33](steps/M30-M33.md) | +4.0 h | 81.6 | +4.5 h |
-| [M31](INDEX.md#m31) | IV | The Starmeadow | S-274 - S-279 | 371-379 | 9 | [M30-M33](steps/M30-M33.md) | +1.8 h | 83.4 | +2 h |
-| [M32](INDEX.md#m32) | IV | The Ladder of Lights, the Crown and the Second Sneeze | S-280 - S-287 | 380-388 | 9 | [M30-M33](steps/M30-M33.md) | +2.8 h | 86.3 | +5.5 h |
-| [M33](INDEX.md#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 389-399 | 11 | [M30-M33](steps/M30-M33.md) | +2.1 h | 88.3 | +4.5 h |
-| [M34](INDEX.md#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 400-412 | 13 | [M34-M35](steps/M34-M35.md) | +3.0 h | 91.3 | +4 h |
-| [M35](INDEX.md#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 413-417 | 5 | [M34-M35](steps/M34-M35.md) | 0 h | 91.3 | 0 h (quality) |
+| [M12](INDEX.md#m12) | II | Duskwick and chapter 8: Act II opens | S-087b - S-094 | 108-118 | 11 | [M09-M12](steps/M09-M12.md) | +1.2 h | 9.0 | +2 h |
+| [M13](INDEX.md#m13) | II | Pinewhistle: the first isle (land template) | S-095a - S-109 | 119-142 | 24 | [M13-M14](steps/M13-M14.md) | +5.6 h | 14.6 | +5 h |
+| [M14](INDEX.md#m14) | II | Pinewhistle side stories, Rook and the first home stories | S-110a - S-116 | 143-150 | 8 | [M13-M14](steps/M13-M14.md) | +3.2 h | 17.8 | +3 h |
+| [M15](INDEX.md#m15) | II | Archwater and the midpoint | S-117 - S-130 | 151-172 | 22 | [M15-M17](steps/M15-M17.md) | +5.6 h | 23.4 | +4.5 h |
+| [M16](INDEX.md#m16) | II | Archwater side stories and home households I | S-131a - S-137 | 173-181 | 9 | [M15-M17](steps/M15-M17.md) | +4.0 h | 27.4 | +3.5 h |
+| [M17](INDEX.md#m17) | II | Threemills; the Tower unlocks | S-138 - S-151 | 182-201 | 20 | [M15-M17](steps/M15-M17.md) | +5.7 h | 33.1 | +4.5 h |
+| [M18](INDEX.md#m18) | II | Threemills side stories and Village Works | S-152a - S-159 | 202-212 | 11 | [M18-M20](steps/M18-M20.md) | +2.9 h | 36.0 | +3.5 h |
+| [M19](INDEX.md#m19) | II | The Lamplighters' Tower and the end of Act II | S-160 - S-166 | 213-224 | 12 | [M18-M20](steps/M18-M20.md) | +2.6 h | 38.5 | +4 h |
+| [M20](INDEX.md#m20) | II | Act II aftercare: Duskwick stories, old beacons, Wenna and the Catchers | S-167a - S-173 | 225-233 | 9 | [M18-M20](steps/M18-M20.md) | +2.3 h | 40.9 | +2.5 h |
+| [M21](INDEX.md#m21) | III | The Rootdeep: the land, the Heart and Lumbra | S-174 - S-187 | 234-250 | 17 | [M21-M23](steps/M21-M23.md) | +4.9 h | 45.8 | 0 h visible (+3.5 h shipped with chapter 13) |
+| [M22](INDEX.md#m22) | III | The Remembered Isle, chapter 13 and Grumble's Undercap | S-188 - S-197 | 251-263 | 13 | [M21-M23](steps/M21-M23.md) | +3.0 h | 48.8 | +6 h |
+| [M23](INDEX.md#m23) | III | The Glassway I: sailing and Puffin Post | S-198 - S-205b | 264-274 | 11 | [M21-M23](steps/M21-M23.md) | +2.8 h | 51.6 | +2 h |
+| [M24](INDEX.md#m24) | III | The Glassway II: fishing, the Starsong and the Sunken Bell | S-206 - S-213 | 275-287 | 13 | [M24-M26](steps/M24-M26.md) | +4.9 h | 56.4 | +5 h |
+| [M25](INDEX.md#m25) | III | Glassway stories, the Merry Mabel and Moonmere | S-214a - S-221 | 288-299 | 12 | [M24-M26](steps/M24-M26.md) | +3.8 h | 60.3 | +4 h |
+| [M26](INDEX.md#m26) | III | Kettle Isle: the forge, the Belly and Starsteel | S-222 - S-235 | 300-320 | 21 | [M24-M26](steps/M24-M26.md) | +6.2 h | 66.5 | +5 h |
+| [M27](INDEX.md#m27) | III | Kettle stories, the Snowglobe and the parcel chain | S-236a - S-242 | 321-330 | 10 | [M27-M29](steps/M27-M29.md) | +3.6 h | 70.1 | +4.5 h |
+| [M28](INDEX.md#m28) | III | Saltglass Flats and the third stone | S-243 - S-257 | 331-352 | 22 | [M27-M29](steps/M27-M29.md) | +6.6 h | 76.7 | +5 h |
+| [M29](INDEX.md#m29) | III | Saltglass stories and the road to the sky | S-258a - S-261 | 353-357 | 5 | [M27-M29](steps/M27-M29.md) | +0.9 h | 77.6 | +2 h |
+| [M30](INDEX.md#m30) | III | The Starstair, Driftholm and the end of Act III | S-262 - S-273 | 358-371 | 14 | [M30-M33](steps/M30-M33.md) | +4.0 h | 81.6 | +4.5 h |
+| [M31](INDEX.md#m31) | IV | The Starmeadow | S-274 - S-279 | 372-380 | 9 | [M30-M33](steps/M30-M33.md) | +1.8 h | 83.4 | +2 h |
+| [M32](INDEX.md#m32) | IV | The Ladder of Lights, the Crown and the Second Sneeze | S-280 - S-287 | 381-389 | 9 | [M30-M33](steps/M30-M33.md) | +2.8 h | 86.3 | +5.5 h |
+| [M33](INDEX.md#m33) | post | The Hundred-Year Night and Guardian Dreams | S-288a - S-296 | 390-400 | 11 | [M30-M33](steps/M30-M33.md) | +2.1 h | 88.3 | +4.5 h |
+| [M34](INDEX.md#m34) | post | The Hundred Lamps, Hoot's Margins and the last gem sinks | S-297 - S-306 | 401-413 | 13 | [M34-M35](steps/M34-M35.md) | +3.0 h | 91.3 | +4 h |
+| [M35](INDEX.md#m35) | polish | Release polish: art refresh, final budgets and the 100 % audit | S-307 - S-311 | 414-418 | 5 | [M34-M35](steps/M34-M35.md) | 0 h | 91.3 | 0 h (quality) |
 
 <a id="hours"></a>
 
