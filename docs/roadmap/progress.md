@@ -6,12 +6,23 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
 ## 2026-12-25 · M12 Duskwick and chapter 8: Act II opens (S-088 - S-094)
 
-- **State: complete on `feat/m12` but for S-087b; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 33 jobs green, longest job ____ min · Pages: run ____.
-  *(whoever opens and merges the PR fills these in; "closed" goes here only once S-087b is in, or the owner has let the milestone go out without it)*
-- **Not built: S-087b**, the first voyage's shaders ready ahead. This close-out depends on it (it was added by perf checkpoint 2), nobody was given it, and it is feature work, which a close-out may not carry. What it leaves: the first voyage to Duskwick in a page is **2.30-2.32 s of work against 1.5**, on the development laptop,
-  under a card that stays four seconds; on a machine half as fast the card grows to about 4.5 s. Every later voyage is in or at the limit. With this release players can make that voyage
-- Steps: S-088 (`93192b2`), S-089 (`02dd7b5`), S-090 (`1308bc0`), S-090b (`26c02cf`), S-091 (`0bac320`), S-091b (`e59e115`), S-092 (`2947bcb`), S-093 (`c3b1c1a`), S-093b (`d5e8208`), S-094 (this close-out). S-089 and S-090 were built ahead and came with M11's branch; S-093, S-090b and S-093b were built beside the rest and joined in `0838b7c`, feat/m11 in `242836f`;
-  reviews fixed in `8bd8659`, `5e89fdb`, `b0a3cdc`, `0207228`, `e48b949`, `6b61867`, `d8f2e7f`, `37fbb38`, `b26c00d`, `bae8243`. Splits: S-091b, S-090b, S-093b as planned, S-087b open. Fallbacks used: none for the pictures; every new 3D thing is built in code and waits for its GLB (brief batch 04)
+- **State: closed: every step is on `feat/m12`, S-087b the last of them; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 33 jobs green, longest job ____ min · Pages: run ____.
+  *(whoever opens and merges the PR fills these in)*
+- **S-087b, built after the close-out: the first voyage finds its shaders ready.** Development laptop's GPU, 1920 × 1080, each page in a browser of its own that starts at the Great Tree, nothing else in the queue; before and after in turns:
+
+  | Work of a voyage home → duskwick (limit 1,500 ms) | before | after |
+  |---|---|---|
+  | the first in a page | 2,306-2,800, median 2,400 of six | **790-853, median 822** of five |
+  | the same, sailing 0.7 to 3.3 s after he reaches the jetty | 2,277-2,374 of three (after 1.5 s) | 794-896, median 817 of fourteen |
+  | every later one | 1,312-1,460, median 1,416 of six | 607-715, median 641 of five |
+  | the page takes a World from the worker | - | 8-17 (it made it in 640-860) |
+  | the card is up | 4.0 s | 4.0 s |
+
+  *At the jetty*: ready 5.5-5.6 s after he sets foot on it, 270 frames with a slice of work, 361-387 ms in all, the longest slice 10.5-14.4 ms (the step asked for 12: one builder of one page was over); **no frame over 16.8 ms** in five pages of five (with other jobs beside it single frames of 50 and 67 ms were seen).
+  *Which*: 27 programs were compiled by the first swap and 25 by every later one; now 1, a 2 ms shadow variant. The ground's two are linked under the chart or the card. Either half alone was not enough: the worker's World with a cold swap 1,623-1,707, the warm-up with the World made by the page 1,559-1,618.
+  Home again 1,331-1,425, 1,471-1,542 before in the same turns (not this step's). The built site does the same (833 and 654 ms, no frame lost)
+- Steps: S-088 (`93192b2`), S-089 (`02dd7b5`), S-090 (`1308bc0`), S-090b (`26c02cf`), S-091 (`0bac320`), S-091b (`e59e115`), S-092 (`2947bcb`), S-093 (`c3b1c1a`), S-093b (`d5e8208`), S-094 (the close-out), S-087b (`perf: the first voyage to a land finds its shaders ready`). S-089 and S-090 were built ahead and came with M11's branch; S-093, S-090b and S-093b were built beside the rest and joined in `0838b7c`, feat/m11 in `242836f`;
+  reviews fixed in `8bd8659`, `5e89fdb`, `b0a3cdc`, `0207228`, `e48b949`, `6b61867`, `d8f2e7f`, `37fbb38`, `b26c00d`, `bae8243`. Splits: S-091b, S-090b, S-093b and S-087b, as planned. Fallbacks used: none for the pictures; every new 3D thing is built in code and waits for its GLB (brief batch 04)
 - Hours: **+1.2 h modelled** (`node tools/hours.mjs`), and M11's 1.6 h on Duskwick, which nobody could reach before: **+2.8 h open to players**, where the plan had 2.0. Cumulative **9.1 h modelled**, all of it open (plan: 10.0). By bucket: main story 5.56 h (Act I 3.31, Interlude 1.58, Act II 0.66), side stories 0.33, optional dungeons and Hollows 0.70, exploration 1.24,
   collectible hunting 0.54, activities 0.63, post-game 0.07, 100 % 9.08 h. The whole plan models at 91.4 h (floor 90; `tests/hours.test.js` green). CANON §11 buckets this milestone adds to: main story, optional dungeons and Hollows, exploration.
   **Under the plan by more than 25 %**: chapter 8's main path is 0.66 h of its 1.0 h, because the Lamp Round takes about 8 minutes (a script walking straight: 65 s and a 17 s scene) where every land's set piece was to take 15 to 25 (story.md decision 40 leaves it to the owner)
@@ -30,7 +41,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
   Over a grid at 22:00 in third person, 8 ways each: the town (72 places) at most **146 / 185**, at the jetty's head, (-20, 140) looking south-east; the whole isle (85 places) 143 / 176. No 90th percentile was taken. 23 of 24 instanced types. Coverage: 73 land cells, 55 by a find, 12 by a view, 2 by a path, 4 (5.5 %) by a filled curio; 106 points of interest (68 wanted)
 - The two Hollows (budget 120 calls, 150 k triangles, both cameras): `hollow_duskwick_1` 43 / 52 main calls (FP / TP), 59 k triangles; `hollow_duskwick_2` 36 / 44, 56 k. The other realms are as M11 measured them
-- **genMs** (limit 1,200): duskwick 628-777 in the page. **Swaps** (limit 1,500): home → duskwick 1,360-1,540 and home again 1,260 on a quiet machine (1,500-1,690 and 1,400-1,720 while other tests ran), under a card that stays 4.0 s; **the first voyage in a page 2,300-2,320, over the limit**: S-087b, above
+- **genMs** (limit 1,200): duskwick 628-777 in the page. **Swaps** (limit 1,500): home → duskwick 1,360-1,540 and home again 1,260 on a quiet machine (1,500-1,690 and 1,400-1,720 while other tests ran), under a card that stays 4.0 s; the first voyage in a page 2,300-2,320, over the limit. All of it before S-087b: its table above has today's
 - Precache: core **28.4 MB** (221 files; the charter's 30), 28.1 after M11; left out of the first download 5.3 MB in 24 files. Bundles: duskwick 1.96 MB (31 files), under_roots 0.65, sandbox 0.29 (limit 2.5)
 - Save: **v9**, unchanged. Fixtures, compact: a new game 0.6 KB, the end of chapter 7 1.96 KB, of chapter 8 2.49 KB, the largest (`v8-ch7`, migrated) 2.65 KB
 - Economy (`tests/economy.test.js`): shipped 1,215 gems and 136.5 of drops for 1,310 of things to buy, **103.2 %**: a warning (under 105) and not a failure (under 90), as R41 has it, because Kinako's 700 gems of goods come before the isles that pay for them. By the end of Act Two, as built, 1,125 for 1,310. The whole plan 119.7 %
@@ -44,7 +55,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
   The 190 new texts were read; one was changed ("cozy", the in-game spelling, in the Sizzle Beetle's page).
   **Trying a GLB in each of batch 04's slots** found four things, mended here: a generator's textured GLB was passed over in silence by 21 slots (`tools/kit_mesh.mjs` makes what they read; `tests/kit-mesh.test.js`), Mote's face showed white under his hood, his jam jar was inked black and its test looked for the wrong ink, the chimney had a brief and no slot.
   **Owner decisions**: none new. Open, on their defaults: the names (CANON §15), R42 (the Interlude against 1.5 h), the length of the Lamp Round and of later set pieces (story.md decision 40).
-  Known gaps: the first voyage (S-087b); nobody has played M12 by hand with touch or a pad, or listened to `candleFwup`, `wingBuzz`, `lampNote`, `doorOld` and `bazaarBell` in place; Lamp Log 2, the acorns and six chests wait for later tools and chapters, in plain sight; warm voyages are at the limit, not under it
+  Known gaps: nobody has played M12 by hand with touch or a pad, or listened to `candleFwup`, `wingBuzz`, `lampNote`, `doorOld` and `bazaarBell` in place; Lamp Log 2, the acorns and six chests wait for later tools and chapters, in plain sight; the first voyage without `KHR_parallel_shader_compile` (no browser of ours) still links its programs under the card
 
 ## 2026-12-24 · M11 Travel and the Duskwick land (S-080 - S-087); perf checkpoint 2
 

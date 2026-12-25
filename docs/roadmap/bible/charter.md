@@ -1187,7 +1187,7 @@ are measured at 1920 x 1080 on the development laptop (AMD Ryzen 7 5700U, integr
 | Overworld grid | <= 640 m | realm def; unit test |
 | Dungeon, Hollow and interior grid | 48-192 m | dungeon compiler |
 | Generation time | <= 1.2 s desktop (`W.genMs`, reported in the PR) | `bun test` prints test and the PR body |
-| Realm swap (overworld to overworld) | <= 1.5 s of work on the development laptop, the first one in a page too (S-087b); leaving an interior to its resident parent < 100 ms | `duskwick` 'there and back' (the quickest of up to four, in a warm page, by the machine's speed; without the warm-up where there is no GPU), `travel` (the sandbox, 1.5 s); the way out of a house: `dungeons` |
+| Realm swap (overworld to overworld) | <= 1.5 s of work on the development laptop, the first one in a page too (S-087b); leaving an interior to its resident parent < 100 ms | `duskwick` 'there and back' (the quickest of up to four, in a warm page, by the machine's speed; without the warm-up where there is no GPU), `travel` (the first voyage to Duskwick in a page, by the same measure; the sandbox, 1.5 s); the way out of a house: `dungeons` |
 | Resident realms | at most 2 (the active one and its parent overworld) | `realm` suite leak check (`renderer.info.memory` back to baseline after leaving) |
 | Instanced prop types | <= 24 | realm def lint |
 | New material programs | <= 12 | warm-up count logged by the realm suite |

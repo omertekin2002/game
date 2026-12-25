@@ -34,6 +34,8 @@ const zTex = () => Assets.tex('card_fx_zpuff', { make() {
   return drawn;
 } });
 
+const puffMat = () => new THREE.MeshBasicMaterial({ map: zTex(), color: GOLD, transparent: true, depthWrite: false, fog: true, toneMapped: false });
+
 export default {
   name: 'acorns',
   attach(game) {
@@ -54,7 +56,7 @@ export default {
       g.name = 'acorn ' + o.id; g.position.set(o.x, o.y, o.z); g.rotation.y = o.rot || 0;
       g.userData.cull = { dist: ACORN.far, fade: 6 };
       for (const c of g.children) c.userData.cull = { dist: Infinity };
-      const puff = new THREE.Mesh(this.quad, new THREE.MeshBasicMaterial({ map: zTex(), color: GOLD, transparent: true, depthWrite: false, fog: true, toneMapped: false }));
+      const puff = new THREE.Mesh(this.quad, puffMat());
       puff.name = 'zpuff'; puff.visible = false; puff.renderOrder = 4; puff.raycast = () => {};
       puff.userData.cull = { dist: Infinity }; puff.userData.warm = true;
       this.root.add(g, puff);
@@ -63,6 +65,7 @@ export default {
     this.sync();
   },
   warmRoots() { return this.items.length ? [this.root] : []; },
+  standIns(L) { return L.acorns.length ? [(put, own) => { put(new THREE.Mesh(this.quad, own(puffMat()))); acornModel(); }] : []; },
   onSession() { for (const it of this.items) { it.near = false; it.z = Infinity; it.snores = 0; } this.sync(); },
   onTitle() { this.onSession(); },
   sync() { const S = this.game.S; for (const it of this.items) it.awake = !!S && has(S, 'acorn', it.o.id); },

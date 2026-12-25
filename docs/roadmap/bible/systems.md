@@ -162,8 +162,8 @@ counted in home's "chests" row (see [Completion](#completion)).
 | 3 | autosave (`S.realm = { id, spawn }`) | < 5 ms |
 | 4 | `teardown(current)` unless it becomes the resident parent | < 120 ms |
 | 5 | `Assets.loadRealm(id)` (lazy bundle; missing keys fall back to procedural) | network |
-| 6 | `generateRealm(id)`; reuse the resident parent with no generation when returning to it | ≤ 1.2 s; < 100 ms back to a resident parent |
-| 7 | build terrain, water, Scenery; `modules.onWorld(W, prev)`; warm up the realm's new materials only | ≤ 0.5 s |
+| 6 | `generateRealm(id)`, for a land sailed to in the world worker while the card is up (S-087b, decision 58); reuse the resident parent with no generation when returning to it | ≤ 1.2 s; < 100 ms back to a resident parent |
+| 7 | build terrain, water, Scenery; `modules.onWorld(W, prev)`; warm up the realm's new materials only (a land's, for the most part, at the jetty before he sails: S-087b) | ≤ 0.5 s |
 | 8 | place Pip at the spawn on walkable ground, facing `spawn.facing`; restore the boat if `S.boat.realm === id` | - |
 | 9 | fade in 0.35 s; region card of the arrival region; `EV.REALM { id, prev, spawn, how }` | 0.35 s |
 
@@ -2058,3 +2058,8 @@ CANON left these open; this file decides them. A later writer who needs a differ
     1,215 fixed and 136.5 of drops (9.1 built hours) for 1,310 of goods, 103.2 %, about what R41 expected and still a warning (under 105 %), not a failure.
     *One press too many* (its review): the counter opens on the press that closes the seller's last line, and the next one of whoever hurries bought the row under it, up to 400 gems with no way back. Both shops now sell only once they have been left alone for
     0.6 s; a press before that chooses the row at most and starts the 0.6 s again. No question "are you sure" and no second tap: a purchase is still one press.
+58. **The first voyage to a land** (2026-12-25, S-087b). *Both* of the step's ways are built, the warm-up at the jetty and the World from the worker: either alone leaves the first voyage over 1.5 s (1.56-1.62 with the warm-up only, 1.62-1.71 with the worker only), and the worker is what takes the later ones from the limit to half of it.
+    *What to warm is not a list*: the worker sends a sample of the land's World and the land's own builders are given that, so a new prop, find or person of a land is warmed by being in it. A module that draws something of its own names it (`standIns`).
+    *Not `warmLate`*: that one runs behind the title, slice after slice; at the jetty the picture moves, so `warmAhead` takes one slice a frame, and never touches the lights of the scene being played (they would have every material in view looked up again).
+    *The ground's program waits for the chart*: it alone takes the driver 40-70 ms, two frames lost at the jetty and nobody's under the chart, which every voyage opens. *Near* is 32 m from the bollard, the jetty and the sand before it: enough for a runner, and nobody in the village fetches 2 MB for an isle he is not on his way to.
+    *Its bundle goes back* when he walks away (it is in the browser's cache by then), what was compiled and modelled stays for the page. *Who sails at once* waits for the rest behind the card, which stays up in any case, until 2 s of its 4 are gone (`CROSSING.ready`). *A phone or browser that cannot link beside the page* makes only the models ahead. *Home* is as it was: its way back is out of this step.

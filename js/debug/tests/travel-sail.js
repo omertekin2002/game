@@ -46,7 +46,7 @@ function notes() {
   return { ahead: () => (cx ? far - cx.currentTime : 0), off() { P.forEach((p, i) => { p.start = was[i]; }); } };
 }
 /** the page as it is while the card is up, looked at every few ms until the crossing is over → { up, whole, tracks, held, ahead (s of the tune there as the swap begins), ... } */
-async function crossing(t) {
+export async function crossing(t) {
   const { game, ui } = t, C = ui.realmCardEl, A = t.G.audio, o = { up: null, down: null, tracks: new Set(), banners: 0, card: null, ahead: null }, t0 = performance.now();
   const seen = new MutationObserver(() => { const on = C.classList.contains('show'); if (on && o.up === null) o.up = performance.now(); if (!on && o.up !== null && o.down === null) o.down = performance.now(); });
   seen.observe(C, { attributes: true, attributeFilter: ['class'] });

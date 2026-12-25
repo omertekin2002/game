@@ -7,6 +7,8 @@
 //   Scenery — from W, disposing what it built for the old one; prev is the old World, or null for the first build from
 //   attach). Game.setWorld calls it after game.world, G.world, game.scenery, game.terrain and game.waterMat point at the
 //   new build; a module that binds to the world calls its own onWorld(game.world, null) from attach
+// Two more are asked for by name: warmRoots() → objects the realm swap's warm-up draws with the new view (js/realms/manager.js), and standIns(L) (S-087b) → what this module
+//   draws in a land of sample L (js/realms/sample.js) that nothing else does, as steps (put, own) for the warm-up at the jetty (js/land-ahead.js, perf.js warmAhead)
 import wp1 from './view/feel.js';        // WP1 camera feel + cinematics
 import wp2 from './view/viewmodel.js';   // WP2 viewmodel
 import wp3 from './player-fx.js';        // WP3 player physics FX

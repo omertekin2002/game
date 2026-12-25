@@ -28,7 +28,7 @@ function face(b, o) {
 const dome = (b, r, color, o = {}) => b.sphere(r, color, { ...o, rx: Math.PI / 2, sx: o.sx ?? 1, sz: o.sy ?? 1, sy: (o.deep ?? r * 0.5) / r, ws: o.ws ?? 8, hs: o.hs ?? 2, t1: Math.PI / 2, outline: false });
 
 export function buildRig(spec) {
-  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.b.build(), noShadow: p.noShadow, transparent: p.transparent, own: p.own }));
+  const parts = spec.map((p) => ({ name: p.name, parent: p.parent || null, pivot: p.pivot || [0, 0, 0], built: p.made || p.b.build(), noShadow: p.noShadow, transparent: p.transparent, own: p.own }));
   const byName = {};
   parts.forEach((p) => (byName[p.name] = p));
   return { parts, byName };
@@ -633,7 +633,20 @@ export function frogDef(look) {
   return { ...buildRig(all.map(([name, parent, pivot, b]) => ({ name, parent, pivot, b }))), scale: look.h / top };
 }
 /** rig family → (look) → a rig def; npcDef builds every id in NPC_LOOKS with one of these */
+const LOOK_PARTS = { moth: mothParts, cat: catParts };
 const LOOK_RIGS = { bird: birdDef, frog: frogDef, moth: (look) => buildRig(mothParts(look)), cat: (look) => buildRig(catParts(look)) };
+
+/** S-087b: npcDef(id), a generator that lets go between the parts of a moth or a cat; the def is in the cache when it is done */
+export function* npcSteps(id) {
+  const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : null, parts = look && LOOK_PARTS[look.rig];
+  if (parts && !defCache['npc_' + id]) {
+    const spec = parts.steps ? yield* parts.steps(look) : parts(look);
+    for (const p of spec) { yield; p.made = p.b.build(); }
+    yield;
+    cached('npc_' + id, () => buildRig(spec));
+  }
+  npcDef(id);
+}
 
 export function npcDef(id) {
   return cached('npc_' + id, () => {

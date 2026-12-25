@@ -47,7 +47,10 @@ function star(b, r, t, color, o) {
 }
 
 /** → the parts of a rig for buildRig (js/models.js): [{ name, parent, pivot, b }] */
-export function catParts(look) {
+export function catParts(look) { const it = catSteps(look); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+/** S-087b: the same in a few parts, for whoever makes him between two frames (js/models.js npcSteps) */
+catParts.steps = catSteps;
+function* catSteps(look) {
   const hex = (c) => new THREE.Color(c).getHex(), P = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, Array.isArray(c) ? c.map(hex) : hex(c)])), wears = (x) => look.acc.includes(x), open = look.eyes === 'open';
   // (under this sun and tone mapping the card's sand pales to grey, and the kerchief to mint: both are laid a step deeper, as Duskwick's planks are)
   if (open) { P.fur = mix(P.fur, 0xe09a48, 0.6); P.stripes = mix(P.stripes, 0x8a4a1c, 0.5); if (P.neckerchief != null) P.neckerchief = mix(P.neckerchief, 0x0e7a78, 0.5); }
@@ -107,6 +110,7 @@ export function catParts(look) {
     for (const sd of [-1, 1]) body.cone(0.055, 0.15, 0, { x: sd * 0.05, y: 0.375, z: 0.243, rz: Math.PI + sd * 0.42, rx: -0.1, sz: 0.36, seg: 7, ...col });
   }
 
+  yield;
   // ---- the head
   const plain = (x, y, z) => (z < 0.1 && Math.abs(x) < 0.12 && y > 0.78 && Math.floor(x * 30 + 10) % 2 ? P.stripes : P.fur);
   head.sphere(0.25, 0, { y: HY, sy: 0.88, sx: 1.08, ws: open ? 16 : 20, hs: open ? 11 : 14, colorFn: open ? (x, y) => mix(mix(P.fur, P.muzzle, 0.75), P.fur, (y - 0.52) / 0.1) : plain });
@@ -127,6 +131,7 @@ export function catParts(look) {
     if (open) for (let k = 0; k < 2; k++) head.tube([[sd * 0.15, 0.632 - k * 0.032, 0.222], [sd * 0.215, 0.642 - k * 0.044, 0.205], [sd * 0.282, 0.636 - k * 0.062, 0.17]], 0.0042, 0x5a3420, { tseg: 4, rs: 3, outline: false });
     else for (let k = 0; k < 2; k++) head.box(0.12, 0.008, 0.008, INK, { x: sd * 0.24, y: 0.63 - k * 0.03, z: 0.18, rz: sd * (0.15 - k * 0.25), outline: false });
   }
+  yield;
   if (open) {
     // wide awake and shining: a rim of ink that is heavier above, a sliver of white, a big brown round, black, and two lights in each
     for (const sd of [-1, 1]) {
@@ -169,6 +174,7 @@ export function catParts(look) {
   }
   if ((look.head ?? 1) !== 1) for (const g of head.parts) { const k = look.head; g.translate(0, -NECK, 0).scale(k, k, k).translate(0, NECK, 0); }
 
+  yield;
   // ---- the arms
   for (const [b, sd] of [[armL, 1], [armR, -1]]) {
     if (sd < 0 && wears('spoon')) {

@@ -25,6 +25,7 @@ const INK = 60, FLAGS = 230;
 /** the boat's shapes, made once a page */
 let shapes = null;
 const clears = (o) => { o.userData.cull = { dist: Infinity }; o.userData.warm = true; };
+const boardMat = () => toonMat({ vc: false, color: 0xffffff, rim: 0.3 }), flagMat = () => toonMat({ side: THREE.DoubleSide, rim: 0.4 });
 
 export default {
   name: 'bazaar',
@@ -51,11 +52,11 @@ export default {
     this.boat = new THREE.Group(); lie.add(this.boat);   // (turned as she lies; what is in it rolls)
     const glb = Assets.has('models', 'prop_duskwick_bazaar_boat') ? makeModel('prop_duskwick_bazaar_boat', { outline: 'prop', receive: true }) : null;
     if (glb) { for (const m of glb.materials) keep(m); glb.group.traverse((o) => { if (o.material === sharedOutline('prop')) this.inks.push(o); }); glb.group.position.y = -DRAUGHT; this.boat.add(glb.group); } else this.boat.add(one(S.body));
-    this.board = keep(toonMat({ vc: false, color: 0xffffff, rim: 0.3 }));
+    this.board = keep(boardMat());
     this.boat.add(new THREE.Mesh(S.sign, this.board)); this.paint();
     this.bell = one(S.bell); this.bell.position.set(...BOAT.bell); this.boat.add(this.bell);
     this.list = flagList();
-    this.cloth = new THREE.Mesh(keep(flagGeo(this.list)), keep(toonMat({ side: THREE.DoubleSide, rim: 0.4 }))); this.cloth.castShadow = true; this.boat.add(this.cloth);
+    this.cloth = new THREE.Mesh(keep(flagGeo(this.list)), keep(flagMat())); this.cloth.castShadow = true; this.boat.add(this.cloth);
     // her line to the bollard
     const c = Math.cos(A.rot), s = Math.sin(A.rot), [lx, ly, lz] = CLEAT, T = A.tie, line = one(new GB().merge(ropes([[[T.x, T.y, T.z], [A.x + lx * c + lz * s, ly, A.z - lx * s + lz * c], 0.1]])).build());
     for (const m of line.children) keep(m.geometry);
@@ -67,6 +68,13 @@ export default {
     this.sync(true);
   },
   warmRoots() { return this.group ? [this.group] : []; },
+  standIns(L) {
+    return L.bazaar ? [() => { shapes = shapes || bazaarBoat(); }, (put, own) => {
+      const sign = own(boardMat()), S = shapes || (shapes = bazaarBoat());
+      sign.map = own(new THREE.DataTexture(new Uint8Array(4), 1, 1));   // (any picture will do; and it comes after the material, as paint()'s does: toonMat's own programs go by what it was made with)
+      put(new THREE.Mesh(S.sign, sign), new THREE.Mesh(own(flagGeo(flagList())), own(flagMat())));
+    }] : [];
+  },
   /** his board, once his letters' own font is there (another one stands in until then) */
   paint() {
     const put = () => { const c = signPaint(); if (!c) return; if (this.board.map) this.board.map.dispose(); const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; const fresh = !this.board.map; this.board.map = m; if (fresh) this.board.needsUpdate = true; this.own.push(m); };

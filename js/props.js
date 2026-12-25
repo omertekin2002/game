@@ -888,7 +888,7 @@ export function installPropModels(models) {
   for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
-  for (const key of ['well', 'pedestal', 'pot', 'lamp', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+  for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
 }
 
 /** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
@@ -975,6 +975,13 @@ export function propModel(type, skin = null) {
   const painted = paintedPart(type);
   // (a painted piece of the Lamplighter kit keeps the proxy its builder made, outline range and all: none is fitted to a few instances)
   return (cache[type] = !painted ? f() : LAMPLIGHTER.includes(type) ? { ...painted, lod: f().lod } : painted);
+}
+
+/** S-087b: propModel(type, skin), a generator: a builder that comes in parts (its `steps`) lets go between two of them; the model is in the cache when it is done */
+export function* propSteps(type, skin = null) {
+  const f = PROP_BUILDERS[type];
+  if (!cache[type] && f && f.steps && !kit.has(type)) { const m = yield* f.steps(); if (!cache[type] && !kit.has(type)) cache[type] = m; }
+  propModel(type, skin);
 }
 
 // ---------------------------------------------------------------- village buildings
@@ -1533,13 +1540,14 @@ export const CHEST = { hinge: [0, 0.56, -0.35], lidHeight: 0.289, heartScale: 1.
 
 /** the Lamplighters' chest (S-086a): the shipped one, painted or built, with brass corners and a spiral lock plate */
 export function lamplighterChestParts() {
+  if (cache.chestLamplighter) return cache.chestLamplighter;
   const body = new GB(), lid = new GB();
   if (!addPaintedPart(body, 'coin') || !addPaintedPart(lid, 'coinLid')) {
     body.parts.length = body.ol.length = lid.parts.length = lid.ol.length = 0;
     chestInto(body, lid, false);
   }
   lamplighterTrim(body, lid);
-  return { body: body.build(), lid: lid.build() };
+  return (cache.chestLamplighter = { body: body.build(), lid: lid.build() });
 }
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';

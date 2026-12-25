@@ -41,6 +41,16 @@ const DOOR = { t: 1.35, open: 2.86, behind: 1.4 };
 /** who is awake by which lamps: { a Wickling's id: the condition } */
 const AWAKE = Object.fromEntries(['taper', 'mallow', 'dimmity', '1', '2', '3'].map((id) => ['wickling_' + id, awake(id)]));
 const _p = { x: 0, z: 0 }, _at = { x: 0, y: 0, z: 0 }, _scr = {}, _v = new THREE.Vector3();
+/** the rounds of light (S-087b: made here for the warm-up at the jetty too) */
+const poolMat = (how) => new THREE.ShaderMaterial({
+  name: 'lampPool', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uHow: { value: how }, uNight: U.uNight },
+  vertexShader: `attribute vec3 aAt; uniform float uHow[${ALL}]; varying vec2 vAt; varying float vK; varying float vD;
+    void main() { vAt = aAt.xy; vK = uHow[int(aAt.z + 0.5)]; vec4 mv = viewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uNight; varying vec2 vAt; varying float vK; varying float vD;
+    void main() { float d = length(vAt); if (d > 1.0 || vK < 0.004) discard; float s = 1.0 - d; gl_FragColor = vec4(1.0, 0.56, 0.2, vK * mix(0.05, 0.42, uNight) * s * s * (1.0 + 0.6 * s) * (1.0 - smoothstep(120.0, 200.0, vD)));
+    #include <colorspace_fragment>
+    }`,
+});
 
 export default {
   name: 'stiltLamps',
@@ -78,6 +88,11 @@ export default {
     this.round = this.house ? [[...((q) => [q.x, q.z])((W.props || []).find((p) => p.type === 'duskwick_wick_mast') || { x: 1e4, z: 1e4 }), 1.9], [this.house.x, this.house.z - 2, 6], [this.house.x, this.house.z + 3, 6]] : [];
     this.sync();
   },
+  /** S-087b: what the lamps are drawn with that nothing else is */
+  standIns(L) {
+    if (!L.storyMarks.length) return [];
+    return [(put, own) => { const g = own(new THREE.BufferGeometry()); for (const k of ['position', 'aAt']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), 3)); put(new THREE.Mesh(g, own(poolMat(new Float32Array(ALL))))); }];
+  },
   onSession() { this.called = {}; this.eyes = null; this.near = 0; this.next = null; this.pulseT = Infinity; this.doorSet = null; this.sync(); },
   onTitle() { this.sync(); },
   free() {
@@ -98,15 +113,7 @@ export default {
     }
     const geo = new THREE.BufferGeometry(), how = new Float32Array(ALL);
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
-    const mat = new THREE.ShaderMaterial({
-      name: 'lampPool', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uHow: { value: how }, uNight: U.uNight },
-      vertexShader: `attribute vec3 aAt; uniform float uHow[${ALL}]; varying vec2 vAt; varying float vK; varying float vD;
-        void main() { vAt = aAt.xy; vK = uHow[int(aAt.z + 0.5)]; vec4 mv = viewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform float uNight; varying vec2 vAt; varying float vK; varying float vD;
-        void main() { float d = length(vAt); if (d > 1.0 || vK < 0.004) discard; float s = 1.0 - d; gl_FragColor = vec4(1.0, 0.56, 0.2, vK * mix(0.05, 0.42, uNight) * s * s * (1.0 + 0.6 * s) * (1.0 - smoothstep(120.0, 200.0, vD)));
-        #include <colorspace_fragment>
-        }`,
-    });
+    const mat = poolMat(how);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'lamp pools'; mesh.renderOrder = 2; mesh.raycast = () => {}; mesh.matrixAutoUpdate = false; mesh.userData.warm = true; mesh.userData.cull = { dist: Infinity };
     this.pools = { mesh, how };

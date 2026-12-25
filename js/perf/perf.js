@@ -769,6 +769,81 @@ const perf = {
     })();
     return ctl;
   },
+  /** S-087b: a warm-up while the game is being played: a land's models and programs before he sails to it (js/land-ahead.js). One slice a frame, when its owner
+   *  calls frame(budget ms), and nothing in between. `steps`: functions (put, own), or generators of them that yield where a frame may end: put(...objs) hands over
+   *  stand-ins, own(x) → x what to dispose. Each step's stand-ins compile with both light sets, one new program a frame, and the next waits until the driver has
+   *  linked it on its own thread; where it cannot (no KHR_parallel_shader_compile) nothing compiles, since a link would be a hitch, and only the models
+   *  are made (`programs` false: the same by the owner's word).
+   *  The compiling is against a scene of its own with the lights of each set (compileFor): the one being played never changes its lights. A finished step's stand-ins go
+   *  at once, under keepPrograms and without their pictures, so nothing of them stays but the programs. `from`: the step to begin with.
+   *  → { at (steps done), busy, frames, ms, worst (the longest slice, ms), waits (for the driver, now), programs, frame(), stop() } */
+  warmAhead(renderer, scene, camera, steps, { from = 0, programs = true } = {}) {
+    const self = this, par = programs && parallelCompile(renderer), rigs = new Map(), ctl = { at: from, busy: true, frames: 0, ms: 0, worst: 0, what: 0, waits: false, programs: 0, frame: null, stop: null };
+    let holder = null, owned = [], queue = [];
+    const flush = () => { for (const f of queue.splice(0)) f(); };
+    const own = (x) => { if (x) owned.push(x); return x; }, put = (...objs) => { holder.push(...objs); };
+    const drop = () => {
+      flush();   // (stopped in the middle of a program: it is made whole, or the swap would find it as it is)
+      const L = owned; owned = []; holder = null;
+      const n = self.keepPrograms(() => { for (const x of L) x.dispose(); });
+      for (const m of n ? self.keep.slice(-n) : []) { m.map = null; for (const u of [m.uniforms, m.userData.uniforms]) for (const k in u || {}) if (u[k].value && u[k].value.isTexture) u[k].value = null; }
+    };
+    const NEXT = true;   // (yielded: this frame has had its share)
+    function* run() {
+      for (; ctl.at < steps.length; ctl.at++) {
+        holder = [];
+        const it = steps[ctl.at](put, own);
+        if (it && typeof it.next === 'function') while (!it.next().done) yield NEXT;
+        yield NEXT;
+        if (par) for (const on of [true, false]) for (const o of self.compileList(holder)) {
+          const had = new Set(renderer.info.programs);
+          queue = self.compileFor(renderer, camera, rigs, scene, on, o);
+          const fresh = renderer.info.programs.filter((p) => !had.has(p));
+          if (!fresh.length) { flush(); yield; continue; }
+          ctl.programs += fresh.length;
+          while (queue.length) { queue.shift()(); yield NEXT; }   // (each shader, and the link, in a frame of its own: the driver's process has the page's frames to draw between them)
+          for (const p of fresh) { ctl.waits = true; do yield NEXT; while (p.isReady && !p.isReady()); ctl.waits = false; p.getUniforms(); p.getAttributes(); }   // (three asks for these at the first use: the wait for the link, had it not ended)
+        }
+        drop();
+        yield;
+      }
+    }
+    const it = run();
+    ctl.frame = (budget = 5) => {
+      if (!ctl.busy) return false;
+      const t0 = performance.now();
+      let r;
+      ctl.what = ctl.at;
+      try { do r = it.next(); while (!r.done && r.value !== NEXT && performance.now() - t0 < budget); } catch (e) {
+        if (G.debugOn) console.warn('[Starseed] warm-up ahead', e);
+        ctl.error = e; ctl.at = steps.length; r = { done: true };   // (as without it: the swap makes and compiles the rest)
+      }
+      const ms = performance.now() - t0;
+      ctl.frames++; ctl.ms += ms;
+      if (ms > ctl.worst) { ctl.worst = ms; ctl.worstAt = ctl.what; }
+      if (r.done) ctl.stop();
+      return ctl.busy;
+    };
+    ctl.stop = () => { if (!ctl.busy) return; ctl.busy = false; drop(); for (const S of rigs.values()) S.traverse((o) => { if (o.isLight && o.dispose) o.dispose(); }); rigs.clear(); };
+    return ctl;
+  },
+  /** compile object `o` under light set `on` without waiting for its programs, and without giving the driver its shaders yet: → what is left to do, in order (every
+   *  shader's compile, then the link of each program). Against a scene that has only that set's lights and the real one's fog */
+  compileFor(renderer, camera, rigs, scene, on, o) {
+    let S = rigs.get(on);
+    if (!S) {
+      rigs.set(on, (S = new THREE.Scene()));
+      const was = this.lights.map((l) => l.visible);
+      for (const l of this.lights) l.visible = on;
+      scene.traverseVisible((l) => { if (l.isLight) { const q = l.clone(); q.children.length = 0; S.add(q); } });
+      this.lights.forEach((l, i) => { l.visible = was[i]; });
+    }
+    S.fog = scene.fog; S.environment = scene.environment;
+    const gl = renderer.getContext(), later = [], hold = (k) => { gl[k] = (x) => { later.push(() => { gl[k](x); gl.flush(); }); }; };
+    hold('compileShader'); hold('linkProgram');
+    try { renderer.compile(compileGroup([o]), camera, S); } finally { delete gl.compileShader; delete gl.linkProgram; _cg.children = []; }   // (the context's own methods again, its prototype's)
+    return later;
+  },
   /** the objects under `roots` to compile: the first one of each material × program-relevant shape (instancing, instance
    *  colour, skinning, morphs, geometry attributes); the forced draw after it covers anything this coarser key folds */
   compileList(roots) {

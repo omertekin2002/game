@@ -245,6 +245,14 @@ export default {
   clear() { for (const m of [...this.game.starkin, ...this.warm]) m.remove(); this.warm = []; },
   onSession() { this.clear(); },
   onWorld() { this.clear(); },
+  /** S-087b: the same before the swap, in parts: his shapes, and what he is lit with */
+  standIns(L) {
+    const C = cast(L.realm);
+    return C.length ? [...C.map((id) => () => { starkinDef(starkinLook(id)); }), (put, own) => {
+      quad = quad || new THREE.PlaneGeometry(1, 1);
+      put(new THREE.Mesh(quad, own(glowMat())), new THREE.Mesh(starkinDef(starkinLook(C[0])).byName.light.built.geo, own(lightMat())));
+    }] : [];
+  },
   /** a realm whose scenes bring a Starkin: one stand-in for the swap's warm-up, so his first sight builds and compiles nothing. The next step takes it out */
   warmRoots() {
     const W = this.game.world;

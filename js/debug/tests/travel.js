@@ -13,6 +13,7 @@
 //           is solid) and walked under, by creatures too; the Hollow door's prompt (its front only) and lamp, a log niche, the star door
 //           by day, through the dusk and by night.
 //           S-081: sailing to another land and back (js/debug/tests/travel-sail.js).
+//           S-087b: what is made ready at the jetty for the first voyage (js/debug/tests/travel-ahead.js), first of all: its page has to be a fresh one.
 //   travel-layout  hud.audit() with the seated card, a bench chosen on the map and the chart open, at this viewport (heavy: CI
 //           runs it at 1920x1080 and 390x844), and that every control is on the screen and big enough for a thumb on a phone; the shops'
 //           counters (S-092; at 320x568 and 667x375 too)
@@ -33,6 +34,7 @@ import { POST_LISTS, attachPost } from '../../world-post.js';
 import { SIT, TRAVEL_T } from '../../travel-mod.js';
 import { INLAY, KINDLE, LIGHT } from '../../kit-mod.js';
 import { angDiff } from '../../util.js';
+import { aheadTests } from './travel-ahead.js';
 import { sailTests } from './travel-sail.js';
 
 const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -124,6 +126,7 @@ function arrived(t, b, msg) {
 
 export default function register(suite) {
   suite('travel', [
+    ...aheadTests,   // S-087b (its first test wants a page that has never been to Duskwick)
     ['Use on a bench: Pip sits, hearts full, potions kept, the bench marked with its toast once, the wake spot and the save; Esc gets him up on his feet', async (t) => {
       const { game, ui, pl } = t, { S, b1, T } = await sandbox(t), W = game.world;
       S.hp = 1;

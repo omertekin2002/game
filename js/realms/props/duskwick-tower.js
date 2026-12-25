@@ -274,19 +274,30 @@ function proxy() {
 }
 
 /** the Tower (≤ 7,000 triangles, its proxy ≤ 600) */
-export function towerModel() {
+export function towerModel() { const it = towerSteps(); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+/** S-087b: the same, a few courses of stone at a time, for whoever makes it between two frames (js/props.js propSteps) */
+towerModel.steps = towerSteps;
+function* towerSteps() {
   const b = new GB(), yaw = -TOWER.dir * D2R + Math.PI;
   b.cyl(4.68, 4.86, 1.3, 0, { y: 0.0, seg: 20, open: true, outline: false, colorFn: (x, y) => mix(STONE.joint, STONE.mossDark, 0.4) });
   stones(b, -0.35, 0.62, 13, () => 4.82, 3, { course: 1, proud: 0.09, moss: 1.3 });
   b.cyl(4.55, 4.86, 0.12, 0, { y: 0.66, seg: 26, open: true, outline: false, colorFn: () => mix(STONE.mid, STONE.moss, 0.45) });
+  yield;
   stones(b, 0.68, 17.4, 14, towerR, 1, { moss: 3.4 });
+  yield;
   stones(b, 17.4, 17.95, 18, (y) => towerR(y) + 0.12, 2, { course: 0.6, proud: 0.03 });   // a string course under the window
   stones(b, 17.95, 20.3, 14, towerR, 6);
   b.ol.push(new THREE.CylinderGeometry(towerR(19.75), 4.6, 19.4, 20).translate(0, 10.0, 0));
+  yield;
   const P = porch(); b.merge(P, { ry: yaw });
-  windowFrame(b); frame(b); lampRoom(b); growth(b);
+  yield;
+  windowFrame(b); frame(b);
+  yield;
+  lampRoom(b); growth(b);
+  yield;
   b.ol.push(new THREE.CylinderGeometry(4.02, 3.6, 0.9, 20).translate(0, 20.15, 0), new THREE.CylinderGeometry(3.0, 3.0, 0.7, 16).translate(0, 20.95, 0),
     new THREE.LatheGeometry([[3.98, 0], [3.42, 0.1], [2.92, 0.22], [2.36, 0.36], [1.78, 0.51], [1.2, 0.67], [0.64, 0.83], [0.16, 1]].map(([r, k]) => new THREE.Vector2(r, TOWER.cap + k * CONE)), 20));
   const X = proxy();
+  yield;
   return { ...b.build(), lod: { geo: X.geo, hull: X.ol, band: [112, 124], ink: [1e9, 2e9] } };
 }
