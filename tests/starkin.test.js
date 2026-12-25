@@ -211,15 +211,16 @@ describe('the glimpse (ch8-thief)', () => {
     for (const k of ['towerKnocked', 'thiefSeen']) expect(matchFlag(k).kind).toBe('story');
   });
   test('the step\'s beats in its order; it is staged in its own land', () => {
-    expect(def.steps.map((x) => x.emit || x.shot || x.anim || (x.say ? 'say' : 'wait'))).toEqual(['sfx.mote', 'spawn', 'look', 'wait', 'startle', 'actor.path', 'look', 'sky.streak', 'despawn', 'say']);
-    expect(def.steps[1]).toMatchObject({ model: 'mote', at: 'w:site:towerLedge', state: 'cloaked' });
-    expect(def.steps[5]).toMatchObject({ to: 'xyz:+0,+60,+0', dur: 2.5, go: true });
-    expect(t(def.steps[9].t)).toBe('A little cloaked light, and then nothing. It went straight up.');
+    expect(def.steps.map((x) => x.emit || x.shot || x.anim || (x.say ? 'say' : 'wait'))).toEqual(['sfx.mote', 'spawn', 'wide', 'startle', 'actor.path', 'wait', 'sky.streak', 'despawn', 'say']);
+    expect(def.steps[1]).toMatchObject({ model: 'mote', at: 'w:site:towerLedge', out: 'w:site:towerPerch', state: 'cloaked' });
+    expect(def.steps[2]).toMatchObject({ at: 'actor:thief', from: 'w:site:towerView' });   // (a place of its own: from Pip's eye the stair is before him)
+    expect(def.steps[4]).toMatchObject({ to: 'xyz:+0,+60,+0', dur: 2.5, go: true });
+    expect(t(def.steps[8].t)).toBe('A little cloaked light, and then nothing. It went straight up.');
     expect(staged(def)).toBe(false);   // (it takes Pip where he stands)
     for (const a of ['xyz:+0,+60,+0', 'xyz:1,-2,3.5', 'w:site:towerLedge']) expect(ANCHOR_RE.test(a)).toBe(true);
     for (const a of ['xyz:++1,2,3', 'xyz:1,2']) expect(ANCHOR_RE.test(a)).toBe(false);
     // time to read the card: at the shipped 52 characters a second, then at least three seconds
-    expect(def.steps[9].wait - t(def.steps[9].t).length / 52).toBeGreaterThan(3);
+    expect(def.steps[8].wait - t(def.steps[8].t).length / 52).toBeGreaterThan(3);
   });
   test('nothing in the game says his name before he does', () => {
     const page = [def.title, 'cc.scene.thief.1', 'cc.journal.thief', 'cc.journal.thief.name', 'cc.tower.door'];

@@ -1,6 +1,7 @@
 // Duskwick (S-083, js/realms/recipes/lagoon.js; docs/roadmap/bible/atlas-isles.md#duskwick): the first land beyond home. Its frozen prints,
 // its generation time, how much of it can be walked, its regions, the coordinates later steps build on, Wickhaven's decks and the
 // Vault Stair; what grows and lies on it (S-084a); its landmarks, houses, lantern strings and the Tower's outer stair (S-084b). Run with `bun test`.
+import { inSight } from '../js/scene-spot.js';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
 import sharp from 'sharp';
@@ -942,6 +943,10 @@ describe('the landmarks (S-084b)', () => {
     const [dx, dz] = ray(225, 6.2);
     expect([(ledge.ax + ledge.bx) / 2, (ledge.az + ledge.bz) / 2].map((v) => +v.toFixed(3))).toEqual([126 + dx, -124 + dz].map((v) => +v.toFixed(3)));
     expect([W.sites.towerF4, W.sites.towerLedge].map((s) => [+s.x.toFixed(1), +s.z.toFixed(1), s.y])).toEqual([[118.6, -120.5, 26], [121.6, -119.6, 32]]);
+    // the glimpse (S-090): he hovers 0.8 m off the ledge's edge, and from the place he is seen from no plank, post or wall is before him, nor on his way 60 m up; from where the scene can find Pip there is, always
+    const { towerPerch: P, towerView: E, towerF4: T4 } = W.sites, rise = [0.1, 0.7, 1.3, 2, 3, 5, 8, 13, 20, 40, 60], clear = (e) => rise.every((q) => inSight(W, e, { x: P.x, y: P.y + q, z: P.z }));
+    expect([P.y, +(Math.hypot(P.x - 126, P.z + 124) - 7.4).toFixed(2), clear(E)]).toEqual([32, 0.8, true]);
+    for (let z = -2; z <= 0.8; z += 0.2) expect([z, clear({ x: T4.x, y: T4.y + Math.min(0, (z * 3) / 7) + 0.88, z: T4.z + z })]).toEqual([z, false]);
     // F1's foot is 1.8 m from the door
     const door = W.interact.find((i) => i.kind === 'door');
     expect(Math.hypot(door.x - F[0].ax, door.z - F[0].az)).toBeCloseTo(1.8, 1);

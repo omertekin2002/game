@@ -218,7 +218,7 @@ versions, the Jamboree and the Moonmere silver variants are not separate entries
   integer 0-9999. Silver Moonmere variants count toward their home species.
 - **The row counts an entry when it is poofed (enemy) or calmed / met (boss)**. Mote and Pelagia and Tutor Scarabelle
   count on the encounter's end, since none of them is "poofed".
-- Page layout: the painted card (384 × 384), the name, the land(s) as small chips, **Hoot's note** (the lore: kind,
+- Page layout: the painted card (384 × 384, shown as large as leaves room for the words: art-audio decision 57), the name, the land(s) as small chips, **Hoot's note** (the lore: kind,
   cheerful and often wrong), **Clover's crayon** (the real tip, in a hand-drawn font, added only after the first
   poof or calm), and the counts "Seen" and "Poofed × n" (a guardian: "Calmed × n"). Before first sight the entry is a
   silhouette with "???". An entry whose `ENEMY` row names `from`, a story flag, is not listed at all before that flag

@@ -132,6 +132,8 @@ export const replayable = (def) => !!def && def.replay === true && !NO_REPLAY.in
 export const whole = (def) => !!def && (def.whole === true || def.start === 'auto' || /^enter:/.test(def.start));
 /** does `def` put Pip in his place itself (a `warp`), as a scene staged like a play does? A handover takes him where he stands */
 export const staged = (def) => def.steps.some((s) => s.emit === 'warp' && s.who === 'pip');
+/** is `def` watched like a play: staged, or from a camera with a place of its own? Then the whole play HUD is gone (js/ui.js sceneUp) */
+export const filmed = (def) => staged(def) || def.steps.some((s) => stepKind(s) === 'shot' && /^(w|xyz):/.test(s.from || ''));
 /** the hour `def` plays at when the clock says h: its own `hour` (an evening hour) from dawn until then, else null (the clock's) */
 export const sceneHour = (def, h) => (Number.isFinite(def.hour) && h >= TOD_EDGES.dawn && h < def.hour ? def.hour : null);
 

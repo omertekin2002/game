@@ -390,7 +390,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
   Lamplighters' Book (**Lamp Log 1**, "The Song of the Sea-Caught Star": the myth of the Great Tree in eight lines; also in the Lore tab, under The Myth). Then *Visit the Lamplighters' Tower* (its door is locked from the inside) and *Climb the Tower's outside stair*, where he sees
   the Lamp Thief (§9.1); and *Tell Granny Wick what you saw*: "Straight up, you say? Then somebody knows the way up." Wake the other isles first, she says: three lights should be enough to wake the old lamp. Whoever finds the Tower first may knock and climb first: what he has done
   is not asked of him again. While a step sends Pip to her she waits at her door, at dusk too.
-- **The Lamp Round** (S-091b, `js/lamps-mod.js`; bible: docs/roadmap/bible/story.md#set-pieces), Duskwick's set piece, and the first thing to *do* there. Wickhaven's eight stilt lamps are dark, and its moths asleep on their feet. Flick, wide awake, comes flying to the jetty: could he, the lamps? Then she keeps three metres ahead of him to the nearest one that is still dark, and hovers beside its glass.
+- **The Lamp Round** (S-091b, `js/lamps-mod.js`; bible: docs/roadmap/bible/story.md#set-pieces), Duskwick's set piece, and the first thing to *do* there. Wickhaven's eight stilt lamps are dark, and its moths asleep on their feet. Flick, wide awake, comes flying to the jetty: could he, the lamps? Then she keeps three metres ahead of him to the nearest one that is still dark, and hovers beside its glass; the dark lamp he looks at answers Use before she does.
   With the Lantern up, **Kindle · Lamp**; with it down the lamp says "The lamp wants a flame." and a hint names the key. The flame leaps over, the lamp catches with a note of the marimba, each one a step higher than the last, warm light falls on the planks, and then his look goes on to the nearest moth who still sleeps, the picture draws in on her, and she opens her eyes, stretches her wings, hops and says hello. A step or a turn of the head, and the look is his own again; a moth he did not look at waits, for a few seconds, until he does. With Motion comfort the look stays where it is. Awake they have other things to say. Any order, no clock, no fail:
   the line counts "(3/8)". With the eighth the picture rises over Wick Square, the lamps burn up one after the other in the order of the walk, the moths open their wings, and the round door of the Long House swings open: "Is that a flame I smell?" Until then a knock there is answered by a polite snore; from then on it stands open, and nobody walks through the leaf. It is best at dusk, and can be done at any hour. From then on the lamps burn low by day and up again every evening
   from 17:24, one by one, with their tune, for good. A save that was past Granny Wick before there was a round finds the town lit; the scene is in the Lore tab.
@@ -421,7 +421,7 @@ rematch in under 20 s (wp5-heavy "rematch balance"; measured: downed in every ru
 - **Hoot's vistas** (S-076; bible: docs/roadmap/bible/atlas-home.md#vistas): where a view opens, Professor Hoot has stood a
   little wooden easel with a card on it and an owl on top. Three stand on the isle, from the start: *The Isle from the Bridge*
   (past the Peaks bridge), *The Lighthouse from Islet 1* and *Where the River Starts* (by the Woods' source pond). Beside one, with
-  the look on its view (20° to either side, 15° up or down), Use reads **Sketch · <the view's name>**; looking elsewhere there is no
+  the look on its view (20° to either side, 15° up or down), or before its card with the look on the easel itself, Use reads **Sketch · <the view's name>**; looking elsewhere there is no
   prompt, and until the first sketch a coach line says what an easel is for once Pip has stood by one for a moment; at the easel's back
   (where a walk off the Peaks bridge ends) it says to go round to the card and look back. A pencil goes
   over a paper card in the lower right for 1.2 s, the sketch stays there for 3, and the feed says "✿ Sketched: … (1/3) · +5 gems".
@@ -451,7 +451,10 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   LB / RB) or a click or tap switch tabs; `{tabPrev}` on the first tab goes back to the map card when the journal came
   from it. Up / down move the row, left / right move between the list and the detail's buttons, `{ok}` picks.
   A detail too long for its page with no button on it is scrolled by left / right, and the hints then say so; Hoot's note
-  stands at the foot of the page while there is room under the text, else after it.
+  stands at the foot of the page while there is room under the text, else after it. A page with buttons goes on the same way: right
+  from the last of them, and left comes back up first. A list or a detail that goes on past its foot has a small **more ▾** there
+  (a click or a tap turns the page) and a ▴ at its head once something is above; at rest neither ends or begins in the middle of a
+  line, whatever does not fit whole is left out until it does.
 - **Tabs today**: **Quests**, **Items**, **Bestiary**, **Lore** and **Completion**. A tab with nothing to show yet is
   hidden. Where the names do not fit beside the title (a small window, a phone) only the open tab keeps its own; the others
   are their pictures, closer together on the narrowest.
@@ -481,9 +484,9 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
     player reads calls it a ghost. Its Bestiary page appears once Wenna is awake, or once Pip has seen one.
 - **Friends** (S-090): under the Bestiary's guardians, whoever Pip has met who is neither creature nor guardian, with a painted face,
   a card and Hoot's note, and no count. The first is **the Lamp Thief** (chapter 8): after knocking on the
-  Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
-  hooded light, two gold eyes in the dark of a patched cloak, leans out by the ledge above to look at him. It starts, flickers and goes
-  straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
+  Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight the picture goes out
+  to the ledge above: a little hooded light, two gold eyes in the dark of a patched cloak, hovers off its edge against the open sky. It starts, flickers and goes
+  straight up, out of the picture, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
 - **What the Lamp Thief leaves behind** (S-090b; no player meets one until the isles after Duskwick open): by each isle's dark beacon a spiral toasted into the ground, where somebody warm sat,
   and on it a scrap lamp, a jam jar with a wire handle, its wick cold and a folded note inside, signed "— M". Clues, never a threat: nothing burns, nothing moves, and the jar glints a little until its note is read.
   The notes follow the number of beacons that burn again, not the isle, so they read in order whichever isle Pip sails to first: with none lit the first, with one the second (the first before it, had he
@@ -514,7 +517,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Side stories, Activities (each at its top prize), Plushies, Rematches, Dreams, Bestiary, Bottles, Lamp Logs, Fish. A row
   of nothing is not shown, and neither is anything in a place the player cannot get into yet; a land Pip has not been to
   says "Not yet visited" and counts all the same. The detail says what counts for a row, and of a land how many of each kind are
-  still to go, never where; it is as large as the window lets it be and never cut off by the note. A land unfolded at the foot of
+  still to go, never where. The tab opens on the land Pip is in: chosen, its rows in view, its page beside it. A page is as large as the window lets it be and never cut off by the note. A land unfolded at the foot of
   the list comes into view. A full row or land has a ✓ as well as its green.
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the
@@ -1061,7 +1064,7 @@ with the gold spiral that means "this leads somewhere" on everything that does:
 | Swing assist, lock-on button, lock-on turns the camera, lock on to bosses by itself (Controls · Sword) | magnetism off / low / high / auto; press or hold; on / off; auto (pad and touch) / on / off |
 | Camera drifts behind Pip, Pip faces where you look (Controls · Third person) | with a pad or touch the camera eases behind Pip while he runs (never near enemies); Pip strafes instead of turning |
 | Music, effects, ambience; mute (Sound) | 0–100 % each |
-| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead; the Lamp Thief's flicker is one slow dip, and the look that follows him does not go nearer. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
+| Motion comfort (Comfort) | one switch for a calm camera: no head bob, no roll, no FOV pulses or speed lines, no dizzy wobble; shake × 0.25, dips smaller. The full-screen hurt and white flashes stay at or under 20 % opacity (the low-health tint is steady and stays), and nothing in the scene flickers faster than 3 times a second: Pip's invulnerability shimmer (hands in first person, rim in third), the enemies' and guardians' wind-up glow and a guardian's dying flicker hold a steady glow instead; the Lamp Thief's flicker is one slow dip, and the picture of him does not ease in. On by default when the system asks for reduced motion; while the system asks, the HUD's part (no bobbing, the capped flashes) stays calm even with the switch off |
 | Head bob, camera shake, speed effects, camera roll (Comfort) | each 0–100 % (roll on / off) |
 | Look at whoever is talking; text speed (Comfort) | the view eases to the speaker in first person, and to Wenna's face at the pedestal in both cameras; slow / normal / fast typewriter |
 

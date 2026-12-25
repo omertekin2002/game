@@ -353,6 +353,8 @@ export const letterLayoutTests = [
         t.eq(cs.fontStyle, 'normal', name + ': upright letters');
         t.ok(R.text.length >= 2 && R.text.every((q) => q[0] >= l + 6 && q[2] <= r - 6 && q[1] >= tp && q[3] <= b), kind + ': every line on it', R);
         t.ok(parseFloat(getComputedStyle(sheet.querySelector('.ltext')).fontSize) >= 13, kind + ': large enough to read', getComputedStyle(sheet.querySelector('.ltext')).fontSize);
+        const shut = ui.letterEl.querySelector('[data-close]'), sq = shut.getBoundingClientRect(), hit = document.elementFromPoint((sq.left + sq.right) / 2, (sq.top + sq.bottom) / 2);
+        t.ok(hit === shut, name + ': Close answers a tap before the page has been scrolled (playtest of M12)', hit && hit.className);
         const c = frameContrast().find(([f]) => /lsheet/.test(f));
         t.ok(c && c[1] >= 4.5, kind + ': its contrast is checked and passes', frameContrast());
         if (art) t.ok(...await inkOn(Assets.url('ui', PAPERS[kind]), kind === 'bottle' ? sheet.style.getPropertyValue('--wash') : null, getComputedStyle(sheet).color, kind));

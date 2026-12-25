@@ -253,7 +253,7 @@ screenshot to `test-results/` (the PWA test builds its site into `test-results/p
 (`.github/workflows/ci.yml`) runs 33 jobs on pushes to `main` and pull requests (not for changes to Markdown or `docs/`
 only): `unit`, six `e2e` jobs (`smoke`, `opening`, `skyride`, and `chapters` in three), `pwa`, `playthrough`, and 24 `inpage` jobs (`core-wp1-wp3`,
 `wp4-wp7`, `wp8-wp9-act1`, `bosses`, `story-species-journal` plus `journal-layout` again at `390x844` with
-`?noassets=all` and at `667x375`, `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in four, `travel` with `travel-layout` at two sizes (the shops' counters at two more), `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
+`?noassets=all` and at `667x375` (four of its tests at two sizes more), `realm` in three shards, `tools`, `dungeons` in four, `act-home`, `duskwick` in four, `travel` with `travel-layout` at two sizes (the shops' counters at two more), `collect` at `1920x1080` and at `390x844`, and `wenna` in three shards
 with `wenna-layout`, the latter again on the same two phones); heavy suites stay out of CI. Shards are balanced
 by the tests' measured times (`tests/inpage-times.json`; `node tests/inpage-times.mjs <CI log>` rewrites it). Software WebGL's time is
 mostly pixels, so all but `e2e` and the `wp` jobs set `TEST_DPR=0.5`, which draws the 3D canvas (and the map card) at half its resolution.

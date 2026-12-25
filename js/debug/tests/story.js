@@ -28,7 +28,7 @@ import { yawOf } from '../../util.js';
 import { EV } from '../../events.js';
 import { audit } from '../../hud/hud.js';
 import { registerTool, unregisterTool, TOOL_USE } from '../../tool-run.js';
-import { littleTower, stageThief, thiefTests } from './duskwick-thief.js';
+import { faded, hands, littleTower, over, stageThief, thiefTests } from './duskwick-thief.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 
 let fresh = null;
@@ -206,6 +206,32 @@ export default function register(suite) {
         t.ok(end && end.skipped, 'SCENE_END { skipped: true }', end);
       }
       D.setView('fp', { instant: true });
+    }],
+    ['a scene\'s first frame is a clean picture (playtest of M12): seen from his own eyes, neither hand, no hint, tool, banner, touch button or old line in it, and in a filmed one no HUD at all; what it says itself shows; the rest is back after it', async (t) => {
+      const { game, D, ui } = t, { input } = game, step = (o) => ({ id: 'test.clean', realm: 'home', title: 'Test', start: 'call', when: null, cast: {}, skippable: true, replay: true, after: [], ...o });
+      const noTouch = () => { input.setDevice('keyboard'); input.touchVisible = false; input.setTouchVisible(false); input.touchRoot.classList.add('hidden'); };
+      load(t, await freshSave()); D.teleport(game.world.spawn.x, game.world.spawn.z, 0, 0); D.setView('fp', { instant: true }); D.give('lantern'); game.S.flags.equip = 1; t.frames(2); if (ui.dlg) t.dlgDone();
+      try {
+        for (const [name, steps, left, touch] of [
+          ['his own eyes', [{ wait: 0.6 }, { emit: 'toast', t: 'cc.lamp.no' }, { wait: 0.6 }], 'hearts,counters,compass'],
+          ['filmed', [{ shot: 'wide', at: 'w:pedestal', from: 'xyz:0,9,16', dur: 0.6 }, { emit: 'toast', t: 'cc.lamp.no' }, { wait: 0.6 }], ''],
+          ['his own eyes, on a touch screen', [{ wait: 0.6 }, { emit: 'toast', t: 'cc.lamp.no' }, { wait: 0.6 }], 'hearts,counters,compass', true],
+        ]) {
+          addScenes([step({ steps })]); ui.feed.clear(); ui.notices.hideBanner(); ui.coach.stop(); ui.coach.forget('clean'); ui.coach.drop('clean'); if (touch) input.showTouch(); game.lantern.raised = true; t.frames(40);
+          ui.toast('An old line', 30); ui.hint('clean', 'A hint', 30); t.frames(4);
+          const all = ['hint', 'crosshair', 'feed: An old line', ...(touch ? ['stick', 'attack', 'dash', 'jump', 'pause', 'map', 'view', 'tool', 'journal'].map((k) => 'touch: ' + k) : [])];
+          await faded(t, all); ui.showBanner('A banner', 'x'); all.push('banner'); const was = await faded(t, all);   // (the banner last: it is there for 3 s by the clock, and in software WebGL the rest can take longer)
+          t.eq(hands(D), 'right+left', name + ': the blade and the Lantern are up'); t.ok(all.every((k) => was.includes(k)) && (touch || !was.some((k) => k.startsWith('touch'))), name + ': all of it is up', was);
+          (game.sceneQueue ||= []).push({ id: 'test.clean', force: true }); t.frames(1); t.ok(game.cutscene, name + ': it begins');   // (in a step of the frame, as in the game: what is asked before the steps saw none)
+          const seen = () => over(ui).filter((k) => k !== 'map').join(), first = [hands(D), seen()].join();
+          t.eq(first, ',' + left, name + ': its first frame');
+          ui.showBanner('Another', 'y'); t.ok(!ui.notices.bannerUp, name + ': no banner comes over it');
+          let said = false, bad = 0; for (let i = 0; i < 200 && game.cutscene; i++) { t.frames(1); if (i === 50) await faded(t, ['feed: ' + text('cc.lamp.no')]); if (!game.cutscene) break; const k = over(ui); said ||= k.includes('feed: ' + text('cc.lamp.no')); bad += +(!!hands(D) || k.some((q) => q.startsWith('touch') || ['hint', 'tool', 'banner', 'crosshair', 'feed: An old line'].includes(q))); }
+          t.eq([said, bad].join(), 'true,0', name + ': its own line shows, nothing else does');
+          for (let i = 0; i < 120 && !ui.notices.bannerUp; i++) t.frames(1); const back = await faded(t, ['banner']); t.frames(60); const now = [...await faded(t, all.filter((k) => k !== 'banner')), ...back]; t.eq(hands(D), 'right+left', name + ': both hands are back'); t.ok(all.every((k) => now.includes(k)), name + ': all of it is back', now); t.eq(ui.banner.querySelector('.t').textContent, 'Another', name + ': the banner that waited');
+          removeScenes('test.clean'); if (touch) noTouch();
+        }
+      } finally { noTouch(); game.lantern.raised = false; game.dropScenes(); game.cutscene = null; removeScenes('test.clean'); delete game.S.flags['scene:test.clean']; ui.notices.hideBanner(); ui.feed.clear(); ui.coach.drop('clean'); }
     }],
     ['a scene waits during a fight (S-034)', async (t) => {
       const { game, D } = t;

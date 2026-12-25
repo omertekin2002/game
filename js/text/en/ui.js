@@ -4,6 +4,9 @@ export default {
 
   // Hoot's Field Notes (S-037a, js/hud/journal.js)
   'ui.journal.title': 'Hoot\'s Field Notes',
+  'ui.journal.more': 'more ▾',
+  'ui.journal.more.jlist': 'More of the list below',
+  'ui.journal.more.jdbody': 'More of this page below',
   'ui.journal.tab.quests': 'Quests',
   'ui.journal.tab.items': 'Items',
   'ui.journal.tab.bestiary': 'Bestiary',

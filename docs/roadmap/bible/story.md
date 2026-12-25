@@ -156,13 +156,13 @@ anchor, on its floor (1.2 m up or down), once. It is not queued: it starts while
 
 **Shot presets:** `two` (over Pip's shoulder at the speaker, 2.4 m behind, 1.4 m up), `over` (over the speaker's
 shoulder at Pip), `look` (from `pip.head` toward `at`, first-person framing; it follows an `actor:`, overhead too), `wide` (14 m back, 6 m up, both in
-frame), `front` (`at` by itself, from 7 m before it on Pip's side, 2.2 m up: a door that opens; S-061a), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at the current radius; `deg` field),
+frame; with a `from` of its own a cut there, and it follows an `actor:`), `front` (`at` by itself, from 7 m before it on Pip's side, 2.2 m up: a door that opens; S-061a), `crane` (rises from `from` to `at` over `dur`), `orbit` (circles `at` at the current radius; `deg` field),
 `pov` (exactly the player's first-person camera, viewmodel visible), `hold` (keep the current camera).
 
 **Events** the runtime handles: `sky.windowsOut {isle}`, `sky.windowsOn {isle}`, `sky.streak {from, to}`,
 `sky.ladder {show}`, `sky.flight {n}`, `fx.<name> {at}`, `sfx.<id>`, `music {track, layer}`, `toast {t, text}`,
-`card {id}` ([#act-cards](#act-cards)), `item {id}` (the shipped item-get beat), `spawn {actor, model, at, state, out}` (`state`
-and `out` for a Starkin such as `mote`: its form, and how far from the anchor it hovers, at least, where Pip can see it and its way up),
+`card {id}` ([#act-cards](#act-cards)), `item {id}` (the shipped item-get beat), `spawn {actor, model, at, state, out, face}` (`state`
+and `out` for a Starkin such as `mote`: its form, and how far from the anchor it hovers, at least, where Pip can see it and its way up, or the anchor of the very place where it does),
 `despawn {actor}`, `actor.path {actor, to, dur | s}` (a straight line, in `dur` seconds and faster and faster, or at `s` m/s), `light {id, on}`, `crown {n}`, `quest {id, step}`, `face {who, state}` (Wenna's face: `sleepy`,
 `awake`, `scrunch`, `smile`, `sad`), `chain {}` (the lantern chain, [#lantern-chain](#lantern-chain)).
 
@@ -174,6 +174,7 @@ and `out` for a Starkin such as `mote`: its form, and how far from the anchor it
 3. **Never mid-fight.** `when` always includes `calm` (no enemy within 24 m that is less than 8 m above or below Pip, no boss fight, no modal open; a scene with `shoo` waits only
    for one that is just attacking Pip, and sends the critters home in its first dark, [decision 32](#decisions)). An
    `auto` scene whose `when` becomes true during a fight waits.
+   Its first frame is a clean picture: no hand, hint, tool, crosshair, touch button, banner or old feed line is over it ([decision 41](#decisions)).
 4. **Never more than 90 s** unskipped, except the finale's Given Light (180 s) and ch22 (150 s).
 5. **First person.** At scene start the runner remembers the view mode, shows Pip's GLB for every shot except `pov`
    (and `look`, which hides it), and restores the view and a yaw facing `endFace` (default: the main speaker) at the
@@ -591,12 +592,12 @@ nothing; the quest advances.
 ```js
 steps: [
   { emit: 'sfx.mote' },
-  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:site:towerLedge', state: 'cloaked', out: 1.6 },
-  { shot: 'look', at: 'actor:thief', dur: 0.8, fov: 34 },
+  { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:site:towerLedge', out: 'w:site:towerPerch', face: 'w:site:towerView', state: 'cloaked' },
+  { shot: 'wide', at: 'actor:thief', from: 'w:site:towerView', dur: 2.6, fov: 46, tall: 22 },   // a place of its own, south of the ledge: sky behind him (decision 41)
   { wait: 1.4 },
   { pose: 'actor:thief', anim: 'startle' },
-  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },   // straight up from the ledge
-  { shot: 'look', at: 'actor:thief', dur: 2.5 },
+  { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },   // straight up from the ledge; the picture follows
+  { wait: 2.5 },
   { emit: 'sky.streak', from: 'actor:thief', to: 'sky:skyIsle', bright: true, go: true },
   { emit: 'despawn', actor: 'thief' },
   { say: 'card', t: 'cc.scene.thief.1', text: 'A little cloaked light, and then nothing. It went straight up.', wait: 5 },
@@ -1818,3 +1819,10 @@ radial gradient in the listed colours.
     second, so that lamps 1, 2, 3, 5 and 7 wake somebody new in the order Flick leads; there are five moths in the town, and at the other three one who is awake is glad. *Flick* says "Halfway!" at the fourth lamp or the fifth, once; from then on "Both wings now! BOTH! Keep going, keep going!". *The open door* is solid, with the corner behind it. *The nudge* of
     `meet` can be read only after the round, when nobody yawns any more: it is now "One round door in the town stands open now." *Its length*: 160 m, eight lamps and about 18 s of scene, a minute and a half without a stop; with Flick's two lines and a word with each of the five who wake, 8 minutes at the playtime model's own rates. `minutes` says 8, not
     the 20 of the plan, and the hours model with it (Act II 0.2 h less). The 15-25 minutes are not there. Whether the round gets more to do at each lamp is the owner's to decide.
+41. **Scenes after M12's playtest** (2026-12-25). *The glimpse has a place of its own* (it changes decision 33): the trigger lies under the walkway, the sixth flight and four posts, and the scene begins 2 m before it, in the middle of the fourth flight under the fifth, so from
+    Pip's own eye there was always wood in the picture, and he was a dot in a gap. Now the picture cuts to a spot 7.5 m south of him and 3.4 m under him (`W.sites.towerView`), eases 1.5 m in and tilts up after him until he leaves it at the top, 30 m up. He hovers upright 0.8 m off the ledge's outer edge
+    (`W.sites.towerPerch`), looking out over the land, with the Tower beside him and only sky behind him, a fifth of the picture high. It is the same picture wherever on the stair Pip was, in both cameras, and in Watch again. Afterwards Pip looks where he looked; the streak to the sky isle is in the picture from its beginning.
+    `out` in metres (js/scene-spot.js) is still there for a scene that is seen from Pip's eye. *A clean first frame*: the play HUD faded out over the first shot, his hand took a quarter of a second to sink (and in his own eyes never did), a banner stood until it was over, and the land's own came over a scene that begins
+    at Continue. Every scene script now begins as a cut (`ui.sceneUp`): both hands, the hint pills, the tool slot, the crosshair, the touch buttons, the banner and the feed's old lines are gone in its first frame, and in one seen from a camera of its own the hearts, the counters, the compass and the map too. What the scene says in the feed shows. After it the old lines and hints go on with the time they had left,
+    and a region's banner that was cut short, or that was due meanwhile, comes when play is calm; a chapter's has always come again. *A dark lamp before Flick*: whoever flies ahead to show the way hovers beside the lamp he is to light. A dark lamp he looks at takes Use before her, and she does not call to him while he looks at one. *Following is asked for* (`follow: true`, the Lamp Thief's shot only): Captain Pinch on
+    his gallery, a close-up 10 degrees high, stands in the middle of his picture as before.

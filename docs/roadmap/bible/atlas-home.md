@@ -1134,7 +1134,7 @@ and lit on the landmarks' tops. Model: the ruined variant of the beacon in the s
 **Hoot's Board**: a corkboard on two posts (2.2 × 1.4 m, `solid` box 2.2 × 0.4) at the plaza edge, bearing 300°,
 r 13-17. `[E] Read · Hoot's Board` shows the sketches pinned so far (30 slots, 6 × 5) and Hoot's caption for the
 next chapter. A **vista post** is Hoot's little signpost with an owl-eye icon; standing within 1.5 m with the view
-inside ±20° yaw and ±15° pitch of the target offers `[E] Sketch · <view>`.
+inside ±20° yaw and ±15° pitch of the target offers `[E] Sketch · <view>`, and so does a look at the easel itself from before its card ([decision 59](#decisions)).
 
 | id | Name (prompt label) | Post placement | Look at | Reach |
 |---|---|---|---|---|
@@ -1704,3 +1704,6 @@ CANON left these open; this file decides them. Writers of the other bible files 
     camera is one still shape that turns and sways (`docs/ARCHITECTURE.md` 14, "Fewer, larger pieces"). Now at most **188** there, 242 in all, and no view of a grid over the whole island (183 places every 16 m, 192 every 8 m round the plaza, 8 ways each) is over 191; `collect` holds the five fullest.
     There are some ten calls to spend, and which view is the fullest changes with what is added: Kinako, a festival or a new villager measures the grid again (`G.debug.perf.views('home', { views, tod: 22 })`).
     *Back from the lighthouse* the swap takes 36-49 ms (65-88 before): the arenas' vines and the sled run keep the shapes they are built from (`docs/ARCHITECTURE.md` 9a.4).
+59. **An easel looked at is an easel used** (2026-12-25, playtest of M12). Sketch was offered only for a look at the view, ±20°, from within 1.5 m. On the Tower's ledge in Duskwick the easel stands in a corner, so from the middle of the ledge a look at it is 47° off its view: three of 64 places round it had the prompt. Now a look at the easel offers it too,
+    as a look at a sign does, from before its card and within 1.6 m (`TUNE.combat.aimPts.vista`, `vistaRange`), in every land. A look past it at nothing in particular still offers nothing, and at its back the coach line says to go round. Of Duskwick's other finds none was as stingy: every bench, chest, letter, sign and curio answers from each place before it
+    (`js/debug/tests/duskwick-finds.js` asks 24 to 48 places round each).

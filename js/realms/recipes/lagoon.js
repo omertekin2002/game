@@ -562,6 +562,9 @@ export class LagoonWorld extends RealmWorld {
     const F4 = this.bridges.find((b) => b.id === 'towerF4'), [lx, lz] = around(TOWER.ledge.r);
     this.sites.towerF4 = { x: F4.bx, z: F4.bz, y: F4.h1 };                                    // (the glimpse of S-090 starts here)
     this.sites.towerLedge = { x: T[0] + lx, z: T[1] + lz, y: y + TOWER.ledge.y };             // the balcony under the window: open from day one
+    const [gx, gz] = around(TOWER.glimpse.r), [vx, vy, vz] = TOWER.glimpse.view;
+    this.sites.towerPerch = { x: T[0] + gx, z: T[1] + gz, y: y + TOWER.ledge.y };              // (where he hovers in it, and where it is seen from)
+    this.sites.towerView = { x: T[0] + vx, z: T[1] + vz, y: y + vy };
   }
   /** what stands on the land and never moves: the Tower, the Wick Mast, the Chimneys, the Old Fan, the houses, the ruins, the rock roofs, the Vault door */
   landmarkProps() {

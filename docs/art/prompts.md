@@ -85,7 +85,7 @@ art-audio.md §1.1, copied exactly; the kind suffix follows it, then the subject
 | <a id="boat_far"></a>`boat_far` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A tiny sailing boat seen from far away at night, one small triangular sail, a warm lantern glowing at the masthead, a soft light reflection on dark water. Palette: #ffd36b #f3e3c3 #2a3358.<br><br>1024 × 1024 PNG. One little boat, side-on, sail lit softly in cream, gentle indigo hull and tiny amber masthead light. Include just a narrow indigo patch under the hull for the reflected light, touching the hull to form one connected silhouette. Surround the entire silhouette with uninterrupted flat pure #FFFFFF, no painted sky, horizon or disconnected marks. Fit boat, mast light and reflection within broad white margins. | [The Dandelion and the streak](#i6-command): the paper cut away from the outside in, so the pale sail stays whole; the boat 248 px high in 256 × 256 webp (11 KB) | 2026-12-23 |
 | <a id="fx_streak"></a>`fx_streak` | S-066 | GPT Sol (Codex `image_gen.imagegen`), 724 × 2172 PNG (its size for a 1:3 ask) | Preamble<br><br>A single isolated element centred on a plain flat pure white background, soft edges, generous empty margin, no ground shadow, no other objects.<br><br>A thin vertical streak of soft golden light with a bright head and a fading tail, for additive blending. Palette: #fff1c4 #ffd36b.<br><br>PNG, tall portrait 1:3, with the streak itself very narrow (about 1:9) and centred. One rounded luminous head at the top and a slim straight tail fading smoothly down, all fully in view with generous pure white space around it. Use a warm gold body and pale yellow core. No texture in the white, no particles or secondary streaks. | [The Dandelion and the streak](#i6-command): alpha by how much gold covers the paper, solid through the pale core, slightly softened (the pencil rim goes); 64 × 512 webp (6 KB), head on top, laid on as light | 2026-12-23 |
 | <a id="portrait_nell"></a>`portrait_nell` | S-068a | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tall, calm white pelican sailor woman with a long peach bill and soft pouch, a mustard-yellow rain hat with a wide back brim, a chunky teal fisherman's jumper with a little yellow dandelion patch, a red knitted scarf, a fishing rod over her shoulder, a dry knowing half-smile. Palette: #f7f4ec #f2b48a #e2b33c #3fa79a.<br><br>1024 × 1024 PNG. Standing anthropomorphic bird, toy-like pear-shaped body, round head, wing arms with grey #8f97a3 tips rather than human hands, a long distinctly horizontal peach bill with a large soft rounded #f6c9a4 throat pouch. Mustard oilcloth rain hat has a notably longer brim behind the head. Scarf red #c2563f. A single yellow dandelion patch #f2c94c on the chest and one slender wooden fishing rod diagonally across her back. Framed as a bust with the full bill, hat, chest patch and visible rod tip intact, feet and tail out of view. No eyebrows made of plumage, no human hair, no labels or props beyond the rod. | [the portrait command below](#portrait-nell-command) (the white round the painted ground taken out, set at 464 px in 512²; webp q 82, method 6): 38 KB | 2026-12-23 |
-| <a id="load_sailing"></a>`load_sailing` (+ `lo`) | S-081 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG (its size; 1792 × 1024 was asked) | Preamble<br><br>A wide painted landscape vista, cinematic composition with a clear focal landmark on a third line, soft depth haze, room at the bottom fifth for a line of text (keep it calm and empty).<br><br>A little sailing boat with a dandelion-yellow sail and a pelican at the tiller crossing a calm sparkling sea toward a palm island on the horizon, gulls overhead, a small boy in a green hood at the bow. Palette: #5aaef2 #ffd98a #f6ecd2 #3fa79a. | [the sailing card command below](#load-sailing-command): cropped to 16:9 from its top, Lanczos to 1600 × 900, webp q 80: 127 KB; the `lo` to 960 × 540: 65 KB | 2026-12-23 |
+| <a id="load_sailing"></a>`load_sailing` (+ `lo`) | S-081 | GPT Sol (Codex `image_gen.imagegen`), 1659 × 948 PNG (its size; 1792 × 1024 was asked) | Preamble<br><br>A wide painted landscape vista, cinematic composition with a clear focal landmark on a third line, soft depth haze, room at the bottom fifth for a line of text (keep it calm and empty).<br><br>A little sailing boat with a dandelion-yellow sail and a pelican at the tiller crossing a calm sparkling sea toward a palm island on the horizon, gulls overhead, a small boy in a green hood at the bow. Palette: #5aaef2 #ffd98a #f6ecd2 #3fa79a. | [the sailing card command below](#load-sailing-command): cropped to 16:9 from its top, Lanczos to 1600 × 900, webp q 80: 127 KB; the `lo` to 960 × 540: 65 KB. For an upright screen (`tall`, the playtest of M12): [its own command](#load-sailing-tall-command), from the same raw painting: 828 × 1840, webp q 80: 98 KB | 2026-12-23 |
 | <a id="portrait_puddle"></a>`portrait_puddle` | S-077 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tiny bright green frog wearing an acorn cap as a hat, sitting on a round lily pad with a pink flower, waving one little hand, very proud, big shiny eyes. Palette: #9bd46a #f4e8b0 #8a5a30 #3f8f5a.<br><br>1024 × 1024 PNG. For this tiny character show the whole frog and supplied lily-pad pose instead of cropping to a bust. The frog-rig design has a compact solid rounded green body, pale cream belly, round head and two raised shiny eyes, two short frog arms and two folded hind legs with small webbed feet. No tail. One forelimb lifts in a cheerful wave and the other rests on the leaf. No coat, scarf, hair or other clothing. The one hat is a shallow brown acorn cap with a tiny stem, no acorn nut attached. Dark green wedge-notched round lily pad about three times his standing height in diameter, with one soft pink blossom #f7b6c8 to the side. Entire leaf, raised hand and blossom framed with generous margins, soft pale circular backdrop fading to warm white, no scenery or objects beyond the required leaf and flower. | [Nell's command](#portrait-nell-command) with 508 px at (2, 2) in place of 464 at (24, 24): 37 KB | 2026-12-24 |
 | <a id="portrait_wick"></a>`portrait_wick` | S-088 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask) | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A tiny, very old moon moth grandmother with large pale mint wings with lilac eyespots ringed in gold folded around her like a cloak, a fluffy white collar, feathery antennae, round gold spectacles, a plum shawl, holding a tall brass lamplighter's pole with a tiny glowing lamp, a dry fond smile. Palette: #cfeedd #b8a6e0 #5a3d6b #f2c94c.<br><br>1024 × 1024 PNG. Standing, with a compact cream moth body, two small soft paws for the pole, and two folded mint wings. The wings taper into long paired trailing mint tails, suggested behind her shoulders. Show the round spectacles and both lilac-gold eyespots. Keep the entire feathery antennae and lit hooked top of the brass pole in the portrait. Cream-to-white vignette. She is visibly elderly and kind. | [the bust command below](#portrait-wick-command) with `24 0 1010 508 82`: 50 KB | 2026-12-24 |
 | <a id="portrait_flick"></a>`portrait_flick` | S-088 | GPT Sol (Codex `image_gen.imagegen`), 1254² PNG (its size for a 1024² ask), its second attempt | Preamble<br><br>Head-and-shoulders character portrait, three-quarter view facing left, friendly expression, soft round background disc in the palette's light colour fading to white at the edges, centred, the character fills 70 % of the height.<br><br>A small, fuzzy, wide-eyed young moth girl with orange-gold wings with coral eyespots, a lamplighter's cap far too big for her sliding over one eye, holding a toy pole with a paper lantern, bursting with excitement. Palette: #f2b45a #ff8f7a #2b2238 #fff4e0.<br><br>1024 × 1024 PNG. Two small paws, stubby feet if visible, two subtly fluttering orange-gold wings with coral spots and no wing tails. A plum-black cap with a small brass badge and a coral-pink round paper lantern hanging from a simple brown toy pole. Keep the full cap, antennae and lantern in the frame with blank margin. Flick wears only her dark lamplighter cap, no shawl, bow, cape, scarf or other garment. Cream fuzz remains bare down to the belly. Compose this as a bust portrait where the fuzzy head, cap and lantern are the focus, leaving generous margins around antennae, wings, and paper lantern. | [the same command](#portrait-wick-command) with `0 0 1254 508 82`: 54 KB | 2026-12-24 |
@@ -764,6 +764,66 @@ def fit(im, path, most, q):
     open(path, 'wb').write(b.getvalue()); print(path, im.size, q, b.tell())
 fit(im.resize((1600, 900), Image.LANCZOS), out + '/load_sailing.webp', 200 * 1024, 80)
 fit(im.resize((960, 540), Image.LANCZOS), out + '/load_sailing_lo.webp', 70 * 1024, 80)
+```
+
+<a id="load-sailing-tall-command"></a>`load_sailing` for an upright screen (`tall`, the playtest of M12: the wide one's middle, as high as a phone, was Pip alone). No new painting: the
+boat's part of the same one, bow to tiller, with its own sky and sea carried on over and under it. The sky is the colour of its top edge, round the sun behind the corner, into a deeper
+blue, with its bank of cloud and the big gull from the right; the sea is its open water from the right, larger the nearer it is. Saved as `sail_tall.py` and run as
+`python3 -I sail_tall.py raw/load_sailing.png assets/ui/load_sailing_tall.webp`:
+
+```python
+import io, sys
+import numpy as np
+from PIL import Image, ImageFilter
+src, out = sys.argv[1:3]
+R = Image.open(src).convert('RGB'); P = np.asarray(R.crop((0, 0, R.width, round(R.width * 9 / 16))).resize((1600, 900), Image.LANCZOS)).astype(np.float32)   # as the wide one is cropped
+X0, W, UP, H = 46, 890, 520, 1978                       # the boat, bow to tiller, across; so much sky over the painting; 9 : 20
+A = P[:, X0:X0 + W]
+def blur(a, r):                                          # a Gaussian, its edges carried on
+    n = int(3 * r); k = np.exp(-0.5 * (np.arange(-n, n + 1) / r) ** 2); k /= k.sum()
+    for ax in (0, 1): a = np.apply_along_axis(lambda v: np.convolve(np.pad(v, n, 'edge'), k, 'valid'), ax, a)
+    return a.astype(np.float32)
+smooth = lambda x: x * x * (3 - 2 * x)
+O = np.zeros((H, W, 3), np.float32); O[UP:UP + 900] = A
+# the small gull the crop would cut in two goes: the sky over and under it
+y = smooth(np.linspace(0, 1, 68))[:, None, None]; O[UP + 112:UP + 180, W - 74:] = A[106:112, W - 74:].mean((0, 1)) * (1 - y) + A[180:186, W - 74:].mean((0, 1)) * y
+# the sky goes on: round the sun behind the corner the painting's own edge, then a deeper blue, with the brush's grain
+E, F = (blur(np.repeat(P[2:10].mean(0, keepdims=True), 9, 0), q)[4] for q in (10, 70))      # (its rays only near it)
+h = np.arange(UP, 0, -1, np.float32)[:, None]; r = np.hypot(np.arange(W)[None] + X0 + 40, h * 0.9) - 40
+f = smooth(np.clip(h / 110, 0, 1))[..., None]
+sky = np.dstack([np.interp(r, np.arange(1600), E[:, i]) for i in range(3)]) * (1 - f) + np.dstack([np.interp(r, np.arange(1600), F[:, i]) for i in range(3)]) * f
+s = smooth(np.clip(h / 900, 0, 1))[..., None]; sky = sky * (1 - s) + np.array([62, 128, 214], np.float32) * s
+g = P[4:104, 640:860]; g = g - blur(g, 9); g = np.tile(np.concatenate([np.concatenate([g, g[:, ::-1]], 1), np.concatenate([g[::-1], g[::-1, ::-1]], 1)]), (4, 3, 1))[-UP:, :W]
+sky += g * np.clip(h / 40, 0, 1)[..., None]
+def put(c, m, at, k, flip=False):                        # a piece c of the painting, m of it, at `at`
+    q = Image.fromarray(np.dstack([c, m * 255]).clip(0, 255).astype(np.uint8), 'RGBA').resize((round(c.shape[1] * k), round(c.shape[0] * k)), Image.LANCZOS)
+    c = np.asarray(q.transpose(Image.FLIP_LEFT_RIGHT) if flip else q).astype(np.float32); (x, y), (hh, ww) = at, c.shape[:2]; ww = min(ww, W - x)
+    m = c[:, :ww, 3:] / 255; sky[y:y + hh, x:x + ww] = sky[y:y + hh, x:x + ww] * (1 - m) + c[:, :ww, :3] * m
+c = P[4:262, 1236:1600]; base = np.sort(c[..., 0], axis=1)[:, :12].mean(1, keepdims=True)      # the bank of cloud at the right
+m = np.clip((c[..., 0] - np.maximum(base, 110) - 14) / 45, 0, 1) * smooth(np.clip((258 - np.arange(258)) / 90, 0, 1))[:, None]
+put(c, m, (W - 440, 60), 1.22)
+c = P[44:192, 986:1200]; base = np.concatenate([c[:, :6], c[:, -6:]], 1).mean(1, keepdims=True)  # the big gull
+m = np.clip((np.abs(c - base).max(2) - 14) / 26, 0, 1); m[100:, :80] = 0; put(c, m, (470, 372), 0.8)
+O[:UP] = sky
+# the sea goes on: its own ripples from the open water at the right, larger the nearer they are
+n = H - UP - 900; low = blur(np.repeat(A[-14:].mean(0, keepdims=True), 160, 0), 40)[80]
+y = np.arange(-90, n, dtype=np.float32); near = low.mean(0) * np.array([0.80, 0.90, 0.95], np.float32)
+t = smooth(np.clip(y / n, 0, 1))[:, None, None]; tint = low[None] * (1 - t) + near * t
+def water(x0, y0, w, hh, k, flip):
+    c = np.asarray(Image.fromarray(P[y0:y0 + hh, x0:x0 + w].astype(np.uint8)).resize((round(w * k), round(hh * k)), Image.LANCZOS)).astype(np.float32)
+    c = c - blur(c, 60 * k); return (c[:, ::-1] if flip else c)[:, :W]
+w1, w2 = water(880, 660, 720, 236, 1.24, True), water(900, 640, 560, 258, 1.6, False)
+D = np.zeros((len(y), W, 3), np.float32); k1 = min(len(w1), len(y)); D[:k1] = w1[:k1]
+a = 215; k2 = min(len(w2), len(y) - a); m = smooth(np.clip(np.arange(k2) / 75, 0, 1))[:, None, None]; D[a:a + k2] = D[a:a + k2] * (1 - m) + w2[:k2] * m
+sea = tint + D; m = smooth(np.clip((y + 90) / 90, 0, 1))[:, None, None]
+O[UP + 900 - 90:] = O[UP + 900 - 90:] * (1 - m) + sea * m
+im = Image.fromarray(O.clip(0, 255).astype(np.uint8)).resize((828, 1840), Image.LANCZOS)
+q = 80
+while True:
+    b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6)
+    if b.tell() <= 130 * 1024: break
+    q -= 1
+open(out, 'wb').write(b.getvalue()); print(out, im.size, q, b.tell())
 ```
 
 <a id="horizon-home-command"></a>`horizon_home` (S-091), `key.py` the one of [`icons_hud`](#icons_lands-command), `card.py` the one of [the horizon](#horizon-command):
