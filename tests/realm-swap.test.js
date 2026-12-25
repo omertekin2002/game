@@ -1,8 +1,10 @@
 // The realm swap's pure parts (S-021, js/realms/place.js): where Pip lands, which realm a save or ?realm= asks for, and
 // what a save stores of the realm Pip is in. The swap itself runs in the page: js/debug/tests/realm.js. Run with `bun test`.
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { REALMS, generateRealm } from '../js/realms/index.js';
-import { walkableNear, savedRealm, bootRealm, realmSave } from '../js/realms/place.js';
+import { walkableNear, savedRealm, bootRealm, realmSave, cardOf } from '../js/realms/place.js';
 import { freshState } from '../js/save.js';
 
 /** a World stand-in: walkable inside the disc of radius r around (cx, cz) */
@@ -59,6 +61,23 @@ describe('bootRealm (?realm=)', () => {
     expect(bootRealm('?debug=1', REALMS)).toBeNull();
     expect(bootRealm('?realm=nowhere', REALMS)).toBeNull();
     expect(bootRealm('', REALMS)).toBeNull();
+  });
+});
+
+describe('cardOf: whose loading painting a swap shows (art-audio.md 11.3)', () => {
+  const M = () => { const w = {}; new Function('window', readFileSync(join(import.meta.dir, '../assets/manifest.js'), 'utf8'))(w); return w.ASSET_MANIFEST.ui; };
+  test('a realm its own; a dungeon or Hollow without one its land\'s; nobody else borrows (null: the shared one); a crossing the Dandelion\'s', () => {
+    const ui = M(), has = (k) => !!ui['load_' + k], of = (id, how) => cardOf(id, REALMS, has, how);
+    expect(['duskwick', 'under_roots', 'hollow_duskwick_1', 'hollow_duskwick_2'].map((id) => of(id))).toEqual(['duskwick', 'under_roots', 'duskwick', 'duskwick']);
+    expect(['home', 'hollow_home_1', 'hollow_home_2', 'nook', 'lighthouse', 'puddles_grotto', 'sandbox', 'sandbox_dungeon'].map((id) => of(id))).toEqual(Array(8).fill(null));
+    expect(of('duskwick', 'sail')).toBe('sailing');
+    for (const [id, R] of Object.entries(REALMS)) {
+      const want = has(id) ? id : (R.kind === 'hollow' || R.kind === 'dungeon') && has(R.parent) ? R.parent : null;
+      expect([id, of(id)]).toEqual([id, want]);
+    }
+    // an interior on a land with a card shows the shared one; no art at all: nobody has one
+    expect(cardOf('in', { in: { kind: 'interior', parent: 'duskwick' } }, has)).toBeNull();
+    expect(cardOf('hollow_duskwick_1', REALMS, () => false)).toBeNull();
   });
 });
 

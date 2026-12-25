@@ -234,7 +234,8 @@ window.ASSET_MANIFEST = {
     // int_wick_rim: { src: 'assets/models/int_wick_rim.glb', height: 1.0 },
     // S-062 hanging roots (code-built in js/props-interior.js root_curtainParts): its origin on the ceiling, 2.5 m down
     // int_root_curtain: { src: 'assets/models/int_root_curtain.glb', height: 1 },
-    // S-093 a wall tile only 1 m high, the post of a lantern that no wall holds, the roots across a floor tile no block slides over (code-built in js/props-dungeon.js LOOSE_PIECES; +z the way its lantern looks)
+    // S-093 a wall tile only 1 m high, the post of a lantern that no wall holds, the roots across a floor tile no block slides over (code-built in js/props-dungeon.js LOOSE_PIECES; +z the way its lantern looks).
+    // One wall GLB serves alone and in a run: its sides go straight up to a flat top, for a bevel at the tile's edge would be a notch at each joint
     // int_wall_low: { src: 'assets/models/int_wall_low.glb', height: 1 },
     // int_lantern_post: { src: 'assets/models/int_lantern_post.glb', height: 1 },
     // int_floor_roots: { src: 'assets/models/int_floor_roots.glb', height: 1 },

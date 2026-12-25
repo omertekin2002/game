@@ -280,6 +280,42 @@ describe('what stands loose in a room (S-093)', () => {
     const W = generateRealm('hollow_duskwick_1'), boxes = W.colliders.filter((k) => k.kind === 'dwall'), low = boxes.filter((k) => k.y1 === LOW_H);
     expect([low.length, boxes.length - low.length, low.every((k) => k.camTop === LOW_H), boxes.filter((k) => !low.includes(k)).every((k) => k.y1 === 3.2 && k.camTop > 5)]).toEqual([2, 9, true, true]);
   });
+  test('low walls side by side are one wall: its top runs flat over every joint, bevelled round the outside only, with no hole and no face inside (in a row, round a corner, at a crossing, two by two)', () => {
+    const O = '#########', E = '#.......#', plan = (rows) => [O, E, ...rows.map((q) => `#.${q}`.padEnd(8, '.') + '#'), ...Array(5 - rows.length).fill(E), '####X####'].map((q, j) => (j === 6 ? '#...@...#' : q));
+    const shapes = { one: ['#'], row: ['##'], three: ['###'], column: ['#', '#', '#'], corner: ['##', '#.'], hook: ['..#', '###'], crossing: ['.#.', '###', '.#.'], tee: ['###', '.#.'], block: ['##', '##'], six: ['###', '###'], horseshoe: ['###', '#.#', '#.#'] };
+    for (const [name, rows] of Object.entries(shapes)) {
+      const map = plan(rows), low = rows.flatMap((q, j) => [...q].flatMap((g, i) => (g === '#' ? [[i + 2, j + 2]] : [])));
+      const c = compile({ ...D({ low: { r1: low } }, map) }), L = layoutDungeon({ dungeon: c, half: c.size / 2, cellAt: (x, z) => Math.floor(z + c.size / 2) * c.size + Math.floor(x + c.size / 2), interact: [] }).filter((q) => q.piece.startsWith('wall_low'));
+      expect([name, L.length]).toEqual([name, low.length]);
+      const edges = new Map(), T = [], key = (v) => v.map((n) => Math.round(n * 1000)).join();
+      for (const q of L) for (const g of pieceParts(q.piece, kitColours()).wall.parts) {
+        const a = g.attributes.position;
+        for (let i = 0; i < a.count; i += 3) {
+          const t = [0, 1, 2].map((k) => [a.getX(i + k) + q.x, a.getY(i + k), a.getZ(i + k) + q.z]); T.push(t);
+          t.forEach((v, k) => { const e = key(v) + '|' + key(t[(k + 1) % 3]); edges.set(e, (edges.get(e) || 0) + 1); });
+        }
+      }
+      // closed but for its foot on the floor, every face turned one way: each edge is met once more, the other way round
+      const loose = [...edges].filter(([e, n]) => { const [a, b] = e.split('|'); return n !== 1 || (!edges.has(b + '|' + a) && !(a.split(',')[1] === '0' && b.split(',')[1] === '0')); });
+      expect([name, loose]).toEqual([name, []]);
+      const up = T.filter((t) => t.every((v) => Math.abs(v[1] - LOW_H) < 1e-6)).map(([a, b, d]) => (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]));
+      expect([name, up.length > 0 && up.every((n) => n > 0)]).toEqual([name, true]);   // (its top looks up, so all the rest looks out)
+      /** the wall's height over (x, z) */
+      const high = (x, z) => Math.max(...T.map(([a, b, d]) => {
+        const k = (b[2] - d[2]) * (a[0] - d[0]) + (d[0] - b[0]) * (a[2] - d[2]); if (Math.abs(k) < 1e-9) return -1;
+        const u = ((b[2] - d[2]) * (x - d[0]) + (d[0] - b[0]) * (z - d[2])) / k, v = ((d[2] - a[2]) * (x - d[0]) + (a[0] - d[0]) * (z - d[2])) / k, w = 1 - u - v;
+        return Math.min(u, v, w) < -1e-6 ? -1 : u * a[1] + v * b[1] + w * d[1];
+      }));
+      const is = new Set(L.map((q) => q.x + ',' + q.z)), at = (x, z) => is.has(x + ',' + z);
+      for (const q of L) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [-0.8, 0, 0.8]) {
+        const y = high(q.x + dx * 0.97 + dz * s, q.z + dz * 0.97 + dx * s);
+        if (at(q.x + 2 * dx, q.z + 2 * dz)) expect([name, q.piece, dx, dz, s, +y.toFixed(3)]).toEqual([name, q.piece, dx, dz, s, LOW_H]);
+        else expect([name, q.piece, dx, dz, s, y > LOW_H - 0.16 && y < LOW_H - 0.05]).toEqual([name, q.piece, dx, dz, s, true]);
+      }
+    }
+    // the Ember-Sand Hollow's two are a pair each
+    expect(layoutDungeon(generateRealm('hollow_duskwick_1')).filter((q) => q.piece.startsWith('wall_low')).map((q) => q.piece).join()).toBe('wall_low:E,wall_low:W,wall_low:E,wall_low:W');
+  });
   test('a low wall must be a wall that stands free in its room', () => {
     expect(() => compile(D({ low: { r1: [[3, 4]] } }))).toThrow('loose: low wall r1 (3,4) is no wall');
     expect(() => compile(D({ low: { r1: [[0, 3]] } }))).toThrow('loose: low wall r1 (0,3) does not stand free in that room');
@@ -295,7 +331,7 @@ describe('what stands loose in a room (S-093)', () => {
     const W = generateRealm('hollow_duskwick_1'), posts = W.colliders.filter((k) => k.kind === 'dpost');
     expect(posts.map((k) => [k.id, k.x, k.z])).toEqual(['r1:l1', 'r1:l2', 'r1:l3'].map((id) => { const q = W.dungeon.ents[id]; return [id, q.x, q.z]; }));
     const L = layoutDungeon(W), of = (p) => L.filter((q) => q.piece === p);
-    expect([of('wall_low').length, of('lantern_post').length, of('lantern_wall').length, of('floor_roots').length]).toEqual([4, 3, 5, 0]);   // (the Wax Cellar's two hang on its walls)
+    expect([L.filter((q) => q.piece.split(':')[0] === 'wall_low').length, of('lantern_post').length, of('lantern_wall').length, of('floor_roots').length]).toEqual([4, 3, 5, 0]);   // (the Wax Cellar's two hang on its walls)
     expect(of('lantern_post').map((q) => [q.x, q.z, q.rot])).toEqual(of('lantern_wall').filter((q) => q.id.startsWith('r1')).map((q) => [q.x, q.z, q.rot]));
   });
   test('roots across a floor tile: Pip walks there, no block is pushed there; only floor of the room takes them', () => {

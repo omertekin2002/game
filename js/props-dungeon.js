@@ -16,7 +16,7 @@
 //   spark_root    comes down out of the dark behind the Lantern's chest and lies over its lid
 //   spiral_root   leaves the heartwood's foot along the floor and goes out through a hole in the chamber's east wall, a spiral carved over it
 //  S-093, for every dungeon (LOOSE_PIECES):
-//   wall_low      a wall tile a metre high that stands in the middle of a room (`low` in the data)
+//   wall_low      a wall tile a metre high that stands in the middle of a room (`low` in the data); `wall_low:E` …, one that goes on on that side (lowPiece)
 //   lantern_post  a crooked driftwood post under a wall-lantern whose tile has no wall beside it, in that lantern's own frame (its bracket's foot at z = 0)
 //   floor_roots   roots across a floor tile (`rough`): no block slides over them; part of the dressing
 //  S-093b, the Hollows' second stage (HOLLOW_PIECES):
@@ -189,11 +189,23 @@ export const DUNGEON_PIECES = {
   wick_wheel: { size: [1.6, 1.25, 1.1], tris: 60, occ: false, build: wickWheel },   // (with its rim at most 150)
   wick_rim: { size: [1.02, 1.02, 0.25], tris: 92, occ: false, build: wickRim },
 };
-function wallLow(P) {
-  const o = parts(), S = Math.SQRT2, cap = 0.16;
-  o.wall.cyl(S, S, LOW_H - cap, P.body, { seg: 4, open: true, ry: Math.PI / 4, y: (LOW_H - cap) / 2, flat: true });
-  o.wall.cyl(1.245, S, cap, P.cap, { seg: 4, open: true, ry: Math.PI / 4, y: LOW_H - cap / 2, flat: true });
-  o.wall.quad(1.76, 1.76, P.cap, { rx: -Math.PI / 2, y: LOW_H });
+/** the four sides of a tile (x, z), going round it clockwise from above, and their letters */
+const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]], SIDE = 'NESW';
+/** S-093: a low wall's tile. `more`: the sides (of NESW) where the wall goes on, and the corners (0-3: NE, SE, SW, NW) it goes round on the inside (js/props-interior.js
+ *  lowPiece). The cap is bevelled round the wall's outside only: at a joint its top runs flat to the tile's edge, with no face between the two tiles */
+function wallLow(P, more = '') {
+  const o = parts(), cap = 0.16, bevel = 0.12, on = SIDES.map((q, i) => (more || '').includes(SIDE[i])), body = [], top = [], ring = [];
+  const at = (i, a, b, y) => { const [p, q] = [SIDES[i], SIDES[(i + 1) % 4]]; return [p[0] * a + q[0] * b, y, p[1] * a + q[1] * b]; };   // near corner i: a m out along side i, b along the next
+  const face = (list, a, b, c, d) => list.push(...a, ...b, ...c, ...(d ? [...a, ...c, ...d] : []));
+  const rim = SIDES.map((q, i) => { const j = (i + 1) % 4, a = 1 - bevel; return (more || '').includes(i) ? [at(i, 1, a, LOW_H), at(i, a, 1, LOW_H)] : [at(i, on[i] ? 1 : a, on[j] ? 1 : a, LOW_H)]; });
+  for (let i = 0; i < 4; i++) {
+    const h = (i + 3) % 4, foot = (k, y) => at(k, 1, 1, y), y = LOW_H - cap;
+    if (!on[i]) { face(body, foot(i, 0), foot(h, 0), foot(h, y), foot(i, y)); face(top, foot(i, y), foot(h, y), rim[h].at(-1), rim[i][0]); }
+    if (rim[i].length > 1) face(top, foot(i, y), rim[i][0], rim[i][1]);
+    ring.push(...rim[i]);
+  }
+  for (let k = ring.length - 1; k > 1; k--) face(top, ring[0], ring[k], ring[k - 1]);
+  for (const [list, c] of [[body, P.body], [top, P.cap]]) if (list.length) o.wall.add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(list, 3)), c);
   return o;
 }
 function lanternPost() {

@@ -47,12 +47,19 @@ export function duskHollowTests({ enter, put, settle }) {
   const door = (W, n) => W.portals.find((p) => p.id === `${ID}:hollow${n}`), lamp = (t, n) => t.D.kit.state().pieces.find((q) => q.id === `${ID}:hollow${n}`);
   /** Pip `d` m before door n, looking at it → its prompt */
   const before = (t, W, n, d = 1.5) => { const o = door(W, n); put(t, o.x + Math.sin(o.facing) * d, o.z + Math.cos(o.facing) * d, o.x, o.z); t.D.lookAt(o.x, o.y + 1.1, o.z); t.frames(14); return label(t.game); };
+  /** the loading card as it was last up: its title and its painting (art-audio.md 11.3: a Hollow has its land's), or the shared one in a build without it */
+  const card = (t, title, how) => {
+    const M = window.ASSET_MANIFEST.ui, C = t.ui.realmCardEl, bg = C.querySelector('.lbg').style.backgroundImage;
+    t.eq(C.querySelector('.lt').textContent, title, how + ': the loading card\'s title');
+    t.ok(M.load_duskwick ? /\/load_duskwick(_lo)?\.webp/.test(bg) : M.loading_bg ? /loading_bg/.test(bg) : bg === '', how + ': Duskwick\'s painting on it', bg);
+  };
   /** in through door n by Use, the Lantern up → the Hollow's World */
   const goIn = async (t, W, n) => {
     const { game, D } = t;
     t.eq(before(t, W, n), 'Enter · Spiral door', `door ${n}: its prompt`);
     t.press('interact'); t.frames(1); await settle(t); t.frames(3);
     if (!t.eq(game.realms.id, H[n], 'in the Hollow')) throw new Error('not in the Hollow: ' + game.realms.id);
+    card(t, REALMS[H[n]].name, 'in at door ' + n);
     D.freezeAI(true); D.god(true); D.lantern(true); t.frames(2);
     return game.world;
   };
@@ -64,6 +71,7 @@ export function duskHollowTests({ enter, put, settle }) {
     t.press('interact'); t.frames(1); await settle(t);
     const s = home.spawns['hollow_' + n];
     t.ok(game.world === home && Math.hypot(p.x - s.x, p.z - s.z) < 0.05, `out before door ${n}, the same land`, [game.realms.id, p.x, p.z]);
+    card(t, 'Duskwick', 'out at door ' + n);
     t.clearEnemies(); game.spawnT = 1e9; D.freezeAI(true); t.frames(3);
   };
 
@@ -218,7 +226,15 @@ export function duskHollowTests({ enter, put, settle }) {
       const was = H.map((id) => REALMS[id].hidden), row = () => { const g = completionV2(S, STATS, REALMS).groups.find((q) => q.id === ID); return g && g.rows.find((q) => q.k === 'hollows'); };
       try {
         for (const id of H) REALMS[id].hidden = false;
+        S.flags.ch7 = true;   // (Duskwick's `open`)
         const r = row(); t.ok(r && r.found === 2 && r.total === 2 && r.full, 'Hollows 2/2', r);
+        // … as the page draws it
+        D.press('journal', 0); t.frames(2); const J = game.ui.journal, el = game.ui.journalEl; J.setTab('completion'); t.frames(1);
+        const head = () => el.querySelector(`.jrow[data-g="${ID}"]`); t.ok(!!head(), 'Duskwick is on the Completion page');
+        if (head().getAttribute('aria-expanded') !== 'true') { head().click(); t.frames(1); }
+        let e = head(); while (e && !(e = e.nextElementSibling, !e || e.dataset.g || e.dataset.k === 'hollows'));
+        t.eq(e && e.dataset.k ? [e.querySelector('.jtt').textContent, e.querySelector('.jcn').textContent, e.classList.contains('full')].join(' ') : null, 'Hollows ✓2/2 true', 'its row there');
+        game.ui.closeMenu(true); await t.wait(130); t.frames(2);
         delete S.collect.hollow[H[2]]; t.eq(row().found, 1, 'one less, 1'); S.collect.hollow[H[2]] = true;
       } finally { H.forEach((id, i) => { REALMS[id].hidden = was[i]; }); }
     })],

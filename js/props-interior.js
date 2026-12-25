@@ -628,6 +628,12 @@ function hatchLayout(e, rot, out) {
   }
 }
 
+/** S-093: the piece of low wall tile t: `wall_low`, or `wall_low:<sides><corners>`: the sides (NESW) where it goes on, the corners (0-3: NE, SE, SW, NW) it goes round */
+function lowPiece(low, t, TW) {
+  const d = [-TW, 1, TW, -1], on = d.map((u) => low.has(t + u));
+  const more = [...'NESW'].filter((s, i) => on[i]).join('') + d.map((u, i) => (on[i] && on[(i + 1) % 4] && !low.has(t + u + d[(i + 1) % 4]) ? i : '')).join('');
+  return more ? 'wall_low:' + more : 'wall_low';
+}
 /** where the kit goes in dungeon World W → [{ piece, x, y, z, rot, id?, dress? }] (rot: about +y, the piece's +z
  *  turned to face (sin rot, cos rot)). dress: true = static dressing (merged per material) */
 export function layoutDungeon(W) {
@@ -646,7 +652,7 @@ export function layoutDungeon(W) {
     const corner = [[E, S, t + TW + 1, 0], [E, N, t - TW + 1, Math.PI / 2], [Wt, N, t - TW - 1, Math.PI], [Wt, S, t + TW - 1, -Math.PI / 2]]
       .find(([a, b, d]) => a && b && open(d) && !(N && S) && !(E && Wt));
     if (home) { out.push({ piece: shell.wall, x, y, z, rot: 0 }); continue; }
-    if (c.low?.has(t)) { posts.add(t); out.push({ piece: 'wall_low', x, y, z }); continue; }   // S-093
+    if (c.low?.has(t)) { posts.add(t); out.push({ piece: lowPiece(c.low, t, TW), x, y, z }); continue; }   // S-093
     if (corner) posts.add(t);
     out.push(corner ? { piece: 'wall_corner', x, y, z, rot: corner[3] } : { piece: 'wall', x, y, z, rot: 0 });
   }

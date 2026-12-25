@@ -4693,7 +4693,8 @@ CANON leaves these open; this file decides them. Each is final unless the owner 
     Its two Dimlings are a wave like any other: they are back on each visit.
 68. **Duskwick's two Hollows as built** (2026-12-24, S-093).
     - *Lanterns with no wall* (H03's three, later the Hundred Lamps' and H15's): each stands on a crooked driftwood post in the middle of its tile (`lantern_post`), in the wall-lantern's own frame. Pip goes round it; a block is never pushed there.
-    - *Low walls* (`low` in the data) are 1 m high: Pip's eye is at 0.88 m and his highest hop is 0.85 m, so on foot he goes round, and the third-person camera and the far lanterns' light go over. They hold no lantern.
+    - *Low walls* (`low` in the data) are 1 m high: Pip's eye is at 0.88 m and his highest hop is 0.85 m, so on foot he goes round, and the third-person camera and the far lanterns' light go over. They hold no lantern. Tiles side by side are one wall, its top flat over the joint
+      and bevelled round the outside only (2026-12-25, after the reviews: a V-shaped notch stood between them).
     - *H04 could be lost for good.* With one stone at (1,8) and the other at (2,9) nobody reaches the lever; with one inside the door on (5,9) and the other behind it Pip stands in the doorway and can push neither, and the save keeps it so. The map is as it
       was: roots lie across four floor tiles (`rough` in the data), which Pip walks over and no stone does. One tile by the lever and the `@` would do for the proof; both by the lever and the tile where Pip is put down are kept clear, so that the roots read as what they are.
       A Hollow or room with two blocks and one lever wants the same look.

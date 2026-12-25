@@ -409,7 +409,7 @@ export class UI {
   }
   hideLoading() { this.loadingEl.classList.add('gone'); clearInterval(this.tipT); setTimeout(() => this.loadingEl.remove(), 600); this.loadUiArt(); }
   /** the realm swap's loading card (S-021, realms/manager.js): the realm's name in the title font, on its painted card
-   *  (ui `load_<id>`, S-081) when the manifest has one, else on the boot's loading backdrop, else on the plain card. While its own
+   *  (ui `load_<id>`, S-081; a Hollow's or a dungeon's is its land's: cardOf in js/realms/place.js) when the manifest has one, else on the boot's loading backdrop, else on the plain card. While its own
    *  painting is on its way (a first visit, before the bundle is cached) or when it does not come, the boot's backdrop stands behind:
    *  the painting fades in over it once it is whole. `tip`: a line in the card's calm bottom fifth, the name over it (S-081: the sailing card) */
   showRealmCard(name, id = null, tip = '') {

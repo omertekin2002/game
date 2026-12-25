@@ -734,7 +734,8 @@ Promise of `{ ok: true, …realms.last }` once the fade in is done, or `{ ok: fa
 `fade` (a transition), `beat` (a `game.later` beat pending, Pip frozen or holding an item up), `dizzy`, `airborne`.
 The steps (`systems.md#realm-swap`):
 1. Input lock (`player.frozen`), fade out 0.35 s.
-2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists), one painted frame. The art of every realm an open portal
+2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists, else a dungeon's or Hollow's land's, `cardOf` in `js/realms/place.js`; its title is always
+   the realm's own name), one painted frame. The art of every realm an open portal
    leads to is fetched and decoded as Pip arrives (`nextCards`, `ui.cardArt(id)`), any other's as the fade begins (`enter()`); one that is not there
    yet is waited for, 0.3 s at most, and until it has decoded, or when it does not come, `loading_bg` shows in its place.
    How `sail` (S-081): the sailing card (`load_sailing`, with a tip: `showRealmCard(name, 'sailing', tip)`), up for `CROSSING.min` (4 s) at least; the
@@ -1118,7 +1119,7 @@ fault.
 | `legend` | extension glyphs: `{ g: 'glowbud' }`. A letter may stand for a **thing** (S-077, 9b.12): `'npc'`, `'item'` or `'curio'`. A letter the engine knows (`EXT` in `dungeon-compile.js`; today only `g`) needs no more than its name here. Any other is accepted without a rule: `{ q: 'thing' }` is plain floor, `{ q: { kind: 'thing', door: true } }` stands in a wall and never opens. The step that ships the entity adds it to `EXT` |
 | `palette` | `{ stone, trim, accent, dark }` colours (`#rrggbb`) and `{ wall, floor }` texture sets of the kit: `wall_stone` (default), `wall_brick`, `wall_moss`, `plaster`, `planks`, `floor_earth`, and `wall_rootwood`, `wall_glowroot` from the bundle `under_roots` (`KIT_TEX`), and an isle's own ground, which its step adds there (Duskwick's: `js/props-dungeon.js`); `wash`: a colour over every wall and the floor, `water`: the deep water's (S-077) |
 | `dress` | what only the eye meets (S-062): `{ walls: { r5: 'wall_glowroot_hd' }, curtains: { r1: [[col, row], …] }, drips: true }`: a texture set of its own for the walls of a room, roots hanging from its ceiling over those tiles, a drip a room. `props: [{ piece, room, at: [col, row], off: [x, z], y, rot }]` (S-077): kit pieces merged with the dressing. Nothing of it is solid |
-| `low` | `{ r1: [[col, row], …] }` (S-093): wall tiles `#` that stand free in that room and are only 1 m high (`LOW_H`; piece `wall_low`, `compiled.low`). A wall to Pip, whose highest hop is 0.85 m, and to the solver; the third-person camera rides over it |
+| `low` | `{ r1: [[col, row], …] }` (S-093): wall tiles `#` that stand free in that room and are only 1 m high (`LOW_H`; piece `wall_low`, `compiled.low`). Side by side they are one wall, bevelled round its outside only (`wall_low:<sides><corners>`, `lowPiece` in `js/props-interior.js`). A wall to Pip, whose highest hop is 0.85 m, and to the solver; the third-person camera rides over it |
 | `rough` | `{ r1: [[col, row], …] }` (S-093): floor with roots across it (piece `floor_roots`, `compiled.rough`): Pip walks there, no block is pushed there, for the game and the solver (`canPush`). It keeps a room of two blocks from being shut for good: round its lever, and inside the door (a new visit puts Pip on the `@`) |
 | `light` | `{ ambient, sun, tod, fill, fillK, dark }`: 9b.8 |
 | `music` | the track it plays; a track of its own comes from its `REALMS` entry's `tracks` |
