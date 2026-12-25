@@ -456,6 +456,7 @@ const vm = {
     // hidden / lowered: TP (out over the first 0.15 s of the switch), shots
     const want = pl.state === 'sled' || pl.state === 'sit' ? 1 : Math.max(clamp(v.blend / 0.43, 0, 1), clamp(v.shotW * 2, 0, 1));   // (sledding: both hands hold the tray; on a bench they lie in his lap)
     this.low = want >= this.low ? Math.min(want, this.low + dt / T.hideT) : damp(this.low, want, 12, dt);
+    if (v.shotW >= 1 && g.cutscene && g.cutscene.type === 'scene') this.low = 1;   // (a scene that cuts to a place of its own)
     this.updateMapping();
     this.checkTouch();
     if (this.low >= 0.999) { this.snapHidden(); return; }
@@ -513,7 +514,11 @@ const vm = {
       case 'guard': this.key(tR, T.guard); break;
       // r4: the boss intro (its name card): the blade lowered out of the shot (the guard pose held it up across the boss);
       // it rises to the rest pose as the fight starts
-      case 'intro': this.key(tR, T.lowered); this.tipUnder(tR, g.cutscene && g.cutscene.track ? -1.3 : T.introTipY); lamb = 1 / T.talkT * 3; break;
+      case 'intro': this.key(tR, T.lowered); this.tipUnder(tR, T.introTipY); lamb = 1 / T.talkT * 3; break;
+      // a scene seen from his own eyes: both hands out of the picture, at once as it begins (a cut: its first frame is clean already)
+      case 'scene': this.key(tR, T.lowered); this.tipUnder(tR, -1.3); lamb = 1 / T.talkT * 3;
+        if (this.sceneOf !== g.cutscene) { this.sceneOf = g.cutscene; this.R.copy(tR); this.pv.set(0, 0, 0); this.wL = 0; this.key(this.L, T.hiddenL, 'L'); }
+        break;
       case 'dizzy': {
         const k = Ease.inOutSine(clamp((pl.dizzyT || 0) / T.dizzyT, 0, 1));
         // the drop scales with the vm camera's vertical extent (portrait widens it to 100°): the blade leaves the frame
@@ -638,7 +643,7 @@ const vm = {
     this.R.copy(this.rest); this.L.arr(T.hiddenL); this.wL = 0;
     this.resetMotion(); this.dropSeed();
   },
-  /** state priority: dizzy > item > seed placing > chest > dialogue > boss intro (lowered) > dash/sprint > rest */
+  /** state priority: dizzy > item > seed placing > chest > scene (out of the picture) > dialogue > boss intro (lowered) > dash/sprint > rest */
   pickMode(pl, ui, now) {
     const g = this.game, ev = this.ev, f = this.force;
     if (f) return { rest: 'rest', lowered: 'talk', item: 'item', chest: 'chest', seed: 'seed', guard: 'guard', dizzy: 'dizzy', sprint: 'sprint' }[f] || 'rest';
@@ -647,8 +652,9 @@ const vm = {
     if (ev.presentEnd != null && now < ev.presentEnd + 0.25) return 'item';
     if (g.cutscene && g.cutscene.type === 'place') return 'seed';
     if (ev.chest != null && now - ev.chest < 0.6) return 'chest';
+    if (g.cutscene && g.cutscene.type === 'scene') return 'scene';
     if (ui.dlg) return 'talk';
-    if ((g.fight && g.fight.phase === 'intro') || (g.cutscene && g.cutscene.track)) return 'intro';   // S-090: a scene's look that follows somebody, too
+    if (g.fight && g.fight.phase === 'intro') return 'intro';
     if (pl.state === 'normal' && pl.sprint && pl.vel.length() > 4.6) return 'sprint';
     return 'rest';
   },

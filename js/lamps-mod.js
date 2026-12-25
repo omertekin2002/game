@@ -7,7 +7,8 @@
 //    By day a lit lamp burns low; from LAMP.eve o'clock on it burns up, one after the other from the jetty on, until LAMP.morn. Glass and glow are module kit's (Beacon.drive: no draw call more
 //    for all eight than for one), their light on the planks the sky's lamps' (W.lamps: its pool of four goes to the nearest).
 //  - W.lampNext: the nearest lamp that is still cold, what the quest's step points at (js/content/quests/duskwick.js `before`) and where Flick flies: while the round is on she keeps LEAD.ahead m ahead of Pip
-//    on the straight line to it, and hovers beside it once he is there. She calls to him when he has come, and again when half of them burn (her lines: js/content/dialogue/duskwick.js).
+//    on the straight line to it, and hovers beside it once he is there. She calls to him when he has come, and again when half of them burn (her lines: js/content/dialogue/duskwick.js),
+//    but never while he looks at a cold lamp: that one comes first, for Use too (js/targeting.js).
 //  - All eight: the scene ch8-lampround (js/content/scenes/duskwick.js) starts by itself and sets cc.lampRound. Until then Granny Wick sleeps in the Long House (js/content/folk.js PLACES), and its door answers a knock;
 //    from then on it stands open, and is solid (its leaf, and the corner behind it).
 //  - A save that is past Granny Wick already (settle) has the town lit, without a word.
@@ -333,7 +334,7 @@ export default {
     const g = this.game, what = !flag(S, 'met:flick') ? 0 : [ALL / 2, ALL / 2 + 1].includes(lampsLit(S)) && !flag(S, 'seen:cc.flick.half') ? 1 : -1;
     if (what < 0 || this.called[what] || this.eyes || this.since < LEAD.wait[what] || len2(F.pos.x - p.x, F.pos.z - p.z) > LEAD.call) return;
     const N = g.ui.notices;
-    if (!g.playing || g.player.state !== 'normal' || (N && N.bannerUp) || !g.sceneCtx().calm || g.sceneQueue.length) return;
+    if (!g.playing || g.player.state !== 'normal' || (g.target && g.target.kind === 'kindle') || (N && N.bannerUp) || !g.sceneCtx().calm || g.sceneQueue.length) return;
     this.called[what] = true;
     g.interact({ o: F, kind: 'npc', x: F.pos.x, y: F.pos.y, z: F.pos.z, px: F.pos.x, py: F.pos.y + F.height * 0.62, pz: F.pos.z });
   },

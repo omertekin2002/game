@@ -14,12 +14,14 @@ const D2R = Math.PI / 180;
 /** height; the wall's radius at the foot and where the taper would end; the lamp room's floor, its glass and the cap's foot (y), 3.5 m over the floor; the compass bearing the
  *  door and the window look to. stair: the two lines its flights run on (x), their south and north ends (z), width, rise of a flight, how many,
  *  a landing's size, how far outside the planks the ropes run. ledge: the balcony under the window: its middle's distance from the axis, width, depth,
- *  height. sill: the step from it to the wall. porch: from the wall out to `r`, half width, height; door: where Pip knocks */
+ *  height. glimpse (S-090's scene): how far from the axis the Lamp Thief hovers off the ledge's edge, at its height, and where his picture is taken from ([x, y, z]), clear of the stair, its posts and
+ *  the ropes, with the sky behind him. sill: the step from it to the wall. porch: from the wall out to `r`, half width, height; door: where Pip knocks */
 export const TOWER = {
   h: 28, r: [4.5, 3.0], room: 20.6, glass: [21.3, 24.1], cap: 24.1, dir: 225,
   window: { y: 19.2, r: 0.7 },
   stair: { x: [-6.0, -7.4], z: [3.5, -3.5], w: 1.2, rise: 3, n: 6, landing: [2.6, 1.6], rope: -0.05 },
   ledge: { r: 6.2, w: 3.0, d: 2.4, y: 18 }, sill: { r: [3.3, 5.05], w: 2.2 },
+  glimpse: { r: 8.2, view: [-5.1, 14.6, 13.3] },
   porch: { r: 6.72, hw: 0.95, h: 2.75 }, door: [-5, 5],
 };
 /** how high the cap's cone is: with the ball and the Spiral on it the Tower ends at h */

@@ -28,7 +28,7 @@ import { yawOf } from '../../util.js';
 import { EV } from '../../events.js';
 import { audit } from '../../hud/hud.js';
 import { registerTool, unregisterTool, TOOL_USE } from '../../tool-run.js';
-import { littleTower, stageThief, thiefTests } from './duskwick-thief.js';
+import { littleTower, over, stageThief, thiefTests } from './duskwick-thief.js';
 import { addQuests, removeQuests, start as startQuest } from '../../quests.js';
 
 let fresh = null;
@@ -206,6 +206,28 @@ export default function register(suite) {
         t.ok(end && end.skipped, 'SCENE_END { skipped: true }', end);
       }
       D.setView('fp', { instant: true });
+    }],
+    ['a scene\'s first frame is a clean picture (playtest of M12): seen from his own eyes, no hand, hint, tool, banner or old line in it, and in a filmed one no HUD at all; what it says itself shows; the rest is back after it', async (t) => {
+      const { game, D, ui } = t, hand = () => { const v = D.vm(); return v.visible && v.tip[1] > -1; }, step = (o) => ({ id: 'test.clean', realm: 'home', title: 'Test', start: 'call', when: null, cast: {}, skippable: true, replay: true, after: [], ...o });
+      load(t, await freshSave()); D.teleport(game.world.spawn.x, game.world.spawn.z, 0, 0); D.setView('fp', { instant: true });
+      try {
+        for (const [name, steps, left] of [
+          ['his own eyes', [{ wait: 0.6 }, { emit: 'toast', t: 'cc.lamp.no' }, { wait: 0.6 }], 'hearts,counters,compass'],
+          ['filmed', [{ shot: 'wide', at: 'w:pedestal', from: 'xyz:0,9,16', dur: 0.6 }, { emit: 'toast', t: 'cc.lamp.no' }, { wait: 0.6 }], ''],
+        ]) {
+          addScenes([step({ steps })]); ui.feed.clear(); ui.notices.hideBanner(); ui.coach.stop(); ui.coach.forget('clean'); ui.coach.drop('clean'); t.frames(40);
+          ui.toast('An old line', 30); ui.hint('clean', 'A hint', 30); ui.showBanner('A banner', 'x'); t.frames(4); await t.wait(500);   // (they fade in)
+          const was = over(ui); t.ok(hand() && ['hint', 'banner', 'crosshair', 'feed: An old line'].every((k) => was.includes(k)), name + ': all of it is up', was);
+          t.ok(D.scene.play('test.clean') && game.cutscene, name + ': it begins'); t.frames(1);
+          const seen = () => over(ui).filter((k) => k !== 'map').join(), first = [hand(), seen()].join();
+          t.eq(first, 'false,' + left, name + ': its first frame');
+          ui.showBanner('Another', 'y'); t.ok(!ui.notices.bannerUp, name + ': no banner comes over it');
+          let said = false, bad = 0; for (let i = 0; i < 200 && game.cutscene; i++) { t.frames(1); if (i === 50) await t.wait(400); if (!game.cutscene) break; const k = over(ui); said ||= k.includes('feed: ' + text('cc.lamp.no')); bad += +(hand() || k.some((q) => ['hint', 'tool', 'banner', 'crosshair', 'feed: An old line'].includes(q))); }
+          t.eq([said, bad].join(), 'true,0', name + ': its own line shows, nothing else does');
+          t.frames(60); await t.wait(500); const now = over(ui); t.ok(hand() && ['hint', 'banner', 'crosshair', 'feed: An old line'].every((k) => now.includes(k)), name + ': all of it is back', now); t.eq(ui.banner.querySelector('.t').textContent, 'Another', name + ': the banner that waited');
+          removeScenes('test.clean');
+        }
+      } finally { game.dropScenes(); game.cutscene = null; removeScenes('test.clean'); delete game.S.flags['scene:test.clean']; ui.notices.hideBanner(); ui.feed.clear(); ui.coach.drop('clean'); }
     }],
     ['a scene waits during a fight (S-034)', async (t) => {
       const { game, D } = t;

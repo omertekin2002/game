@@ -55,12 +55,12 @@ const LOCKS = { lock: ['Door', 'Locked door'], bigdoor: ['Big door', 'Big door']
 const WELL_LOOK = 0.2;
 const LETTER_LISTS = ['bottles', 'logs'];
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _ce = new THREE.Vector3(), _se = new THREE.Vector3(), _hb = {}, _probe = {};
-/** signs are read (from the viewer's side), chests opened and Lamp Logs read (from Pip's side) from the front hemisphere only: a chest's
+/** signs are read (from the viewer's side), chests opened, Lamp Logs read and easels looked at (from Pip's side) from the front hemisphere only: a chest's
  *  lid hinges at its back, so opened from behind it swings up into the FP eye and hides the reward. A record may say where its front is
  *  (`front`, a bearing; from Pip's side and the viewer's both): a Hollow door's hood is blank bark on its other sides (S-073).
  *  A door that stands free (a portal's `piece`, the Lamplighters' Hollow door) is entered by its face, from Pip's side: its back is blank stone (S-082b) */
 function frontOk(c, x, z) {
-  const r = c.o.front != null ? c.o.front : c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' ? c.o.rot : c.kind === 'curio' && c.o.prop === 'sign' ? c.o.rot : c.kind === 'portal' && c.o.piece ? c.o.facing ?? null : null;
+  const r = c.o.front != null ? c.o.front : c.kind === 'sign' ? (c.o.prop ? c.o.prop.rot || 0 : c.o.rot ?? null) : c.kind === 'hootsboard' ? c.o.rot : c.kind === 'chest' ? c.o.chest.rot : c.kind === 'log' || c.kind === 'vista' ? c.o.rot : c.kind === 'curio' && c.o.prop === 'sign' ? c.o.rot : c.kind === 'portal' && c.o.piece ? c.o.facing ?? null : null;
   if (r == null) return true;
   return (x - c.px) * Math.sin(r) + (z - c.pz) * Math.cos(r) >= 0;
 }
@@ -127,10 +127,12 @@ export const TargetingMixin = {
       cand(out, s, 'sled', s.x, s.y + s.h, s.z, s.R, 1.7, s.x, s.y, s.z, s.h + 0.35);
     }
     // Hoot's vistas (S-076, js/vistas-mod.js): by a post with the look on its view, Sketch (the look is the test, so there is no
-    // aim point: aimCheck), but not while a sketch is being drawn or shown. His Board in the plaza: Read
+    // aim point: aimCheck), or before its card with the look on the easel itself, aimed at as a sign is; but not while a sketch is being drawn or shown. His Board in the plaza: Read
     if (S && this.vistas && !this.vistas.card) {
       for (const o of this.world.vistas || []) {
-        if (vista(o.id) && Math.abs(o.y - pl.pos.y) <= TC.reachY && inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
+        if (!vista(o.id) || Math.abs(o.y - pl.pos.y) > TC.reachY || Math.abs(o.x - pl.pos.x) > 5 || Math.abs(o.z - pl.pos.z) > 5) continue;
+        if (inView(o, pl.pos.x, pl.pos.z, this.view.yaw, this.view.pitch)) cand(out, o, 'vista', o.to[0], o.to[1], o.to[2], 0, SKETCH.near, o.x, o.y, o.z, 1.6);
+        else { const a = A.vista; cand(out, o, 'vista', o.x, o.y + a[0], o.z, a[1], TC.vistaRange, o.x, o.y, o.z, 1.6); }
       }
       const b = this.world.hootsBoard;
       if (b && Math.abs(b.x - pl.pos.x) < 5 && Math.abs(b.z - pl.pos.z) < 5) { const a = A.hootsboard; cand(out, b, 'hootsboard', b.x, b.y + a[0], b.z, a[1], TC.boardRange, b.x, b.y, b.z, 2.5); }
@@ -256,20 +258,20 @@ export const TargetingMixin = {
    *  the next call), or null when out of range / blocked / behind */
   aimCheck(c, o, d, keep) {
     const pl = this.player;
-    if (c.kind === 'vista') {   // (in view already: interactables)
+    if (c.kind === 'vista' && !c.R) {   // (in view already: interactables)
       const L = c.o.look, k = Math.cos(L.pitch);
       _ac.ang = Math.acos(clamp(Math.sin(L.yaw) * k * d.x + Math.sin(L.pitch) * d.y + Math.cos(L.yaw) * k * d.z, -1, 1)); _ac.dist = 1;
       return _ac;
     }
     const qx = c.px - pl.pos.x, qz = c.pz - pl.pos.z, xz = Math.sqrt(qx * qx + qz * qz);
     if (xz > c.range + TC.rangeAdd + (keep ? TC.keepDist : 0) || Math.abs(c.y - pl.pos.y) > TC.reachY) return null;
-    const own = c.kind === 'chest' || c.kind === 'log' || c.kind === 'portal' && c.o.front == null;
+    const own = c.kind === 'chest' || c.kind === 'log' || c.kind === 'vista' || c.kind === 'portal' && c.o.front == null;
     if ((own || c.o.front != null) && !frontOk(c, pl.pos.x, pl.pos.z) || !own && !frontOk(c, o.x, o.z)) return null;
     const dx = c.px - o.x, dy = c.py - o.y, dz = c.pz - o.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
     const ang = Math.acos(clamp((dx * d.x + dy * d.y + dz * d.z) / dist, -1, 1));
     const touch = this.input && this.input.lastDevice === 'touch' ? TC.touchTol : 1;
     const tol = clamp(Math.atan(c.R / dist) / D2R + TC.tolAdd, TC.tolMin, TC.tolCap) * touch * D2R + (keep ? TC.keepDeg * D2R : 0);
-    if (ang > tol || !this.losClear(o, c, dist)) return null;
+    if (ang > tol || !(c.kind === 'vista' && this.view.bodyOut) && !this.losClear(o, c, dist)) return null;   // (he is right before an easel, whatever a wall at his back puts before the camera)
     _ac.ang = ang; _ac.dist = dist;
     return _ac;
   },
@@ -329,13 +331,20 @@ export const TargetingMixin = {
     if (!pick && tp) {
       let bd = Infinity;
       for (const c of list) {
-        const dx = c.px - pl.pos.x, dz = c.pz - pl.pos.z, d = Math.sqrt(dx * dx + dz * dz), surf = d - c.R;
-        if (surf > TC.tpNear || d > c.range + TC.rangeAdd || Math.abs(c.y - pl.pos.y) > TC.reachY || Math.abs(angDiff(pl.facing, yawOf(dx, dz))) > TC.tpNearDeg * D2R || !frontOk(c, pl.pos.x, pl.pos.z)) continue;
+        if (!this.byBody(c)) continue;
+        const surf = Math.hypot(c.px - pl.pos.x, c.pz - pl.pos.z) - c.R;
         if (surf < bd) { bd = surf; pick = c; }
       }
       if (pick) { pick.ang = null; pick.dist = bd; }
     }
     if (!pick) { this._tgt = null; return null; }
+    // whoever shows him the way hovers beside the dark lamp (Flick in the Lamp Round, js/lamps-mod.js): the lamp he looks at, too, comes first
+    if (pick.o instanceof NPC && pick.o.flight) {
+      const p = pick;
+      let l = null;
+      for (let i = 0; i < list.length; i++) { const c = list[i]; if (c.kind === 'kindle' && (p.ang == null ? this.byBody(c) : this.aimCheck(c, _o, _d, !!cur && cur.o === c.o)) && (!l || this.rayAngle(c, _o, _d) < this.rayAngle(l, _o, _d))) l = c; }
+      if (l) { l.ang = p.ang; l.dist = p.dist; pick = l; }
+    }
     // the chalk marks and the door they are on: the one nearer the crosshair, the one held for markDeg longer. (In third person
     // the marks are never beatDeg nearer than the door, and close to it the crosshair reaches neither: the door kept them)
     if (pick.kind === 'portal' || pick.kind === 'reason') {
@@ -355,6 +364,12 @@ export const TargetingMixin = {
     if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || cur.kind === 'pedestal' || cur.kind === 'scraplamp' || (cur.kind === 'chest' && cur.o.chest.gate)) this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
+  },
+  /** third person's fallback: is c just in front of Pip's body? (an easel asks for the look: he may stand by it and look about) */
+  byBody(c) {
+    const pl = this.player, dx = c.px - pl.pos.x, dz = c.pz - pl.pos.z, d = Math.sqrt(dx * dx + dz * dz);
+    if (c.kind === 'vista') return false;
+    return d - c.R <= TC.tpNear && d <= c.range + TC.rangeAdd && Math.abs(c.y - pl.pos.y) <= TC.reachY && Math.abs(angDiff(pl.facing, yawOf(dx, dz))) <= TC.tpNearDeg * D2R && frontOk(c, pl.pos.x, pl.pos.z);
   },
   /** the held target's grace test: still listed, in reach (+keepDist) and the look within keepGrace of it */
   graceHolds(list, cur) {

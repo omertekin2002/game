@@ -501,3 +501,11 @@ test('the track `hollow` is the bible\'s, note for note', () => {
   expect(mine.hollow.bpm).toBe(90);
   expect(mine).toEqual(bible);
 });
+
+test('the ways out say where they lead, all in one way: `Enter` and the name of what is outside, home\'s and Duskwick\'s alike (playtest of M12)', () => {
+  const said = (id) => generateRealm(id).portals.filter((p) => p.id === id + ':exit' || (p.to.realm === REALMS[id].parent && !p.to.debug && p.to.spawn === DUNGEON_DATA[id].exit.spawn)).map((p) => `${p.verb} · ${p.name}`);
+  for (const id of ['lighthouse', 'nook', 'hollow_home_1', 'hollow_home_2']) expect([id, said(id)]).toEqual([id, ['Enter · ' + REALMS.home.name]]);
+  expect(said('hollow_duskwick_1')).toEqual(['Enter · ' + REALMS.duskwick.name, 'Enter · ' + REALMS.duskwick.name]);   // (it has two)
+  expect(said('hollow_duskwick_2')).toEqual(['Enter · ' + REALMS.duskwick.name]);
+  expect([REALMS.home.name, REALMS.duskwick.name]).toEqual(['Starseed Isle', 'Duskwick']);
+});

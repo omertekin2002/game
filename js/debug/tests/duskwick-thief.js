@@ -2,7 +2,7 @@
 // figure (js/starkin.js) and his page in the Field Notes. thiefTests(arrive) → the test list: `arrive(t)` enters the land and resolves to
 // { from: [x, z, y] (on the way up, more than 2 m before the top of the flight; y its floor, for the decks lie over each other), starts: [[x, z], ...]
 // (places on the top's floor within 2 m of it where the scene may find him, under the ledge too), door (the Tower door's W.interact record),
-// at: [x, z, yaw] where he stands before the door, open: [x, z, yaw] (open ground, 3 m clear ahead), away: [x, z] (elsewhere in the land), off() }.
+// flat: his way up is no stair, at: [x, z, yaw] where he stands before the door, open: [x, z, yaw] (open ground, 3 m clear ahead), away: [x, z] (elsewhere in the land), off() }.
 // The `story` suite runs them in the sandbox round a stand-in (littleTower); the land's own suite can run the same list at the real Tower.
 import * as THREE from 'three';
 import { SAVE_KEY } from '../../data.js';
@@ -20,6 +20,9 @@ const ear = (t, fn) => { const A = t.G.audio, had = A.sfx, out = []; A.sfx = fun
 const core = (s) => JSON.stringify([s.flags, s.items, s.quests, s.coins, s.bestiary, s.seeds]);
 const lights = (scene) => { let n = 0; scene.traverse((o) => { if (o.isPointLight || o.isSpotLight) n++; }); return n; };
 /** the save before the scene, Pip off the disc */
+/** what of the play HUD, or of what was on the screen before a scene, can be seen now (js/ui.js sceneUp) */
+export const over = (ui) => [['hearts', ui.hearts], ['counters', ui.counters], ['compass', ui.compassEl], ['map', ui.mini], ['hint', ui.coachEl], ['keys', ui.keyHintsEl], ['tool', ui.toolEl], ['banner', ui.banner], ['crosshair', ui.crossEl], ['prompt', ui.promptEl], ...ui.feed.lines.map((l) => ['feed: ' + l.e.textContent, l.e])]
+  .filter(([, e]) => { for (let q = e; q && q !== document.body; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity === 0) return false; } return true; }).map(([k]) => k);
 const fresh = (t, knocked) => { const at = t.game.world.sites.towerF4; t.resetPlayer(); t.D.teleport(at.x - 6, at.z, 0, 0); const F = t.game.S.flags; for (const k of KEYS) delete F[k]; if (knocked) F.towerKnocked = true; };
 /** Pip put at (x, z) on the floor at height y, whatever deck lies over it */
 function stand(t, x, z, y, yaw = 0, pitch = 0) {
@@ -36,6 +39,34 @@ function climb(t, P, max = 240) {
   D.move(0, 0);
   for (let i = 0; i < 40 && !on(game); i++) t.frames(1);
   return on(game) ? n : -1;
+}
+/** everything drawn that could stand before him or behind him, js/world.js's decks, ropes and posts, the Tower, trees, the ground: no sky, no light, not himself */
+function solids(game) {
+  const out = [], own = new Set(game.starkin.flatMap((m) => [m.root, m.glow, m.pool]));
+  game.scene.updateMatrixWorld(true);
+  const walk = (o) => {
+    if (!o.visible || own.has(o)) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (o.isMesh && m && m.depthWrite !== false && m.visible !== false) out.push(o);
+    o.children.forEach(walk);
+  };
+  walk(game.scene);
+  return out;
+}
+const ray = new THREE.Raycaster(), _d = new THREE.Vector3();
+/** what is hit first on the way from c to p, up to `short` m before it, or with `past` from there on to that many metres behind it: its name and how far off, or null */
+function hit(list, c, p, { short = 0.3, past = 0 } = {}) {
+  const l = _d.subVectors(p, c).length();
+  ray.set(c, _d.divideScalar(l)); ray.near = past ? l + 0.6 : 0.05; ray.far = past ? l + past : l - short;
+  const q = ray.intersectObjects(list, false)[0];
+  return q ? `${q.object.name || (q.object.parent && q.object.parent.name) || q.object.type} at ${q.distance.toFixed(1)} of ${l.toFixed(1)} m` : null;
+}
+/** the picture of him, as drawn: what is before his wisp, his middle, his hood or his sides; what is behind him that is not the sky; and how much of its height he fills */
+function picture(game, m, list) {
+  const cam = game.camera, c = m.chest(new THREE.Vector3()), h = m.look.h, sx = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+  const pts = [[0, 0], [0, -0.42], [0, 0.42], [0.28, -0.1], [-0.28, -0.1]].map(([x, y]) => c.clone().addScaledVector(sx, x * h).setY(c.y + y * h));
+  const top = pts[2].clone().project(cam), low = pts[1].clone().project(cam);
+  return { before: pts.map((p) => hit(list, cam.position, p)).find(Boolean) || null, behind: hit(list, cam.position, c, { past: 400 }), tall: (top.y - low.y) / 2 / 0.84 };
 }
 /** what hides p from the eye at c: the id of the deck on the straight line between them (each at its own height: they lie over each other), or null */
 function behind(W, c, p) {
@@ -66,7 +97,7 @@ export function thiefTests(arrive) {
     }
   };
   return [
-  ['the Lamp Thief: Knock on the Tower door, climb, and he is there: over the ledge in both views, straight up and gone; once', run(async (t, P) => {
+  ['the Lamp Thief: Knock on the Tower door, climb, and he is there: by the ledge in both views, straight up and gone; once', run(async (t, P) => {
     const { game, D, ui } = t, W = game.world, S = game.S, pl = game.player, ledge = W.sites.towerLedge, rows = {};
     fresh(t);
     t.eq(climb(t, P), -1, 'nobody is there before the knock');
@@ -106,15 +137,15 @@ export function thiefTests(arrive) {
         if (m.pos.y - ledge.y > 1) R.lean = Math.max(R.lean, Math.hypot(m.pos.x - first.x, m.pos.z - first.z) / (m.pos.y - ledge.y));
         R.top = Math.max(R.top, m.pos.y - ledge.y); R.lit = Math.min(R.lit, m.lit); R.back = Math.max(R.back, -m.model.position.z);
         R.sparks = Math.max(R.sparks, game.fx.add.count('starkin')); R.fov = Math.min(R.fov, cam.fov);
-        // once the look is on him (0.8 s) and until he is a dot: his face and his middle on the screen, nothing in between
-        if (n > 50 && m.pos.y - ledge.y < 25) { R.frames++; if (!inView(game, m)) R.seen++; }
+        // from the first frame until he is a dot: his face and his middle on the screen, nothing in between
+        if (m.pos.y - ledge.y < 25) { R.frames++; if (!inView(game, m)) R.seen++; }
       }, mode === 'fp' ? [2, 70, 145, 240] : []));
-      t.ok(up, mode + ': up and only up: to Pip\'s eye he drifts to neither side');
-      t.ok(R.lean < 0.41, mode + ': and nearly plumb', R);
+      t.ok(up, mode + ': up and only up: he drifts to neither side');
+      t.ok(R.lean < 1e-6, mode + ': and plumb', R);
       t.ok(R.top > 55, mode + ': 60 m, over any roof', R);
       t.ok(R.frames > 60 && R.seen === R.frames, mode + ': in sight all the while, clear of the ledge', R);
       t.ok(R.lit <= FLICKER.lo + 0.05 && R.sparks > 5 && R.sparks <= SPARKS, mode + ': he flickers and trails sparks', R);
-      t.ok(R.fov < 45, mode + ': the look goes nearer', R);
+      t.ok(R.fov < 45, mode + ': seen from near', R);
       t.ok(gone > 0 && !game.starkin.length, mode + ': gone before the card, and nothing of him left');
       t.eq(card, text('cc.scene.thief.1'), mode + ': the card');
       t.clearEnemies(); D.freezeAI(false);
@@ -129,37 +160,63 @@ export function thiefTests(arrive) {
     }
     t.note('the glimpse', rows);
   })],
-  ['the Lamp Thief: in sight all the while from wherever the scene finds Pip: climbing in, on the top, under the ledge, and in Watch again', run(async (t, P) => {
-    const { game, D, ui } = t, W = game.world, S = game.S, pl = game.player, at = W.sites.towerF4, rows = {}, seen = () => Object.assign(S.flags, { towerKnocked: true, thiefSeen: true, [PLAYED]: true });
+  ['the Lamp Thief: from wherever the scene finds Pip, climbing in, on the top, under the ledge, and in Watch again: nothing is ever before him, and behind him the sky, by day and by night', run(async (t, P) => {
+    const { game, D, ui } = t, W = game.world, S = game.S, pl = game.player, at = W.sites.towerF4, view = W.sites.towerView, rows = {}, seen = () => Object.assign(S.flags, { towerKnocked: true, thiefSeen: true, [PLAYED]: true });
     D.freezeAI(true); t.clearEnemies();
     const watch = (name, mode) => {
-      const R = (rows[name] = { still: [0, 0], up: [0, 0], pip: [pl.pos.x - at.x, pl.pos.z - at.z].map((v) => +v.toFixed(2)) }), by = {};
+      const R = (rows[name] = { still: 0, up: 0, tall: 9, top: -9 }), before = {}, behind = {}, add = (o, k) => { if (k) o[k] = (o[k] || 0) + 1; };
+      let list = null, off = 0;
       play(t, (n) => {
         const m = game.starkin[0];
-        if (!m || n <= 50) return;
-        if (!R.fig) { R.fig = [m.pos.x - at.x, m.pos.z - at.z].map((v) => +v.toFixed(2)); R.off = Math.hypot(m.pos.x - pl.pos.x, m.pos.z - pl.pos.z); }
-        const k = m.flight ? R.up : R.still, no = inView(game, m);
-        k[1]++; if (no) by[no] = (by[no] || 0) + 1; else k[0]++;
+        if (!m) return;
+        if (!list && (list = solids(game)) && !P.flat) {   // (and from his own eye there would be: the stand-in for the Tower is not drawn)
+          const eye = new THREE.Vector3(at.x, at.y + 0.88, at.z), far = [0.7, 2, 4, 8, 16, 40].map((y) => hit(list, eye, m.pos.clone().setY(m.pos.y + y)));
+          t.ok(far.some(Boolean), name + ': the stair is before him from where Pip stands', far);
+        }
+        if (m.flight) R.up++; else R.still++;
+        off = Math.max(off, Math.hypot(game.camera.position.x - view.x, game.camera.position.z - view.z));
+        const q = m.chest(new THREE.Vector3()).project(game.camera);
+        R.top = Math.max(R.top, q.y);
+        if (q.y > 0.75 && m.flight) return;                  // (out at the top of it, 25 m up and more)
+        R.high = m.pos.y - W.sites.towerLedge.y;
+        add(before, inView(game, m));                        // every frame: on the screen, and no deck in the way
+        if (n % 5) return;
+        const p = picture(game, m, list);                    // every fifth: nothing at all that is drawn
+        add(before, p.before); add(behind, p.behind); if (!m.flight) R.tall = Math.min(R.tall, p.tall);
       });
-      t.ok(R.still[1] > 60 && R.up[1] > 100 && R.still[0] === R.still[1] && R.up[0] === R.up[1], name + ': nothing is ever before him', { ...R, by });
-      t.ok(R.off > 0.45, name + ': never right over Pip', R);
+      R.pip = [pl.pos.x - at.x, pl.pos.y - at.y, pl.pos.z - at.z].map((v) => +v.toFixed(2));
+      t.ok(R.still > 120 && R.up > 100, name + ': he is there, and flies', R);
+      t.eq(Object.keys(before).join(' | '), '', name + ': nothing is ever before him');
+      t.eq(Object.keys(behind).join(' | '), '', name + ': and behind him there is only the sky');
+      t.ok(R.tall > 0.14, name + ': near enough to see who that is: he fills a seventh of the picture', R);
+      t.ok(R.top > 0.75 && R.high > 25, name + ': up to the top of the picture', R);
+      t.ok(off < 1.6, name + ': the one place he is seen from', off);
       if (mode) t.eq(game.view.mode, mode, name + ': the view he had');
+      return R;
     };
-    for (const mode of ['fp', 'tp']) { fresh(t, true); D.setView(mode, { instant: true }); t.ok(climb(t, P) >= 0, mode + ': he climbs in'); watch(mode + ' climbing in', mode); }
-    D.setView('fp', { instant: true });
-    for (const [x, z] of [[at.x, at.z], ...P.starts]) {
-      const name = `at ${(x - at.x).toFixed(1)}, ${(z - at.z).toFixed(1)}`;
-      fresh(t); stand(t, x, z, at.y); t.frames(10); S.flags.towerKnocked = true; t.frames(3);     // he was there already when nothing kept it waiting any more
-      if (t.ok(on(game), name + ': it starts')) watch(name);
-    }
-    // Watch again: from elsewhere in the land, and from a step past the trigger, under the ledge: the same picture
-    for (const [name, x, z, y] of [['Watch again', P.away[0], P.away[1], W.ground(...P.away)], ['Watch again under the ledge', ...P.starts[0], at.y]]) {
-      fresh(t); stand(t, x, z, y, 1, 0.2); t.frames(5); seen();
-      const p0 = pl.pos.clone();
-      if (t.ok(game.replayScene(ID) && on(game), name + ': it plays')) watch(name);
-      t.near(pl.pos.distanceTo(p0), 0, 1e-6, name + ': he is back where he stood'); if (ui.menu) ui.closeMenu(true);
-    }
-    t.eq(JSON.stringify(rows['Watch again under the ledge']), JSON.stringify(rows['Watch again']), 'the replays are one and the same');
+    const hour = game.S.tod * 24;
+    try {
+      // on foot, the two ways in: up the fourth flight (it starts in the middle of it, under the fifth), and down on to its top from above
+      for (const mode of ['fp', 'tp']) for (const h of [12, 22]) {
+        fresh(t, true); D.setTime(h); D.setView(mode, { instant: true });
+        if (!t.ok(climb(t, P) >= 0, `${mode} at ${h}: he climbs in`)) continue;
+        t.ok(pl.pos.y < at.y - 0.3 || P.flat, `${mode} at ${h}: it finds him still on the flight`, pl.pos.y - at.y);
+        watch(`${mode} at ${h}, climbing in`, mode);
+      }
+      D.setView('fp', { instant: true }); D.setTime(12);
+      for (const [x, z] of [[at.x, at.z], ...P.starts]) {
+        const name = `at ${(x - at.x).toFixed(1)}, ${(z - at.z).toFixed(1)}`;
+        fresh(t); stand(t, x, z, at.y); t.frames(10); S.flags.towerKnocked = true; t.frames(3);     // he was there already when nothing kept it waiting any more
+        if (t.ok(on(game), name + ': it starts')) watch(name);
+      }
+      // Watch again: from elsewhere in the land, and from a step past the trigger, under the ledge: the same picture
+      for (const [name, x, z, y] of [['Watch again', P.away[0], P.away[1], W.ground(...P.away)], ['Watch again under the ledge', ...P.starts[0], at.y]]) {
+        fresh(t); stand(t, x, z, y, 1, 0.2); t.frames(5); seen();
+        const p0 = pl.pos.clone();
+        if (t.ok(game.replayScene(ID) && on(game), name + ': it plays')) watch(name);
+        t.near(pl.pos.distanceTo(p0), 0, 1e-6, name + ': he is back where he stood'); if (ui.menu) ui.closeMenu(true);
+      }
+    } finally { D.setTime(hour); }
     D.freezeAI(false);
     t.note('from everywhere', rows);
   })],
@@ -170,38 +227,48 @@ export function thiefTests(arrive) {
       for (const mode of ['fp', 'tp']) {
         fresh(t, true); D.setView(mode, { instant: true }); game.settings.set('view', mode);
         t.ok(climb(t, P) >= 0, mode + ': it starts'); t.frames(75);
+        const eye = game.camera.position.clone();
         t.press('view'); t.frames(8);
         const m = game.starkin[0];
-        t.ok(m && !m.flight && !inView(game, m), mode + ': V in the look: he is still in the picture', m && inView(game, m));
-        t.eq(game.view.mode, 'fp', mode + ': from the eye'); t.eq(set(), mode, mode + ': the setting is untouched');
+        t.ok(m && !m.flight && !inView(game, m), mode + ': V in the picture: he is still in it', m && inView(game, m));
+        t.ok(eye.distanceTo(game.camera.position) < 0.3 && game.view.mode === mode, mode + ': from the same place'); t.eq(set(), mode, mode + ': the setting is untouched');
         play(t); t.frames(5);
         t.eq([game.view.mode, set()].join(), [mode, mode].join(), mode + ': the view he had, and its setting');
         t.press('view'); t.frames(2); t.ok(game.view.mode !== mode && set() === game.view.mode, mode + ': then the key works again');
       }
     } finally { game.settings.set('view', had); D.freezeAI(false); }
   })],
-  ['the Lamp Thief: motion comfort keeps the look from going nearer; the blade is out of the picture; the eyes ease down after; a streak crosses the sky', run(async (t, P) => {
-    const { game, D } = t, look = (calm) => {
+  ['the Lamp Thief: with motion comfort the picture stands still until he flies; its first frame is a clean one, no hand, no hint, no banner in it; after it Pip looks where he looked; a streak crosses the sky', run(async (t, P) => {
+    const { game, D, ui } = t, look = (calm) => {
       game.settings.set('reduceMotion', calm); fresh(t, true); D.setView('fp', { instant: true }); t.frames(60);
-      t.ok(climb(t, P) >= 0, 'it starts'); t.frames(5);
-      const R = { base: game.view.baseFov(), fov: 99, poses: new Set(), tip: -9, streak: 0, up: 0, to: null, down: [] };
-      let left = false, high = 0;
+      ui.toast('something from before'); ui.showBanner('A banner', 'over it');
+      t.ok(climb(t, P) >= 0, 'it starts');
+      const R = { pitch: game.view.pitch, yaw: game.view.yaw, at: null, moved: 0, hand: 0, hud: new Set(), streak: 0, up: 0, to: null };
       const sfx = game.sceneFx, streak = sfx.streak;   // (S-066's, from where he is)
-      sfx.streak = function (from, to, bright, near) { R.streak++; R.near = near; R.up = from.y - game.camera.position.y; R.to = to.az; return streak.call(this, from, to, bright, near); };
-      try { play(t, (n) => { if (game.starkin.length) { R.fov = Math.min(R.fov, game.camera.fov); if (n > 45) { const v = D.vm(); R.poses.add(v.mode); R.tip = Math.max(R.tip, v.tip[1]); } } if (game.cutscene) high = game.view.pitch; else left = true; }); } finally { delete sfx.streak; }
-      R.high = high; R.left = left;
-      for (let i = 0; i < 60; i++) { R.down.push(game.view.pitch); t.frames(1); }
+      sfx.streak = function (from, to, bright, near) { R.streak++; R.near = near; R.up = from.y - W.sites.towerLedge.y; R.to = to.az; return streak.call(this, from, to, bright, near); };
+      const W = game.world, frame = () => {
+        const m = game.starkin[0], c = game.camera.position;
+        if (!game.cutscene) return;
+        if (D.vm().visible) R.hand++;
+        for (const k of over(ui)) R.hud.add(k);
+        if (m && !m.flight) { R.at = R.at || c.clone(); R.moved = Math.max(R.moved, R.at.distanceTo(c)); }
+      };
+      t.frames(1); frame();
+      try { play(t, frame); } finally { delete sfx.streak; }
+      t.frames(60); R.after = [game.view.pitch - R.pitch, angDiff(R.yaw, game.view.yaw)];
       return R;
     };
     D.freezeAI(true); t.clearEnemies();
     const R = look(false), C = look(true);
     game.settings.set('reduceMotion', false); D.freezeAI(false);
-    t.ok(R.fov < R.base - 10, 'it goes nearer', [R.fov, R.base]);
-    t.ok(C.fov > C.base - 0.5, 'not with motion comfort', [C.fov, C.base]);
-    t.ok([...R.poses].join() === 'intro' && R.tip < -1, 'the hand is lowered and the blade out of the picture as long as he is there', [[...R.poses], R.tip]);
-    t.ok(R.streak === 1 && C.streak === 1 && R.up > 30 && Number.isFinite(R.to) && R.near > 1, 'one streak across the sky, from high over him to the sky isle, big where it leaves', [R.streak, C.streak, R.up, R.to, R.near]);
-    // from high overhead down to the ledge in 0.7 s
-    t.ok(R.high > 1.1 && R.down[2] > R.high - 0.15 && R.down[20] < R.high - 0.2 && R.down[20] > R.down[55] + 0.1 && R.down[55] < 0.65, 'the eyes come down slowly, not at once', [R.high, R.down[2], R.down[20], R.down[55]]);
+    t.ok(R.moved > 1 && R.moved < 1.6, 'the picture eases in on him', R.moved);
+    t.ok(C.moved < 0.02, 'not with motion comfort', C.moved);
+    for (const q of [R, C]) {
+      t.eq([q.hand, [...q.hud].join()].join(), '0,', 'neither the hand nor any of the HUD in it, from its first frame to its last');
+      t.ok(Math.abs(q.after[0]) < 0.02 && Math.abs(q.after[1]) < 0.02, 'after it he looks where he looked', q.after);
+    }
+    t.ok(R.streak === 1 && C.streak === 1 && R.up > 50 && Number.isFinite(R.to) && R.near > 1, 'one streak across the sky, from high over the ledge to the sky isle, big where it leaves', [R.streak, C.streak, R.up, R.to, R.near]);
+    ui.notices.hideBanner(); ui.feed.clear();
   })],
   ['the Lamp Thief: skipped at any time it leaves the save of the watched one; cut off in the middle it never happened, and begins again', run(async (t, P) => {
     const { game, D, ui } = t, S = () => game.S;
@@ -245,9 +312,9 @@ export function thiefTests(arrive) {
     const put = () => { const q = store.get(SAVE_KEY); return JSON.stringify([q.px, q.pz, q.facing, q.pitch, q.realm]); }, stood = put();
     window.dispatchEvent(new Event('beforeunload')); t.eq(put(), stood, 'closed in the middle: his spot and his look are the old ones');
     game.save(true); t.eq(put(), stood, 'any other save too');
-    const f = W.sites.towerF4; let near = 9, seen = 0;
+    const f = W.sites.towerView; let near = 9, seen = 0;
     play(t, () => { near = Math.min(near, Math.hypot(game.camera.position.x - f.x, game.camera.position.z - f.z)); if (game.starkin.length) seen++; });
-    t.ok(near < 0.5 && seen > 100, 'seen from the stair', { near, seen });
+    t.ok(near < 0.1 && seen > 100, 'seen from the place it is always seen from', { near, seen });
     [pl.pos.x, pl.pos.y, pl.pos.z, game.view.yaw, game.view.pitch].forEach((v, i) => t.near(v, spot[i], 1e-6, 'Pip as he stood ' + i));
     t.ok(ui.menu === 'journal' && ui.journal.tab === 'lore', 'the book is open again'); ui.closeMenu(true); t.frames(2);
     t.near(game.camera.position.x, pl.pos.x, 0.3, 'and the camera is with him');
@@ -346,7 +413,8 @@ export function stageThief(realm) {
  *  ledge; the door → what thiefTests asks of `arrive` */
 export function littleTower(t) {
   const W = t.game.world, x = 0, z = -14, y = W.hAt(x, z), up = y + 6, lx = x + 3, lz = z + 0.9, had = W.sites, q = 1.2 / Math.SQRT2;
-  W.sites = { towerF4: { x, z, y }, towerLedge: { x: lx, z: lz, y: up } };
+  const px = lx - Math.SQRT2, pz = lz + Math.SQRT2;   // 0.8 m off its edge, away from the Tower
+  W.sites = { towerF4: { x, z, y }, towerLedge: { x: lx, z: lz, y: up }, towerPerch: { x: px, z: pz, y: up }, towerView: { x: px + 0.7, z: pz + 7.5, y: up - 3.4 } };
   const decks = [
     W.addBridge(lx + q, lz - q, lx - q, lz + q, up, up, 3, 'ledge'), W.addBridge(x, z - 7, x, z, up - 3, up, 1.2, 'f6'), W.addBridge(x - 0.6, z, x + 2.2, z, up, up, 1.2, 'walkway'),
   ];
@@ -355,7 +423,7 @@ export function littleTower(t) {
   const door = W.addInteract('door', -9, -4, { ...TOWER_DOOR, r: 1.6, h: 2.2 });
   return {
     from: [x, z - 5, W.hAt(x, z - 5)], starts: [[1.5, 0.8], [1.1, 0.4], [1.8, 0.7], [1.5, 0.3], [1.1, 1], [0.6, 1], [0, -1], [0, 1.5], [-1.5, 0]].map(([a, b]) => [x + a, z + b]),
-    door, at: [-9, -2.6, Math.PI], open: [0, 12, 0], away: [4, 16],
+    flat: true, door, at: [-9, -2.6, Math.PI], open: [0, 12, 0], away: [4, 16],   // (flat: its flight is the ground)
     off() { W.sites = had; if (had === undefined) delete W.sites; for (const b of decks) W.bridges.splice(W.bridges.indexOf(b), 1); wall.active = false; W.colliders.splice(W.colliders.indexOf(wall), 1); W.interact.splice(W.interact.indexOf(door), 1); },
   };
 }

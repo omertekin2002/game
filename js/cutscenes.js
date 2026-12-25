@@ -57,7 +57,7 @@ import { starkinLook } from './starkin.js';
 import { hoverSpot } from './scene-spot.js';
 import { friend } from './content/friends.js';
 import { moteNote } from './content/mote-notes.js';
-import { MAX_RUN, NO_REPLAY, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, keptOnSkip, sceneHour, sceneSeen, staged, stepKind, walkIns, whole } from './scenes.js';
+import { MAX_RUN, NO_REPLAY, SceneRun, allScenes, blocks, canStart, firstLineAt, getScene, isSceneEvent, keptOnSkip, filmed, sceneHour, sceneSeen, staged, stepKind, walkIns, whole } from './scenes.js';
 
 const D2R = Math.PI / 180;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -464,8 +464,9 @@ const ENTER = { r: 2, dy: 1.2 }, LEAN = 0.95;
  *  from a place of its own; at most `tall` on a portrait screen; a long turn opens it by up to `turn` on the way. A turn waits `lead` s, so the light
  *  it turns from goes out in the picture; with motion comfort it is a cut after `cut` s. `push`: how far a wide shot from its own place eases in (m). A
  *  camera farther than `far` m from Pip comes back to him behind a blink. A window goes out over `out` s. A sky:<card> anchor is `anchor` m off.
- *  `eye`: the field of view from a scene's `eye` (S-067: his own, there), and at most on a portrait screen */
-export const FLY = { lookout: [0, 32, 0], over: [0, 34, 17], sky: 27, land: 36, from: 40, eye: [80, 44], tall: 25, turn: 26, lead: 0.55, cut: 0.95, push: 1.5, far: 8, out: 0.8, anchor: 200 };
+ *  `eye`: the field of view from a scene's `eye` (S-067: his own, there), and at most on a portrait screen. A wide shot at an actor follows it: it is `under` degrees
+ *  under the middle of the picture, and past `top` degrees up it goes out at the picture's top */
+export const FLY = { lookout: [0, 32, 0], over: [0, 34, 17], sky: 27, land: 36, from: 40, eye: [80, 44], tall: 25, turn: 26, lead: 0.55, cut: 0.95, push: 1.5, far: 8, out: 0.8, anchor: 200, under: 5, top: 68 };
 /** a wide shot of somebody much taller than Pip (Wenna): from behind him, `up` m over his feet and `side` m to his right, or halfway to the villager of the
  *  cast who stands (or is walking) within `near` m of him, back until `top` m over the target and his feet both fit over the dialogue box (the picture's
  *  lowest `box`; more where the box of the lines to come is taller, on a phone held sideways, and `foot` over that), `gap` clear of the top, and the two of
@@ -506,22 +507,23 @@ export const SCENE_EVENTS = {
   toast(game, step) { const alt = (step.tIf || []).find(([when]) => test(game.S, when)); game.ui.toast(t(alt ? alt[1] : step.t)); },
   /** a scene actor: makeModel(model) at the anchor (an empty marker when the model is missing), gone at the scene's end. A Starkin (S-090,
    *  js/starkin.js: a look's id for a model) in `state`, looking at Pip. With `out` (m) he hovers beside the anchor, where Pip sees all of him and of
-   *  the straight way up an actor.path will take him (js/scene-spot.js: decks hide who is on them), leaning over, his pool of light left on it */
+   *  the straight way up an actor.path will take him (js/scene-spot.js: decks hide who is on them), leaning over, his pool of light left on it. `out` may be an
+   *  anchor: the very place where he hovers, upright. `face`: what he looks at instead of Pip */
   spawn(game, step, c) {
     const id = step.actor, at = game.sceneAnchor(c, step.at || 'pip', new THREE.Vector3());
     if (!id || !at) return;
     if (c.actors[id]) game.dropActor(c, id);
     const look = starkinLook(step.model);
     if (look) {
-      const P = game.player.pos, W = game.world;
+      const P = game.player.pos, W = game.world, own = typeof step.out === 'string' ? game.sceneAnchor(c, step.out, _w) : null, f = step.face ? game.sceneAnchor(c, step.face, _u) : P;
       if (!/^(w|xyz):/.test(step.at || '')) at.y = W.ground(at.x, at.z);
-      let x = at.x, z = at.z, lean = 0, slant = null;
+      let x = own ? own.x : at.x, z = own ? own.z : at.z, lean = 0, slant = null;
       if (step.out > 0) {
         const way = c.def.steps.map((s) => (s.emit === 'actor.path' && s.actor === id ? /^xyz:\+0,\+?(\d+(?:\.\d+)?),[+-]?0$/.exec(s.to) : null)).find(Boolean);
         ({ x, z, slant } = hoverSpot(W, game.view.simEye(_v), at, { out: step.out, up: way ? +way[1] : 0, h: look.h }));
         lean = clamp(Math.atan2(at.y - P.y, len2(P.x - x, P.z - z)), 0, LEAN);
       }
-      const fig = game.addStarkin(step.model, { x, y: at.y, z, yaw: yawOf(P.x - x, P.z - z), state: step.state, lean, slant, pool: at });
+      const fig = game.addStarkin(step.model, { x, y: at.y, z, yaw: yawOf(f.x - x, f.z - z), state: step.state, lean, slant, pool: at });
       c.actors[id] = { fig, root: fig.root, mats: [], height: fig.h };
       return;
     }
@@ -770,7 +772,7 @@ export const SceneMixin = {
     this.input.dropFingers();                 // (a thumb still on the stick as he walks into it does not skip it)
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
     if (c.run.replay && !staged(def)) this.replaySpot(c);   // (a staged one puts him in his place itself)
-    this.ui.root.classList.toggle('in-scene', staged(def));   // a staged one is watched without the hearts, the compass and the map (styles.css)
+    this.ui.sceneUp(true, filmed(def));   // its first frame is a clean picture already
     this.skipScene = def.skippable ? () => this.skipCurrentScene() : null;
     this.events.emit(EV.CUTSCENE_START, { type: 'scene', id: def.id });
     this.advanceScene(c, 0);
@@ -831,7 +833,7 @@ export const SceneMixin = {
       if (w.t >= FLY.out) delete c.wins[key];
     }
     this.sceneFx.tick(dt);
-    if (c.move) { c.move.t += dt; this.poseSceneMove(c); if (c.move.t >= c.move.dur) c.move = null; }
+    if (c.move) { c.move.t += dt; this.poseSceneMove(c); if (c.move.t >= c.move.dur && !c.move.follow) c.move = null; }
     const f = c.fade;
     if (f) {
       f.t += dt;
@@ -850,6 +852,7 @@ export const SceneMixin = {
       const u = clamp((t - m.lead) / Math.max(0.05, m.dur - m.lead), 0, 1), k = m.cut ? +(t >= Math.min(FLY.cut, m.dur)) : Ease.inOutSine(u), q = 1 - k;
       if (m.over) _w.set(0, 0, 0).addScaledVector(m.p0, q * q).addScaledVector(m.over, 2 * q * k).addScaledVector(m.p1, k * k);
       else _w.lerpVectors(m.p0, m.p1, k);
+      if (m.follow) this.aimAtActor(c, m, _w, back);
       shots.move(c.shot, _w, null, _qt.setFromEuler(_qe.set(lerp(m.r0, m.r1, k), m.y0 + m.dy * k + Math.PI, 0)), lerp(m.f0, m.f1, k) + m.wide * Math.sin(Math.PI * k));
       return;
     }
@@ -857,6 +860,15 @@ export const SceneMixin = {
     if (m.kind === 'crane') _w.lerpVectors(m.a, m.b, k);
     else { const a = m.a0 + (m.a1 - m.a0) * k; _w.set(m.at.x + Math.sin(a) * m.r, m.y, m.at.z + Math.cos(a) * m.r); }
     shots.move(c.shot, _w, m.at);
+  },
+  /** the free camera at `eye` turned to the actor its shot follows (FLY.under, FLY.top), where that is `back` s before the last step; once the actor is gone it stays as it was */
+  aimAtActor(c, m, eye, back = 0) {
+    const a = c.actors[m.follow], f = a && a.fig;
+    if (!a) return;
+    if (f) _u.lerpVectors(f.pos, f.prev, back / STEP); else _u.copy(a.root.position);   // (its own place: not as it bobs)
+    const dx = _u.x - eye.x, dz = _u.z - eye.z;
+    m.y0 = yawOf(dx, dz); m.dy = 0;
+    m.r0 = m.r1 = Math.min(Math.atan2(_u.y + a.height * 0.7 - eye.y, Math.hypot(dx, dz)) + FLY.under * D2R, FLY.top * D2R);
   },
   /** the picture is black (a fade out has ended): what may change unseen does. The evening comes (js/scenes.js sceneHour), and what the root door's
    *  shot would stop the picture for is worked out here */
@@ -1125,7 +1137,8 @@ export const SceneMixin = {
     return dur;
   },
   /** a shot of the free camera (S-066): at a card of the sky (`crane`: up to FLY.lookout; `orbit`: turning clockwise where it stands; `look`), or from
-   *  a place of its own (`from`): a `look` turns there (`there`: it is there at once, and has turned), a `wide` cuts there and eases the last FLY.push m in */
+   *  a place of its own (`from`): a `look` turns there (`there`: it is there at once, and has turned), a `wide` cuts there and eases the last FLY.push m in, and follows
+   *  the actor it is at for as long as it is the picture */
   sceneFly(c, step, dur, there = false) {
     const view = this.view, cam = this.camera, preset = step.shot, wide = preset === 'wide' || there, from = step.from && preset !== 'crane' ? this.sceneAnchor(c, step.from, new THREE.Vector3()) : null;
     const p0 = cam.position.clone(), p1 = preset === 'crane' ? new THREE.Vector3(...FLY.lookout) : from || p0.clone();
@@ -1139,7 +1152,7 @@ export const SceneMixin = {
     if (wide) p0.copy(p1).addScaledVector(d.normalize(), cut || there ? 0 : -FLY.push);
     const f1 = this.flyFov(Number.isFinite(step.fov) ? step.fov : wide ? FLY.from : skyRef(step.at) ? FLY.sky : FLY.land, step.tall), dy = preset === 'orbit' ? -((y0 - y1 + 2 * TAU) % TAU) : angDiff(y0, y1);
     c.shot = view.setShot({ pos: p0, quat: _qt.setFromEuler(_qe.set(r0, y0 + Math.PI, 0)), fov: wide ? f1 : cam.fov, snapIn: true, priority: 2, speed: 2 });
-    c.move = { kind: 'fly', t: 0, dur, lead: preset === 'orbit' && dur > 2 ? FLY.lead : 0, cut, p0, p1, over: preset === 'crane' ? new THREE.Vector3(...FLY.over) : null, y0, dy, r0, r1, f0: wide ? f1 : cam.fov, f1,
+    c.move = { kind: 'fly', t: 0, dur, lead: preset === 'orbit' && dur > 2 ? FLY.lead : 0, cut, p0, p1, over: preset === 'crane' ? new THREE.Vector3(...FLY.over) : null, y0, dy, r0, r1, f0: wide ? f1 : cam.fov, f1, follow: preset === 'wide' && /^actor:/.test(step.at) ? step.at.slice(6) : null,
       wide: preset === 'crane' ? 0 : FLY.turn * (f1 / FLY.sky) * smoothstep(0.4, 1.6, Math.abs(dy)) };
     this.poseSceneMove(c);
     return dur;
@@ -1214,7 +1227,7 @@ export const SceneMixin = {
   clearSceneParts(c) {
     this.sceneFx.clear();
     this.sceneTod = null;
-    this.ui.root.classList.remove('in-scene');
+    this.ui.sceneUp(false);
     if (c.sky) for (const k of isles('near4')) this.sky.setWin(k.key, null);
     if (c.door) this.rootDoorSet({ show: null, open: 0, light: 0, now: c.run.replay });   // (a replay puts Pip back where he stood, which may be before it)
     if (c.jetty && this.jetty) this.jetty.show(null);

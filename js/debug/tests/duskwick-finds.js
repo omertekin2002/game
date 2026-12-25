@@ -12,6 +12,7 @@
 //   letters          S-086b: on foot to the bottle and Logs 4 and 9, each read and saved, Oona's hand, "(1/2)"; a log behind the star door (a test's: S-208 puts something there) silent and out of reach while that is shut
 //   easels           v2 on foot, v1 up on the ledge and not from the ground under it; both cameras, sketched, paid once, on their cards
 //   acorns           on foot to all six: a snore every 4 s within 10 m with a z over it, no prompt, breathing; gone once the save has it awake
+//   from any side    each easel, bench, open chest, letter and curio: whoever stands before it, near or a step back, and looks at it has its prompt
 //   curios           each one's prompt and line, word for word; the site at the Vault out of reach
 import { EV } from '../../events.js';
 import { SAVE_KEY } from '../../data.js';
@@ -405,7 +406,8 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
       const draw = (v, cam, name) => {
         const coins = S.coins;
         D.look(v.look.yaw, v.look.pitch); t.eq(prompt(), 'Sketch · ' + name, `${v.id} by ${cam}: with the look on its view`);
-        D.look(v.look.yaw + 0.6, v.look.pitch); t.ok(!/Sketch/.test(prompt() || ''), `${v.id} by ${cam}: not with the look elsewhere`); D.look(v.look.yaw, v.look.pitch); prompt();
+        D.look(v.look.yaw - 0.6, v.look.pitch); t.ok(!/Sketch/.test(prompt() || ''), `${v.id} by ${cam}: not with the look elsewhere`);
+        D.aimAt(v.x, v.y + 0.9, v.z); t.eq(prompt(), 'Sketch · ' + name, `${v.id} by ${cam}: with the look on the easel itself`); D.look(v.look.yaw, v.look.pitch); prompt();
         t.press('interact'); t.frames(2); t.ok(V.card && V.card.v.id === v.id, `${v.id} by ${cam}: the pencil`); V.finish(); t.frames(2);
         return S.coins - coins;
       };
@@ -479,6 +481,37 @@ export function findsTests({ enter, put, putUp, walk, settle }) {
       t.near(p.y, W.hAt(p.x, p.z), 0.5, 'on the ground');
     })],
 
+    ['from any side (playtest of M12): whoever stands before an easel, a bench, a chest, a letter or a curio, near or a step back, and looks at it has its prompt', run(async (t, W) => {
+      const { game, D } = t, p = game.player, V = game.view, eye = p.pos.clone(), out = {}, few = [], bad = [];
+      const chests = W.interact.filter((q) => q.kind === 'chest' && !(game.keptBy(q.chest) && game.keptBy(q.chest).type !== 'dark_mouth') && q.y > 0);   // (one lies on the lagoon's bed)
+      // [its name, what the prompt is of, x, z, y, how high he looks, how far its body goes, where its front looks (null: every side is one)]
+      const all = [
+        ...W.vistas.map((o) => [o.id, o, o.x, o.z, o.y, 0.95, 0.3, o.rot]),
+        ...chests.map((o) => [o.chest.id, o, o.x, o.z, o.y, 0.4, 0.4, o.chest.rot]),
+        ...W.interact.filter((q) => q.kind === 'bench').map((o, i) => ['bench ' + (i + 1), o, o.x, o.z, o.y, 0.5, 0.5, null]),
+        ...W.logs.map((o) => ['log ' + o.key, o, o.x, o.z, o.y, 0.28, 0.3, o.rot]), ...W.bottles.map((o) => ['bottle ' + o.key, o, o.x, o.z, o.y, 0.12, 0.3, null]),
+        ...W.curios.filter((o) => !/:look$/.test(o.id) && !o.off).map((o) => { const q = o.at || o; return [o.id, o, q.x, q.z, o.y, o.aim ?? { sign: 1.05, kit_ruin_lampstump: 0.8 }[o.prop] ?? 0.35, q.r || (o.solid && o.solid.body !== false && (o.solid.r || o.solid.hz)) || 0.3, o.prop === 'sign' ? o.rot : null]; }),
+      ];
+      const sees = (a, b) => W.probeSegment(a.x, a.y, a.z, b.x, b.y, b.z, 0.02, { terrain: true, water: false, decks: true, top: 'body', clear: 0, ignore: (q) => Math.hypot(q.x - b.x, q.z - b.z) < q.r + 0.15 || q.y1 < a.y }) >= 1 - 0.35 / a.distanceTo(b);
+      for (const cam of ['fp', 'tp']) {
+        D.setView(cam, { instant: true });
+        for (const [name, o, x, z, y, up, r, front] of cam === 'fp' ? all : all.slice(0, W.vistas.length)) {
+          let n = 0, ok = 0;
+          for (let i = 0; i < 16; i++) for (const d of [0.5, 0.8, 1.2]) {
+            const a = i * Math.PI / 8, px = x + Math.sin(a) * (r + d), pz = z + Math.cos(a) * (r + d), at = { x, y: y + up, z };
+            if ((front !== null && Math.cos(a - front) < 0.05) || !W.walkable(px, pz, y)) continue;
+            D.teleport(px, pz, a + Math.PI, 0); const f = W.groundFor(px, pz, y + 0.3, true, {}); if (Math.abs(f - y) > 0.9) continue;
+            p.pos.y = f; p.prev.copy(p.pos); p._sim.copy(p.pos); V.snap();   // (up on the ledge, not under it)
+            if (!sees(V.simEye(eye), at)) continue;
+            for (let k = 0; k < (cam === 'tp' ? 5 : 2); k++) { D.aimAt(at.x, at.y, at.z); game._tgt = null; t.frames(2); }
+            n++; if (game.target && game.target.o === o) ok++; else bad.push([name, cam, Math.round(i * 22.5), d, label(game)]);
+          }
+          out[`${name} ${cam}`] = `${ok}/${n}`; if (n < 9) few.push(name);
+        }
+      }
+      t.note('prompts', out); t.ok(all.length > 45, 'all of them', all.length);
+      t.eq(few.join(), '', 'each can be stood before'); t.eq(JSON.stringify(bad.slice(0, 8)), '[]', 'its prompt from every one of those places');
+    })],
     ['its curios and sites (S-086b): each says its line, by turns in both cameras; the round door at the foot of the cliff is out of reach', run(async (t, W, S) => {
       const { game, D } = t, grid = W.bfs(W.buildWalk()), had = JSON.stringify([S.coins, S.chests, S.collect]); let n = 0;
       for (const c of W.curios) {

@@ -662,6 +662,14 @@ export class UI {
     }
   }
   showHud(on) { this.hud.classList.toggle('off', !on); if (on) this.markersDirty = true; }
+  /** a scene script begins or ends (js/cutscenes.js): from its first frame on the hint pills, the tool slot, the crosshair, the banner and the feed's old lines are gone, and in a filmed one
+   *  (js/scenes.js) the hearts, the compass and the map too (styles.css). What the scene itself says in the feed shows; the rest comes back after it */
+  sceneUp(on, filmed = false) {
+    this.root.classList.toggle('scene-on', on);
+    this.root.classList.toggle('in-scene', on && filmed);
+    this.feed.keep(on);
+    if (on) this.notices.park();
+  }
   updateHud(S, force) {
     const sh = this.shown;
     if (force || sh.hp !== S.hp || sh.maxHp !== S.maxHp) {
