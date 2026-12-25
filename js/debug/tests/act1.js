@@ -17,6 +17,7 @@
 //          pouch inside opens once for 15 gems, and Continue keeps both (S-013)
 // The saves come from tests/fixtures/saves/ (act1-fresh, act1-1seed, act1-2seed, act1-3carried, act1-bloomed), loaded
 // with G.debug.loadSave.
+import { Vector4 } from 'three';
 import { SAVE_KEY, HANDOVER, CATCHER_TALK, SEEDS, BOSSES, SEED_ORDER, INSTALMENTS, NPCS, HOOT_STAR, MEMORY_LINES } from '../../data.js';
 import { WATCH, watchPose } from '../../cutscenes.js';
 import { store } from '../../core.js';
@@ -225,15 +226,21 @@ function sight(game, name) {
 }
 /** main-pass draw calls of the current view (the shadow map not redrawn). The grass window is filled first: its tiles are made a
  *  few a frame, by the clock, and flowers that came up between two counts were one call more in the second */
+// (one pixel of the canvas is drawn: a call counts the same, and in software WebGL dozens of whole frames queued up minutes that a later test then waited for. The perf
+// module looks for new objects every 2 s of real time only, and a new one has no place in the world before its first draw (game.render only
+// prepares it): asked for here, and drawn once first, or an ink line past its fade (cullInk) is in one count and not in the next)
 function mainCalls(game) {
-  const r = game.renderer, w7 = game.modules.find((m) => m && m.name === 'wp7-perf');
-  game.render(1, 0);
-  if (w7 && w7.grassOn && w7.grass && w7.grass.on) w7.grass.update(game.camera, 0, true);
-  const au = r.shadowMap.autoUpdate, ar = r.info.autoReset;   // the loop runs with autoReset off (main.js): put it back
-  r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.info.reset();
-  r.render(game.scene, game.camera);
-  r.info.autoReset = ar; r.shadowMap.autoUpdate = au;
-  return r.info.render.calls;
+  const r = game.renderer, au = r.shadowMap.autoUpdate, ar = r.info.autoReset, sc = r.getScissor(new Vector4()), st = r.getScissorTest();   // the loop runs with autoReset off (main.js): put it back
+  try {
+    r.setScissor(0, 0, 1, 1); r.setScissorTest(true);
+    const w7 = game.modules.find((m) => m && m.name === 'wp7-perf');
+    if (w7) w7.scanObjects();
+    game.render(1, 0); r.render(game.scene, game.camera); game.render(1, 0);
+    if (w7 && w7.grassOn && w7.grass && w7.grass.on) w7.grass.update(game.camera, 0, true);
+    r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.info.reset();
+    r.render(game.scene, game.camera);
+    return r.info.render.calls;
+  } finally { r.info.autoReset = ar; r.shadowMap.autoUpdate = au; r.setScissor(sc); r.setScissorTest(st); }
 }
 
 // ---------------------------------------------------------------- S-011 healed states

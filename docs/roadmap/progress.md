@@ -48,7 +48,7 @@ the format of [bible/charter.md#progress-template](bible/charter.md#progress-tem
 
 ## 2026-12-24 · M11 Travel and the Duskwick land (S-080 - S-087); perf checkpoint 2
 
-- **State: complete on `feat/m11`; the pull request and its CI are still to come.** PR: #____ (merge `_______`) · CI: run ____, __ of 31 jobs green, longest job ____ min · Pages: run ____.
+- **State: closed.** PR: #205 (merge `fedb804`) · CI: run 51755048850, 31 of 31 jobs green in 7.6 min, longest job 7.5 min (`duskwick-1`), 94 job-minutes; its first run failed on two tests' own measuring (a time limit for a GPU held to software drawing; draw calls counted on an unsettled frame) · Pages: run 51756160878.
   *(whoever opens and merges the PR fills these in and puts "closed" here)*
 - Steps: S-080 (`d6fb143`), S-081 (`53ad5cf`), S-082a (`0393fe9`), S-082b (`dbdaaa0`), S-083 (`959c9ff`), S-084a (`2b05a03`), S-084b (`8e80ef6`), S-085 (`c27dd7b`), S-086a (`b131059`), S-086b (`7211447`), S-087 (this checkpoint). On the branch with them, ahead of their milestone:
   S-089 (`02dd7b5`) and S-090 (`1308bc0`) of M12. S-080 and S-082a to S-085 were built ahead on three branches; feat/m10 came in with `a476ce2`. Splits as planned (S-082a/b, S-084a/b, S-086a/b). Fallbacks used: none for the pictures; every 3D thing is built in code and waits for its GLB (brief batch 04, S-094)
