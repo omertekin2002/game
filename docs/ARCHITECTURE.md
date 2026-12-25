@@ -3166,7 +3166,9 @@ is open (`EV.MODAL { modal: 'journal' }`).
   tab may be added without checking widths. `fitPage()` does the same for a detail after every `select`: when the text would run under Hoot's note, the note
   moves from the foot of the page to the end of the text; `journal.long` then says the page has to be scrolled and has no button: left / right scroll it.
   `cue(el)` runs after every `select`, `fitTabs` and scroll, for the list and the detail: whether the page goes on (`.more-dn`, `.more-up`, the chip `.jmore`) and how much of either
-  end is left out so that no row or line of text is cut (`--dn`, `--up`, a CSS mask; `WHOLE` lists what counts beside the text). `reveal(i, j)` brings rows into view clear of the chip:
+  end is left out so that no row or line of text is cut (`--dn`, `--up`, a CSS mask; `WHOLE` lists what counts beside the text). `leftOut(el, y)` says whether a height of the screen lies in such an end: a click or hover there does nothing.
+  The detail's chip is in `.cfoot`: under the middle of the right page, and up to 640 px wide, where the hints run under both pages, in the row between them and Back.
+  `reveal(i, j)` brings rows into view clear of the chip, `i` whole even where the headings over it must go (a phone held sideways):
   a tab calls it rather than `scrollIntoView`. A tab may say where it begins: `begin(journal)` (Completion: on the land Pip is in).
 - **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
   `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page (`from`, a story flag, on

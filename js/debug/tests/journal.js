@@ -13,7 +13,8 @@
 //   journal-layout  what depends on the viewport or the art: the tab icons from icons_journal (or the glyphs), the HUD audit
 //            with the journal open (the card's size, the list over the detail on a phone, the tab strip beside the title), every
 //            page of the Completion tab whole, whatever is chosen (S-074; run on a sideways phone too, 667x375), the Bestiary's words beside its card, the sign that a page
-//            goes on and its whole lines, Completion on the land Pip is in (the playtest of M12; those four at 320x568 and 1920x1080 too),
+//            goes on and its whole lines, Completion on the land Pip is in, that sign clear of the key hints, clicks on what is left out,
+//            pictures inside their boxes (the playtest of M12; these at 320x568 and 1920x1080 too),
 //            touch: Notes among the top buttons with the audit clean, the letter frame's 4.5:1 contrast and the audit with a
 //            keepsake open, and the bestiary's painted card (or the cream disc); the map card's title clear of its ✕ (S-075b);
 //            the letter card (S-075a, letters.js).
@@ -157,6 +158,11 @@ function pageOf(ui, el) {
     cut: rects.filter(([, q]) => (q.top < foot - 2 * k && q.bottom > foot + 2 * k) || (q.top < head - 2 * k && q.bottom > head + 2 * k)).map(([n, q]) => [n, Math.round(q.top), Math.round(q.bottom), Math.round(head), Math.round(foot)]),
     seen: (e) => { const q = e.getBoundingClientRect(); return q.height > 0 && q.top >= head - 1 && q.bottom <= foot + 1 && q.left >= r.left - 1 && q.right <= r.right + 1; },
   };
+}
+/** until page el lies still and its ends are settled (journal.js cue): the scroll event comes with the next frame drawn, whenever that is */
+async function rest(t, el) {
+  for (let i = 0; i < 1000 && (el.classList.contains('moving') || el.at !== el.scrollTop); i++) await t.wait(10);
+  t.ok(!el.classList.contains('moving') && el.at === el.scrollTop, 'the page comes to rest', [el.className, el.at, el.scrollTop]);
 }
 /** press and let go button i of a pad (14, 15: the D-pad's left and right) */
 function dpad(t, i) {
@@ -945,17 +951,16 @@ export default function register(suite) {
         // a finger or the wheel leaves a list anywhere; it settles once it rests
         j.setTab('bestiary'); t.frames(1);
         const L = j.listEl, max = L.scrollHeight - L.clientHeight; t.ok(max > 60, 'a list to scroll', max);
-        for (const y of [7, 19, 33, 51, max - 9]) { L.scrollTop = y; await t.wait(260); look('left at ' + y); A.push(L.scrollTop); }
+        for (const y of [7, 19, 33, 51, max - 9]) { L.scrollTop = y; await rest(t, L); look('left at ' + y); A.push(L.scrollTop); }
         // the chip, page by page, to the end
-        L.scrollTop = 0; await t.wait(260);
+        L.scrollTop = 0; await rest(t, L);
         const rows = [...L.querySelectorAll('.jrow')], met = new Set(); let turns = 0;
         for (; turns < 30; turns++) {
           const P = pageOf(ui, L), q = P.chip.getBoundingClientRect(); for (const e of rows) if (P.seen(e)) met.add(e);
           if (!P.sign) break;
           t.ok(document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2) === P.chip, 'nothing lies over the chip');
-          const at = L.scrollTop; P.chip.click();
-          for (let i = 0, was = -1; i < 60 && (L.scrollTop === at || L.scrollTop !== was); i++) { was = L.scrollTop; await t.wait(50); }
-          await t.wait(260); look('turned ' + turns);
+          const at = L.scrollTop, end = new Promise((r) => L.addEventListener('scrollend', r, { once: true })); P.chip.click();
+          await Promise.race([end, t.wait(10000)]); await rest(t, L); look('turned ' + turns);
           if (L.scrollTop <= at) { bad.push(['the chip does not turn the page', at]); break; }
         }
         t.ok(turns >= 1 && met.size === rows.length, 'by the chip alone every row comes by', [turns, met.size, rows.length]);
@@ -973,7 +978,7 @@ export default function register(suite) {
         for (const dev of ['keyboard', 'pad']) {
           input.setDevice(dev); const press = (x) => { if (dev === 'pad') dpad(t, x > 0 ? 15 : 14); else { D.press(x > 0 ? 'right' : 'left', 0); t.frames(1); } };
           for (let i = 0; i < n; i++) { press(1); t.ok(j.f === i && pageOf(ui, d).seen(j.btns[i]), `${dev}: button ${i} is chosen and whole`, [j.f, d.scrollTop]); }
-          if (dev === 'keyboard') { D.press('interact', 0); t.frames(1); D.press('interact', 0); t.frames(1); t.ok(d.querySelector('.janswer') && last().classList.contains('sel'), 'the Tree has answered'); await Promise.all(d.querySelector('.jask').getAnimations().map((a) => a.finished)); await t.wait(260); const P = pageOf(ui, d); t.ok(P.seen(d.querySelector('.janswer .jat')) && P.more === P.sign, 'and once the card is down the answer is there to read', [P.cut, d.scrollTop, P.foot]); }
+          if (dev === 'keyboard') { D.press('interact', 0); t.frames(1); D.press('interact', 0); t.frames(1); t.ok(d.querySelector('.janswer') && last().classList.contains('sel'), 'the Tree has answered'); await Promise.all(d.querySelector('.jask').getAnimations().map((a) => a.finished)); await t.nextFrame(); await rest(t, d); const P = pageOf(ui, d); t.ok(P.seen(d.querySelector('.janswer .jat')) && P.more === P.sign, 'and once the card is down the answer is there to read', [P.cut, d.scrollTop, P.foot]); }
           for (let i = 0; i < 12; i++) press(1);
           t.ok(d.scrollTop > 0 && end() <= 1 && j.f === n - 1, dev + ': right, on to the foot of the page', [d.scrollTop, end(), j.f]);
           for (let i = 0; i < 12 && j.f === n - 1; i++) press(-1);
@@ -986,6 +991,78 @@ export default function register(suite) {
         const b = name.closest('.jtool').getBoundingClientRect(), q = [...R.getClientRects()];
         t.ok(name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1 && q.every((x) => x.left >= b.left && x.right <= b.right && x.bottom <= b.bottom), 'Glowbud Lantern, all of it', [name.scrollWidth, name.clientWidth, name.scrollHeight, name.clientHeight]);
       } finally { j.card.style.height = j.card.style.maxHeight = ''; input.setDevice('keyboard'); forgetAsked(); if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+    ['the sign under the right page has a place of its own, whatever the hints beside it: pad, keyboard, touch (playtest of M12)', async (t) => {
+      const { ui, input } = t, j = J(ui), bad = [], R = document.createRange(); let on = 0;
+      const chip = ui.journalEl.querySelector('.jmore[data-for="jdbody"]'), back = ui.journalEl.querySelector('.cfoot [data-close]');
+      const over = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+      try {
+        await full(t);
+        for (const dev of ['pad', 'keyboard', 'touch']) {
+          input.setDevice(dev); ui.openJournal('quests', 'play'); t.frames(2); await t.nextFrame(); t.settle(); j.fitTabs();
+          t.eq(!!j.footEl.textContent, dev !== 'touch', dev + ': the hints');
+          for (const { id } of j.tabs) {
+            j.setTab(id); t.frames(1); R.selectNodeContents(j.footEl);
+            const q = chip.getBoundingClientRect(), c = j.card.getBoundingClientRect(), d = j.detEl.getBoundingClientRect(), hints = [...R.getClientRects()], up = chip.classList.contains('on');
+            if (hints.some((h) => over(q, h))) bad.push([dev, id, 'on the hints']);
+            if (over(q, back.getBoundingClientRect())) bad.push([dev, id, 'on Back']);
+            if (q.width < 30 || q.left < d.left || q.right > d.right || q.bottom > c.bottom || q.top < d.bottom - 1) bad.push([dev, id, 'not under its page', [q.left, q.top, q.right, q.bottom].map(Math.round)]);
+            if (up) { on++; if (document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2) !== chip) bad.push([dev, id, 'something lies over it']); }
+          }
+          ui.closeMenu(true); t.frames(1);
+        }
+        t.eq(JSON.stringify(bad.slice(0, 6)), '[]', 'on every tab');
+        if (innerHeight < 600) t.ok(on > 0, 'and some of the pages do go on here', on);
+      } finally { input.setDevice('keyboard'); if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+    ['what is left out at the foot or the head of a page is blank paper: a click there picks nothing; the row chosen is whole on the shortest list (playtest of M12)', async (t) => {
+      const { ui } = t, j = J(ui), L = j.listEl; let under = 0, picked = 0;
+      const click = (x, y) => { const e = document.elementFromPoint(x, y); if (!e) return null; e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: x, clientY: y })); return e.closest('.jrow'); };
+      const is = () => [j.sel, Math.round(L.scrollTop), j.detEl.querySelector('.jdt').textContent, L.querySelectorAll('.jrow').length].join('|');
+      try {
+        await full(t);
+        ui.openJournal('quests', 'play'); t.frames(2); await t.nextFrame(); t.settle(); j.fitTabs();
+        for (const { id } of j.tabs) {
+          j.setTab(id); t.frames(1);
+          for (const y of [null, 33]) {   // as it opens, and left somewhere: something above it too
+            if (y) { L.scrollTop = y; await rest(t, L); }
+            const r = L.getBoundingClientRect(), x = r.left + 30, was = is();
+            for (const at of [...(L.dn > 2 ? [r.bottom - 2, r.bottom - L.dn / 2, r.bottom - L.dn + 1] : []), ...(L.up > 2 ? [r.top + 1, r.top + L.up / 2] : [])]) {
+              const row = click(x, at); if (row) under++;
+              t.eq(is(), was, `${id}: a click on the blank strip at ${Math.round(at - r.top)} of ${Math.round(r.height)}`);
+            }
+          }
+          const P = pageOf(ui, L), e = [...L.querySelectorAll('.jrow:not(.sel)')].find((q) => P.seen(q));
+          if (e) { const q = e.getBoundingClientRect(), i = +e.dataset.i; t.ok(click(q.left + 20, (q.top + q.bottom) / 2) === e && (picked++, j.sel === i), id + ': a row that shows is picked', [j.sel, i]); }
+        }
+        t.ok(under > 2 && picked > 2, 'there were rows under the strips', [under, picked]);
+        // a list with room for a row and the sign, and none for a heading: a small phone held sideways (568 x 320)
+        for (const { id } of j.tabs) {
+          j.setTab(id); L.style.maxHeight = Math.ceil(Math.max(...[...L.querySelectorAll('.jrow')].map((q) => q.offsetHeight)) + 26) + 'px'; j.setTab(id); t.frames(1);
+          const row = () => L.querySelector('.jrow.sel');
+          t.ok(pageOf(ui, L).seen(row()), id + ': the row it opens on is whole', [L.clientHeight, L.scrollTop, L.dn, L.up]);
+          t.D.press('down', 0); t.frames(1); t.D.press('up', 0); t.frames(1);
+          t.ok(pageOf(ui, L).seen(row()), id + ': down and back up, too', [L.scrollTop, L.dn, L.up]);
+          L.style.maxHeight = ''; j.fitTabs();
+        }
+        // turned with the notes open
+        j.setTab('bestiary'); L.style.maxHeight = '62px'; j.fitTabs(); t.ok(pageOf(ui, L).seen(L.querySelector('.jrow.sel')), 'a list that has become short: the row chosen is brought up', [L.scrollTop, L.dn, L.up]);
+      } finally { L.style.maxHeight = ''; if (ui.menu) ui.closeMenu(true); t.frames(1); }
+    }],
+    ['a thing\'s picture stays inside its box, in the list and on its page: the tall ones too, the potion and the sword (playtest of M12)', async (t) => {
+      const { ui } = t, j = J(ui), bad = [], names = []; let n = 0;
+      try {
+        await full(t); t.game.S.potions = 2;
+        ui.openJournal('items', 'play'); t.frames(2); await t.nextFrame(); t.settle(); j.fitTabs();
+        for (let i = 0; i < j.rows.length; i++) {
+          j.select(i); t.frames(1); names.push(j.detEl.querySelector('.jdt').textContent);
+          const pics = [...j.card.querySelectorAll('.jlist .ico > *, .jdbody .ico > *')].filter((e) => e.offsetWidth);
+          await Promise.all(pics.filter((e) => e.tagName === 'IMG').map((e) => e.decode().catch(() => {})));
+          for (const e of pics) { const a = e.getBoundingClientRect(), b = e.parentNode.getBoundingClientRect(); n++; if (a.top < b.top - 1 || a.bottom > b.bottom + 1 || a.left < b.left - 1 || a.right > b.right + 1) bad.push([names.at(-1), e.parentNode.className, [a.width, a.height, b.width, b.height].map(Math.round)]); }
+        }
+        t.ok(names.includes('Potion') && names.some((x) => /Sword/.test(x)) && n > names.length, 'the potion, the sword and the rest', names);
+        t.eq(JSON.stringify(bad.slice(0, 6)), '[]', 'none hangs out of it');
+      } finally { if (ui.menu) ui.closeMenu(true); t.frames(1); }
     }],
     ['Completion begins on the land Pip is in: chosen, its page beside it, its rows in view (playtest of M12)', async (t) => {
       const { game, ui } = t, j = J(ui), W = game.world, was = W.realm;

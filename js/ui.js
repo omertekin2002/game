@@ -200,9 +200,10 @@ export class UI {
     this.sailEl = this.overlay('sailview', `<div class="card panel paper"><div class="mhead"><h2></h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
       <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="sask hidden" role="alertdialog"><b></b><button class="btn sm"></button><button class="btn sm"></button></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
+    const more = (c) => `<button class="jmore" data-for="${c}" tabindex="-1" aria-label="${esc(text('ui.journal.more.' + c))}">${esc(text('ui.journal.more'))}</button>`;
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
-      <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div>${['jlist', 'jdbody'].map((c) => `<button class="jmore" data-for="${c}" tabindex="-1" aria-label="${esc(text('ui.journal.more.' + c))}">${esc(text('ui.journal.more'))}</button>`).join('')}</div>
-      <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
+      <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div>${more('jlist')}</div>
+      <div class="cfoot"><span class="small fkeys"></span>${more('jdbody')}<button class="btn sm" data-close>Back</button></div></div>`);
     this.boardEl = this.overlay('board', '<div class="card panel bcard"></div>');   // Hoot's Board (S-076, js/hud/sketches.js)
     // a letter or a page of the Lamplighters' Book (S-075a, js/hud/letter.js): one sheet of paper
     this.letterEl = this.overlay('lettercard', `<div class="card lcard"><div class="lview"></div><div class="lfoot"><span class="small fkeys"></span><button class="btn sm" data-close>${esc(text('ui.letter.close'))}</button></div></div>`);
