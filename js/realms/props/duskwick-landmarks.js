@@ -10,7 +10,7 @@
 // No assets.js here: the world worker loads this file through props.js.
 import * as THREE from 'three';
 import { GB } from '../../toon.js';
-import { clamp, hash2, lerp, TAU } from '../../util.js';
+import { clamp, hash2, inSteps, lerp, TAU } from '../../util.js';
 import { DUSK, limb, mix } from './duskwick.js';
 import { Faces, towerModel } from './duskwick-tower.js';
 
@@ -210,7 +210,7 @@ function feelers(b, x, y, z, h, w, r, ry = 0) {
 
 /** where a house's paper lantern hangs by its door (its own frame), S-084b's strings hang one there; its windows' middles, a little before the wall; its floor */
 export const HOUSE = { lamp: [1.32, 1.92, 2.98], windows: [[-2.1, 1.6, 2.85], [2.1, 1.6, 2.85], [2.95, 1.55, -0.1], [-2.95, 1.55, -0.1]], floor: 0.2 };
-function stiltHouse() {
+const stiltHouse = inSteps(function* () {
   const b = new GB(), F = new Faces(), plan = roundSquare(2.55, 1.15, 3), y0 = HOUSE.floor, y1 = 2.52;
   b.add(new THREE.ExtrudeGeometry(v2(roundSquare(2.78, 1.2, 3).map(([x, z]) => [x, -z])), { depth: y0 + 0.1, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.1, 0), TOWN.trim, {});
   plankWall(F, plan, y0, y1, 0.47, (k) => 0.1 * Math.sin(k * Math.PI));
@@ -218,11 +218,13 @@ function stiltHouse() {
   const n = 18, ring = (k) => { const w = lerp(3.42, 0.32, Math.pow(k, 0.72)), y = 2.35 + 2.55 * Math.pow(k, 1.32); return Array.from({ length: n }, (_, i) => { const a = -(i / n) * TAU, q = lerp(3.2, 2, Math.min(1, k * 1.4)), c = Math.cos(a), s = Math.sin(a), d = w / Math.pow(Math.abs(c) ** q + Math.abs(s) ** q, 1 / q); return [c * d, y, s * d]; }); };
   thatch(F, ring, 4, n, 5);
   F.into(b);
+  yield;
   b.ol.push(new THREE.ExtrudeGeometry(v2(roundSquare(2.66, 1.2, 3).map(([x, z]) => [x, -z])), { depth: 2.5, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.1, 0));
   const hat = []; for (let j = 0; j < 5; j++) hat.push(ring(j / 4)); const H = new Faces(); for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n, o = (p, m) => [p[0] * m, p[1] - (m > 1 ? 0.16 : 0), p[2] * m], m = j ? 1 : 1.05; H.q(o(hat[j][i], m), o(hat[j][k], m), hat[j + 1][k], hat[j + 1][i], 0); } const hg = new GB(); H.into(hg, { outline: true }); b.ol.push(...hg.ol);
   b.sphere(0.36, TOWN.thatchLo, { y: 4.86, sy: 0.6, ws: 8, hs: 4 });
   b.cyl(0.38, 0.42, 0.12, TOWN.shutter, { y: 4.7, seg: 10, open: true, outline: false });
   feelers(b, 0, 4.9, 0, 1.62, 1.5, 0.13);
+  yield;
   // the front: a round teal door between two round windows, like a moth's sleepy face
   const z = 2.62;
   roundDoor(b, 1.18, z, 1.0);
@@ -234,13 +236,14 @@ function stiltHouse() {
   // the lantern's hook by the door
   const [lx, ly, lz] = HOUSE.lamp;
   b.add(limb([[lx, ly + 0.02, 2.5], [lx, ly + 0.2, 2.74], [lx, ly + 0.2, 2.94], [lx, ly + 0.04, lz]], [0.035, 0.03, 0.026, 0.02], 4), DUSK.brassDark, { outline: false });
-  return b.build();
-}
+  yield;
+  return yield* b.buildSteps();
+});
 
 /** the Long House: 10 m wide, 14 m long, its round end (+z) round a middle at z = 2 */
 export const LONG = { half: 5, long: 7, round: 2, eave: 5.15, window: { y: 3.62, r: 0.98, turn: -0.6 }, lamps: [[1.75, 2.35, 7.25], [-1.75, 2.35, 7.25]],
   windows: [[-2.8, 3.62, 6.1, 1.5], ...[-1, 1].flatMap((e) => [-0.9, -4.2].flatMap((z) => [[e * 4.95, 3.75, z], [e * 4.95, 1.6, z]])), [3.25, 3.7, 5.7], [-4.1, 1.55, 4.7], [3.95, 1.55, 4.9]] };
-function longHouse() {
+const longHouse = inSteps(function* () {
   const b = new GB(), F = new Faces(), L = LONG, hw = 4.62, back = -6.55, cz = L.round;
   // the plan, clockwise from above: the straight sides, the square back with soft corners, the round front
   const plan = (o = 0) => { const p = [], w = hw + o, m = 12; for (let i = 0; i <= m; i++) { const a = Math.PI / 2 - (i / m) * Math.PI; p.push([Math.sin(a) * w, cz + Math.cos(a) * w]); } p.push([-w, back - o + 0.8], [-w + 0.8, back - o], [w - 0.8, back - o], [w, back - o + 0.8]); return p; };
@@ -250,6 +253,7 @@ function longHouse() {
   plankWall(F, walls, 0.24, 2.72, 0.62, null, 3); plankWall(F, walls, 2.98, L.eave - 0.22, 0.62, null, 4);
   b.add(new THREE.ExtrudeGeometry(shape(0.13), { depth: 0.3, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 2.7, 0), TOWN.trim, { outline: false });
   b.ol.push(new THREE.ExtrudeGeometry(shape(0), { depth: L.eave, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.1, 0));
+  yield;
   // the roof: a long ridge that ends in a hood over the round end
   const outline = (k) => { const w = lerp(5.35, 0.24, Math.pow(k, 0.82)), y = L.eave - 0.3 + 3.35 * Math.pow(k, 1.18), zb = lerp(back - 0.75, back + 0.35, k), zc = lerp(cz, cz + 0.4, k), p = []; for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 - (i / 12) * Math.PI; p.push([Math.sin(a) * w, y, zc + Math.cos(a) * w]); } for (const t of [0.34, 0.68]) p.push([-w, y, lerp(zc, zb, t)]); p.push([-w, y, zb], [0, y + 0.02, zb - 0.02], [w, y, zb]); for (const t of [0.68, 0.34]) p.push([w, y, lerp(zc, zb, t)]); return p; };
   const n = outline(0).length;
@@ -262,12 +266,14 @@ function longHouse() {
       F.q([A[i][0] * 0.98, A[i][1] - 0.04, A[i][2]], [A[k][0] * 0.98, A[k][1] - 0.04, A[k][2]], pb, pa, 0x6f4e26, TOWN.thatchLo);
     }
   }
+  yield;
   const top = L.eave + 3.05, hull = new Faces();
   for (const [ka, kb] of [[0, 0.4], [0.4, 1]]) { const A = outline(ka).reverse(), B = outline(kb).reverse(); for (let i = 0; i < n; i++) { const k = (i + 1) % n; hull.q(A[i], A[k], B[k], B[i], 0); } }
   { const h = new GB(); hull.into(h, { outline: true }); b.ol.push(...h.ol); }
   b.cyl(0.2, 0.2, 9.3, TOWN.thatchLo, { y: top, z: -1.9, rx: Math.PI / 2, seg: 7 });
   for (const z of [-5.6, -3.2, -0.8, 1.6]) b.cyl(0.25, 0.25, 0.16, TOWN.shutter, { y: top, z, rx: Math.PI / 2, seg: 7, open: true, outline: false });
   feelers(b, 0, top + 0.05, cz + 0.55, 1.0, 1.55, 0.15); feelers(b, 0, top + 0.05, back + 0.35, 0.86, 1.3, 0.13);
+  yield;
   // the round end: the door, and over it, turned to the Tower (which stands to the right of whoever comes out), the great round window of the reading room
   const fz = cz + hw;
   roundDoor(b, 1.26, fz, 1.06);
@@ -282,6 +288,7 @@ function longHouse() {
     g.box(W.r * 2, 0.1, 0.3, TOWN.plankLo, { y: -W.r - 0.18, z: 0.08 });
     b.merge(g, { x, y: W.y, z, ry: W.turn }); }
   for (const [a, y, r] of [[0.72, 3.7, 0.5], [0.95, 1.55, 0.46], [-1.0, 1.55, 0.46]]) roundWindow(b, onEnd(a)[0], y, onEnd(a)[1], r, a);
+  yield;
   // the long sides: windows between red shutters, a little open book painted on each leaf
   for (const e of [-1, 1]) for (const [zw, y] of [[-0.9, 3.75], [-4.2, 3.75], [-0.9, 1.6], [-4.2, 1.6]]) {
     const g = new GB(), ww = 1.0, wh = 1.05;
@@ -297,6 +304,7 @@ function longHouse() {
     b.merge(g, { x: e * (hw + 0.05), y, z: zw, ry: (e * Math.PI) / 2 });
   }
   flowers(b, -hw - 0.25, 3.02, -0.9, 1.1, -Math.PI / 2); flowers(b, hw + 0.25, 3.02, -4.2, 1.1, Math.PI / 2);
+  yield;
   // the loft: a dormer on the side toward the square, a crooked chimney beside it
   { const g = new GB(), D = new Faces();
     g.box(1.9, 1.5, 2.2, 0, { y: 0.2, z: -0.7, colorFn: (x, y) => mix(TOWN.plankLo, TOWN.plank, Math.floor((x + 5) / 0.38) % 2 ? 0.7 : 1) });
@@ -309,8 +317,9 @@ function longHouse() {
   b.box(0.92, 0.14, 0.92, 0x7d7264, { x: -2.45, y: 8.66, z: -5.0 });
   b.cyl(0.19, 0.22, 0.42, TOWN.shutter, { x: -2.45, y: 8.9, z: -5.0, seg: 8 });
   F.into(b);
-  return b.build();
-}
+  yield;
+  return yield* b.buildSteps();
+});
 
 // ---------------------------------------------------------------- small things
 /** a paper lantern folded like a resting moth, 0.35 m, hanging from the origin (≤ 60 triangles): the wings one tent of paper, scalloped below, a lit body between

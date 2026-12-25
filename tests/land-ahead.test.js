@@ -8,6 +8,12 @@ import { World } from '../js/world.js';
 import { CellGrid } from '../js/world-collide.js';
 import { hydrateWorld } from '../js/world-ask.js';
 import { serveWorld } from '../js/world-worker-core.js';
+import { catParts } from '../js/cat.js';
+import { NPC_LOOKS } from '../js/content/looks.js';
+import { starkinDef } from '../js/models.js';
+import { mothParts } from '../js/moth.js';
+import { bazaarBoat } from '../js/props-bazaar.js';
+import { MODELS } from '../js/realms/props/duskwick-landmarks.js';
 
 const make = (id, o) => { const W = generateRealm(id, o); attachPost(W); return W; };
 /** what a worker of its own answers to `msg`, as the page gets it (cloned) */
@@ -71,5 +77,25 @@ describe('what a land is made of (sampleOf)', () => {
     expect(answer[0].sample).toEqual(S);
     expect(JSON.stringify(S).length).toBeLessThan(40000);
     for (const id of ['sandbox', 'home']) { const q = sampleOf(make(id)); expect([q.realm, q.types.length > 0, q.lampStrings]).toEqual([id, true, null]); }
+  });
+});
+
+describe('the long builders come in pieces, one a frame at the jetty (inSteps, GB.buildSteps)', () => {
+  /** gen run to its end → [the pieces it came in, what it returned] */
+  const run = (gen) => { for (let n = 1; ; n++) { const r = gen.next(); if (r.done) return [n, r.value]; } };
+  const same = (a, b, at) => { for (const k of ['geo', 'ol']) { const [p, q] = [a[k], b[k]].map((g) => Buffer.from(g.attributes.position.array.buffer)); expect([at, k, p.length > 0, Buffer.compare(p, q)]).toEqual([at, k, true, 0]); } };
+  test('the Tower, the houses, Kinako\'s boat, a moth, a cat and Mote: several pieces, and the very model the builder makes in one go', () => {
+    for (const [type, least] of [['duskwick_tower', 7], ['duskwick_stilt_house', 5], ['duskwick_long_house', 7]]) {
+      const make = MODELS[type][0], [n, m] = run(make.steps());
+      expect([type, n >= least]).toEqual([type, true]); same(m, make(), type);
+    }
+    const [n, B] = run(bazaarBoat.steps()); expect(n).toBeGreaterThan(4); same(B.body, bazaarBoat().body, 'boat');
+    for (const [parts, id] of [[mothParts, 'wick'], [catParts, 'kinako']]) {
+      const [k, spec] = run(parts.steps(NPC_LOOKS[id])), whole = parts(NPC_LOOKS[id]);
+      expect([id, k > 3, spec.map((p) => p.name)]).toEqual([id, true, whole.map((p) => p.name)]);
+      spec.forEach((p, i) => { if (p.b.ol.length) same(run(p.b.buildSteps())[1], whole[i].b.build(), id + ' ' + p.name); });
+    }
+    const L = NPC_LOOKS.mote, look = { ...L, pal: { ...L.pal, ink: '#010203' } }, [k, def] = run(starkinDef.steps(look));   // (a colour of its own: not made before)
+    expect([k > 8, starkinDef(look) === def]).toEqual([true, true]);
   });
 });

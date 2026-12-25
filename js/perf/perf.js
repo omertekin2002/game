@@ -778,7 +778,7 @@ const perf = {
    *  at once, under keepPrograms and without their pictures, so nothing of them stays but the programs. `from`: the step to begin with.
    *  → { at (steps done), busy, frames, ms, worst (the longest slice, ms), waits (for the driver, now), programs, frame(), stop() } */
   warmAhead(renderer, scene, camera, steps, { from = 0, programs = true } = {}) {
-    const self = this, par = programs && parallelCompile(renderer), rigs = new Map(), ctl = { at: from, busy: true, frames: 0, ms: 0, worst: 0, what: 0, waits: false, programs: 0, frame: null, stop: null };
+    const self = this, par = programs && parallelCompile(renderer), rigs = new Map(), ctl = { at: from, busy: true, frames: 0, ms: 0, worst: 0, waits: false, programs: 0, frame: null, stop: null };
     let holder = null, owned = [], queue = [];
     const flush = () => { for (const f of queue.splice(0)) f(); };
     const own = (x) => { if (x) owned.push(x); return x; }, put = (...objs) => { holder.push(...objs); };
@@ -788,13 +788,13 @@ const perf = {
       const n = self.keepPrograms(() => { for (const x of L) x.dispose(); });
       for (const m of n ? self.keep.slice(-n) : []) { m.map = null; for (const u of [m.uniforms, m.userData.uniforms]) for (const k in u || {}) if (u[k].value && u[k].value.isTexture) u[k].value = null; }
     };
-    const NEXT = true;   // (yielded: this frame has had its share)
+    const NEXT = true;   // (yielded: this frame has had its share. Nothing yielded: it may go on while its budget lasts, so a long piece ends the slice it is in)
     function* run() {
       for (; ctl.at < steps.length; ctl.at++) {
         holder = [];
         const it = steps[ctl.at](put, own);
-        if (it && typeof it.next === 'function') while (!it.next().done) yield NEXT;
-        yield NEXT;
+        if (it && typeof it.next === 'function') while (!it.next().done) yield;
+        yield;
         if (par) for (const on of [true, false]) for (const o of self.compileList(holder)) {
           const had = new Set(renderer.info.programs);
           queue = self.compileFor(renderer, camera, rigs, scene, on, o);
@@ -809,18 +809,17 @@ const perf = {
       }
     }
     const it = run();
-    ctl.frame = (budget = 5) => {
+    ctl.frame = (budget = 2) => {
       if (!ctl.busy) return false;
       const t0 = performance.now();
       let r;
-      ctl.what = ctl.at;
       try { do r = it.next(); while (!r.done && r.value !== NEXT && performance.now() - t0 < budget); } catch (e) {
         if (G.debugOn) console.warn('[Starseed] warm-up ahead', e);
         ctl.error = e; ctl.at = steps.length; r = { done: true };   // (as without it: the swap makes and compiles the rest)
       }
       const ms = performance.now() - t0;
       ctl.frames++; ctl.ms += ms;
-      if (ms > ctl.worst) { ctl.worst = ms; ctl.worstAt = ctl.what; }
+      if (ms > ctl.worst) { ctl.worst = ms; ctl.worstAt = ctl.at; }
       if (r.done) ctl.stop();
       return ctl.busy;
     };

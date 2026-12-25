@@ -248,7 +248,7 @@ export default {
   /** S-087b: the same before the swap, in parts: his shapes, and what he is lit with */
   standIns(L) {
     const C = cast(L.realm);
-    return C.length ? [...C.map((id) => () => { starkinDef(starkinLook(id)); }), (put, own) => {
+    return C.length ? [...C.map((id) => () => starkinDef.steps(starkinLook(id))), (put, own) => {
       quad = quad || new THREE.PlaneGeometry(1, 1);
       put(new THREE.Mesh(quad, own(glowMat())), new THREE.Mesh(starkinDef(starkinLook(C[0])).byName.light.built.geo, own(lightMat())));
     }] : [];

@@ -9,7 +9,7 @@
 //  she holds) > lamp, flame.
 import * as THREE from 'three';
 import { GB } from './toon.js';
-import { TAU, clamp, lerp } from './util.js';
+import { TAU, clamp, inSteps, lerp } from './util.js';
 
 const INK = 0x2a1a12, D = Math.PI / 180;
 const c1 = new THREE.Color(), c2 = new THREE.Color();
@@ -84,7 +84,7 @@ function feeler(b, sd, x, y, z, l, w, base, tip) {
 }
 
 /** → the parts of a rig for buildRig (js/models.js): [{ name, parent, pivot, b, own? }] */
-export function mothParts(look) {
+export const mothParts = inSteps(function* (look) {   // (S-087b: in a few pieces, js/models.js npcSteps)
   const P = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, new THREE.Color(c).getHex()])), wears = (x) => look.acc.includes(x), G = look.girth ?? 1;
   const body = new GB(), head = new GB(), feel = new GB(), lids = new GB(), armL = new GB(), armR = new GB(), extra = new GB(), lamp = new GB(), flame = new GB();
   const SHADE = mix(P.fluff, 0xc07f78, 0.5), SOFT = mix(P.fluff, 0xffcf8c, 0.36), WARM = mix(P.fluff, 0xf0a060, 0.5), RUFF = P.ruff ?? SOFT;
@@ -113,6 +113,7 @@ export function mothParts(look) {
     lay(3, 1, (u, v) => [lerp(-0.44, 0.44, u), lerp(0.3, 0.42, v)], 0.018, 0, { colorFn: (x, y) => mix(hi, P.apron, (y - 0.3) / 0.16) });
     if (P.stain) for (const [a, y, r] of [[-0.56, 0.17, 0.034], [0.5, 0.21, 0.026], [0.62, 0.14, 0.02]]) lay(7, 1, (u, v) => [a + Math.cos(u * TAU) * r * 4 * v, y + Math.sin(u * TAU) * r * v], 0.026, P.stain, { flip: true });
   }
+  yield;
   // ---- the wings
   const dark = cloak ? mix(P.wing, 0x3f9a84, 0.55) : mix(P.wing, 0x54406c, 0.42), pale = mix(P.wing, 0xfff6e0, 0.42), root = mix(P.wing, P.fluff, 0.6);
   const paint = (t, v) => (v > 0.99 ? dark : v < 0.2 ? root : mix(P.wing, pale, 0.6 * Math.sin(Math.PI * t) * (1 - Math.abs(v - 0.55) * 1.6)));
@@ -143,6 +144,7 @@ export function mothParts(look) {
     for (let k = 0; k < 12; k++) { const [x, y, z] = bell(0.36 + k * 0.506, 1.0); body.add(mesh([-0.024, 0.012, 0, 0.024, 0.012, 0, 0, -0.056, 0], [0, 2, 1]), deep, { x, y, z, ry: Math.atan2(x, z), outline: false }); }
     for (const sd of [-1, 1]) { body.sphere(0.038, lit, { x: sd * 0.036, y: 0.385, z: 0.3 * G, sx: 1.25, sy: 0.85, rz: sd * 0.5, ws: 5, hs: 3 }); body.cone(0.036, 0.13, P.shawl, { x: sd * 0.036, y: 0.312, z: 0.295 * G, rz: sd * 0.28, rx: 0.1, sz: 0.5, seg: 4 }); }
   }
+  yield;
   // ---- the head: wide and round, its cheeks low
   { const g = new THREE.SphereGeometry(1, 12, 7, 0, TAU, 0, Math.PI * 0.84), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 + 0.07 * Math.max(0, -y) * (1 + y); p.setXYZ(i, p.getX(i) * HX * k, y * HH, p.getZ(i) * HZ * k); } g.computeVertexNormals(); head.add(g, 0, { y: HY, colorFn: (x, y, z, nx, ny) => mix(WARM, SOFT, 0.62 + ny * 0.7) }); }
   /** the place on the face at bearing a (0 the front) and y m from the middle */
@@ -194,6 +196,7 @@ export function mothParts(look) {
     c.add(button(0.024 * k, 5), 0xffe2a0, { y: 0.084 * k, z: 0.262 * k + 0.0145, rx: -0.12, glow: 0.5, ...plain });
     head.merge(c, { y: HY + (big ? 0.075 : 0.1), rz: big ? 0.3 : 0.06, rx: big ? 0.02 : -0.14, x: big ? -0.012 : 0 });
   }
+  yield;
   // ---- the paws, and what they hold
   const paw = (b, x, y, z, r = 0.052) => {
     b.sphere(r, 0, { x, y, z, sy: 0.94, ws: 6, hs: 4, colorFn: (a, h) => mix(SHADE, SOFT, (h - y) / r * 0.5 + 0.6) });
@@ -252,4 +255,4 @@ export function mothParts(look) {
     ['extra', 'body', [0, 0.3, F], extra], ['lamp', 'extra', hang(lamp, 1), lamp], ['flame', 'extra', hang(flame, 0), flame]].filter((q) => !q[3].empty);
   for (const q of all) for (const g of q[3].parts) g.scale(s, s, s);
   return all.map(([name, parent, pivot, b]) => ({ name, parent, pivot: pivot.map((v) => v * s), b, own: name === 'lamp' }));
-}
+});

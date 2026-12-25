@@ -663,13 +663,19 @@ export class GB {
     return this;
   }
   get empty() { return this.parts.length === 0; }
-  build() {
-    if (!this.parts.length) return { geo: null, ol: null };
+  body() {
     const geo = mergeGeometries(this.parts, false);
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
-    const ol = this.ol.length ? outlineGeometry(this.ol) : null;
-    return { geo, ol };
+    return geo;
+  }
+  build() { return this.parts.length ? { geo: this.body(), ol: this.ol.length ? outlineGeometry(this.ol) : null } : { geo: null, ol: null }; }
+  /** S-087b: build(), a generator that lets go between the body and its ink line */
+  *buildSteps() {
+    if (!this.parts.length) return this.build();
+    const geo = this.body();
+    yield;
+    return { geo, ol: this.ol.length ? outlineGeometry(this.ol) : null };
   }
 }
 

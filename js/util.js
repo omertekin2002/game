@@ -34,6 +34,8 @@ export function dir3(yaw, pitch, out) { const c = Math.cos(pitch); return out.se
 // the FP item-get item, drawn in its own pass over the world (Game.renderPresent) until WP2's viewmodel pass
 export const LAYER = { WORLD: 0, BODY: 1, PRESENT: 2, DEBUG: 3 };
 /** layers are not inherited: set one on every descendant (except `skip`) */
+/** S-087b: a model's builder in pieces, for whoever makes it between two frames: gen, a generator that yields where a frame may end and returns the model. → the builder in one go, gen itself its `steps` */
+export const inSteps = (gen) => Object.assign((...a) => { const it = gen(...a); for (;;) { const r = it.next(); if (r.done) return r.value; } }, { steps: gen });
 export function setLayer(obj, layer, skip = null) { obj.traverse((o) => { if (o !== skip) o.layers.set(layer); }); }
 export function distToSeg(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az;

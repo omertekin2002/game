@@ -4,7 +4,7 @@
 //  signPaint() → the board's canvas, or null without a DOM. flagList() → every flag of the bunting and the big one at the masthead; flagGeo(list) → their mesh, waveFlags(geo, list, t, snap) moves it
 import * as THREE from 'three';
 import { GB } from './toon.js';
-import { TAU, clamp, hash2, lerp } from './util.js';
+import { TAU, clamp, hash2, inSteps, lerp } from './util.js';
 
 /** length, beam, deck height; the stall's ends (x), its roof's profile [z, y] from the back to the front; the mast's place and top; where the bell hangs; the sign's middle and size */
 export const BOAT = { len: 12, beam: 5, deck: 0.82, stall: [-3.7, 1.35], roof: [[-1.75, 2.72], [-1.1, 3.06], [-0.2, 3.24], [0.9, 3.08], [2.15, 2.62]], mast: [2.2, 7], bell: [1.72, 2.5, 1.72], sign: [-1.18, 3.95, 5, 1.25] };
@@ -112,8 +112,9 @@ function rest(b) {
 const CLEAT_AT = { x: 1.9, y: 1.24, z: 2.28 };
 export const CLEAT = [CLEAT_AT.x, CLEAT_AT.y, CLEAT_AT.z];
 
-export function bazaarBoat() {
-  const b = new GB(); hull(b); stall(b); rest(b);
+export const bazaarBoat = inSteps(function* () {   // (S-087b: in pieces, js/bazaar-mod.js standIns)
+  const b = new GB();
+  for (const part of [hull, stall, rest]) { part(b); yield; }
   const [sx, sy, sw, sh] = BOAT.sign;
   b.box(sw + 0.18, sh + 0.16, 0.12, WOODD, { x: sx, y: sy, z: 0 });
   for (const x of [-1.9, 1.9]) b.cyl(0.05, 0.05, 0.5, WOODD, { x: sx + x, y: 3.3, z: 0, seg: 6, outline: false });
@@ -122,9 +123,10 @@ export function bazaarBoat() {
   const sign = new THREE.BufferGeometry(); sign.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sign.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); sign.computeVertexNormals(); sign.computeBoundingSphere();
   const q = new GB(), brass = { colorFn: (x, y, z, nx, ny) => mix(0xa86a1c, 0xffd66a, ny * 0.35 + 0.55 + nx * 0.2) };
   q.lathe([[0.0, -0.02], [0.075, -0.05], [0.1, -0.16], [0.125, -0.27], [0.18, -0.34], [0.165, -0.35], [0, -0.28]], 0, { seg: 9, ...brass }); q.torus(0.035, 0.012, 0xa86a1c, { y: 0.0, ts: 6, rs: 3, outline: false }); q.sphere(0.045, WOODD, { y: -0.37, ws: 7, hs: 5, outline: false }); q.tube([[0, -0.4, 0], [0.01, -0.55, 0], [0, -0.7, 0]], 0.012, 0xb9553f, { tseg: 3, rs: 4, outline: false });
-  const body = b.build(), bell = q.build(), flags = flagList();
+  yield;
+  const body = yield* b.buildSteps(), bell = q.build(), flags = flagList();
   return { body, sign, bell, tris: (body.geo.attributes.position.count + sign.attributes.position.count + bell.geo.attributes.position.count) / 3 + flagTris(flags) };
-}
+});
 
 /** the board: his own hand, in a hurry → a canvas */
 export function signPaint() {

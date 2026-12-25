@@ -69,7 +69,7 @@ export default {
   },
   warmRoots() { return this.group ? [this.group] : []; },
   standIns(L) {
-    return L.bazaar ? [() => { shapes = shapes || bazaarBoat(); }, (put, own) => {
+    return L.bazaar ? [function* () { if (!shapes) { const S = yield* bazaarBoat.steps(); shapes = shapes || S; } }, (put, own) => {
       const sign = own(boardMat()), S = shapes || (shapes = bazaarBoat());
       sign.map = own(new THREE.DataTexture(new Uint8Array(4), 1, 1));   // (any picture will do; and it comes after the material, as paint()'s does: toonMat's own programs go by what it was made with)
       put(new THREE.Mesh(S.sign, sign), new THREE.Mesh(own(flagGeo(flagList())), own(flagMat())));

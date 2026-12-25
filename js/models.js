@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
 import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
-import { TAU, clamp } from './util.js';
+import { TAU, clamp, inSteps } from './util.js';
 import { ENEMY } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
 import { mothParts } from './moth.js';
@@ -32,6 +32,12 @@ export function buildRig(spec) {
   const byName = {};
   parts.forEach((p) => (byName[p.name] = p));
   return { parts, byName };
+}
+
+/** S-087b: buildRig(spec), a generator that lets go between its parts */
+function* rigSteps(spec) {
+  for (const p of spec) { yield; p.made = yield* p.b.buildSteps(); }
+  return buildRig(spec);
 }
 
 /** Create meshes for a rig def. Returns { root, nodes, mat, matT, mats }. A part with `own` gets a material to itself (S-089:
@@ -640,10 +646,8 @@ const LOOK_RIGS = { bird: birdDef, frog: frogDef, moth: (look) => buildRig(mothP
 export function* npcSteps(id) {
   const look = Object.hasOwn(NPC_LOOKS, id) ? NPC_LOOKS[id] : null, parts = look && LOOK_PARTS[look.rig];
   if (parts && !defCache['npc_' + id]) {
-    const spec = parts.steps ? yield* parts.steps(look) : parts(look);
-    for (const p of spec) { yield; p.made = p.b.build(); }
-    yield;
-    cached('npc_' + id, () => buildRig(spec));
+    const def = yield* rigSteps(yield* parts.steps(look));
+    cached('npc_' + id, () => def);
   }
   npcDef(id);
 }
@@ -1081,8 +1085,9 @@ function layOver(b, at, color, { u = [0, 1], v = [0, 1], nu = 12, nv = 3, off = 
  *  a hood with the face in its shade, three firefly jars at the hem, a cracked lens for a brooch or a star for a pendant. 1 m from the
  *  wisp's tip (y 0) to the top; scale it by h. Nodes: body > cloak, light (what shows under the cloak), wisp, jars, brooch, pendant, head >
  *  skull, face, eyes, brows, mouth, glints (the eyes in the hood's shade), hood, cowl (the hood laid back). js/starkin.js shows, lights and moves them */
-export function starkinDef(look) {
-  return cached('starkin_' + JSON.stringify([look.pal, look.acc]), () => {
+export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js/starkin.js standIns)
+  const key = 'starkin_' + JSON.stringify([look.pal, look.acc]);
+  if (!defCache[key]) {
     const C = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, Array.isArray(c) ? c.map((x) => new THREE.Color(x).getHex()) : new THREE.Color(c).getHex()]));
     const wears = (x) => look.acc.includes(x), G = {}, part = (name) => (G[name] = new GB()), mix = new THREE.Color(), mix2 = new THREE.Color();
     const blend = (a, b, k) => mix.set(a).lerp(mix2.set(b), clamp(k, 0, 1)).getHex();
@@ -1114,6 +1119,7 @@ export function starkinDef(look) {
     const mouth = part('mouth'), brows = part('brows');
     for (const sd of [-1, 1]) brows.box(0.036, 0.0075, 0.006, C.mouth, { x: sd * 0.064, y: HY + 0.064, z: on(0.064, 0.064) + 0.002, rz: -sd * 0.42, outline: false });
     mouth.torus(0.021, 0.0052, C.mouth, { y: HY - 0.052, z: on(0, 0.05) + 0.001, arc: Math.PI, ts: 6, rs: 3, outline: false });
+    yield;
     if (wears('cloak')) {
       const cloak = part('cloak');
       // a bell of cloth, its hem in soft scallops, lifted in front where the jars hang
@@ -1136,6 +1142,7 @@ export function starkinDef(look) {
       for (let k = 0; k < 14; k++) layOver(cloak, at, C.stitch, { u: [k / 14 + 0.012, k / 14 + 0.05], v: [0.91, 0.94], nu: 1, nv: 1, off: 0.007, glow: 0.5, outline: false });
       cloak.torus(0.115, 0.034, light, { y: NECK + 0.015, z: 0.005, rx: Math.PI / 2, sz: 1.15, rs: 4, ts: 10, glow: 0.3 });
     }
+    yield;
     if (wears('hood')) {
       // most of a ball, open to the front, its brow over his eyes and its point sagging back
       const R = 0.242, OPEN = 1.06, back = new THREE.Vector3(0.22, 0.86, -0.46).normalize(), hood = part('hood'), h = new THREE.Vector3();
@@ -1161,6 +1168,7 @@ export function starkinDef(look) {
       // laid back: a thick roll round his neck, higher behind
       part('cowl').torus(0.15, 0.052, light, { y: NECK + 0.045, z: -0.03, rx: Math.PI / 2 + 0.32, sz: 0.9, rs: 5, ts: 12, glow: 0.3 });
     }
+    yield;
     if (wears('jars')) {
       const jars = part('jars');
       for (const [a, y] of [[-0.62, 0.225], [0.1, 0.2], [0.78, 0.235]]) {
@@ -1178,7 +1186,8 @@ export function starkinDef(look) {
     }
     if (wears('pendant')) part('pendant').shape(starShape(0.052, 0.026), 0.016, C.jar, { y: NECK - 0.005, z: 0.165, glow: 0.9, bevel: 0.004 });
     const N = [0, NECK, 0], node = (name, parent, pivot) => (G[name] ? [{ name, parent, pivot, b: G[name], noShadow: true }] : []);
-    return buildRig([
+    yield;
+    const def = yield* rigSteps([
       { name: 'body', pivot: [0, 0.45, 0], b: new GB(), noShadow: true },
       ...node('cloak', 'body', [0, 0.635, 0]), ...node('light', 'body', [0, 0.45, 0]), ...node('wisp', 'body', [0, 0.32, 0]), ...node('jars', 'body', [0, 0.28, 0]),
       ...node('brooch', 'body', N), ...node('pendant', 'body', N), ...node('cowl', 'body', N),
@@ -1186,8 +1195,10 @@ export function starkinDef(look) {
       ...node('skull', 'head', [0, HY, 0]), ...node('face', 'head', [0, HY, 0]), ...node('eyes', 'head', [0, HY, 0]), ...node('mouth', 'head', [0, HY - 0.052, 0]), ...node('brows', 'head', [0, HY, 0]),
       ...node('glints', 'head', [0, HY, 0]), ...node('hood', 'head', N),
     ]);
-  });
-}
+    cached(key, () => def);
+  }
+  return defCache[key];
+});
 
 // ---------------------------------------------------------------- pickups & small things
 export function gemBuilt() {

@@ -6,9 +6,9 @@
 //    sample.js). From that the land's own builders make one of everything: landSteps() below, and each module's `standIns(L)` (js/modules.js). js/perf/perf.js warmAhead
 //    runs them: at most a slice a frame, a program at a time.
 //  - Nothing of it is in the scene or in the save. He walks away (FAR), a menu to the title, another realm: it stops where it is, its bundle is given back, and the next time
-//    it goes on from there. What the driver takes too long over for a moving picture (the ground's program) waits until the chart is open. He sails before it is done: it goes on behind the card,
+//    it goes on from there. What the driver takes too long over for a moving picture (`veiled`) waits until the chart is open. He sails before it is done: it goes on behind the card,
 //    whose first 2 s wait for it (CROSSING.ready), and the rest is the swap's, as it all was before.
-//  G.debug.chart.ahead() → { id, state: 'files' | 'warm' | 'ready' (but for what waits for the chart or the card) | 'done' | 'off' (no worker, or it failed), at, steps, programs, frames, ms, worst, warmed: [land ids] }; id null where there is nothing to do
+//  G.debug.chart.ahead() → { id, state: 'files' | 'warm' | 'ready' (but for what waits for the chart or the card) | 'done' | 'off' (no worker, or it failed), at, steps, veiled (the last so many wait), programs, frames, ms, worst, warmed: [land ids] }; id null where there is nothing to do
 import * as THREE from 'three';
 import { Assets } from './assets.js';
 import { chartView, sailable } from './chart.js';
@@ -17,50 +17,51 @@ import { G } from './core.js';
 import { Halos } from './fx.js';
 import { npcSteps } from './models.js';
 import { requestBundle } from './pwa.js';
-import { installLandModels, lamplighterChestParts, propSteps } from './props.js';
+import { PROP_KIND, installLandModels, lamplighterChestParts, propSteps } from './props.js';
 import { REALMS } from './realms/index.js';
 import { paletteOf } from './realms/palettes.js';
 import { bundlesOf } from './realms/manager.js';
 import { Scenery } from './scatter.js';
 import { glowMat } from './starkin.js';
 import { groundStandIns } from './terrain.js';
+import { weldIndexed } from './toon.js';
 import { askWorker } from './world-ask.js';
 
 /** how near to the bollard (m) it begins, and how far off it stops */
 export const NEAR = 32, FAR = 44;
-/** ms of work a frame: at the jetty, and behind the sailing card */
-const SLICE = 5, VEILED = 12;
+/** ms of work a frame after which no further piece is begun: at the jetty (the longest piece takes 5 to 8 in a cold page), and behind the sailing card */
+const SLICE = 2, VEILED = 12;
 const LISTS = ['types', 'waystones', 'beacons', 'storyMarks', 'ruins', 'curios', 'rootGates', 'portals', 'gates', 'rocks', 'acorns', 'chests', 'secrets', 'air', 'rockRoofs'];
 const KIT = ['waystones', 'beacons', 'storyMarks', 'ruins', 'curios', 'rootGates', 'portals', 'gates'], FINDS = ['gates', 'rocks', 'acorns', 'curios'];
 
-/** everything land `L` (its sample) is drawn with that is made once a session, as the steps of a warmAhead: the programs first, then the models, and
- *  last what is `veiled` */
+/** everything land `L` (its sample) is drawn with that is made once a session, as the steps of a warmAhead: the light programs and the models, and last what is `veiled`:
+ *  the programs whose link takes the driver 20 to 70 ms, too much beside a moving picture (the air's, the landmarks', what bends as he walks through it, the ground and the
+ *  sea). They wait for a picture that stands still (LandAhead.veiled) */
 export function landSteps(game, L) {
-  const P = paletteOf(REALMS[L.realm].palette), skin = P.props || null, out = [];
+  const P = paletteOf(REALMS[L.realm].palette), skin = P.props || null, out = [], late = [];
   const none = { ...Object.fromEntries(LISTS.map((k) => [k, []])), props: [], deco: [], bridges: [], lampStrings: null, fan: null, towerGlass: null, vaultDoor: null, moorings: [], palette: P, realm: L.realm, size: L.size, half: L.half, hAt: () => 0, ground: () => 0 };
   // one of the Scenery's own builders on a World that holds only `more`: what it makes goes with the step, its cached models stay
   const view = (more, build) => (put, own) => { const s = own(new Scenery({ ...none, ...more }, new THREE.Group())); build(s); put(s.root); };
-  for (const a of L.air) out.push(view({ air: [a] }, (s) => s.buildAir()));
-  for (const k of ['lampStrings', 'fan', 'towerGlass', 'vaultDoor']) if (L[k]) out.push(view({ [k]: L[k] }, (s) => s.buildLandmarks()));
-  for (const r of L.rockRoofs) out.push(view({ rockRoofs: [{ ...r, bx: r.ax + 1, bz: r.az, room: 0 }] }, (s) => s.buildLandmarks()));   // (a step of it: only the program is wanted)
+  for (const a of L.air) late.push(view({ air: [a] }, (s) => s.buildAir()));
+  for (const k of ['lampStrings', 'fan', 'towerGlass', 'vaultDoor']) if (L[k]) late.push(view({ [k]: L[k] }, (s) => s.buildLandmarks()));
+  for (const r of L.rockRoofs) late.push(view({ rockRoofs: [{ ...r, bx: r.ax + 1, bz: r.az, room: 0 }] }, (s) => s.buildLandmarks()));   // (a step of it: only the program is wanted)
   for (const m of game.modules) if (m && typeof m.standIns === 'function') out.push(...m.standIns(L));
   out.push((put, own) => { const h = new Halos(new THREE.Group(), game.fx.atlas, [{ x: 0, y: 0, z: 0, size: 1, color: 0xffffff }]); own(h); put(h.points); });
   out.push((put, own) => put(new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(glowMat()))));
   // (as many of each as there are: whether a prop has a far shape, and so which program draws it, goes by their number)
-  for (const { type, s, n } of L.types) out.push(function* (put, own) {
-    yield* propSteps(type, skin);
-    yield;
-    view({}, (q) => q.buildInstanced(Array.from({ length: n }, () => ({ type, s, x: 0, y: 0, z: 0 }))))(put, own);
-  });
+  for (const { type, s, n } of L.types) {
+    const all = view({}, (q) => q.buildInstanced(Array.from({ length: n }, () => ({ type, s, x: 0, y: 0, z: 0 }))));
+    if (PROP_KIND[type] === 'grass') { out.push(() => propSteps(type, skin)); late.push(all); } else out.push(function* (put, own) { yield* propSteps(type, skin); yield; all(put, own); });
+  }
+  if (L.rootGates.length) for (const t of ['kit_rootgate', 'kit_rootgate_plug']) out.push(() => propSteps(t, skin));   // (two models for one row: each in its turn)
   for (const k of KIT) for (const row of L[k]) out.push(view({ [k]: [row] }, (s) => s.buildKit()));
   for (const k of FINDS) for (const row of L[k]) out.push(view({ [k]: [row] }, (s) => s.buildFinds()));
-  if (L.chests.some((c) => c.look === 'lamplighter')) out.push(() => { lamplighterChestParts(); });
+  if (L.chests.some((c) => c.look === 'lamplighter')) out.push(function* () { const P = yield* lamplighterChestParts.steps(); for (const b of [P.body, P.lid]) { yield; weldIndexed(b.geo); } });
   for (const c of L.chests) out.push(view({ chests: [c] }, (s) => s.buildChests()));
   for (const c of L.secrets) out.push(view({ secrets: [c] }, (s) => s.buildSecrets()));
   for (const d of FOLK) if (d.realm === L.realm) out.push(() => npcSteps(d.id));
-  // the ground and the sea: the driver takes 40 to 70 ms over the ground's program, too much beside a moving picture. It waits for one that stands still (LandAhead.veiled)
-  out.push(Object.assign((put, own) => { const g = groundStandIns(P); g.own.forEach(own); put(...g.objs); }, { veiled: true }));
-  return out;
+  late.push((put, own) => { const g = groundStandIns(P); g.own.forEach(own); put(...g.objs); });
+  return [...out, ...late.map((f) => Object.assign(f, { veiled: true }))];
 }
 
 export class LandAhead {
@@ -121,6 +122,6 @@ export class LandAhead {
   }
   state() {
     const J = this.job, warmed = Object.keys(this.left).filter((k) => this.left[k] === 0), w = J && J.warm;
-    return J ? { id: J.id, state: J.off ? 'off' : !w ? 'files' : this.ready() ? 'ready' : w.busy ? 'warm' : 'done', at: w ? w.at : 0, steps: J.steps.length, programs: w ? w.programs : 0, frames: w ? w.frames : 0, ms: w ? +w.ms.toFixed(1) : 0, worst: w ? +w.worst.toFixed(1) : 0, worstAt: w ? w.worstAt : null, error: w && w.error ? String(w.error.stack) : null, warmed } : { id: null, state: null, warmed };
+    return J ? { id: J.id, state: J.off ? 'off' : !w ? 'files' : this.ready() ? 'ready' : w.busy ? 'warm' : 'done', at: w ? w.at : 0, steps: J.steps.length, veiled: J.steps.filter((f) => f.veiled).length, programs: w ? w.programs : 0, frames: w ? w.frames : 0, ms: w ? +w.ms.toFixed(1) : 0, worst: w ? +w.worst.toFixed(1) : 0, worstAt: w ? w.worstAt : null, error: w && w.error ? String(w.error.stack) : null, warmed } : { id: null, state: null, warmed };
   }
 }

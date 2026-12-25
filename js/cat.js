@@ -8,7 +8,7 @@
 //  MISO is the shipped cat (npcDef('miso')): her geometry is what it was, to the last bit (tests/bazaar.test.js). Nodes: body > head, armL, armR.
 import * as THREE from 'three';
 import { GB } from './toon.js';
-import { TAU, clamp, lerp } from './util.js';
+import { TAU, clamp, inSteps, lerp } from './util.js';
 
 const INK = 0x2a1a12;
 const c1 = new THREE.Color(), c2 = new THREE.Color();
@@ -47,10 +47,7 @@ function star(b, r, t, color, o) {
 }
 
 /** → the parts of a rig for buildRig (js/models.js): [{ name, parent, pivot, b }] */
-export function catParts(look) { const it = catSteps(look); for (;;) { const r = it.next(); if (r.done) return r.value; } }
-/** S-087b: the same in a few parts, for whoever makes him between two frames (js/models.js npcSteps) */
-catParts.steps = catSteps;
-function* catSteps(look) {
+export const catParts = inSteps(function* (look) {   // (S-087b: in a few pieces, js/models.js npcSteps)
   const hex = (c) => new THREE.Color(c).getHex(), P = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, Array.isArray(c) ? c.map(hex) : hex(c)])), wears = (x) => look.acc.includes(x), open = look.eyes === 'open';
   // (under this sun and tone mapping the card's sand pales to grey, and the kerchief to mint: both are laid a step deeper, as Duskwick's planks are)
   if (open) { P.fur = mix(P.fur, 0xe09a48, 0.6); P.stripes = mix(P.stripes, 0x8a4a1c, 0.5); if (P.neckerchief != null) P.neckerchief = mix(P.neckerchief, 0x0e7a78, 0.5); }
@@ -74,6 +71,7 @@ function* catSteps(look) {
     body.sphere(look.tail * 1.04, mix(P.fur, P.muzzle, 0.45), { x: 0.325, y: 0.615, z: -0.277, ws: 8, hs: 6 });
   } else body.tube([[0, 0.15, -0.2], [0.12, 0.2, -0.35], [0.22, 0.45, -0.32], [0.18, 0.62, -0.25]], 0.05, 0, { tseg: 16, rs: 6, colorFn: (x, y) => (Math.floor(y * 14) % 2 ? P.fur : P.stripes) });
 
+  yield;
   if (wears('waistcoat')) {
     // a shell round the body, open a hand's breadth in front and flared at the hem, gold along every edge
     const GAP = 0.2, r = (y) => bellR(y) + 0.022 + 0.032 * clamp((0.26 - y) / 0.1, 0, 1), rows = [0.155, 0.23, 0.31, 0.4, 0.468], deep = mix(P.waistcoat, 0x1c1030, 0.38), lit = mix(P.waistcoat, 0xc9a6f0, 0.16), edge = (y) => GAP + (y > 0.33 ? (y - 0.33) * 2.6 : (0.33 - y) * 1.1);
@@ -204,4 +202,4 @@ function* catSteps(look) {
     for (const [, , , b] of all) for (const g of b.parts) g.scale(s, s, s);
   }
   return all.map(([name, parent, pivot, b]) => ({ name, ...(parent ? { parent } : null), pivot: pivot.map((v) => v * s), b }));
-}
+});

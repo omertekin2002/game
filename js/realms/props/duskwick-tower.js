@@ -7,7 +7,7 @@
 // The panes are a mesh of their own (js/realms/landmarks-view.js), the great lamp is a kit_beacon (W.beacons 'duskwick:beacon').
 import * as THREE from 'three';
 import { GB } from '../../toon.js';
-import { clamp, hash2, lerp, TAU } from '../../util.js';
+import { clamp, hash2, inSteps, lerp, TAU } from '../../util.js';
 import { DUSK, limb, mix } from './duskwick.js';
 
 const D2R = Math.PI / 180;
@@ -274,10 +274,7 @@ function proxy() {
 }
 
 /** the Tower (≤ 7,000 triangles, its proxy ≤ 600) */
-export function towerModel() { const it = towerSteps(); for (;;) { const r = it.next(); if (r.done) return r.value; } }
-/** S-087b: the same, a few courses of stone at a time, for whoever makes it between two frames (js/props.js propSteps) */
-towerModel.steps = towerSteps;
-function* towerSteps() {
+export const towerModel = inSteps(function* () {   // (S-087b: a few courses of stone at a time, js/props.js propSteps)
   const b = new GB(), yaw = -TOWER.dir * D2R + Math.PI;
   b.cyl(4.68, 4.86, 1.3, 0, { y: 0.0, seg: 20, open: true, outline: false, colorFn: (x, y) => mix(STONE.joint, STONE.mossDark, 0.4) });
   stones(b, -0.35, 0.62, 13, () => 4.82, 3, { course: 1, proud: 0.09, moss: 1.3 });
@@ -300,4 +297,4 @@ function* towerSteps() {
   const X = proxy();
   yield;
   return { ...b.build(), lod: { geo: X.geo, hull: X.ol, band: [112, 124], ink: [1e9, 2e9] } };
-}
+});

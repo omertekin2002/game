@@ -10,7 +10,7 @@ import { KEEP_MODELS, lamplighterTrim } from './props-finds.js';
 import * as DUSKWICK from './realms/props/duskwick.js';
 import { MODELS as DUSKWICK_LANDMARKS } from './realms/props/duskwick-landmarks.js';
 import { spiralPoints } from './spiral.js';
-import { TAU, hash2 } from './util.js';
+import { TAU, hash2, inSteps } from './util.js';
 import { world as TW } from './tune.js';
 
 // Baked gradients following the surface normal.
@@ -1539,16 +1539,19 @@ export function dandelionCloth() {
 export const CHEST = { hinge: [0, 0.56, -0.35], lidHeight: 0.289, heartScale: 1.15 };
 
 /** the Lamplighters' chest (S-086a): the shipped one, painted or built, with brass corners and a spiral lock plate */
-export function lamplighterChestParts() {
+export const lamplighterChestParts = inSteps(function* () {   // (S-087b: in pieces, js/land-ahead.js)
   if (cache.chestLamplighter) return cache.chestLamplighter;
   const body = new GB(), lid = new GB();
   if (!addPaintedPart(body, 'coin') || !addPaintedPart(lid, 'coinLid')) {
     body.parts.length = body.ol.length = lid.parts.length = lid.ol.length = 0;
     chestInto(body, lid, false);
   }
+  yield;
   lamplighterTrim(body, lid);
-  return (cache.chestLamplighter = { body: body.build(), lid: lid.build() });
-}
+  yield;
+  const made = { body: yield* body.buildSteps(), lid: yield* lid.buildSteps() };
+  return (cache.chestLamplighter = cache.chestLamplighter || made);
+});
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';
   const base = paintedPart(name), top = paintedPart(name + 'Lid');

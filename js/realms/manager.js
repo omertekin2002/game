@@ -29,7 +29,7 @@
 //
 // Timing (this.last): ms is the swap's own work (save, teardown, generation, build, setWorld, warm-up, placement), not the
 // fades nor the frame the loading card waits for; genMs the generation (0 for a resident parent; of a World from the worker, what taking it in cost the page: `off` true); buildMs the build,
-// setWorld (every module's onWorld) and the warm-up.
+// setWorld (every module's onWorld) and the warm-up. A crossing adds card, how long it was up, and waited, how long after asking for it the World's worker answered or was given up.
 import { G, addTrack, addAmbience, musicAhead } from '../core.js';
 import { EV } from '../events.js';
 import { Assets } from '../assets.js';
@@ -135,7 +135,7 @@ export class RealmManager {
     }
     const g = this.game;
     this.busy = true;
-    if (how === 'sail' && id !== 'home') o = { ...o, land: askLand(id, LAND_WAIT) };   // (a land has no resident parent: its World is always made)
+    if (how === 'sail' && id !== 'home') o = { ...o, land: askLand(id, LAND_WAIT), asked: now() };   // (a land has no resident parent: its World is always made)
     if (g.ui.cardArt) g.ui.cardArt(cardFor(id, how));   // (its loading card's painting: under way before the rest of its files ask for the line)
     g.player.frozen = true;          // 1: input lock (the fade also stops gameplay input: game.playing)
     g.player.vel.set(0, 0);
@@ -188,7 +188,7 @@ export class RealmManager {
     if (id !== 'home') bundlesOf(id).forEach((q) => requestBundle(q));
     try { await Promise.all(bundlesOf(id).map((q) => Assets.loadRealm(q))); } catch (e) { if (G.debugOn) console.warn('[Starseed] realm assets ' + id, e); }   // missing keys fall back
     installLandModels(Assets.gltf, id);   // S-084a: the painted models of the land's own props, before its scene is built
-    const world = o.land ? await o.land.done : null;
+    const world = o.land ? await o.land.done : null, waited = o.land ? now() - o.asked : 0;
     if (sea && g.sail) await g.sail.ahead.finish(id, up + CROSSING.ready * 1000);   // S-087b: he was quicker than the warm-up at the jetty
     if (sea) musicAhead(CROSSING.ahead);
     const r = this.swap(id, spawnId, sea ? { ...o, world, travel: 'chart:' + id } : o);   // 3, 4, 6, 7, 8
@@ -197,7 +197,7 @@ export class RealmManager {
       const left = CROSSING.min * 1000 - (now() - up);
       if (left > 0) await new Promise((ok) => setTimeout(ok, left));
       this.crossing = false;
-      r.card = +(now() - up).toFixed(0);
+      r.card = +(now() - up).toFixed(0); r.waited = +waited.toFixed(0);
       g.updateMusic();
     }
     g.ui.hideRealmCard();
