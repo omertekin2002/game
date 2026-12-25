@@ -1,7 +1,7 @@
 // Hoot's Field Notes, the Lore tab (S-038a; docs/roadmap/bible/systems.md#journal, charter.md#always tone rule 8: every
 // one-time scene and every piece of lore can be found again). Registered with the journal frame (js/hud/journal.js
 // registerTab); js/ui.js imports this module. Read-only over the save: nothing here writes S.
-//  Sections: registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S) }). rows gives the section's
+//  Sections: registerLoreSection({ id, order, title, rows(S), detail(row, el, S, journal), margin?(row, S) }). title: a text id, or (S) → one. rows gives the section's
 //    rows (objects with at least `title`, a shown string, and optionally `chips` and `dim`); a section with no rows is
 //    hidden, and the tab is hidden when every section is. S-038a registers three, S-065 one:
 //    The Myth (10): one row per instalment Shellby told (flags inst:1-3), its text under "Elder Shellby told you"; .3b
@@ -17,6 +17,9 @@
 //      names its writer ("?" for the unsigned bottle until the true ending) or its title, and the land it was found in; picking
 //      it, or Read again, opens its card (js/hud/letter.js) over the journal. An unfound one shows its number and nothing else.
 //      A section waits until a letter of its kind is found, or lies in a land that is out for this save (letterOut; the Lamp Logs: once Duskwick is, S-091).
+//    Notes signed M (45), S-090b: the notes of js/content/mote-notes.js that Pip has read, in their own order, each in the letter frame with Hoot's word on it in the
+//      margin. The section is called "Mote" once he has said his name (flag:moteNamed), never before.
+//      The note of each Deep Hollow (S-093b) is among them, after the others, with its land's name.
 //    Hoot's Sketchbook (50), S-076: the views Pip has sketched, in id order, each large with Hoot's caption; then the pages of his
 //      prose that ten, twenty and thirty sketches open. His note on each of those is in the margin beside its page, the newest
 //      beside the sketches.
@@ -44,6 +47,7 @@ import { iconHtml } from './icons.js';
 import { REALM_TEXT, registerTab } from './journal.js';
 import { foundLetter, hasLetter, letterCount, letterRow, letterRows, letterText, writerOf } from '../content/letters.js';
 import { inked } from './letter.js';
+import { notesRead } from '../content/mote-notes.js';
 import { marginNote, pages, sketches } from '../vistas.js';
 import { sketchHtml } from './sketches.js';
 import { uiSfx } from './sound.js';
@@ -140,6 +144,14 @@ function letterSection(id, kind, order, title, name) {
 letterSection('bottles', 'bottle', 30, (S, r) => t('ui.lore.bottle', { n: r.n, name: writerOf(S, r) }), (r) => t('ui.lore.bottle', { n: r.n, name: '?' }));
 letterSection('logs', 'log', 40, (S, r) => t('ui.lore.log.found', { n: r.n, title: r.title }), (r) => t('ui.lore.log', { n: r.n }));
 
+// ------------------------------------------------------------------ Notes signed M (S-090b)
+registerLoreSection({
+  id: 'notes', order: 45, title: (S) => (test(S, 'flag:moteNamed') ? 'ui.lore.notes.mote' : 'ui.lore.notes'),
+  rows: (S) => notesRead(S).map((note) => ({ note, title: t(note.name), chips: [note.land ? REALM_TEXT(note.land) : t('ui.lore.note.n', { n: note.n })] })),
+  detail(r, el) { el.innerHTML = `<h3 class="jdt">${esc(r.title)}</h3><div class="frame-letter jletter jnote"><p>${esc(t(r.note.text))}</p></div>`; },
+  margin: (r) => (r.note.margin ? t(r.note.margin) : ''),
+});
+
 // ------------------------------------------------------------------ Hoot's Sketchbook (S-076)
 registerLoreSection({
   id: 'sketchbook', order: 50, title: 'ui.lore.sketchbook',
@@ -218,7 +230,7 @@ registerTab({
     if (!secs.length) { el.innerHTML = ''; return null; }
     let html = '';
     for (const { sec, rows: list } of secs) {
-      html += `<div class="jsec">${esc(t(sec.title))}</div>`;
+      html += `<div class="jsec">${esc(t(typeof sec.title === 'function' ? sec.title(S) : sec.title))}</div>`;
       for (const r of list) {
         const i = rows.push({ ...r, sec: sec.id }) - 1;
         const chips = (r.chips || []).map((c) => `<span class="jchip realm">${esc(c)}</span>`).join('');

@@ -9,6 +9,7 @@ import { landKeepsake } from './content/keepsakes.js';
 import { KEEP_MODELS, lamplighterTrim } from './props-finds.js';
 import * as DUSKWICK from './realms/props/duskwick.js';
 import { MODELS as DUSKWICK_LANDMARKS } from './realms/props/duskwick-landmarks.js';
+import { spiralPoints } from './spiral.js';
 import { TAU, hash2 } from './util.js';
 import { world as TW } from './tune.js';
 
@@ -270,18 +271,76 @@ export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cac
 /** a Lamp Log's niche for js/letters-mod.js: the kit's arched one (S-082b, js/props-kit.js kitLogNiche: the niche, and the rolled page
  *  that is gone once it is read) with a Spiral of its own on the keystone, a ribbon that glows while the page waits (S-075a).
  *  { niche, page, spiral }, ≤ 200 tris in all */
-function logNiche() {
+/** the Spiral of a Lamp Log: a flat ribbon of two turns on the keystone's face, dz m before it */
+function spiralRibbon(dz = 0) {
   const N = LOG_NICHE, s = new GB();
-  // the Spiral: a flat ribbon of two turns on the keystone's face
   const n = 20, pos = [], at = (k, r) => { const a = (k / n) * 2 * TAU, q = 0.012 + (k / n) * 0.05 + r; return [Math.sin(a) * q, Math.cos(a) * q, 0]; };
   for (let i = 0; i < n; i++) { const A = at(i, -0.006), B = at(i, 0.006), C = at(i + 1, -0.006), E = at(i + 1, 0.006); pos.push(...A, ...C, ...B, ...B, ...C, ...E); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
-  s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2], outline: false, flat: true, glow: 1 });
-  return { ...kitLogNiche(), spiral: s.build() };
+  s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2] + dz, outline: false, flat: true, glow: 1 });
+  return s.build();
 }
+function logNiche() { return { ...kitLogNiche(), spiral: spiralRibbon() }; }
+/** S-093b: a page of the Book pinned to a stone, in the niche's frame (the stone's face at z = 0, the Spiral where the niche has its own): { niche (two brass pins, the
+ *  dark round the Spiral: they stay), page (the sheet), spiral } */
+function pinnedPage() {
+  const b = new GB(), p = new GB(), N = LOG_NICHE, INK = 0x3d2f22;
+  b.box(0.19, 0.19, 0.03, 0x5a5048, { y: N.spiral[1], z: 0.012 });
+  for (const x of [-0.12, 0.12]) b.ico(0.02, 0xd9a54a, { x, y: 0.36, z: 0.035, detail: 0, glow: 0.1, outline: false });
+  p.box(0.34, 0.4, 0.012, 0xf3e7c9, { y: 0.2, z: 0.02, rz: 0.03 });
+  for (let i = 0; i < 5; i++) p.box(i === 4 ? 0.12 : 0.24, 0.012, 0.004, INK, { x: i === 4 ? -0.06 : 0, y: 0.3 - i * 0.05, z: 0.028, rz: 0.03, outline: false });
+  return { niche: b.build(), page: p.build(), spiral: spiralRibbon(0.036 - N.spiral[2]) };
+}
+export function pinnedPageModel() { return cache.pinnedPage || (cache.pinnedPage = pinnedPage()); }
 export function logNicheModel() { return cache.logNiche || (cache.logNiche = logNiche()); }
+// ---------------------------------------------------------------- Mote's traces (S-090b, js/mote-traces.js)
+/** prop_scrap_lamp: a jam jar 0.25 m tall over all with a wire handle, and a cold wick in it (its glow is there to turn up: glow 1, and the lamp's own toonMat has
+ *  glowBase 0). `note`: a folded paper stands in it. One mesh, ≤ 220 triangles: the colours carry their own alpha, the glass last, so that all of it is one draw
+ *  and what is inside shows through */
+function scrapLamp(note) {
+  const b = new GB(), g = new GB(), WIRE = 0x8a8f98;
+  b.cyl(0.0765, 0.0765, 0.009, WIRE, { y: 0.166, open: true, seg: 8 });                                         // the wire round its neck
+  b.torus(0.072, 0.0055, WIRE, { y: 0.174, arc: Math.PI, rs: 3, ts: 6 });                                       // the handle
+  b.torus(0.074, 0.005, 0xe8f0f2, { y: 0.186, rx: Math.PI / 2, rs: 3, ts: 8 });                                 // the lip of the glass
+  b.ico(0.016, 0xf2b45a, { x: -0.03, y: 0.024, z: -0.02, detail: 0, glow: 1 });                                 // the wick, cold
+  if (note) b.box(0.05, 0.08, 0.01, 0xf3ead8, { x: 0.012, y: 0.062, z: 0.008, rz: -0.3, rx: -0.12, ry: 0.5 });   // the paper, folded, leaning on the glass
+  g.cyl(0.072, 0.07, 0.008, 0xe8f0f2, { y: 0.006, open: true, seg: 8 });                                                    // its thick foot
+  g.lathe([[0.07, 0.002], [0.087, 0.022], [0.09, 0.1], [0.07, 0.15], [0.074, 0.185]], 0xe8f0f2, { seg: 8 });
+  const alpha = (geo, a) => {
+    const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) out.set([c.getX(i), c.getY(i), c.getZ(i), a], i * 4);
+    geo.setAttribute('color', new THREE.BufferAttribute(out, 4));
+    return geo;
+  };
+  const geo = mergeGeometries([alpha(b.build().geo, 1), alpha(g.build().geo, SCRAP_GLASS)], false);
+  geo.computeBoundingSphere(); geo.computeBoundingBox();
+  return { geo, ol: null };
+}
+/** how much of what is behind it the jar's glass covers */
+export const SCRAP_GLASS = 0.45;
+export function scrapLampModel(note = true) { const k = 'scrapLamp' + (note ? 1 : 0); return cache[k] || (cache[k] = scrapLamp(note)); }
+/** decal_scorch_spiral: three turns of soot in the ground, ember at their edge, soft as soot is; it fills the canvas but for a small margin */
+export function scorchCanvas(size = 256) {
+  const layer = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; }, m = size / 2, P = spiralPoints(size * 0.485, 780, 3);
+  /** dabs of `col` along it, `w` wide, uneven, thinning toward both ends (so close together that they run into one stroke where it is thinnest and the turn widest) */
+  const dabs = (w, col) => {
+    const c = layer(), x = c.getContext('2d');
+    P.forEach(([a, b], i) => {
+      const k = i / (P.length - 1), r = w * (0.82 + 0.36 * hash2((i / 12) | 0, 7, 90)) * Math.min(1, 0.45 + k * 5, 0.35 + (1 - k) * 14), g = x.createRadialGradient(m + a, m + b, 0, m + a, m + b, r);
+      g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(0.55, `rgba(${col},0.85)`); g.addColorStop(1, `rgba(${col},0)`);
+      x.fillStyle = g; x.beginPath(); x.arc(m + a, m + b, r, 0, TAU); x.fill();
+    });
+    return c;
+  };
+  const out = layer(), x = out.getContext('2d'), soot = dabs(size * 0.032, '58,47,42');
+  x.drawImage(dabs(size * 0.052, '201,119,46'), 0, 0);
+  x.globalCompositeOperation = 'destination-out'; x.drawImage(soot, 0, 0);   // (the ember is only round the soot, not under it)
+  x.globalCompositeOperation = 'destination-in'; x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(0, 0, size, size);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 0.55; x.drawImage(soot, 0, 0);
+  return out;
+}
 // ---------------------------------------------------------------- the Catchers' reasons (S-004, world.js placeReasons)
 // Code-built fallbacks for the reason_* model slots (assets/manifest.js); model units ≈ m, standing on the origin and
 // facing +Z. ART BRIEFs: docs/roadmap/bible/atlas-home.md #placeReasons

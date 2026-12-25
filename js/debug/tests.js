@@ -234,7 +234,7 @@ export async function run(name = 'all', o = {}) {
         const res = { suite: n, name: tn, pass: true, msg: null, checks: 0, ms: 0, data: {} };
         const t = ctx(res, o), t0 = performance.now();
         try { await prepare(t, { ...(s.o.prepare || {}), ...(fn.prepare || {}) }); await fn(t); }
-        catch (e) { res.pass = false; res.msg = 'threw: ' + (e && e.message ? e.message : e); res.data.stack = String(e && e.stack || '').split('\n').slice(0, 4).join(' | '); }
+        catch (e) { res.pass = false; res.msg = (res.msg ? res.msg + '; then ' : '') + 'threw: ' + (e && e.message ? e.message : e); res.data.stack = String(e && e.stack || '').split('\n').slice(0, 4).join(' | '); }
         if (res.pass && res.checks === 0) { res.pass = false; res.msg = 'no checks'; }
         res.ms = +(performance.now() - t0).toFixed(1);
         if (res.pass) out.pass++; else out.fail++;

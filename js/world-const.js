@@ -39,5 +39,7 @@ export const BED_SOLID = {
   flowers: { y: 0.27, solid: { hx: 0.62, hz: 0.19, h: 0.06 } },
 };
 export const LOOK_SOLID = { chalk_moth: { hx: 0.62, hz: 0.42, h: 0.62 }, chalk_tree: { hx: 0.62, hz: 0.42, h: 0.62 }, shell_row: { hx: 0.66, hz: 0.38, h: 0.4 }, stone_stack: { r: 0.3, h: 0.95 }, moth_kite: null, pool_crab: null, pool_shells: null, pool_star: null };
+/** S-090b, one of Mote's traces (W.storyMarks; js/realms/dress.js dressTrace): the scorched spiral is 2r across, the scrap lamp stands on its outermost turn, `lamp` from its middle (m) */
+export const TRACE = { r: 0.8, lamp: 0.72 };
 /** Pip arrives, and stands up, this far (m) in front of a bench */
 export const BENCH_FRONT = 1.2;

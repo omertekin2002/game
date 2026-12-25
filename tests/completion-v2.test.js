@@ -57,7 +57,7 @@ describe('the land groups and the whole-game rows', () => {
     const c = of(S);
     expect(was.groups.map((g) => g.id)).toEqual(['home', 'cloudbell']);
     expect(c.groups.map((g) => [g.id, g.visited])).toEqual([['home', true], ['cloudbell', false], ['duskwick', false]]);
-    expect(counts(land(c, 'duskwick'))).toMatchObject({ chests: [0, 10], keepsakes: [0, 4], acorns: [0, 6], vistas: [0, 2], regions: [0, 4], benches: [0, 5] });
+    expect(counts(land(c, 'duskwick'))).toMatchObject({ chests: [0, 10], keepsakes: [0, 4], acorns: [0, 6], hollows: [0, 2], vistas: [0, 2], regions: [0, 4], benches: [0, 5] });
     expect(counts(c.game)).toMatchObject({ bottles: [0, 2], logs: [0, 4] });   // (Lamp Log 1 among them: Granny Wick's, given in a scene)
     const F = finishSave(fresh());
     expect(of(F)).toMatchObject({ pct: 100, done: true });

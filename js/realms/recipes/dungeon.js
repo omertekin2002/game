@@ -18,8 +18,9 @@
 //    `M` and no `boss` has none.
 //  - S-077: the things of the map's own letters (dungeon-compile.js THINGS), on floor Pip walks: a body for each that has one (`r`, `h`: m; `lamp`: a light of its own, as a house's `O` has;
 //    clearAt() keeps the spots he is put down on out of them), 'npc' a place in W.spots (`<id>:<who>`, lifted `lift` m: js/content/folk.js), 'curio' a Look record.
+//  - S-093b: a sign `?` with a `log` is a page pinned to a stone (W.logs, js/letters-mod.js), one with a `trace` one of Mote's scrap lamps on a stone (W.storyMarks, js/mote-traces.js).
 import { RealmWorld, RECIPES, REGISTRY } from '../world-realm.js';
-import { compile, WALL, VOID, SOLID, FLOOR, GAP, TILE, WALL_H, STEP, PIT_DEPTH, CELL_PIT, CELL_DEEP, CELL_BRIDGE } from '../dungeon-compile.js';
+import { compile, WALL, VOID, SOLID, FLOOR, GAP, TILE, WALL_H, LOW_H, STEP, PIT_DEPTH, CELL_PIT, CELL_DEEP, CELL_BRIDGE } from '../dungeon-compile.js';
 import { DUNGEON_IDS } from '../../content/registry.js';
 import { HOME_LAYERS, PALETTES, hexOf } from '../palettes.js';
 import SANDBOX_DUNGEON from '../dungeons/sandbox_dungeon.js';
@@ -27,10 +28,13 @@ import SANDBOX_DARK from '../dungeons/sandbox_dark.js';
 import UNDER_ROOTS from '../dungeons/under_roots.js';
 import HOLLOW_HOME_1 from '../hollows/hollow_home_1.js';
 import HOLLOW_HOME_2 from '../hollows/hollow_home_2.js';
+import HOLLOW_DUSKWICK_1 from '../hollows/hollow_duskwick_1.js';
+import HOLLOW_DUSKWICK_2 from '../hollows/hollow_duskwick_2.js';
 import PUDDLES_GROTTO from '../interiors/puddles_grotto.js';
 
 /** dungeon data by id (REALMS[id].data names one); S-073: the Hollows' too; S-077: and a home interior's that is a cave, no house */
-export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK, under_roots: UNDER_ROOTS, hollow_home_1: HOLLOW_HOME_1, hollow_home_2: HOLLOW_HOME_2, puddles_grotto: PUDDLES_GROTTO };
+export const DUNGEON_DATA = { sandbox_dungeon: SANDBOX_DUNGEON, sandbox_dark: SANDBOX_DARK, under_roots: UNDER_ROOTS, hollow_home_1: HOLLOW_HOME_1, hollow_home_2: HOLLOW_HOME_2,
+  hollow_duskwick_1: HOLLOW_DUSKWICK_1, hollow_duskwick_2: HOLLOW_DUSKWICK_2, puddles_grotto: PUDDLES_GROTTO };
 
 /** the interior light profile (bible R6, R11; R10 of the M05-M08 reconciliations: dark rooms at ambient 0.22) */
 //   hemi: a room has no sky: its hemisphere is warm light from above over the stone's bounce, `full` at ambient 1 (the
@@ -43,6 +47,13 @@ const HOP_ON = 0.12;
 const CATCH = 0.4;
 /** S-060b: how high the steps up out of a cellar and their shaft are for a camera (m): the ceiling's own height */
 const CLIMB_H = 5;
+/** S-093: a lantern post's body (its radius, m) */
+const POST_R = 0.12;
+/** S-093b: a page pinned to its stone (js/props-dungeon.js page_stone): the face of the stone from its middle, the page's foot over the floor; how high a jar stands on
+ *  its own (jar_stone) */
+export const PAGE = { face: 0.16, y: 0.72 }, JAR_Y = 0.42;
+/** S-093b: the reliquary's four roots (js/props-dungeon.js): m from the prize's middle, m over its floor */
+export const CAGE_AT = { r: 0.33, y: 0.72 };
 const DEFAULT_COLOURS = { stone: '#7d7468', trim: '#4f4840', accent: '#ffd36b', dark: '#1a1612' };
 
 /** the dungeon's W.palette from its data: the interior flag, the 120 m far plane, fog 6-60 m in its dark tint (one row
@@ -225,7 +236,11 @@ export class DungeonWorld extends RealmWorld {
     const roof = Math.max(...c.ceilings.map((q) => q.y)) + 1;
     for (const w of c.walls) {
       this.colliders.push({ kind: 'dwall', shape: 'obb', x: w.x, z: w.z, hx: w.hx, hz: w.hz, rot: 0, r: Math.hypot(w.hx, w.hz),
-        y0: w.h - WALL_H - 0.1, y1: w.h, camTop: Math.max(w.h, roof), rEye: Math.hypot(w.hx, w.hz), fixed: true });
+        y0: w.h - (w.low ? LOW_H : WALL_H) - 0.1, y1: w.h, camTop: w.low ? w.h : Math.max(w.h, roof), rEye: Math.hypot(w.hx, w.hz), fixed: true });
+    }
+    for (const t of c.posts || []) {   // S-093: the post of a lantern with no wall (the camera takes no notice of it)
+      const e = Object.values(c.ents).find((q) => q.t === t);
+      this.colliders.push({ kind: 'dpost', id: e.id, x: e.x, z: e.z, r: POST_R, y0: e.y - 0.1, y1: e.y + 2.4, camTop: e.y, rEye: POST_R, fixed: true });
     }
     for (const q of c.ceilings) {
       this.colliders.push({ kind: 'dceil', room: q.room, shape: 'obb', x: q.x, z: q.z, hx: q.hx, hz: q.hz, rot: 0, r: Math.hypot(q.hx, q.hz),
@@ -267,12 +282,16 @@ export class DungeonWorld extends RealmWorld {
     this.bodies = [];
     for (const e of Object.values(this.dungeon.ents)) {
       if (e.lamp && e.kind !== 'solid') this.lamps.push({ id: e.id, x: e.x, y: e.y, z: e.z, rot: 0, haloOut: 0, ...e.lamp });
+      if (e.log != null) (this.logs = this.logs || []).push({ kind: 'log', n: e.log, key: `${this.data.parent}:${e.log}`, pinned: true, ...this.before(e, PAGE.face), y: e.y + PAGE.y });
+      if (e.trace) (this.storyMarks = this.storyMarks || []).push({ id: e.trace, x: e.x, y: e.y + JAR_Y, z: e.z, rot: propRot(this.dungeon, e), scorch: false });
       if (!['npc', 'item', 'curio'].includes(e.kind)) continue;
       if (e.r > 0) this.colliders.push(this.bodies[this.bodies.push({ kind: 'dprop', id: e.id, x: e.x, z: e.z, r: e.r, y0: e.y - 0.1, y1: e.y + (e.h ?? 0.5), camTop: e.y + (e.h ?? 0.5), rEye: e.r, fixed: true }) - 1]);
       if (e.kind === 'npc') (this.spots = this.spots || []).push({ id: `${this.dungeon.id}:${e.who}`, x: e.x, z: e.z, rot: propRot(this.dungeon, e), lift: e.lift || 0 });
       if (e.kind === 'curio') this.addInteract('look', e.x, e.z, { y: e.y, r: 1.4, h: e.h ?? 0.5, tall: e.tall || [0.2, 1.1, 0.4], name: e.name, say: e.say });
     }
   }
+  /** the point d m before entity e, the way it faces → { x, z, rot } */
+  before(e, d) { const rot = propRot(this.dungeon, e); return { x: e.x + Math.sin(rot) * d, z: e.z + Math.cos(rot) * d, rot }; }
   /** may Pip be put down at (x, z) (js/realms/place.js standable): not inside one of them */
   clearAt(x, z) { return !this.bodies || !this.bodies.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (q.r + 0.32) ** 2); }
 
@@ -327,20 +346,30 @@ for (const [id, data] of Object.entries(DUNGEON_DATA)) {
 }
 /** where a wall-hung entity (a torch `t`, a lantern `l`) of compiled dungeon c hangs (S-051): on the face of the wall
  *  beside its tile that looks most toward its room's centre → { x, z, dx, dz } (the point on the wall face, 1 m from the
- *  tile's centre, and the unit direction out of the wall into the room). A tile with no wall beside it: its own centre,
- *  facing the room's centre */
+ *  tile's centre, and the unit direction out of the wall into the room). A tile with no wall beside it (a low one holds
+ *  nothing): its own centre, facing the room's centre; a lantern there has a post (S-093, c.posts) */
 export function wallMount(c, e) {
   const T = c.tiles, TW = T.w, room = c.rooms.find((r) => r.id === e.room);
   const cx = room ? room.centre.x - e.x : 0, cz = room ? room.centre.z - e.z : 1;
   let best = null;
   for (const [u, dx, dz] of [[e.t - TW, 0, 1], [e.t + TW, 0, -1], [e.t - 1, 1, 0], [e.t + 1, -1, 0]]) {
-    if (T.lv[u] < 0 || T.cls[u] !== WALL) continue;
+    if (T.lv[u] < 0 || T.cls[u] !== WALL || (c.low && c.low.has(u))) continue;
     const d = dx * cx + dz * cz;
     if (!best || d > best.d) best = { d, dx, dz };
   }
   if (best) return { x: e.x - best.dx * (TILE / 2), z: e.z - best.dz * (TILE / 2), dx: best.dx, dz: best.dz };
   const l = Math.hypot(cx, cz) || 1;
   return { x: e.x, z: e.z, dx: cx / l, dz: cz / l };
+}
+/** S-093: what stands loose on compiled dungeon c's floor, for the kit's layout (js/props-interior.js layoutDungeon): a post under each lantern no wall holds, turned as
+ *  that lantern is, and the roots a block does not slide over (a quarter turn by their tile; part of the dressing); S-093b: the four roots of a
+ *  reliquary round its prize, between the four sides he comes to it from */
+export function loosePlaces(c) {
+  const T = c.tiles, half = c.size / 2, out = [];
+  for (const e of Object.values(c.ents)) if (c.posts && c.posts.has(e.t)) { const m = wallMount(c, e); out.push({ piece: 'lantern_post', x: m.x, y: e.y, z: m.z, rot: Math.atan2(m.dx, m.dz) }); }
+  for (const t of c.rough || []) if (!c.posts || !c.posts.has(t)) out.push({ piece: 'floor_roots', x: (t % T.w) * TILE + 1 - half, y: T.y[t], z: Math.floor(t / T.w) * TILE + 1 - half, rot: ((t * 7) % 4) * (Math.PI / 2), dress: true });
+  for (const e of Object.values(c.ents)) if (e.reliquary) for (let i = 0; i < 4; i++) { const a = (i + 0.5) * (Math.PI / 2); out.push({ piece: 'reliquary', x: e.x + Math.sin(a) * CAGE_AT.r, y: e.y + CAGE_AT.y, z: e.z + Math.cos(a) * CAGE_AT.r, rot: a, id: e.id }); }
+  return out;
 }
 /** which way a prop entity of compiled dungeon c faces (rad): its own `facing`, else its room's centre, to a quarter turn */
 export function propRot(c, e) {

@@ -32,6 +32,9 @@ export default {
   'ui.lore.myth': 'The Myth',
   'ui.lore.wenna': 'Wenna said',   // S-065
   'ui.lore.keepsakes': 'Keepsakes',
+  'ui.lore.notes': 'Notes signed M',   // S-090b
+  'ui.lore.notes.mote': 'Mote',   // …once he has said his name
+  'ui.lore.note.n': 'Note {n}',
   'ui.lore.sketchbook': 'Hoot\'s Sketchbook',
   'ui.lore.scenes': 'Scenes',
   'ui.lore.unfound': 'Keepsake {n} · ???',
@@ -277,6 +280,12 @@ export default {
   'dg.latch.back': 'The bar drops back across the big door.',
   'dg.flip.name': 'Old wheel',
   'dg.barred': 'The big key turns, but a bar still holds the door.',
+  // a Hollow's second stage (S-093b): the cage over its prize, and what it waits for
+  'dg.hollow.cage.name': 'Root cage',
+  'dg.hollow.cage': 'Four roots, shut tight round the prize.',
+  'dg.hollow.cage.home_1': 'Four roots, shut tight round the petal. Something heavy on the square plate might change their minds.',
+  'dg.hollow.cage.home_2': 'Four roots, shut tight round the petal. Their buds lean to the lanterns on either side.',
+  'dg.hollow.cage.duskwick_2': 'Four roots, shut tight round the gems. They lean to the crystal in the corner, and will not open with shy lights about.',
   'dg.ur.hatch.light': 'Roots hold the lid shut. They lean toward every bit of light.',
   'dg.ur.hatch.lamp': 'Roots hold the lid shut. A pipe runs from it to the lantern by the bud.',
   'dg.ur.barred': 'The big key turns, but a stone bar still holds the door. The square plate in this room lifts it.',

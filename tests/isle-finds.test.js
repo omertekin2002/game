@@ -130,20 +130,20 @@ describe('the chests', () => {
 
 describe('what one gets to (the progression solver, js/progress-graph.js graphFromLand)', () => {
   const graph = () => graphFromLand(P), open = (g, ...tools) => { for (const a of tools) g.items.unshift({ id: 'tool:' + a, at: 'duskwick', effects: ['ability:' + a] }); return solve(g).unreached.filter((i) => !/^gate:/.test(i)).map((i) => i.replace(/^\w+:duskwick:/, '')); };
-  const LATER = ['c5', 'c6', 'c7', 'c8', 'c9', 'c10'], ACORNS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'], REST = [...ACORNS, '10'];   // (10: Lamp Log 10, behind the star door)
+  const LATER = ['c5', 'c6', 'c7', 'c8', 'c9', 'c10'], ACORNS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'], REST = ACORNS;
   test('the ground and the gates agree: what needs no tool can be walked to, what a tool opens cannot', () => {
     expect(walkFaults(graph())).toEqual([]);
-    expect(graph().items.filter((i) => i.find)).toHaveLength(10 + 4 + 5 + 1 + 6 + 2 + 1 + 3);
+    expect(graph().items.filter((i) => i.find)).toHaveLength(10 + 4 + 5 + 1 + 6 + 2 + 1 + 2);   // (its third Lamp Log lies in the Ember-Sand Hollow: S-093b)
   });
-  test('with no tool: c1, c4, every bench and keepsake and the root-gate, both vistas, the bottle, Lamp Logs 4 and 9; with the Lantern c2 and c3 as well; c5 to c10, the acorns and Log 10 not', () => {
+  test('with no tool: c1, c4, every bench and keepsake and the root-gate, both vistas, the bottle, Lamp Logs 4 and 9; with the Lantern c2 and c3 as well; c5 to c10 and the acorns not', () => {
     expect(open(graph())).toEqual(['c2', 'c3', ...LATER, ...REST]);
     expect(open(graph(), 'lantern')).toEqual([...LATER, ...REST]);
   });
   test('each of the others with its own tool alone', () => {
     const by = { tide: ['c5'], hook: ['c6'], glide: ['c7'], dig: ['c8', 'c9'] };
     for (const [tool, got] of Object.entries(by)) { expect(Object.hasOwn(ABILITIES, tool)).toBe(true); expect([tool, open(graph(), 'lantern', tool)]).toEqual([tool, [...LATER.filter((c) => !got.includes(c)), ...REST]]); }
-    expect(open(graph(), 'lantern', 'sunglass')).toEqual([...LATER, '10']);
-    expect(open(graph(), 'lantern', 'starsong')).toEqual([...LATER, ...ACORNS]);
+    expect(open(graph(), 'lantern', 'sunglass')).toEqual(LATER);
+    expect(open(graph(), 'lantern', 'starsong')).toEqual([...LATER, ...ACORNS]);   // (nothing: S-208 puts something behind the star door)
     const g = graph(); g.items.unshift({ id: 'forge', at: 'duskwick', effects: [], v6: { swordLevel: 3 } });
     expect(open(g, 'lantern')).toEqual([...LATER.filter((c) => c !== 'c10'), ...REST]);
   });
@@ -187,12 +187,12 @@ describe('the keepsakes', () => {
 });
 
 describe('the doors, the root-gate, the gates', () => {
-  test('two round doors, hidden until their Hollows are built, each with a bank behind it and room before it', () => {
+  test('two round doors, hidden while their Hollows are (S-093), each with a bank behind it and room before it', () => {
     const D = W.portals.filter((p) => p.piece === 'kit_hollow_door');
     expect(D.map((p) => [p.id, p.to.realm, `${p.verb} · ${p.name}`, p.back])).toEqual([[id('hollow1'), 'hollow_duskwick_1', 'Enter · Spiral door', 'hollow_1'], [id('hollow2'), 'hollow_duskwick_2', 'Enter · Spiral door', 'hollow_2']]);
     const S = freshState(CFG.seed); give(S, 'lantern');
     for (const p of D) {
-      if (!REALMS[p.to.realm]) expect(portalState(p, S)).toBe('hidden');
+      expect([p.id, portalState(p, S)]).toEqual([p.id, REALMS[p.to.realm].hidden ? 'hidden' : 'open']);
       const s = W.spawns[p.back];
       expect(far(s, ahead(p, 2.7))).toBeLessThan(0.05);
       expect([p.id, P.walkable(s.x, s.z), P.isReached(P.reach, s.x, s.z, false)]).toEqual([p.id, true, true]);
@@ -310,8 +310,8 @@ describe('the finds of S-086b', () => {
     for (const q of [...W.acorns, ...W.vistas]) if (want[q.id.slice(9)]) expect([q.id, far(q, want[q.id.slice(9)]) <= want[q.id.slice(9)][2]]).toEqual([q.id, true]);
     expect(far(W.bottles[0], [-170, 30])).toBeLessThanOrEqual(10);
     const L = Object.fromEntries(W.logs.map((l) => [l.n, l]));
-    expect(far(L[4], [122, -127])).toBeLessThanOrEqual(2); expect(far(L[9], [-112, -58])).toBeLessThanOrEqual(6); expect(far(L[10], [170, 80])).toBeLessThanOrEqual(8);
-    expect(STATS.duskwick).toMatchObject({ acorns: [1, 2, 3, 4, 5, 6].map((n) => id('a' + n)), vistas: [id('v1'), id('v2')], bottles: ['duskwick:1'], logs: ['duskwick:1', 'duskwick:4', 'duskwick:9', 'duskwick:10'] });   // (Lamp Log 1 is Granny Wick's to give: S-091)
+    expect(far(L[4], [122, -127])).toBeLessThanOrEqual(2); expect(far(L[9], [-112, -58])).toBeLessThanOrEqual(6); expect(Object.keys(L)).toEqual(['4', '9']);   // (Log 10 is the Ember-Sand Hollow's: S-093b)
+    expect(STATS.duskwick).toMatchObject({ acorns: [1, 2, 3, 4, 5, 6].map((n) => id('a' + n)), vistas: [id('v1'), id('v2')], bottles: ['duskwick:1'], logs: ['duskwick:10', 'duskwick:1', 'duskwick:4', 'duskwick:9'] });   // (Lamp Log 1 is Granny Wick's to give: S-091)
     for (const q of [...W.bottles, ...W.logs]) expect([q.key, letterRow(q.kind, q.n).key, letterText(letterRow(q.kind, q.n)) !== null]).toEqual([q.key, q.key, true]);
   });
   test('the acorns: on ground one gets to, clear of paths, pools and each other; a3 in its box on N2\'s planks, a5 under the root\'s arch, in nobody\'s way through', () => {
@@ -359,7 +359,7 @@ describe('the finds of S-086b', () => {
     const b = W.bottles[0]; let near = 9; for (let k = 0; k < 64; k++) for (let d = 0.25; d <= 4; d += 0.25) { const a = (k / 64) * Math.PI * 2; if (W.hAt(b.x + Math.sin(a) * d, b.z + Math.cos(a) * d) < 0) near = Math.min(near, d); }
     expect([b.y > 0, W.surfaceAt(b.x, b.z), near <= 3, reached(b.x, b.z)]).toEqual([true, 'sand', true, true]);
   });
-  test('Log 4 in the Tower\'s wall and Log 9 in a bit of wall of its own, 0.6-1.2 m up, each with room to read it; Log 10 in the back of the alcove, 1.8 m behind the shut star door', () => {
+  test('Log 4 in the Tower\'s wall and Log 9 in a bit of wall of its own, 0.6-1.2 m up, each with room to read it; the alcove behind the shut star door stands empty', () => {
     const L = Object.fromEntries(W.logs.map((l) => [l.n, l])), T = LAGOON.landmarks.towerhead;
     expect(Math.hypot(L[4].x - T[0], L[4].z - T[1]) - towerR(1)).toBeCloseTo(0.06, 1); expect(F.logs[0].wall[2]).toBeCloseTo(towerR(1), 1); expect(TOWER.r[0]).toBe(4.5);
     expect(Math.cos(L[4].rot - Math.atan2(L[4].x - T[0], L[4].z - T[1]))).toBeGreaterThan(0.9999);   // it looks straight out of the wall
@@ -370,8 +370,7 @@ describe('the finds of S-086b', () => {
     const R = W.rocks.find((r) => r.id === id('log-9:wall'));
     expect([far(R, [L[9].x, L[9].z]) < 0.3, R.kind, P.colliders.filter((c) => c.post === R.id).length]).toEqual([true, 'wall', 1]);
     const g = gate('star-1');
-    expect([L[10].gate, far(L[10], ahead(g, -1.83)) < 0.01, L[10].y - g.y > 0.6, P.isReached(P.reach, ...ahead(L[10], 0.8), false)]).toEqual(['star-1', true, true, false]);
-    for (const n of [4, 9]) expect(L[n].gate).toBeUndefined();
+    expect([[...W.logs, ...W.acorns, ...W.chests, ...W.secrets, ...W.bottles].some((q) => far(q, [g.x, g.z]) < 4), P.isReached(P.reach, ...ahead(g, -1), false)]).toEqual([false, false]);
   });
   test('the fifteen named sites, each at the atlas\'s place or the recipe\'s, and the lines of the four that have one', () => {
     const N = Object.entries(W.sites).filter(([, s]) => s.named).map(([k]) => k).sort();

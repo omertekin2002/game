@@ -154,7 +154,7 @@ const EFFECTS = [
   [/^travel:(.+)$/, (m) => (TRAVEL_KEY.test(m[1]) ? { kind: 'travel', key: m[1] } : null)],
   [/^scene:([A-Za-z0-9_.-]+)$/, (m) => ({ kind: 'scene', id: m[1] })],
   [/^toast:([A-Za-z0-9_.:-]+)$/, (m) => ({ kind: 'toast', id: m[1] })],
-  [/^journal:([a-z0-9_-]+)$/, (m) => ({ kind: 'journal', id: m[1] })],   // S-090: a page of the Field Notes is new (it shows by its own `when`: js/content/friends.js)
+  [/^journal:([a-z0-9_-]+)$/, (m) => ({ kind: 'journal', id: m[1] })],   // S-090: a page of the Field Notes is new (it shows by its own `when`: js/content/friends.js), or a note signed M (js/content/mote-notes.js)
 ];
 
 /** an effect string → its parsed form { effect, kind, ... }; throws `cond: unknown effect <effect>` */

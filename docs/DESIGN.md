@@ -121,7 +121,7 @@ hide in dialogue, menus and cinematics.
   chests and one from the shop); the whole game will hold 14. Six **heart petals** make one more heart (S-072): a small pink
   heart that floats, turns, and chimes and glints when Pip comes within 8 m. Walked, rolled or swung into, it is held up with "You found a heart
   petal! Six petals make a whole heart.", then the count, `Heart petal 3/6`; the sixth adds a heart and fills them all ("✿ Your max
-  hearts grew by one!"). The first two wait in home's Hollows (S-073), which the Lantern of chapter 7 opens. An enemy attack or a projectile takes half a heart; so does every big boss attack.
+  hearts grew by one!"). The first two wait in home's Hollows (S-073), which the Lantern of chapter 7 opens, the third in Duskwick's Ember-Sand Hollow (S-093b). An enemy attack or a projectile takes half a heart; so does every big boss attack.
   Being hurt gives 1 s of invulnerability. At 0, "Pip got dizzy!": he wakes up by the Great Tree with full hearts, his
   gems kept, the fight reset, the nearby enemies gone and 1.5 s of grace.
 - **Potions** (R): refill every heart; carry up to 3.
@@ -484,10 +484,14 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Lamplighters' Tower's locked door ("Something in there is ticking."), Pip climbs its outside stair, and at the top of the fourth flight a little
   hooded light, two gold eyes in the dark of a patched cloak, leans out by the ledge above to look at him. It starts, flickers and goes
   straight up, and is gone. He is startled, never frightening, and nothing Pip does can hit him. A music box tinkles where he is.
+- **What the Lamp Thief leaves behind** (S-090b; no player meets one until the isles after Duskwick open): by each isle's dark beacon a spiral toasted into the ground, where somebody warm sat,
+  and on it a scrap lamp, a jam jar with a wire handle, its wick cold and a folded note inside, signed "— M". Clues, never a threat: nothing burns, nothing moves, and the jar glints a little until its note is read.
+  The notes follow the number of beacons that burn again, not the isle, so they read in order whichever isle Pip sails to first: with none lit the first, with one the second (the first before it, had he
+  walked past it). None can be missed: an unread one waits in every lamp. After both the jar is empty, and "still a little warm". A third hangs on the door of the Tower's lamp room (S-163).
 - **Lore**: The Myth (each of Elder Shellby's instalments once he has told it), Wenna said (every line she has said at the
   pedestal, S-065), Keepsakes (the four landmark keepsakes,
   then those of each land Pip has been to: a found one shows its lines word for word in the letter frame with its landmark or land; an unfound one only "Keepsake n ·
-  ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
+  ???"), Bottles (the twelve letters of the Bottle Chain: a found one names its writer, an unfound one only its number), Notes signed M (S-090b: what the Lamp Thief wrote and Pip has read, with Hoot's word on each; headed "Mote" once he has said his name), Hoot's Sketchbook (S-076, once there is a sketch: each one large with Hoot's caption, then his page for every ten, with his
   note on it in the margin) and Scenes (every scene seen: the three handovers, Wenna Wakes). **Watch again** replays a scene: the journal closes,
   note on it in the margin) and Scenes (every scene seen: the three Catchers' handovers and Sir Rollo's, Wenna Wakes, the Mayor's speech, and
   the four of Under the Roots). **Watch again** replays a scene: the journal closes,
@@ -629,8 +633,8 @@ docs/roadmap/bible/systems.md#collectibles). The kinds were built before the lan
 | **Keepsakes** (§9) | a small story behind every landmark, 25 gems | a faint twinkle within 6 m, no sound yet | `Look · Something glowing`, `Open · A bottle` | "Secret found 1/4" | the Keepsake Hollow's niches in Pip's Nook; four of a land bring a fifth line | 8 / 44 |
 | **The Bottle Chain** (§9.1) | twelve letters, one a century | a glassy clink within 15 m; a glint every 2.5 s, on the water or the sand | `Open · A bottle` | "✿ A letter in a bottle! (n/N)" | the shelf in the lighthouse's Lamp Room, and the Lore tab | 2 / 12 |
 | **Lamp Logs** (§9.1) | thirty pages of the Lamplighters' Book | three soft notes within 8 m; the niche's spiral brightens and sparks | `Read · Lamp Log` | "✿ Lamp Log 4 (n/N)" | the Lore tab, later Granny Wick's Library | 4 / 30 |
-| **Heart petals** (below) | six make a heart | a bright chime within 8 m; a pink glint, again every few seconds | walking, rolling or swinging into it | "Heart petal 3/6"; at the sixth "✿ Your max hearts grew by one!" | the ring beside the hearts, then a heart | 2 / 24 |
-| **Hollows** (§11a) | one puzzle in one dark room, a petal or 60 gems | a low hum as the lit Lantern comes within 6 m; the spiral on the door glows | solving it and taking the prize | the Hollow's name as he comes in; the prize's own box | a gold spiral on its door and on the map | 2 / 24 |
+| **Heart petals** (below) | six make a heart | a bright chime within 8 m; a pink glint, again every few seconds | walking, rolling or swinging into it | "Heart petal 3/6"; at the sixth "✿ Your max hearts grew by one!" | the ring beside the hearts, then a heart | 3 / 24 |
+| **Hollows** (§11a) | a puzzle in two stages, or three rooms of them, a petal or 60 gems | a low hum as the lit Lantern comes within 6 m; the spiral on the door glows | solving it and taking the prize | the Hollow's name as he comes in; the prize's own box | a gold spiral on its door and on the map | 4 / 24 |
 | **Hoot's vistas** (§9) | a view worth stopping for, 5 gems | none: the easel with the owl stands in plain sight | `Sketch · <the view's name>` | "✿ Sketched: … (n/N) · +5 gems" | the easel, Hoot's Board in the plaza, the Lore tab | 5 / 30 |
 | **Plushies** (§9) | a use for gems, a souvenir of a fight | Miso says when one is in | bought from her | the shop's line | her counter; later a shelf in the Nook | 4 / 16 |
 | **The Bestiary** (§9.1) | what Pip has met | comes by itself at first sight | seeing it, poofing or calming it | "✿ New page in Hoot's Field Notes!" | the Bestiary tab | 13 / 53 |
@@ -873,12 +877,21 @@ pebble, a beetle wing, and a very small spoon."
 **The fairy rings and their Hollows** (S-073; built, for whoever has the Lantern). Two of the three fairy rings in the Whispering Woods have a round-topped
 panel of bark in the side of their stump, with a spiral carved in it. `Look · Spiral panel` says "A spiral, carved deep in the bark. The little mushrooms all lean
 in, as if they were waiting for some lantern light." Bring the lit Lantern within 6 m and the spiral glows; within 3 m the panel sinks into the stump and
-stays open: `Enter · Fairy ring`. Behind each is a **Hollow**, one dark room with a puzzle and a heart petal in sight on the far side of a pit too wide to hop.
+stays open: `Enter · Fairy ring`. Behind each is a **Hollow**, one dark room with a puzzle in two stages and a heart petal in sight on the far side of a pit too wide to hop.
 In **the Glow-Ring Hollow** two shy little lights drift about; kindle the four wall-lanterns and a bridge of roots grows across. In **the Moonring Hollow** a
-carved stone goes four times east and twice south onto a square plate, and the bridge stands only while it lies there; the lever puts the stone back. In both a gold light
+carved stone goes four times east and twice south onto a square plate, and the bridge stands only while it lies there; the lever puts the stone back.
+The petal itself is in a cage of four curved roots with gold buds (S-093b): `Look · Root cage` tells what it waits for. In the Glow-Ring that is a second stone, pushed four times east along the far bank onto its square plate (a lever by the way in puts it back); in the
+Moonring two more lanterns, one on either side of the cage. Then the roots fold back like a flower, with five notes going up. In both a gold light
 runs along the floor from each lit lantern (from the plate) to the pit, and on over the bridge once it is up, and stays, so that he sees it whichever way he was looking. Taking the petal
 solves a Hollow: its spiral shines gold in the open stump from then on, a gold spiral marks it on the map, and inside the bridge stays up and the lights stay lit.
 The third ring is just a ring.
+
+**Duskwick's Hollows** (S-093, open with the isle). Its two round Spiral doors answer whoever carries the Lantern: `Enter · Spiral door`. In **the Ember-Sand Hollow**, behind the bank in the dunes, black sand glitters between walls of root and it
+is dark. Three unlit lanterns stand on crooked posts of driftwood, one by the way in and two beyond a pair of low walls that he walks round and looks over, and two shy lights drift between them; kindle all three and the bridge grows to a door. It is the first **Deep Hollow** (S-093b), three rooms in a row. In **the Wax Cellar**, dark too, a stone goes four times east onto a square plate, and two wall-lanterns are lit: the bridge there stands
+while the stone holds it, and for good once Pip has been over. Behind the next door is **the Reading Nook**, lit by torches, with a rug: the heart petal, a page of the Lamplighters' Book pinned to a stone (Lamp Log 10), a jam jar with a folded note (`Read · Note`: "Practised here first. Small lights.
+Jam jars are very forgiving. — M"; kept in the Lore tab), and a way out of its own to the same Spiral door. **The Coral Shelf Hollow**, behind
+the cliff of the third terrace, is light, black rock over pale coral sand: two carved stones and two square plates. Each stone goes one step toward the middle and twice south, and the bridge stands only while both lie on their plates; across it
+waits a bag of 60 gems in a root cage. As the bridge rises two shy lights rise beside the cage, solid only in the Lantern's light though the cave is bright, and on a root in the corner, a hop up, stands a crystal: with both lights gone and the crystal struck the cage opens. The lever puts both stones back. Roots cross the floor round that lever and inside the door, and no stone slides over them, so nobody can shut himself out. A solved Hollow lights the little lamp over its door and has its gold spiral on the map.
 
 **Duskwick** (S-083: the first land beyond home, open from the end of chapter 7, S-091). A palm isle round a lagoon that opens to
 the south. Pip lands on the jetty of **Wickhaven** ("Stilts, moths and lamplight"), a town of planks and rope rails over the water: a
@@ -919,14 +932,14 @@ dark, in the Tube and in the sea cave; without the Lantern they are only `Look �
 clear water on the lagoon's bed beside the Long House, to be seen from its deck and from the walk before it (the Tide Bell), one stands on Gull Stack under a giant thistle (the Thistle Hook), one on the Lantern Stack beside a leaf-flag (the Leaf Glider, from the Tower's
 balcony), two lie under twinkling mounds of soft earth (the Digging Paws), and one shines out of a heap of old coral (the Starsteel Sword). Behind the four landmarks lie four keepsakes, 25 gems each: a coil of candle-wick, a paper
 lantern folded from sums, a warm pebble with a map on it and a lamp hook grown into the coral. All four together light Duskwick's shelf in the Nook, and its plaque reads their fifth line.
-A round Spiral door is set in a bank of the dunes and another in the cliff of the third terrace, both shut until their Hollows are built. On the north plain one of the Great Tree's roots breaks out of the ground in an arch
+A round Spiral door is set in a bank of the dunes and another in the cliff of the third terrace, each the way into a Hollow (S-093, above). On the north plain one of the Great Tree's roots breaks out of the ground in an arch
 that points toward home, with a little door packed shut with earth. A basalt stone with a wave carved on it stands by the mouth of the lagoon, and on the reef a door with a moon and seven stars closes an alcove.
 
 The rest of what there is to find there (S-086b). Six **Sleeping Acorns** lie about the isle, a hand high, breathing, their eyes shut: by an old palm's stump on Candle Knoll, between warm stones at the hot pools, in a box
 of flowers on a house's deck, on a terrace, under the great root's arch and by the half arch. Within 10 m one hears a soft snore every four seconds and sees a golden "z" of cloud drift up. Nothing wakes them
 yet: that is the Sunglass's (Act II's end). Two of Hoot's easels: **The Last Light** on the Tower's balcony, over the whole isle as far as the town (up there the haze clears), and **Steam and Stacks** on a dune before the Three Chimneys. Oona's
 letter, the first of the Bottle Chain, lies on the west beach. Three pages of the Lamplighters' Book: "The Firstlight" in the wall of the Tower, behind its stair; "The Spiral" in a bit of old wall between
-the hot pools; "Wickhaven" behind the star door, where nobody gets to it before the Starsong. And small things to look at, for no reward: empty lamp-stands along the Old Shore Walk, a chalk moth, piles
+the hot pools; "Wickhaven" pinned to a stone in the Ember-Sand Hollow's Reading Nook (above; the alcove behind the star door is empty until S-208 puts something there). And small things to look at, for no reward: empty lamp-stands along the Old Shore Walk, a chalk moth, piles
 of counted coconuts, a kite stuck in a palm, signs, tide pools, driftwood, a stack of stones. They stand so that no 40 × 40 m of the isle is without something to find, to see or to walk to.
 
 **Prize chests** (S-086a). In each land of Acts II and III three chests hold one thing found nowhere else instead of gems: a furnishing for the Nook, a trim for Pip's hood and a sticker for Hoot's Field Notes. Pip
@@ -1011,7 +1024,7 @@ Settings are stored per device, separate from the save, and survive a new game.
 A dungeon room or a house has budgets of its own: ≤ 120 draw calls and ≤ 150 k triangles in any view, no shadow pass, 120 m of far plane, and at
 most 150 ms to generate. Under the Roots draws at most 87 calls and 86 k triangles in its four fixed views, 104 and 89 k once Pip has his Lantern and has lit the lamps, 89 and 88 k with Sir Rollo busy in his hall; the
 Nook at most 59 and 83 k (both cameras). On the island the evening village after chapter 7 is the fullest view, seen from its north side back over it: 188 main-pass calls in third person where it was 219 (S-087 draws far ground four chunks at a time, the six buildings as one, and whoever stands more than 30 m off in one
-piece; ink that has faded out not at all). A test in `collect` holds the five fullest views to 200. A step that adds something to the village measures a grid of views again, since another one may have become the fullest. The Hollows draw at most 44 calls and 56 k
+piece; ink that has faded out not at all). A test in `collect` holds the five fullest views to 200. A step that adds something to the village measures a grid of views again, since another one may have become the fullest. The Hollows, Duskwick's too, draw at most 52 calls and 59 k
 triangles, the lighthouse 47 and 68 k, Puddle's Grotto 57 and 71 k.
 
 Checkpoint 1 was measured on hardware WebGL (`INPAGE_GPU=1`, Radeon RENOIR through ANGLE) with dynamic resolution
@@ -1078,7 +1091,7 @@ is kept, whether or not this build knows the id, so an unknown, renamed or lazil
 never consults the content registries (`js/content/registry.js`, which serve the content lint). `bosses`, `plushies`,
 `rematches` and `secrets` accept any `ID_RE` key beside the bare v6 ids; `visited` keeps `"0"`-`"4"` and
 `"<realm>:<regionId>"`. A malformed realm becomes home with no saved spot (Pip lands at the Tree). Players reach
-home, Cloudbell Gardens and, once Wenna is awake, Pip's Nook and Under the Roots, with the Lantern also Pinch's Lighthouse, the two Hollows and Puddle's Grotto (the debug realms are entered and Continued in only on a `?debug=1` load; elsewhere
+home, Cloudbell Gardens and, once Wenna is awake, Pip's Nook and Under the Roots, with the Lantern also Pinch's Lighthouse, home's two Hollows and Puddle's Grotto, and from the end of chapter 7 Duskwick and its two Hollows (the debug realms are entered and Continued in only on a `?debug=1` load; elsewhere
 their saves start at the Tree): a save from any other realm (a newer build's) starts at the Tree for that session
 and keeps its realm and spot in the save. Do not revert v8 once released either.
 `MIGRATIONS[8]` (v8 → v9, S-071; docs/roadmap/bible/systems.md#save-v9) keeps every v8 field and adds `collect`, one map per
@@ -1086,8 +1099,8 @@ collectible kind: `acorn`, `bottle`, `log`, `petal`, `vista`, `hollow` and `drea
 1-999) and `dash` (course → best time in tenths of a second, 1-36000). The key patterns are `COLLECT` in `js/save.js`;
 `normalize` drops any other key, value or kind, and marks the shipped keepsake bottle as number 12 of the Bottle Chain
 (`collect.bottle['home:12']`) on every load of a save that has found it. The others the game gives so far are Hoot's
-three vistas (S-076), the two Hollows (S-073) and their petals (S-072). The same version widens the heart clamp, `CFG.maxHp`, from 20 to 32 HP (16 hearts): it is headroom, Pip can
-still reach only eight hearts in this build. The two petals at home (`collect.petal`) are not yet a heart, and the hearts petals make are `maxHp`: no new version. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
+five vistas (S-076, S-086b), the four Hollows (S-073, S-093) and their three petals (S-072), and Duskwick's bottle and the four Lamp Logs (S-086b, S-091, S-093b). The same version widens the heart clamp, `CFG.maxHp`, from 20 to 32 HP (16 hearts): it is headroom, Pip can
+still reach only nine hearts in this build. The three petals there are (`collect.petal`) are not yet a heart, and the hearts petals make are `maxHp`: no new version. A build from before v9 treats a v9 save as newer, so as no save, and would otherwise cut its hearts: once released,
 v9 is fixed forward, never reverted.
 
 Three optional fields came without a version bump (`normalize` keeps unknown fields). The first-person build added two: `pitch`,

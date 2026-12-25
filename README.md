@@ -113,7 +113,7 @@ Village in the evening. With the Lantern in hand, look again at the door of Pinc
 village well. Then ask Nell about **Duskwick**, chapter 8: the *Dandelion* takes Pip over the water to a sleepy town of moths on stilts, whose eight lamps want relighting before anybody wakes, to old
 Granny Wick and her chart of the Wide Blue, past the Floating Bazaar of Miso's twin brother ("limited edition!!"), and up the outside of a tower whose door is locked from the inside. To be continued ✿
 
-There is more to find on the way. Behind each fairy ring's door is a **Hollow**, one small dark puzzle with a **heart petal** at its
+There is more to find on the way. Behind each fairy ring's door is a **Hollow**, a small dark puzzle in two parts with a **heart petal** at its
 end (six petals make a heart). Under the well lives Puddle, the smallest frog on the isle, who has lost something. Up in the lighthouse a shelf waits
 for twelve bottles. The Field Notes' **Completion** tab lists what is left, land by land, and never says where.
 
@@ -317,7 +317,8 @@ handover and come back, and he naps: Use wakes him for his rematch.
 `G.debug.acorns()` its Sleeping Acorns and whether they are near, awake or snoring (S-086b); `G.debug.vistas.go('duskwick:v1')` stands Pip at an easel.
 `G.debug.actors.spawn('sizzle_beetle')` and `spawn('coco_clonk')` put Duskwick's two creatures 4 m ahead of Pip anywhere (the
 `sandbox` has the room for a charge). `G.debug.mote.place('cloaked')` puts the Lamp Thief 3 m ahead (`'open'`, `'bright'` for his other forms; `.pose('startle')`
-on what it returns makes him jump, `G.debug.mote.clear()` takes him away).
+on what it returns makes him jump, `G.debug.mote.clear()` takes him away). `G.debug.mote.trace(x, z)` lays one of his traces there, a scrap lamp on a toasted spiral; `mote.traces()` says which note each holds,
+`flags.set('beacon:archwater', 1)` moves on to the next, `mote.untrace()` clears them.
 `G.debug.realm('sandbox_cottage')` goes inside the test cottage (a home interior); its door is the house front in
 `G.debug.realm('sandbox', 'cottage')`. `G.debug.flags.set('wennaAwake', true)` shows the root door on the Great
 Tree's north side (`G.debug.realm('home', 'nook_door')` stands before it) and wakes her: Talk at the pedestal, Ask the Tree in her
@@ -340,7 +341,7 @@ its painted chart, and the flags `ch7`, `ch8`, `ch13`, `ch14` list the lands on 
 page, so that **Sail · the Dandelion** at the end of the jetty goes there; `await G.debug.chart.sail('sandbox')` sails at once, and the bollard on the other side leads home.
 With the Lantern (`G.debug.give('lantern')`) two fairy rings in the Woods have a door in their stump: `G.debug.realm('home', 'hollow_1')` stands before the
 first, and the lit Lantern opens it. `G.debug.realm('hollow_home_1')` and `'hollow_home_2'` go straight into the Hollows; `G.debug.hollow.state()` shows their
-doors and the prize.
+doors and the prize. Duskwick's two are behind its round Spiral doors, at `G.debug.realm('duskwick', 'hollow_1')` and `'hollow_2'`, or straight in with `G.debug.realm('hollow_duskwick_1')` and `'hollow_duskwick_2'`.
 `G.debug.flags.set('ss07.peeked', true)` hangs the rope in the village well, and `G.debug.realm('puddles_grotto')` goes straight down into Puddle's Grotto (S-077; with the Lantern); `G.debug.grotto()` shows what his story has changed there and in the well.
 
 In-page tests (`docs/ARCHITECTURE.md` §18) run in the page itself, with `?debug=1`, from the browser console:

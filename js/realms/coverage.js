@@ -19,7 +19,7 @@ export const FILL_MAX = 0.12, POI_EVERY = 1250;
 export function poiAnchors(W) {
   const out = [], add = (kind, id, q, o = null) => out.push({ kind, id, x: q.x, z: q.z, ...o }), gates = W.gates || [];
   for (const l of W.landmarks || []) add('landmark', l.id, l);
-  for (const [kind, list] of [['chest', W.chests], ['keepsake', W.secrets], ['acorn', W.acorns], ['vista', W.vistas], ['bottle', W.bottles], ['log', W.logs], ['bench', W.waystones], ['rootgate', W.rootGates]]) for (const q of list || []) add(kind, q.id || q.key, q);
+  for (const [kind, list] of [['chest', W.chests], ['keepsake', W.secrets], ['acorn', W.acorns], ['vista', W.vistas], ['bottle', W.bottles], ['log', W.logs], ['bench', W.waystones], ['rootgate', W.rootGates], ['story', W.storyMarks]]) for (const q of list || []) add(kind, q.id || q.key, q);
   for (const p of W.portals || []) if (p.how !== 'sail') add(p.piece ? 'hollow' : 'door', p.id, p);
   if (W.spawns && W.spawns.jetty) add('jetty', 'jetty', W.spawns.jetty);
   for (const id in W.sites || {}) if (W.sites[id].named) add('site', id, W.sites[id]);

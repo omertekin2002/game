@@ -114,7 +114,7 @@
   "the prize chests (S-086a): each gives its one thing in its own words, once; the sticker on the map card, all of them in the Field Notes": 19.5,
   "its finds are drawn (S-086a): each group on the screen where its record is, the leaf-flag on the Lantern Stack, a mound that twinkles": 23.2,
   "gems left lying (S-086a): what a chest threw and he has not picked up is his when he goes to another land, once, in the save too": 22,
-  "its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; Log 10 neither heard nor offered while the star door is shut": 5.4,
+  "its letters (S-086b): the bottle and Lamp Logs 4 and 9 on foot with no tool, read and saved; one behind the star door neither heard nor offered while that is shut": 5.4,
   "Hoot's two easels (S-086b): Steam and Stacks on foot, The Last Light up on the Tower's ledge and not from the ground under it; sketched in both cameras, paid once, up on their cards": 21.7,
   "the Sleeping Acorns (S-086b): on foot to each; a soft snore every 4 s within 10 m and a golden z with it, no prompt; one that is awake is gone": 37.1,
   "its curios and sites (S-086b): each says its line, by turns in both cameras; the round door at the foot of the cliff is out of reach": 21.1,
@@ -144,7 +144,16 @@
   "one press too many at a counter (S-092): the presses that hurry through the last line buy nothing, by key, click or tap, however many; left alone for 0.6 s it sells; Kinako's and Miso's": 33.9,
   "the Bright Wick (S-092): the Lantern's light reaches 9 m instead of 6, measured, and a Dimling 8.5 m off can be hit by it": 29.3,
   "the pier with the boat at its end (S-092): past Kinako on foot in both cameras, never aboard and never off the planks, the third-person camera never in her hull, drawn out as far as it goes too; from six places round her at most 200 draw calls in the main pass and 300 in all": 22.5,
-  "a GLB for the boat (S-092): it takes the place of the hull and the stall, its keel 0.6 m under the water, rides as she does and is inked near by only; the board, the bell and the flags stay the game's": 15.6
+  "a GLB for the boat (S-092): it takes the place of the hull and the stall, its keel 0.6 m under the water, rides as she does and is inked near by only; the board, the bell and the flags stay the game's": 15.6,
+  "hollows_duskwick (S-093, S-093b): the Ember-Sand Hollow end to end on foot: no way in without the Lantern; three lanterns on posts, the bridge, the door; the Wax Cellar; the Reading Nook with its Lamp Log, its note, its petal and its own way out; then the lamp over its door burns": 17.1,
+  "hollows_duskwick (S-093, S-093b): the Coral Shelf Hollow end to end on foot: two stones leaned on, a bridge only while both plates are held, the lever; two shy lights that only the Lantern makes solid, the crystal on its root, the cage, 60 gems once; both doors lit, two gold Spirals on the map, 2/2 on the Completion page": 22.5,
+  "its Hollows (S-093): left half-way: a Continue is at the entrance, two lanterns still lit in the one, one stone on its plate in the other, and no bridge in either": 43.1,
+  "its Hollows (S-093): what stands loose: a low wall stops him on foot, at a hop and a roll and hides nothing from the camera behind him; he walks round a lantern's post; no stone goes on to the roots by the lever and the door": 18.3,
+  "its Hollows (S-093): the light in them: the dark one at 0.10 luminance or more with the Lantern down, the other lighter than that; the way out on the compass; no shader compiled inside; room behind Pip as he comes out, on a wide screen and on a phone": 39.1,
+  "its Hollows (S-093): both solutions by G.debug.dungeon.solve: the game and the solver agree after every step, and after the lever too": 19.1,
+  "mote-trace (S-090b): a scrap lamp on Candle Knoll: note 1, with a beacon lit note 2, then an empty jar; both in the Lore tab with Hoot's word on each, still there after a Continue": 40.6,
+  "mote-trace, a land's own row (S-090b): { id, x, z } in W.storyMarks is lamp, scorch and note; with the look between them the lamp answers, the spiral only when it is clearly meant": 17,
+  "mote-trace, its look (S-090b): lamp and scorch on the picture in one draw each, nothing compiled as the paper goes, no light and no shadow, cold by night; it glints while a note waits; he walks through it": 39.0
  },
  "realm": {
   "terrain, water, scenery and the world-bound modules rebuild with no leaks: two rebuild({ modules: true }) rounds, the same builds, the new ones read everywhere": 33.1,
@@ -185,7 +194,13 @@
   "hollow_home_1: budgets at its 4 views": 8.9,
   "hollow_home_2: enter, leave, re-enter with no leaks": 37.8,
   "hollow_home_2: fog applied": 4.4,
-  "hollow_home_2: budgets at its 4 views": 9.7
+  "hollow_home_2: budgets at its 4 views": 9.7,
+  "hollow_duskwick_1: enter, leave, re-enter with no leaks": 51.5,
+  "hollow_duskwick_1: fog applied": 12.6,
+  "hollow_duskwick_1: budgets at its 4 views": 28.7,
+  "hollow_duskwick_2: enter, leave, re-enter with no leaks": 76.4,
+  "hollow_duskwick_2: fog applied": 11.2,
+  "hollow_duskwick_2: budgets at its 4 views": 23.3
  },
  "wenna": {
   "the horizon: six isles at their bearings, each window's light on its painted spot, none of it without the painting (S-064)": 1.8,

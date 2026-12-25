@@ -1045,7 +1045,8 @@ describe('the landmarks (S-084b)', () => {
     expect(W.portals.filter((p) => !p.piece && p.to).map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([
       ['duskwick:tower', 121, -119, 'lamplighters_tower', 'flag:towerOpen', 'tower', "Enter · The Lamplighters' Tower"], ['duskwick:library', -34, 101, 'wick_library', 'flag:ch8', 'library', "Enter · Granny Wick's Library"]]);
     const S = { flags: { towerOpen: true, ch8: true } };
-    for (const p of W.portals.filter((q) => q.to)) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, true, 'hidden']); expect(W.spawns[p.back]).toBeDefined(); expect(reached(W.spawns[p.back].x, W.spawns[p.back].z)).toBe(true); }
+    for (const p of W.portals.filter((q) => q.to)) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, !p.piece, 'hidden']);   // (the Hollows are built, S-093: no Lantern here, and their land is hidden)
+      expect(W.spawns[p.back]).toBeDefined(); expect(reached(W.spawns[p.back].x, W.spawns[p.back].z)).toBe(true); }
     expect(W.portals[0].facing).toBeCloseTo(facingOf(225), 9);
   });
 

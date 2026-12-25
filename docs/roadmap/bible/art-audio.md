@@ -601,6 +601,7 @@ from there), the step that builds the code version and the batch that collects t
 | `prop_duskwick_bazaar_boat` | Kinako's Floating Bazaar | 7 | `./atlas-isles.md#brief-duskwick-small` | S-092 | 04 |
 | `npc_rook` | Rook, crow | 0.9 | `./cast.md#rook` | S-113 | 06 |
 | `npc_mote` | Mote (emissive figure) | 1.0 | `./cast.md#mote` | S-090 | 04 |
+| `prop_scrap_lamp` | Mote's scrap lamp, a jam jar with a wire handle; node `note`, the folded paper | in metres (0.25) | [../steps/M09-M12.md#s-090b](../steps/M09-M12.md#s-090b) | S-090b | 04 |
 
 **Shared kits (batch 04 for the S-082 pieces; each gate object in the batch that closes its tool's milestone)**: `kit_bench`, `kit_beacon` (dark and lit), `kit_ruin_arch`, `kit_ruin_pillar`,
 `kit_ruin_wall`, `kit_rootgate`, `kit_hookbloom`, `kit_tidestone`, `kit_receiver`, `kit_soft_earth`, `kit_star_door`,
@@ -2184,6 +2185,7 @@ last column. `LIM` entries default to `[3, 0.05]`.
 | `bridge_rise` (S-060; the name dungeons.md R7 uses, for every hidden bridge) | a hidden bridge grows out of its pit in 1.0 s: a lowpass noise swell 240 → 520 Hz, `T({f: 82, f1: 147, d: 0.9, v: 0.09, type: 'sawtooth', lp: 420, vib: [9, 5]})`, four soft knocks 0.2 s apart going up (196, 247, 294, 330 Hz), `bell(t+0.96, 659, 1.1, 0.4)` | the root planks come up tile after tile |
 | `oil_run` (S-060b) | the flip is hit, and again (0.4 s, R7) in each room it changed as Pip first walks in: five glugs that sink a little, 0.08 s apart (330, 280, 300, 240, 210 Hz, each bent up from 0.62 to 1.35 of it) over a low hush | oil on its way through old pipes |
 | `latch_clunk` (S-060b) | the boss door's second bar moves, played at the door: a 0.3 s scrape (bandpass 260 → 420 Hz), then a double knock (120 → 74 and 92 → 56 Hz) | stone lifted off a hook, somewhere |
+| `chime_up` (S-093b; the name dungeons.md R7 uses) | a Hollow's reliquary opens in 1.0 s: a soft creak `T({f: 150, f1: 215, d: 0.7, v: 0.05, type: 'sawtooth', lp: 480, vib: [8, 6]})` under five bells 0.13 s apart going up (523, 659, 784, 1047, 1319 Hz) | the four roots fold back, with sparks |
 | `rootGrow` | `T({f: 120, f1: 240, d: 0.6, v: 0.1, type: 'triangle', vib: [6, 8]})` + `leaves` | root bridge grows |
 | `cloudSolid` | `T({f: 880, d: 0.5, v: 0.05})` + `ambCloud` | cloud colour brightens |
 

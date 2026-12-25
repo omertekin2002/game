@@ -46,7 +46,7 @@ import { SKETCH } from './content/vistas.js';
 import { has as hasFound } from './content/collect.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const VERB = { sign: 'Read', mooring: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bench: 'Sit', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read' };
+const VERB = { sign: 'Read', mooring: 'Read', door: 'Knock', chest: 'Open', well: 'Peek', shell: 'Pick up', guardian: 'Wake', pouch: 'Open', lock: 'Unlock', bigdoor: 'Unlock', shutdoor: 'Look', kindle: 'Kindle', bench: 'Sit', bottle: 'Open', log: 'Read', look: 'Look', shelfbottle: 'Read', scorch: 'Look' };
 const NAME = { sign: 'Sign', mooring: 'Mooring post', door: 'Door', chest: 'Chest', pedestal: 'Starseed Pedestal', well: 'Well', shell: 'Rainbow shell', pouch: 'Gem pouch', lock: 'Door', bigdoor: 'Big door', lever: 'Lever', bed: 'Bed', shutdoor: 'Door', bench: 'Bench' };
 /** S-052 (js/dungeon-mod.js): a dungeon's locked door and boss door say Unlock with the key in Pip's pocket, else Look
  *  ('Look · Locked door', 'Look · Big door') */
@@ -217,6 +217,12 @@ export const TargetingMixin = {
       const a = A[it.kind], y = it.kind === 'bottle' ? Math.max(it.y, 0) : it.y;   // (afloat: at the water's surface)
       cand(out, it, it.kind, it.x, y + a[0], it.z, a[1], TC.secretRange, it.x, y, it.z, 0.8);
     }
+    // one of Mote's traces (S-090b, js/mote-traces.js): his scrap lamp, and the spiral it stands on
+    if (S && this.moteTraces) for (const s of this.moteTraces.spots) {
+      if (Math.abs(s.x - pl.pos.x) > 5 || Math.abs(s.z - pl.pos.z) > 5) continue;
+      const a = A[s.kind];
+      cand(out, s, s.kind, s.x, s.y + a[0], s.z, a[1], TC.secretRange, s.x, s.y, s.z, a[2]);
+    }
     // the Catchers' reasons (W.reasons, S-004): the middle night-light, the door tally and the snow cradle answer Look,
     // before and after the bloom. Aimed 0.3 m up (the tally: at the decal's centre, its stored y)
     if (S) for (const it of this.world.reasons || []) {
@@ -341,7 +347,12 @@ export const TargetingMixin = {
         if (this.rayAngle(c, _o, _d) < this.rayAngle(p, _o, _d) + hold * D2R) { c.ang = p.ang; c.dist = p.dist; pick = c; }
       }
     }
-    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || cur.kind === 'pedestal' || (cur.kind === 'chest' && cur.o.chest.gate)) this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
+    // Mote's lamp and the spiral it stands on (S-090b): the lamp, unless one looks clearly at the spiral
+    if (pick.kind === 'scorch') {
+      const p = pick, l = list.find((c) => c.kind === 'scraplamp' && c.o.it === p.o.it), dx = l ? l.px - pl.pos.x : 0, dz = l ? l.pz - pl.pos.z : 0;
+      if (l && Math.sqrt(dx * dx + dz * dz) <= l.range + TC.rangeAdd && (p.ang == null ? Math.abs(angDiff(pl.facing, yawOf(dx, dz))) <= TC.tpNearDeg * D2R : this.rayAngle(l, _o, _d) < p.ang + TC.lampDeg * D2R)) { l.ang = p.ang; l.dist = p.dist; pick = l; }
+    }
+    if (cur && cur.o === pick.o) { copyCand(cur, pick); cur.lostAt = -1; if (LOCKS[cur.kind] || cur.kind === 'plaque' || cur.kind === 'kindle' || cur.kind === 'stair' || cur.kind === 'pedestal' || cur.kind === 'scraplamp' || (cur.kind === 'chest' && cur.o.chest.gate)) this.labelTarget(cur); return cur; }   // a key picked up meanwhile: Look → Unlock
     const t = copyCand({ o: null, kind: '', px: 0, py: 0, pz: 0, R: 0, range: 0, x: 0, y: 0, z: 0, h: 0, ang: 0, dist: 0, lostAt: -1, since: now, verb: '', name: '', label: '', key: '' }, pick);
     return (this._tgt = this.labelTarget(t));
   },
@@ -389,6 +400,8 @@ export const TargetingMixin = {
     else if (t.kind === 'secret') { const s = secrets.get(o.id); t.verb = (s && s.verb) || 'Look'; t.name = (s && txt(s.label)) || 'Something'; }   // 'Look · Something glowing'
     else if (t.kind === 'curio') { t.verb = o.verb || 'Look'; t.name = txt(o.label); }   // 'Look · An empty lamp-stand' (S-082b)
     else if (t.kind === 'bottle' || t.kind === 'log') { t.verb = VERB[t.kind]; t.name = text('ui.letter.' + t.kind); }   // 'Open · A bottle', 'Read · Lamp Log' (S-075a)
+    else if (t.kind === 'scraplamp') { t.verb = o.it.note ? 'Read' : 'Look'; t.name = text(o.it.note ? o.it.note.label || 'mote.lamp' : 'mote.lamp.empty.name'); }   // 'Read · A note', 'Look · A jam jar' (S-090b); in a Deep Hollow 'Read · Note' (S-093b)
+    else if (t.kind === 'scorch') { t.verb = VERB[t.kind]; t.name = text('mote.scorch.name'); }   // 'Look · A toasted spiral'
     else if (t.kind === 'item') { t.verb = 'Pick up'; t.name = text(o.name); }   // 'Pick up · Lily pad' (S-077)
     else if (t.kind === 'look') { t.verb = VERB.look; t.name = text(o.name); }   // 'Look · Hammock' (S-075b)
     else if (t.kind === 'shelfbottle') { t.verb = VERB[t.kind]; t.name = text('ui.letter.shelf', { n: o.n }); }   // 'Read · Bottle 12'

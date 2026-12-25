@@ -5,8 +5,8 @@ import { describe, expect, test } from 'bun:test';
 import { REALMS, generateRealm } from '../js/realms/index.js';
 import { COVERAGE, FILL_MAX, POI_EVERY, coverage, coverageLine, coverageMap, poiAnchors } from '../js/realms/coverage.js';
 
-/** the lands whose finds are placed, and how many land cells, points of interest and fills each had when its finds step closed (a land that is thinned out shows); Duskwick's eight people came with S-088 */
-const LANDS = { duskwick: { cells: [62, 78], pois: 99, filled: 4 } };
+/** the lands whose finds are placed, and how many land cells, points of interest and fills each had when its finds step closed (a land that is thinned out shows); Duskwick's eight people came with S-088, the eight stilt lamps with S-091b; Log 10 went into a Hollow with S-093b */
+const LANDS = { duskwick: { cells: [62, 78], pois: 106, filled: 4 } };
 /** the overworlds that are not held to the rule: home (see above), and Cloudbell, the Starling's room of 96 m in the sky with no finds of its own */
 const EXEMPT = ['home', 'cloudbell'];
 test('every overworld a player can come to is proved here, or is one of the two that are exempt', () => {

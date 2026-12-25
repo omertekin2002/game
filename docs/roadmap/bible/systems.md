@@ -521,7 +521,7 @@ game code to decide what is unlocked.
 | `travel:<key>` | marks a bench, gate or chart node | travel anchors |
 | `scene:<id>` | queues a scene | any |
 | `toast:<textId>` | shows a feed toast (✿ prefix for good news) | any |
-| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`); the page itself shows by its own condition | any |
+| `journal:<page>` | tells of a new page of the Field Notes in the feed (S-090: a row of `js/content/friends.js`; S-090b: or a note of `js/content/mote-notes.js`); the page itself shows by its own condition | any |
 
 **Nothing earned is taken back** (tone rule 7): there is no effect that clears a story, `gate:` or `seen:` flag, takes a
 tool, a key item that was a reward, a collectible or gems outside a purchase. The content lint fails an effect that
@@ -574,6 +574,7 @@ entry, and on any `set:` of a `story` flag from two different places.
 | `seen:<lineId>` | a `once` dialogue entry is shown | `seen:hoot.star` |
 | `inst:<n>` | Shellby's myth instalment n is told (story owns beat flags, [story.md#shellby-instalments](./story.md#shellby-instalments)) | `inst:2` |
 | `scene:<sceneId>` | a scene finishes the first time (replay is listed in the journal from then on) | `scene:I.6` |
+| `trace:hollow:<land>` | the note in that land's Deep Hollow was read (S-093b) | `trace:hollow:duskwick` |
 | `gate:<realm>:<id>` | a gate object is opened for good (thornvine cut, soft earth dug, ice melted, star door opened, ivy found, receiver lit) | `gate:home:thorn-peaks` |
 | `bells:<realm>` | all bell targets of a land rung | `bells:home` |
 | `mem:<n>` | memory n (1-12) watched (story.md's spelling, settled in S-031) | `mem:7` |
@@ -798,7 +799,7 @@ interactive element passes `G.debug.hud.audit()` at 1080p and 390 × 844.
 | **Quests** | four sections: Main (the current chapter's quest on top), Side, Activities, Done. Each row: title, owner portrait, realm chip. Detail: the current step text, the last 3 done steps struck through, `Track` (sets `track`), `Show on map` (drops the marker), **Ask the Tree** | S-037 |
 | **Items** | Tools (the 10 slots in earning order; empty slots are leaf outlines), Key items, Consumables (potions, buns), Upgrades, Keepsakes worn (hood trim). Detail: icon, name, desc, numbers (e.g. "Light: 6 m"). Selecting a tool sets it as the equipped tool | S-037 |
 | **Bestiary** | 38 enemies and 15 bosses ([creatures.md#bestiary](./creatures.md#bestiary)): painted card, name, realm, "Seen" / "Poofed × n" or "Calmed × n", Hoot's note, and Clover's crayon tip after the first poof or calm (steps/M05-M08.md R18). Unseen entries show "???" and a silhouette | S-046 |
-| **Lore** | sub-lists: The Myth (Shellby's instalments heard), Keepsakes (44), Bottles (12), Lamp Logs (30), Memories (12), Mote's Letters (12), Dormy's Stories (7), Scenes (replay). Unfound entries show their slot number only | S-038, S-075 |
+| **Lore** | sub-lists: The Myth (Shellby's instalments heard), Keepsakes (44), Bottles (12), Lamp Logs (30), Notes signed M ("Mote" once he is named, S-090b), Memories (12), Mote's Letters (12), Dormy's Stories (7), Scenes (replay). Unfound entries show their slot number only | S-038, S-075 |
 | **Map** | This land (today's map card for the current realm) and World (the chart). Pads reach this tab through the map card | S-080 |
 | **Completion** | see [Completion](#completion) | S-074 |
 

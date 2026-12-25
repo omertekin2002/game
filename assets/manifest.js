@@ -244,6 +244,17 @@ window.ASSET_MANIFEST = {
     // int_wick_rim: { src: 'assets/models/int_wick_rim.glb', height: 1.0 },
     // S-062 hanging roots (code-built in js/props-interior.js root_curtainParts): its origin on the ceiling, 2.5 m down
     // int_root_curtain: { src: 'assets/models/int_root_curtain.glb', height: 1 },
+    // S-093 a wall tile only 1 m high, the post of a lantern that no wall holds, the roots across a floor tile no block slides over (code-built in js/props-dungeon.js LOOSE_PIECES; +z the way its lantern looks).
+    // One wall GLB serves alone and in a run: its sides go straight up to a flat top, for a bevel at the tile's edge would be a notch at each joint
+    // int_wall_low: { src: 'assets/models/int_wall_low.glb', height: 1 },
+    // int_lantern_post: { src: 'assets/models/int_lantern_post.glb', height: 1 },
+    // int_floor_roots: { src: 'assets/models/int_floor_roots.glb', height: 1 },
+    // S-093b the reliquary over a Hollow's prize, ONE of its four roots (the game stands four round the pedestal and folds them back; ART BRIEF int_reliquary in
+    // docs/roadmap/steps/M09-M12.md S-093b; origin its foot, +z out of the cage, in metres), a standing stone for a pinned page (+z), a flat one for a jam jar
+    // (code-built in js/props-dungeon.js HOLLOW_PIECES)
+    // int_reliquary: { src: 'assets/models/int_reliquary.glb', height: 1 },
+    // int_page_stone: { src: 'assets/models/int_page_stone.glb', height: 1 },
+    // int_jar_stone: { src: 'assets/models/int_jar_stone.glb', height: 1 },
     // S-058 the Dimling (code-built in js/models.js enemyDef until a GLB from the ART BRIEF in docs/roadmap/steps/M05-M08.md
     // S-058 lands here; its node `wick`, with a material of its own, is what lights as it poofs):
     // dimling: { src: 'assets/models/dimling.glb', height: 0.6 },
@@ -256,6 +267,9 @@ window.ASSET_MANIFEST = {
     // enemy_coco_clonk: { src: 'assets/realms/duskwick/models/enemy_coco_clonk.glb', height: 0.7, realm: 'duskwick' },
     // S-090 Mote (code-built in js/models.js starkinDef until a GLB from the ART BRIEF in docs/roadmap/bible/cast.md#mote lands here; its nodes: head, hood):
     // npc_mote: { src: 'assets/models/npc_mote.glb', height: 1.0 },
+    // S-090b his scrap lamp (code-built in js/props.js scrapLampModel until a GLB from the ART BRIEF in docs/roadmap/steps/M09-M12.md S-090b lands here; in metres, origin
+    // under its middle; its node `note` is the folded paper, which goes when there is none left to read):
+    // prop_scrap_lamp: { src: 'assets/models/prop_scrap_lamp.glb', height: 1 },
     // S-057 the Glowbud Lantern (code-built in js/models.js lanternBuilt until a GLB from the ART BRIEF in
     // docs/roadmap/steps/M05-M08.md S-057 lands here; its node `bulb` is the part that glows):
     // tool_lantern: { src: 'assets/models/tool_lantern.glb', height: 0.25 },

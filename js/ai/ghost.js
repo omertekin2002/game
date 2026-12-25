@@ -38,6 +38,9 @@ function wickMats(e) {
  *  js/dungeon-mod.js: the solver lets Pip clear a ghost wave there without the Lantern) */
 export const litAt = (x, z) => { const g = G.game; return !!g && ((typeof g.litAt === 'function' && g.litAt(x, z)) || (typeof g.roomLit === 'function' && g.roomLit(x, z))); };
 
+/** is ghost e in light (S-093b: one of a wave with `lamp` in lamplight only, however bright its room is) */
+const litOn = (e) => (e.lampOnly ? !!(G.game && typeof G.game.litAt === 'function' && G.game.litAt(e.pos.x, e.pos.z)) : litAt(e.pos.x, e.pos.z));
+
 export default {
   id: 'ghost',
   cue: 'ghostChime',
@@ -70,7 +73,7 @@ export default {
     const { d, toP, active, ready } = ctx, P = e.p;
     let mx = 0, mz = 0;
     // light: the first touch makes it flinch back (once); an attack in progress is called off
-    const lit = litAt(e.pos.x, e.pos.z);
+    const lit = litOn(e);
     if (lit && !e.lit && !e.shied) {
       e.shied = true; e.shies++;
       e.state = 'shy'; e.st = P.shyT; e.shyA = toP + Math.PI;
@@ -110,7 +113,7 @@ export default {
     k.sx += 0.3 * sw + k.breathe; k.sy += 0.3 * sw - k.breathe;
     if (e.state === 'shy') { k.sx -= 0.15; k.sy += 0.1; }
     if (k.n.tail) { k.n.tail.rotation.x = Math.sin(time * 2.6 + e.ph) * 0.1; k.n.tail.rotation.z = Math.sin(time * 1.9 + e.ph * 2) * 0.12; }
-    const lit = litAt(e.pos.x, e.pos.z), a = lit ? 1 : Math.min(1, e.p.alphaUnlit + 0.35 * sw);
+    const lit = litOn(e), a = lit ? 1 : Math.min(1, e.p.alphaUnlit + 0.35 * sw);
     // emerge 'fade' (S-058): from nothing to that opacity where it floats, the ink last
     const f = e.emerging && e.emergeKind === 'fade' ? clamp(e.emergeT / e.emergeDur, 0, 1) : 1;
     e.mats.forEach((m, i) => { m.opacity = Math.min(a, e.solidA[i]) * f; });
@@ -119,7 +122,7 @@ export default {
   hooks: {
     windup: (e) => e.p.bumpWind,
     // only inside light: unlit, a swing passes through it (combat.js plays the whiff)
-    hittable: (e) => litAt(e.pos.x, e.pos.z),
+    hittable: (e) => litOn(e),
     hurtsOnContact: (e, s) => s === 'bump',
     // the bump ends at a wall
     onBlocked: (e) => { if (e.state === 'bump') { e.state = 'rest'; e.st = e.p.rest; } },
