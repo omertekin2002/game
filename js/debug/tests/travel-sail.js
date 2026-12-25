@@ -72,12 +72,14 @@ const mem = (game) => { for (let i = 0; i < 3; i++) game.runFrame(1 / 60, true, 
 export const sailTests = [
   ['sail to the sandbox and home again, twice: the prompt, the chart, the question, the card with its tune, the arrival, Nell, the save; no leak (S-081)', async (t) => {
     const { game, ui, pl, input } = t, D = t.D, { S, off } = ready(t), e0 = errs(game), C = ui.sailChart, was = input.lastDevice, base = [];
+    const gl = game.renderer.getContext(), soft = /swiftshader|llvmpipe|software/i.test(gl.getParameter((gl.getExtension('WEBGL_debug_renderer_info') || {}).UNMASKED_RENDERER_WEBGL || gl.RENDERER));
     const btns = () => [...ui.sailEl.querySelectorAll('.sask .btn')], pickAt = (id) => { const n = C.node(id), r = C.cv.getBoundingClientRect(), k = r.width / C.cw; C.cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: r.left + n.x * C.s * k, clientY: r.top + n.y * C.s * k })); t.frames(1); };
     const landed = async (id, how) => {
       const o = await crossing(t), L = game.realms.last, work = L.ms / 1000, ev = t.events(EV.REALM).at(-1);
-      t.note(how, { card: +o.s.toFixed(2), work: +work.toFixed(2), gen: L.genMs, ahead: o.ahead });
+      t.note(how, { card: +o.s.toFixed(2), work: +work.toFixed(2), gen: L.genMs, warm: L.warmMs, ahead: o.ahead });
       t.ok(o.s >= CROSSING.min - 0.02 && o.s <= CROSSING.max + work, `${how}: the card is up ${o.s.toFixed(2)} s: 4 at least, 6 and the work (${work.toFixed(2)} s) at most`);
-      t.ok(work < SWAP, `${how}: the page works ${work.toFixed(2)} s, under ${SWAP}`);   // (a small land; Duskwick's own: `duskwick`, 'there and back')
+      // (a small land; Duskwick's own: `duskwick`, 'there and back'. Where the processor is the GPU, all but the warm-up, which is seconds of drawing there)
+      const own = work - (soft ? L.warmMs / 1000 : 0); t.ok(own < SWAP, `${how}: the page works ${own.toFixed(2)} s, under ${SWAP}`, L);
       t.eq([o.card.name, o.card.tip, o.card.tipped].join(' | '), [REALMS[id].name, 'Nell hums. The Dandelion creaks happily.', true].join(' | '), how + ': the land\'s name and the tip');
       const file = ui.cardUrl('sailing') || ui.cardUrl(null); t.ok(!file || o.card.art.includes(file), how + ': its painting', [o.card.art, file]);
       t.eq([...o.tracks].join(), 'sailing', how + ': the shanty, from the first frame of it to the last'); if (t.G.audio && !t.G.audio.stub) t.ok(o.ahead > CROSSING.ahead - 1, how + ': seconds of it are with the audio thread before the page is busy', o.ahead); t.ok(o.held && o.banners === 0, how + ': the world waits behind it', [o.held, o.banners]);
