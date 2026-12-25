@@ -19,10 +19,15 @@ const ear = (t, fn) => { const A = t.G.audio, had = A.sfx, out = []; A.sfx = fun
 /** the part of a save the scene decides */
 const core = (s) => JSON.stringify([s.flags, s.items, s.quests, s.coins, s.bestiary, s.seeds]);
 const lights = (scene) => { let n = 0; scene.traverse((o) => { if (o.isPointLight || o.isSpotLight) n++; }); return n; };
-/** the save before the scene, Pip off the disc */
-/** what of the play HUD, or of what was on the screen before a scene, can be seen now (js/ui.js sceneUp) */
-export const over = (ui) => [['hearts', ui.hearts], ['counters', ui.counters], ['compass', ui.compassEl], ['map', ui.mini], ['hint', ui.coachEl], ['keys', ui.keyHintsEl], ['tool', ui.toolEl], ['banner', ui.banner], ['crosshair', ui.crossEl], ['prompt', ui.promptEl], ...ui.feed.lines.map((l) => ['feed: ' + l.e.textContent, l.e])]
+/** what of the play HUD, or of what was on the screen before a scene, can be seen now (js/ui.js sceneUp, js/touch.js) */
+export const over = (ui) => [['hearts', ui.hearts], ['counters', ui.counters], ['compass', ui.compassEl], ['map', ui.mini], ['hint', ui.coachEl], ['keys', ui.keyHintsEl], ['tool', ui.toolEl], ['banner', ui.banner], ['crosshair', ui.crossEl], ['prompt', ui.promptEl], ...ui.feed.lines.map((l) => ['feed: ' + l.e.textContent, l.e]),
+  ['touch: stick', ui.root.querySelector('#touch .stick')], ...[...ui.root.querySelectorAll('#touch .tb')].map((b) => ['touch: ' + b.dataset.a, b])]
   .filter(([, e]) => { for (let q = e; q && q !== document.body; q = q.parentElement) { const c = getComputedStyle(q); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity === 0) return false; } return true; }).map(([k]) => k);
+/** waits until all of `keys` are seen: they fade in by the page's own clock, slowly where the processor is the GPU → what is seen then */
+export async function faded(t, keys, ms = 8000) { for (let i = 0; i < ms / 100 && !keys.every((k) => over(t.ui).includes(k)); i++) await t.wait(100); return over(t.ui); }
+/** which of Pip's hands are in the picture, seen from his own eyes: the right one by the blade's tip, the left one (the Lantern in it) while it is drawn at all */
+export const hands = (D) => { const v = D.vm(); return v.visible ? [v.tip[1] > -1 && 'right', v.left && 'left'].filter(Boolean).join('+') : ''; };
+/** the save before the scene, Pip off the disc */
 const fresh = (t, knocked) => { const at = t.game.world.sites.towerF4; t.resetPlayer(); t.D.teleport(at.x - 6, at.z, 0, 0); const F = t.game.S.flags; for (const k of KEYS) delete F[k]; if (knocked) F.towerKnocked = true; };
 /** Pip put at (x, z) on the floor at height y, whatever deck lies over it */
 function stand(t, x, z, y, yaw = 0, pitch = 0) {

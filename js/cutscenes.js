@@ -464,7 +464,7 @@ const ENTER = { r: 2, dy: 1.2 }, LEAN = 0.95;
  *  from a place of its own; at most `tall` on a portrait screen; a long turn opens it by up to `turn` on the way. A turn waits `lead` s, so the light
  *  it turns from goes out in the picture; with motion comfort it is a cut after `cut` s. `push`: how far a wide shot from its own place eases in (m). A
  *  camera farther than `far` m from Pip comes back to him behind a blink. A window goes out over `out` s. A sky:<card> anchor is `anchor` m off.
- *  `eye`: the field of view from a scene's `eye` (S-067: his own, there), and at most on a portrait screen. A wide shot at an actor follows it: it is `under` degrees
+ *  `eye`: the field of view from a scene's `eye` (S-067: his own, there), and at most on a portrait screen. A wide shot that says `follow` goes with its actor: he is `under` degrees
  *  under the middle of the picture, and past `top` degrees up it goes out at the picture's top */
 export const FLY = { lookout: [0, 32, 0], over: [0, 34, 17], sky: 27, land: 36, from: 40, eye: [80, 44], tall: 25, turn: 26, lead: 0.55, cut: 0.95, push: 1.5, far: 8, out: 0.8, anchor: 200, under: 5, top: 68 };
 /** a wide shot of somebody much taller than Pip (Wenna): from behind him, `up` m over his feet and `side` m to his right, or halfway to the villager of the
@@ -773,6 +773,7 @@ export const SceneMixin = {
     pl.state = 'frozen'; pl.vel.set(0, 0); pl.autoMove = null; pl.endSwing();
     if (c.run.replay && !staged(def)) this.replaySpot(c);   // (a staged one puts him in his place itself)
     this.ui.sceneUp(true, filmed(def));   // its first frame is a clean picture already
+    this.input.setTouchMode('play');      // ... the stick and the touch buttons too (`cinema` from here on, js/touch.js; the frame asks before its steps run)
     this.skipScene = def.skippable ? () => this.skipCurrentScene() : null;
     this.events.emit(EV.CUTSCENE_START, { type: 'scene', id: def.id });
     this.advanceScene(c, 0);
@@ -1137,8 +1138,8 @@ export const SceneMixin = {
     return dur;
   },
   /** a shot of the free camera (S-066): at a card of the sky (`crane`: up to FLY.lookout; `orbit`: turning clockwise where it stands; `look`), or from
-   *  a place of its own (`from`): a `look` turns there (`there`: it is there at once, and has turned), a `wide` cuts there and eases the last FLY.push m in, and follows
-   *  the actor it is at for as long as it is the picture */
+   *  a place of its own (`from`): a `look` turns there (`there`: it is there at once, and has turned), a `wide` cuts there and eases the last FLY.push m in, and with
+   *  `follow: true` it goes with the actor it is at for as long as it is the picture (else he is in the middle of it, where he was as it began) */
   sceneFly(c, step, dur, there = false) {
     const view = this.view, cam = this.camera, preset = step.shot, wide = preset === 'wide' || there, from = step.from && preset !== 'crane' ? this.sceneAnchor(c, step.from, new THREE.Vector3()) : null;
     const p0 = cam.position.clone(), p1 = preset === 'crane' ? new THREE.Vector3(...FLY.lookout) : from || p0.clone();
@@ -1152,7 +1153,7 @@ export const SceneMixin = {
     if (wide) p0.copy(p1).addScaledVector(d.normalize(), cut || there ? 0 : -FLY.push);
     const f1 = this.flyFov(Number.isFinite(step.fov) ? step.fov : wide ? FLY.from : skyRef(step.at) ? FLY.sky : FLY.land, step.tall), dy = preset === 'orbit' ? -((y0 - y1 + 2 * TAU) % TAU) : angDiff(y0, y1);
     c.shot = view.setShot({ pos: p0, quat: _qt.setFromEuler(_qe.set(r0, y0 + Math.PI, 0)), fov: wide ? f1 : cam.fov, snapIn: true, priority: 2, speed: 2 });
-    c.move = { kind: 'fly', t: 0, dur, lead: preset === 'orbit' && dur > 2 ? FLY.lead : 0, cut, p0, p1, over: preset === 'crane' ? new THREE.Vector3(...FLY.over) : null, y0, dy, r0, r1, f0: wide ? f1 : cam.fov, f1, follow: preset === 'wide' && /^actor:/.test(step.at) ? step.at.slice(6) : null,
+    c.move = { kind: 'fly', t: 0, dur, lead: preset === 'orbit' && dur > 2 ? FLY.lead : 0, cut, p0, p1, over: preset === 'crane' ? new THREE.Vector3(...FLY.over) : null, y0, dy, r0, r1, f0: wide ? f1 : cam.fov, f1, follow: step.follow && preset === 'wide' && /^actor:/.test(step.at) ? step.at.slice(6) : null,
       wide: preset === 'crane' ? 0 : FLY.turn * (f1 / FLY.sky) * smoothstep(0.4, 1.6, Math.abs(dy)) };
     this.poseSceneMove(c);
     return dur;

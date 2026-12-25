@@ -8,7 +8,7 @@ import { EYES } from '../../lamps-mod.js';
 import { LAMPS, lampFlag } from '../../realms/duskwick/stories.js';
 import { t as text } from '../../text/index.js';
 import { shapeDist } from '../../world-collide.js';
-import { over } from './duskwick-thief.js';
+import { faded, hands, over } from './duskwick-thief.js';
 
 const ID = 'ch8-lampround', SEEN = 'scene:' + ID, len = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), KEYS = ['flags', 'quests', 'items', 'abilities', 'collect', 'travel', 'ending', 'introDone', 'seeds', 'bestiary'];
 const errsOf = (game) => JSON.stringify(Object.fromEntries(game.modErrs)), core = (s) => JSON.stringify([s.flags, s.items, s.quests, s.collect, s.coins]);
@@ -165,11 +165,11 @@ export function lampTests({ enter, put }) {
       t.frames(200); let i = 0; for (; i < 500 && !t.ui.dlg; i++) t.frames(1); t.eq(said(t), text('cc.npc.flick.half'), 'then she calls', i); t.dlgDone();
     })],
     ['the Lamp Round: the scene\'s first frame is a clean picture, by the last lamp and after a Continue: no hand, no hint, no banner, nothing old in the feed; the banner comes when play is calm again (playtest of M12)', async (t) => visit(t, async (W, L, npc, start) => {
-      const { game, ui, D } = t, begin = () => { for (let i = 0; i < 300 && !on(game); i++) t.frames(1); return on(game); }, hand = () => { const v = D.vm(); return v.visible && v.tip[1] > -1; };
-      const clean = (name) => { const seen = new Set(); let hands = 0, n = 0; seen.first = [over(ui).join(), hand()].join(); play(t, () => { if (!on(game)) return; n++; over(ui).forEach((k) => seen.add(k)); hands += +hand(); }); t.eq(seen.first, ',false', name + ': the first frame'); t.eq([[...seen].join(), hands].join(), ',0', name + ': and every one after it'); t.ok(n > 600, name + ': all of it', n); };
+      const { game, ui, D } = t, begin = () => { for (let i = 0; i < 300 && !on(game); i++) t.frames(1); return on(game); };
+      const clean = (name) => { const seen = new Set(); let up = 0, n = 0; seen.first = [over(ui).join(), hands(D)].join(); play(t, () => { if (!on(game)) return; n++; over(ui).forEach((k) => seen.add(k)); up += +!!hands(D); }); t.eq(seen.first, ',', name + ': the first frame'); t.eq([[...seen].join(), up].join(), ',0', name + ': and every one after it'); t.ok(n > 600, name + ': all of it', n); };
       for (const cam of ['fp', 'tp']) {
-        start([1, 2, 3, 4, 5, 6, 7]); D.setView(cam, { instant: true }); at(t, W, L.list[7]); game.lantern.raised = true; t.frames(30); ui.hint('test', 'A hint of before'); ui.notices.hideBanner(); ui.showBanner('Wickhaven Stilts', 'moths and lamplight'); t.frames(3); await t.wait(500);   // (it fades in)
-        t.ok(cam === 'tp' || hand(), cam + ': the blade is up'); t.ok(over(ui).includes('banner'), cam + ': a banner');
+        start([1, 2, 3, 4, 5, 6, 7]); D.setView(cam, { instant: true }); at(t, W, L.list[7]); game.lantern.raised = true; t.frames(30); ui.hint('test', 'A hint of before'); ui.notices.hideBanner(); ui.showBanner('Wickhaven Stilts', 'moths and lamplight'); t.frames(3); await faded(t, ['banner']);
+        if (cam === 'fp') t.eq(hands(D), 'right+left', 'fp: the blade and the Lantern are up'); t.ok(over(ui).includes('banner'), cam + ': a banner');
         game.kindle(L.list[7].use); if (t.ok(begin(), cam + ': it begins')) clean(cam);
         let i = 0; for (; i < 200 && !ui.notices.bannerUp; i++) t.frames(1); t.ok(ui.notices.bannerUp && ui.banner.textContent.includes('Wickhaven'), cam + ': the banner is back', i); ui.notices.hideBanner(); ui.coach.drop('test'); ui.coach.forget('test');
       }

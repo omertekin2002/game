@@ -5,6 +5,7 @@
 //   the walk to it       from two sides, stopping to look about, with the critters of the Shores behind him: it starts as Pip steps within 8 m, and they are gone when the picture comes back;
 //                     only one that is just going for him holds it up
 //   the speech           every beat of it, cuts that are cuts, one Captain Pinch; the world it leaves
+//   Captain Pinch         in the picture while Ribbit looks for his words, whatever the screen's shape
 //   skipped, cut off     at any moment: the save of the watched one; quitting in the middle saves nothing of it and it starts again
 //   watched again        the old posts and then the jetty, from the far side of the island, changing nothing; a crab on the beach only steps out of the picture
 //   the chart            Sail opens it; home, and Duskwick in the fog until chapter 7 is done, which says why; keys, pad, a click and a press beside it
@@ -218,6 +219,24 @@ export const jettyTests = (H) => [
     // the scene by night puts her back at her door
     J = await waiting(t, H, { hour: 21 }); stepIn(t, J); D.scene.skip(); t.frames(2); t.ok(len(npc(t, 'nell').pos, W.spots[0]) < 0.05, 'by night: home to her door');
     D.freezeTime(false);
+  }],
+  ['the speech, while he looks for his words: Captain Pinch is in the picture from head to foot, in the middle of it, on a wide screen and on a portrait one (playtest of M12)', async (t) => {
+    const { game } = t, cam = game.camera, was = cam.aspect, W = game.world, v = new t.THREE.Vector3();
+    await t.G.assets.loadDeferred();
+    try {
+      for (const [name, aspect] of [['16:9', 16 / 9], ['390x844', 390 / 844]]) {
+        const J = await waiting(t, H, { flags: { 'seen:home.ribbit.jetty': true } }), at = getScene(ID).steps.findIndex((s) => s.shot === 'wide' && s.at === 'actor:pinch'); let n = 0, low = 9, high = -9, side = 0, tall = 9;
+        cam.aspect = aspect; cam.updateProjectionMatrix(); t.ok(stepIn(t, J) >= 0, name + ': it starts');
+        run(t, (c) => c.run.i > at + 2, (c) => {
+          if (c.run.i !== at + 2) return;   // (the wait after the shot is what runs: `i` is the step after it)
+          const p = c.actors.pinch.root.position, y = (h) => { v.set(p.x, p.y + h, p.z).project(cam); side = Math.max(side, Math.abs(v.x)); return v.y; }, foot = y(0), head = y(c.actors.pinch.height);
+          n++; low = Math.min(low, foot); high = Math.max(high, head); tall = Math.min(tall, head - foot);
+        });
+        t.ok(n > 80, name + ': 1.6 s of it', n); t.near(cam.aspect, aspect, 1e-6, name + ': the shape of the screen');
+        t.ok(low > -0.9 && high < 0.9 && side < 0.1, name + ': his feet, his head, and how far to the side', [low, high, side]); t.ok(tall > 0.1, name + ': and he is no dot', tall);
+        t.D.scene.skip(); t.frames(5);
+      }
+    } finally { cam.aspect = was; cam.updateProjectionMatrix(); t.ok(W === game.world, 'the same island'); }
   }],
   ['the speech skipped or cut off at any moment comes to the save of the watched one; quitting in the middle saves nothing of it, and it starts again (S-068b)', async (t) => {
     const { game, D, ui } = t, flagAt = getScene(ID).steps.findIndex((s) => s.flag) + 1;

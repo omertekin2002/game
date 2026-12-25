@@ -74,7 +74,7 @@ export default [
     steps: [
       { emit: 'sfx.mote' },
       { emit: 'spawn', actor: 'thief', model: 'mote', at: 'w:site:towerLedge', out: 'w:site:towerPerch', face: 'w:site:towerView', state: 'cloaked' },
-      { shot: 'wide', at: 'actor:thief', from: 'w:site:towerView', dur: 2.6, fov: 46, tall: 22 },
+      { shot: 'wide', at: 'actor:thief', from: 'w:site:towerView', follow: true, dur: 2.6, fov: 46, tall: 22 },
       { pose: 'actor:thief', anim: 'startle' },
       { emit: 'actor.path', actor: 'thief', to: 'xyz:+0,+60,+0', dur: 2.5, go: true },
       { wait: 2.5 },
