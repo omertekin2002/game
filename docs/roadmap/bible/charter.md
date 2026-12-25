@@ -724,7 +724,7 @@ not.
 | Activity | `act-<kebab>` | `act-dash`, `act-bell-duel` |
 | Dungeon | `d1`-`d11`, `o1`-`o4` | `d5` |
 | Beat | as in `story.md`: `I.1`-`I.6`, `II.M`, `ch7`-`ch22`, `beacon-1`-`beacon-3` | `II.M` |
-| Manifest key | `snake_case`, realm-prefixed for realm assets, owned by `art-audio.md` | `duskwick_sand`, `portrait_granny_wick` |
+| Manifest key | `snake_case`, realm-prefixed for realm assets, owned by `art-audio.md` | `duskwick_sand`, `portrait_wick` |
 | Text id | `<realm or system>.<owner>.<n>` in `js/text/en/*.js` | `home.shellby.inst1` |
 | Bible anchor | explicit `<a id="...">` before the heading; kebab-case of the name with a leading "The" dropped and apostrophes removed; cast families keep `the-` | `granny-wick`, `the-hayburys`, `lamplighters-tower` |
 

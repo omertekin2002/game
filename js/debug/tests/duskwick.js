@@ -1023,7 +1023,7 @@ export default function register(suite) {
       };
     }),
     ...findsTests({ enter, put, putUp, walk, settle }),
-    ...peopleTests({ enter, put }),
+    ...peopleTests({ enter, put, settle }),
     ...chapterTests({ enter, put }),
     ...lampTests({ enter, put }),
     ...bazaarTests({ enter, put }),

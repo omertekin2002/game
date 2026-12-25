@@ -11,7 +11,7 @@ import { t as text } from '../../text/index.js';
 const MOTHS = FOLK.filter((n) => n.realm === 'duskwick' && n.id !== 'kinako'), len = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), errsOf = (game) => JSON.stringify(Object.fromEntries(game.modErrs));
 
-export function peopleTests({ enter, put }) {
+export function peopleTests({ enter, put, settle }) {
   /** Pip in Duskwick at noon, everybody at home, none of the flags their lines ask for; back as it was afterwards */
   const visit = async (t, fn) => {
     const { game, D } = t, W = await enter(t);
@@ -83,8 +83,47 @@ export function peopleTests({ enter, put }) {
       // come into the land in the evening: she is there from the first frame
       await D.realm('home'); D.setTime(19); await enter(t); t.near(len(game.npcs.find((q) => q.id === 'wick').pos, foot), 0, 0.02, 'whoever lands at seven in the evening finds her there');
       // the way out of the Tower ends where she stands then: he is not caught in her
-      await enter(t, 'tower'); const p = t.pl.pos, x0 = p.x, z0 = p.z; t.frames(20); D.look(0.6, 0); t.move(0, 1); t.frames(90); t.move(0, 0); t.frames(5);
-      t.ok(Math.hypot(p.x - x0, p.z - z0) > 2.5, 'put down right on her place, he walks away', [x0, z0, p.x, p.z]);
+      await enter(t, 'tower'); const p = t.pl.pos, x0 = p.x, z0 = p.z, she = game.npcs.find((q) => q.id === 'wick');
+      t.near(len(she.pos, foot), 0, 0.02, 'she is there'); t.ok(len(p, she.pos) >= she.berth + t.pl.r && len(p, she.pos) < 2, 'he comes out beside her, not in her', len(p, she.pos)); t.frames(20); D.look(0.6, 0); t.move(0, 1); t.frames(90); t.move(0, 0); t.frames(5);
+      t.ok(Math.hypot(p.x - x0, p.z - z0) > 2.5, 'and he walks away', [x0, z0, p.x, p.z]);
+    })],
+
+    ['Save & Quit right on her place (S-088): Continue finds Granny Wick there at her hour and Pip beside her on the same floor, at the Tower and on the planks at her door; one who only stood close to her has not moved', async (t) => {
+      const { game, D } = t, W = await enter(t);
+      if (!W) return;
+      const had = { ...game.S.flags }, door = W.npcSpots.wick, foot = W.spots.find((s) => s.id === 'duskwick:spot-wick-tower'), wick = () => game.npcs.find((n) => n.id === 'wick'), p = () => t.pl.pos;
+      const again = async () => { game.saveAndQuit(); for (let i = 0; i < 200 && game.state !== 'title'; i++) t.frames(1); game.continueGame(); await settle(t); t.clearEnemies(); game.spawnT = 1e9; t.frames(3); };
+      try {
+        game.S.flags.ch8 = true; D.freezeTime(true);
+        for (const [what, at, from, h0, h] of [['the Tower', foot, door, 12, 18.1], ['her door', door, foot, 20.9, 21.1]]) for (const off of [0, 0.4]) {
+          D.setTime(h0); game.syncFolk(true); put(t, at.x + off, at.z, at.x + off + 1, at.z - 5); const y = p().y, yaw = game.view.yaw;
+          D.setTime(h); t.frames(40); t.near(len(wick().pos, from), 0, 0.02, `${what}, ${off}: he is on her place, so she waits where she was`);
+          await again();
+          t.eq(game.realms.id, 'duskwick', `${what}, ${off}: Continue in Duskwick`); t.near(len(wick().pos, at), 0, 0.02, `${what}, ${off}: she is there now`);
+          const d = len(p(), wick().pos); t.ok(d >= wick().berth + t.pl.r && d < 2, `${what}, ${off}: and he beside her`, d);
+          t.near(p().y, y, 0.3, `${what}, ${off}: on the same floor`); t.ok(Math.abs(wrap(game.view.yaw - yaw)) < 0.01, `${what}, ${off}: looking as he did`, [yaw, game.view.yaw]);
+          const q = p().clone(); t.frames(30); t.ok(len(q, p()) < 0.02 && t.pl.grounded && !t.pl.stuck, `${what}, ${off}: standing still, on free ground`, [q.toArray(), p().toArray()]);
+        }
+        // he had walked up to her: a touch is no reason to move him
+        const n = wick(), a = n.homeRot, d = n.berth + t.pl.r + 0.01; put(t, n.home.x + Math.sin(a) * d, n.home.z + Math.cos(a) * d, n.home.x, n.home.z); const q = p().clone();
+        await again(); t.ok(len(q, p()) < 0.02, 'right before her: he is where he was', [q.toArray(), p().toArray()]);
+      } finally { if (t.ui.dlg) t.dlgDone(); game.S.flags = had; D.freezeTime(false); D.setTime(12); game.syncFolk(true); }
+    }],
+
+    ['the first-person Talk with the small (S-088): to Flick and a Wickling Pip bends down and leans in, the more the smaller she is, to Granny Wick he does not; and he is upright again after it', async (t) => visit(t, async (W, npc) => {
+      const { game, D, ui } = t, eye = () => game.camera.position;
+      D.setView('fp', { instant: true });
+      const flick = npc('flick'); flick.def = { ...flick.def, wander: 0 };   // (she keeps still for this)
+      for (const [id, dip, lean] of [['flick', 0.3, true], ['wickling_mallow', 0.1, true], ['wick', 0, false]]) {
+        const n = npc(id); n.resetHome(); before(t, n, 1.6); D.aimAt(n.pos.x, n.pos.y + n.height * 0.7, n.pos.z); t.frames(60, { draw: true }); await t.wait(130);
+        const y0 = eye().y, d0 = len(eye(), n.pos);
+        t.press('interact'); t.frames(90, { draw: true });
+        if (!t.ok(ui.dlg, id + ': talking')) continue;
+        t.near(y0 - eye().y, dip, 0.05, `${id}, ${n.height} m: his eye goes down`);
+        const near = d0 - len(eye(), n.pos); t.ok(lean ? near > 0.15 : near < 0.05, `${id}: ${lean ? 'and nearer' : 'and no nearer'}`, near);
+        if (id === 'flick') t.near(near, 0.6, 0.1, 'to a metre from her');
+        t.dlgDone(); t.frames(120, { draw: true }); t.near(eye().y, y0, 0.05, id + ': upright again'); t.near(len(eye(), n.pos), d0, 0.05, id + ': and back where he stood');
+      }
     })],
 
     ['their sounds and what is seen of each (S-088): the match every 30 s within 12 m, her lamp up and her candle out and in; Flick\'s buzz within 6 m, her lantern flickers; dust off a Wickling\'s wing; none in a Talk', async (t) => visit(t, async (W, npc) => {
@@ -99,6 +138,13 @@ export function peopleTests({ enter, put }) {
         t.near(Math.max(...lit), 1.4, 0.02, 'her pole\'s lamp comes up by 0.4'); t.near(lit.at(-1), 1, 0.001, 'and is as it was');
         t.ok(flame[0] < 0.05 && Math.max(...flame.slice(5, 30)) > 1.3 && Math.abs(flame.at(-1) - 1) < 0.1, 'the candle is out for a moment, flares up and burns on', flame.filter((_, i) => i % 6 === 0).map((v) => +v.toFixed(2)));
         t.frames(28 * 60); t.eq(count('candleFwup'), 1, 'not again within 30 s'); t.frames(60); t.eq(count('candleFwup'), 2, 'then again');
+        // the soft round of light about the lamp: faint by day, strong by night, and up with the match
+        t.frames(90); const day = w.halo.material.opacity;   // (the last match has burnt down)
+        t.ok(w.halo.visible && w.halo.parent === w.root && day > 0.03, 'by day a faint glow round it', day);
+        w.cueWait = 0; const round = []; for (let i = 0; i < 90; i++) { t.frames(1); round.push(w.halo.material.opacity); } t.ok(Math.max(...round) > day * 1.4, 'which swells with the match', [day, Math.max(...round)]); t.near(round.at(-1), day, 0.005, 'and sinks again');
+        D.setTime(22); t.frames(30); t.ok(w.halo.material.opacity > 0.4 && w.halo.material.opacity > day * 3, 'strong at ten in the evening', w.halo.material.opacity);
+        const paper = npc('flick').halo; put(t, npc('flick').home.x + 5, npc('flick').home.z + 5); t.frames(4); t.ok(paper.visible && paper.material.opacity > 0.25, 'and round Flick\'s lantern', paper.material.opacity);
+        D.setTime(12); t.frames(30);
         const f = npc('flick'); f.def = { ...f.def, wander: 0 }; f.resetHome();   // (she keeps still for this)
         f.cueWait = 0; put(t, f.home.x + 5.2, f.home.z + 4.2, f.home.x, f.home.z); t.frames(60); t.eq(count('wingBuzz'), 0, 'Flick, 6.7 m off: nothing');
         put(t, f.home.x + 3.6, f.home.z + 3.4, f.home.x, f.home.z); t.eq(count('wingBuzz'), 1, '5 m: a buzz');

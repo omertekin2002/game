@@ -285,6 +285,7 @@ export class RealmManager {
     const facing = at && at.facing != null ? at.facing : sp.facing ?? Math.PI;
     const pitch = at && at.pitch != null ? Math.max(-0.6, Math.min(0.6, at.pitch)) : sp.pitch ?? g.defaultPitch();
     g.player.place(p.x, p.z, facing, at ? at.y : null);
+    g.stepAside();                                              // (somebody may live on that spot at this hour)
     g.view.setLook(facing, pitch);
     g.view.setLookLimit(null);
     g.view.snap();
