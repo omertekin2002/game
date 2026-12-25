@@ -726,8 +726,9 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
     filter: drop-shadow(0 8px 16px rgba(40, 20, 10, 0.35)); padding: calc(64px * var(--u)) calc(64px * var(--u)) calc(80px * var(--u)); }
   #journal .card.journal.jcover .jbody { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(64px * var(--u)); }
   #journal .card.journal.jcover .jdetail { border-left: 0; padding-left: 0; }
+  #journal .card.journal.jcover .jmore[data-for="jdbody"] { left: calc(75% + 16px * var(--u)); }
   #journal .card.journal.jcover .jhead { border-bottom-color: transparent; }
-  #journal .card.journal.jcover .cfoot .fkeys { max-width: calc(50% - 32px * var(--u)); }   /* the hints stay on the left page */
+  #journal .cfoot .fkeys { max-width: calc(50% - 32px * var(--u)); }   /* the hints stay on the left page */
 }
 #journal .jhead { display: flex; align-items: flex-end; gap: 6px 14px; flex-wrap: wrap; border-bottom: 2px solid var(--jg); }
 #journal .jhead h2 { margin: 0 0 6px; font-size: 28px; color: var(--ji); }
@@ -745,7 +746,28 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jbody { flex: 1; min-height: 0; display: grid; grid-template-columns: min(calc(420px * var(--u)), 42%) minmax(0, 1fr); margin-top: 8px; }
 #journal .jlist { overflow: auto; min-height: 0; padding: 2px 10px 6px 2px; scrollbar-width: thin; scrollbar-color: #d9b98a transparent; overscroll-behavior: contain; }
 #journal .jdetail { display: flex; flex-direction: column; min-height: 0; border-left: 2px solid var(--jg); padding: 2px 4px 0 18px; }
-#journal .jdbody { flex: 1; min-height: 0; overflow: auto; }
+#journal .jdbody { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #d9b98a transparent; }
+/* a page that goes on (journal.js cue): the settings' "more ▾" chip at its foot, and the ends left out of it so that it stops and
+   begins with a whole line (--dn, --up); while it moves both ends are soft instead */
+#journal .jlist, #journal .jdbody { --sf: 1px; }
+#journal .jlist { scroll-padding-bottom: 26px; }
+#journal .soft { --sf: 10px; }
+#journal .soft.moving { --sf: 20px; }
+#journal .more-dn { -webkit-mask-image: linear-gradient(#000 calc(100% - var(--dn) - var(--sf)), transparent calc(100% - var(--dn))); mask-image: linear-gradient(#000 calc(100% - var(--dn) - var(--sf)), transparent calc(100% - var(--dn))); }
+#journal .more-up { -webkit-mask-image: linear-gradient(transparent var(--up), #000 calc(var(--up) + var(--sf))); mask-image: linear-gradient(transparent var(--up), #000 calc(var(--up) + var(--sf))); }
+#journal .more-up.more-dn { -webkit-mask-image: linear-gradient(transparent var(--up), #000 calc(var(--up) + var(--sf)), #000 calc(100% - var(--dn) - var(--sf)), transparent calc(100% - var(--dn))); mask-image: linear-gradient(transparent var(--up), #000 calc(var(--up) + var(--sf)), #000 calc(100% - var(--dn) - var(--sf)), transparent calc(100% - var(--dn))); }
+#journal .jlist { grid-area: 1 / 1; }
+#journal .jdetail { grid-area: 1 / 2; container-type: size; }
+#journal .jmore { grid-area: 1 / 1; align-self: end; justify-self: center; position: relative; margin-bottom: 1px; font: 600 12px/1.3 var(--font); color: var(--brown); background: var(--cream2); border: 1.5px solid #d9b98a; border-radius: 10px;
+  padding: 0 11px 1px; cursor: pointer; white-space: nowrap; opacity: 0; transition: opacity 0.2s; }
+#journal .cfoot { position: relative; }
+#journal .jmore[data-for="jdbody"] { --l: min(calc(420px * var(--u)), 42%); position: absolute; left: calc(50% + var(--l) / 2); top: 26px; margin: 0; translate: -50% -100%; z-index: 1; }   /* under the middle of its page, beside Back: the page keeps all its lines */
+#journal .jbody::before, #journal .jbody::after { content: '▴'; grid-area: 1 / 1; align-self: start; justify-self: center; margin-top: -11px; font-size: 12px; line-height: 1; color: #b08a5c; opacity: 0; pointer-events: none; }   /* there is more above */
+#journal .jbody::after { grid-area: 1 / 2; }
+#journal .up-jlist::before, #journal .up-jdbody::after { opacity: 1; }
+#journal .jmore::before { content: ''; position: absolute; inset: -4px -14px -12px; }   /* for a finger */
+#ui #journal .jmore { pointer-events: none; }
+#ui #journal .jmore.on { opacity: 1; pointer-events: auto; }
 #journal .jmargin { font-style: italic; color: #7a6670; font-size: 0.85em; padding: 8px 0 2px; }
 #journal .jmargin:empty { display: none; }
 #journal .jsec { margin: 10px 0 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
@@ -782,16 +804,17 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jtools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }
 #journal .jslot { display: grid; place-items: center; min-height: 76px; }
 #journal .jleaf { width: 48px; height: 48px; border: 2px dashed #c8b890; border-radius: 4px 70% 4px 70%; transform: rotate(-8deg); }
-#journal .jrow.jtool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; padding: 4px 2px; }
+#journal .jrow.jtool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 76px; padding: 3px 0; }
 #journal .jrow.jtool.eq { background: #eef5da; }
-#journal .jtic { width: 48px; height: 48px; }
+#journal .jtic { width: 42px; height: 42px; }
 #journal .jtic .ifb, #journal .jiic .ifb { font-size: 24px; line-height: 1; }
-#journal .jtn { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#journal .jtn { font-size: 11px; line-height: 1.1; font-weight: 600; max-width: 100%; text-align: center; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* two short words, on two lines */
 #journal .jiic { width: 40px; height: 40px; }
 #journal .jist { font-size: 13px; color: var(--muted); }
 #journal .jitop { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
 #journal .jibig { width: 128px; height: 128px; flex: none; }
 #journal .jibig .ifb { font-size: 64px; line-height: 1; }
+#journal :is(.jibig, .jiic, .jtic) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }   /* a tall picture (the sword, the potion) stays inside its box */
 #journal .jitxt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 #journal .jitxt .jdt { margin: 0; max-width: 100%; overflow-wrap: break-word; }
 #journal .jchip.eqp { font-size: 13px; padding: 2px 10px; background: #8aa83c; color: #fff; }
@@ -821,8 +844,8 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jpage { padding: 12px 16px; font-size: 1em; margin-bottom: 4px; }
 #journal .jpage p { margin: 0; line-height: 1.35; }
 /* the Bestiary tab (S-046, js/hud/journal-best.js): the header counter, text rows (an unseen entry dimmed, "???"); the
-   detail leads with the painted card at 256 px in a CSS frame (cream mat, 3 px #5a3e2b rounded border); unseen, a
-   silhouette. Without the painting a #f4e9c4 cream disc with the sprite (or the initial). Clover's crayon in .crayon */
+   detail leads with the painted card in a CSS frame (cream mat, 3 px #5a3e2b rounded border), its size after the page's
+   (.jdetail is the container) so that the name beside it and the notes under it are on the page with it; unseen, a silhouette. Without the painting a #f4e9c4 cream disc with the sprite (or the initial). Clover's crayon in .crayon */
 #journal .jbcount { margin: 2px 0 2px; font-size: 15px; font-weight: 700; color: var(--ji); text-align: right; }
 #journal .jrow.jbest { grid-template-columns: minmax(0, 1fr); min-height: 40px; }
 #journal .jrow.jbest.dim .jtt { opacity: 0.6; font-style: italic; }
@@ -830,20 +853,23 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .jrow.jfriend { grid-template-columns: 40px minmax(0, 1fr); }
 #journal .jfriend .jpor { background: radial-gradient(circle, #fff2c4 20%, rgba(255, 242, 196, 0) 75%), #fffaf0; }
 #journal .jfriend .jpor img { transform: scale(2); transform-origin: 48% 3%; }
-#journal .jbcard { width: 256px; height: 256px; padding: 10px; margin: 0 0 10px; box-sizing: content-box; background: #fdf6e3; border: 3px solid #5a3e2b; border-radius: 14px; }
+#journal .jbtop { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+#journal .jbtxt { min-width: 0; }
+#journal .jbtop .jdt { margin: 0 0 6px; line-height: 1.15; overflow-wrap: break-word; }
+#journal .jbcard { --c: clamp(72px, min(44cqw, 48cqh), 256px); flex: none; width: var(--c); height: var(--c); padding: clamp(5px, 1.6cqh, 10px); box-sizing: border-box; background: #fdf6e3; border: 3px solid #5a3e2b; border-radius: 14px; }
 #journal .jbart { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
 #journal .jbcard.unseen .jbart { filter: brightness(0) opacity(.25); }
 #journal .jbcard.unseen .jbfb { background: transparent; }
 #journal .jbcard.unseen .sw { display: none; }
 #journal .jbimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#journal .jbfb { position: absolute; inset: 12px; border-radius: 50%; background: #f4e9c4; display: grid; place-items: center; overflow: hidden; }
-#journal .jbfb img, #journal .jbfb svg { width: 72%; height: 72%; object-fit: contain; }
-#journal .jbfb b { display: none; font-size: 96px; color: var(--ji); }
+#journal .jbfb { position: absolute; inset: 2%; border-radius: 50%; background: #f4e9c4; display: grid; place-items: center; overflow: hidden; }
+#journal .jbfb img, #journal .jbfb svg { width: 80%; height: 80%; object-fit: contain; }
+#journal .jbfb b { display: none; font-size: calc(var(--c) * 0.36); color: var(--ji); }
 #journal .jbfb.noimg b { display: block; }
-#journal .jblands { margin: -4px 0 10px; }
+#journal .jblands { margin: 0; }
 .crayon { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; color: #c2563f; transform: rotate(-1.2deg); letter-spacing: .4px; }
 #journal .jclover { margin: 2px 0 12px; font-size: 18px; line-height: 1.35; }
-#journal .jbcounts { margin-top: 4px; }
+#journal .jbcounts { margin: 8px 0 0; }
 /* the Completion tab (S-074, js/hud/journal-completion.js): a heading per land that folds, its rows a step in with a 30 px
    picture and "found / total"; a full one in leaf green with a ✓. A land's roundel falls back to a dot in its colour. The
    detail of a land lists what is not full yet. The detail is as large as the card (--u), so that no page of it is cut on a small window */
@@ -888,7 +914,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #journal .frame-wenna.jwenna { background: #fff8e6; padding: 14px 18px; border-radius: 16px; font-size: 18px; line-height: 1.45; }
 #journal .jwenna p { margin: 0; }
 #journal .jnudge, #journal .janswer { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 16px; line-height: 1.4; }
-#journal .janswer { font-weight: 600; }
+#journal .janswer { font-weight: 600; scroll-margin-bottom: 14px; }   /* (clear of the soft end of the page) */
 #journal .jaico { width: 22px; height: 22px; flex: none; }
 #journal .jaico .ifb { font-size: 16px; line-height: 1; }
 /* the letter frame (S-038a; systems.md#dialogue frames): aged paper (#f3e7c9; the ui_letter_paper image once a later step
@@ -936,7 +962,7 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #lettercard .lpage .ltitle { font-size: 1.2em; }
 #lettercard .lpage .ltext { margin: 0; padding: var(--rule) 0; }
 #lettercard .lpage .ltext p + p { margin-top: 0; text-indent: 1.5em; }
-#lettercard .lfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+#lettercard .lfoot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
 #lettercard .lfoot .fkeys { color: #fdf6e3; }
 #lettercard .lfoot .btn { margin-left: auto; }
 /* the writers' hands (docs/roadmap/bible/lore.md#bottle-table; its decision 26: styles over system fonts, no font files), one
@@ -949,8 +975,6 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
   #journal .jibig, #journal .jibig.jcpic { width: 72px; height: 72px; }
   #journal .jibig .ifb, #journal .jibig.jcpic .ifb { font-size: 40px; }
   #journal .jslot, #journal .jrow.jtool { min-height: 64px; }
-  #journal .jbcard { width: 160px; height: 160px; padding: 6px; }
-  #journal .jbfb b { font-size: 60px; }
 }
 @media (max-width: 640px) {
   #journal .card.journal { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; border-width: 0;
@@ -958,12 +982,17 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
   #journal .jhead h2 { font-size: 22px; }
   #journal .jtabs { margin-left: 0; }
   #journal .jbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  #journal .jlist { max-height: 40dvh; border-bottom: 2px solid var(--jg); padding: 2px 2px 8px; }
-  #journal .jdetail { border-left: 0; padding: 8px 2px 0; }
+  #journal .jlist { max-height: 40dvh; padding: 2px 2px 8px; }
+  #journal .jdetail { border-left: 0; border-top: 2px solid var(--jg); padding: 10px 2px 0; }
+  #journal .jdetail, #journal .jbody::after { grid-area: 2 / 1; }
+  #journal .jmore[data-for="jdbody"] { position: relative; left: 0; top: 0; translate: none; margin: 0 auto; align-self: center; }   /* in the foot's own row, between the hints and Back: they run under the whole page here */
+  #journal .jbody::after { margin-top: 1px; }
+  #journal .jmore[data-for="jlist"] { margin-bottom: 4px; }
   #journal .jdt { font-size: 20px; } #journal .jstep { font-size: 16px; }
 }
 @media (max-width: 640px) and (max-height: 600px) {   /* S-074: a small phone; held sideways a Completion page reads across */
   #journal .jlist { max-height: 34dvh; }
+  #journal .jdetail { padding-top: 5px; }
   #journal .jcleft { --s: 20px; }
   #ui.lay-land #journal .jlist { max-height: 30dvh; }
   #ui.lay-land #journal .jcpage { display: flex; gap: 16px; }
@@ -1084,6 +1113,14 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #realmcard.tipped .lt { font-size: clamp(28px, 4.6vw, 46px); line-height: 1.1; }
 #realmcard.tipped .ltip { display: block; position: absolute; left: 24px; right: 24px; bottom: calc(max(4vh, 14px) + var(--sb)); text-align: center; font-size: clamp(16px, 1.9vw, 22px); font-weight: 600; line-height: 1.3;
   color: #fff8e6; text-shadow: 2px 2px 0 #5a3a24, -2px 2px 0 #5a3a24, 2px -2px 0 #5a3a24, -2px -2px 0 #5a3a24, 0 2px 0 #5a3a24; }
+/* an upright screen shows a slice of a land's painting, its landmark in the middle (`at` in assets/manifest.js): the name stands in the calm foot of it */
+@media (orientation: portrait) {
+  #realmcard.tipped .lstack { padding: 0 12px calc(max(4vh, 14px) + 62px + var(--sb)); }   /* (a tip of two lines) */
+  #realmcard.tipped .ltip { left: 12px; right: 12px; }
+  #realmcard.own:not(.tipped) { place-items: end center; }
+  #realmcard.own:not(.tipped) .lstack { padding-bottom: calc(9vh + var(--sb)); }
+  #realmcard.own:not(.tipped) .lveil { background: linear-gradient(to top, rgba(58,36,24,0.3), rgba(58,36,24,0) 34%); }
+}
 #loading .lt span { color: #b9f07a; }
 #loading .bar { width: min(300px, 70vw); height: 22px; margin: 22px auto 10px; border-radius: 12px; border: 4px solid var(--brown); background: #f0d9b0; position: relative; }
 #loading .fill { height: 100%; width: 0; border-radius: 7px; background: linear-gradient(#a6e07a, #6fb04a); transition: width 0.2s; position: relative; }
@@ -1198,12 +1235,14 @@ kbd.kp.a { background: #6cc35a; } kbd.kp.b { background: #ef7a6a; } kbd.kp.x { b
 #ui.lay-land .card.wide { padding: 10px 14px; }
 #ui.lay-land #journal .jibig { width: 72px; height: 72px; }
 #ui.lay-land #journal .jibig .ifb { font-size: 40px; }
+#ui.lay-land #journal .jtn { font-size: 10px; }
 #ui.lay-land #journal .jcsay { font-size: 16px; }
 #ui.lay-land #journal .jcleft { --s: 20px; column-gap: 8px; }
 #ui.lay-land #journal .jcleft li { font-size: 14px; gap: 5px; }
 @media (min-width: 641px) {   /* S-074: inside the painted pages (none on a narrower card), whose edges run under a column of numbers */
   #ui.lay-land #journal .card.journal.jcover { padding: 12px min(54px, 6.4vw) 10px; }
   #ui.lay-land #journal .card.journal.jcover .jbody { column-gap: min(64px, 6.4vw); }
+  #ui.lay-land #journal .card.journal.jcover .jmore[data-for="jdbody"] { left: calc(75% + min(16px, 1.6vw)); }
 }
 #ui.lay-land #sketchcard { right: calc(252px + var(--sr)); bottom: calc(10px + var(--sb)); width: 176px; padding: 6px; gap: 3px; border-width: 2px; }   /* S-076: left of the thumb cluster */
 #ui.lay-land #sketchcard .vname, #ui.lay-port #sketchcard .vname { font-size: 13px; }

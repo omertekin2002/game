@@ -740,7 +740,8 @@ Promise of `{ ok: true, …realms.last }` once the fade in is done, or `{ ok: fa
 The steps (`systems.md#realm-swap`):
 1. Input lock (`player.frozen`), fade out 0.35 s.
 2. The loading card (`ui.showRealmCard(name, id)`: `load_<id>` art when it exists, else a dungeon's or Hollow's land's, `cardOf` in `js/realms/place.js`; its title is always
-   the realm's own name), one painted frame. The art of every realm an open portal
+   the realm's own name), one painted frame. On an upright screen it shows the entry's `tall` file, the same painting made for it (`load_sailing`), or the slice of the wide one at `at`, its
+   landmark's place across it (`assets/manifest.js`), with the name in the calm foot: a new land's card gets its `at`. The art of every realm an open portal
    leads to is fetched and decoded as Pip arrives (`nextCards`, `ui.cardArt(id)`), any other's as the fade begins (`enter()`); one that is not there
    yet is waited for, 0.3 s at most, and until it has decoded, or when it does not come, `loading_bg` shows in its place.
    How `sail` (S-081): the sailing card (`load_sailing`, with a tip: `showRealmCard(name, 'sailing', tip)`), up for `CROSSING.min` (4 s) at least; the
@@ -3165,6 +3166,11 @@ is open (`EV.MODAL { modal: 'journal' }`).
   phone: for the card), it takes `.jtight` (only the open tab keeps its label), then `.jclose` (less room round the tabs), then `.jbare` (icons only), so a
   tab may be added without checking widths. `fitPage()` does the same for a detail after every `select`: when the text would run under Hoot's note, the note
   moves from the foot of the page to the end of the text; `journal.long` then says the page has to be scrolled and has no button: left / right scroll it.
+  `cue(el)` runs after every `select`, `fitTabs` and scroll, for the list and the detail: whether the page goes on (`.more-dn`, `.more-up`, the chip `.jmore`) and how much of either
+  end is left out so that no row or line of text is cut (`--dn`, `--up`, a CSS mask; `WHOLE` lists what counts beside the text). `leftOut(el, y)` says whether a height of the screen lies in such an end: a click or hover there does nothing.
+  The detail's chip is in `.cfoot`: under the middle of the right page, and up to 640 px wide, where the hints run under both pages, in the row between them and Back.
+  `reveal(i, j)` brings rows into view clear of the chip, `i` whole even where the headings over it must go (a phone held sideways):
+  a tab calls it rather than `scrollIntoView`. A tab may say where it begins: `begin(journal)` (Completion: on the land Pip is in).
 - **Bestiary** (S-046; creatures `#bestiary`): `js/bestiary.js` (pure; `tests/bestiary.test.js`) gives `entries()` (the
   `ENEMY` species in order, minus `realm: 'debug'`, then every boss def with a `bestiary: { card, lore, tip }` page (`from`, a story flag, on
   either entry: no page till it is set or Pip has met one: the Dimling, Sir Rollo), as
@@ -3173,7 +3179,7 @@ is open (`EV.MODAL { modal: 'journal' }`).
   `EV.KILL` → bump the type (a swarm group kills once), `EV.BOSS_DEFEATED` → bump the boss (first and rematch wins),
   seen on `EV.LOCK`, `EV.BOSS_INTRO` and every 0.5 s for the nearest live enemy within 6 m; `G.debug.bestiary()`. The
   tab lists Creatures and Guardians under the counter "{n} of {total}" (entries poofed or calmed), "???" until seen;
-  the detail shows the `card_<id>` painting at 256 px in a cream-mat frame (a silhouette while unseen; without the art
+  the detail shows the `card_<id>` painting in a cream-mat frame, sized after the page (`.jbcard`, container units of `.jdetail`: 72 to 256 px) so that the words are on it too (a silhouette while unseen; without the art
   a cream disc with the sprite), the name, land chips, Hoot's note (`best.<id>.hoot`), Clover's crayon (`.crayon`,
   `best.<id>.clover`, only after the first poof or calm) and the counts.
 - **Friends** (S-090): under the guardians, whoever Pip has met who is neither (`js/content/friends.js`: `{ id, when, name, note, card, face,
@@ -3441,7 +3447,7 @@ loading card; run them with `INPAGE_QUERY=noassets=all` too, where they check th
 CI (`.github/workflows/ci.yml`) runs the regular in-page suites with `node tests/inpage.mjs` (job `inpage`; the
 matrix entries: `smoke look feel-basic save-migrate wp1 wp2 wp3`; `wp8 wp9 act1`; `wp4`-`wp7`;
 `bosses`; `story species journal journal-layout`, with `journal-layout` again at `INPAGE_VIEWPORT=390x844` and
-`INPAGE_QUERY='noassets=all'` and at `INPAGE_VIEWPORT=667x375`; `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `duskwick:1/4` to `duskwick:4/4`; `travel`, with `travel-layout` at 1920x1080 and 390x844 (its shops' counters at 320x568 and 667x375 too); `collect` at `INPAGE_VIEWPORT=1920x1080` and, in a job of its own, at `390x844`; `wenna:1/3 wenna-layout`, `wenna:2/3` and `wenna:3/3`, with `wenna-layout` once more on the same phone and once at 667 × 375); heavy suites stay out of CI. A shard's tests are picked by
+`INPAGE_QUERY='noassets=all'` and at `INPAGE_VIEWPORT=667x375` (its tests of the playtest of M12 at 320x568 and 1920x1080 too); `realm:1/3` to `realm:3/3`; `tools`; `dungeons:1/4` to `dungeons:4/4`; `act-home`; `duskwick:1/4` to `duskwick:4/4`; `travel`, with `travel-layout` at 1920x1080 and 390x844 (its shops' counters at 320x568 and 667x375 too); `collect` at `INPAGE_VIEWPORT=1920x1080` and, in a job of its own, at `390x844`; `wenna:1/3 wenna-layout`, `wenna:2/3` and `wenna:3/3`, with `wenna-layout` once more on the same phone and once at 667 × 375); heavy suites stay out of CI. A shard's tests are picked by
 their measured times (`tests/lib/shards.mjs`, `tests/inpage-times.json`). Entries draw at half resolution (`TEST_DPR=0.5`) unless they set
 `dpr: 1`, as the `wpN` ones do. It also runs `bun test` (`tests/*.test.js`: world generation, content
 tables, save schema, the settings store, the dynamic-resolution controller against simulated displays, the service-worker

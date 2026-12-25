@@ -451,7 +451,10 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   LB / RB) or a click or tap switch tabs; `{tabPrev}` on the first tab goes back to the map card when the journal came
   from it. Up / down move the row, left / right move between the list and the detail's buttons, `{ok}` picks.
   A detail too long for its page with no button on it is scrolled by left / right, and the hints then say so; Hoot's note
-  stands at the foot of the page while there is room under the text, else after it.
+  stands at the foot of the page while there is room under the text, else after it. A page with buttons goes on the same way: right
+  from the last of them, and left comes back up first. A list or a detail that goes on past its foot has a small **more ▾** there
+  (a click or a tap turns the page) and a ▴ at its head once something is above; at rest neither ends or begins in the middle of a
+  line, whatever does not fit whole is left out until it does.
 - **Tabs today**: **Quests**, **Items**, **Bestiary**, **Lore** and **Completion**. A tab with nothing to show yet is
   hidden. Where the names do not fit beside the title (a small window, a phone) only the open tab keeps its own; the others
   are their pictures, closer together on the narrowest.
@@ -514,7 +517,7 @@ checklist the game nags about. Bible: docs/roadmap/bible/systems.md#journal and 
   Side stories, Activities (each at its top prize), Plushies, Rematches, Dreams, Bestiary, Bottles, Lamp Logs, Fish. A row
   of nothing is not shown, and neither is anything in a place the player cannot get into yet; a land Pip has not been to
   says "Not yet visited" and counts all the same. The detail says what counts for a row, and of a land how many of each kind are
-  still to go, never where; it is as large as the window lets it be and never cut off by the note. A land unfolded at the foot of
+  still to go, never where. The tab opens on the land Pip is in: chosen, its rows in view, its page beside it. A page is as large as the window lets it be and never cut off by the note. A land unfolded at the foot of
   the list comes into view. A full row or land has a ✓ as well as its green.
 - **Ask the Tree**: every quest not done has the button in its detail. The first press drops a leaf card (a 0.8 s
   flutter, none with Motion comfort) with the nudge; the button then reads **Ask again**, and the second press adds the

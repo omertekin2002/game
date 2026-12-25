@@ -200,9 +200,10 @@ export class UI {
     this.sailEl = this.overlay('sailview', `<div class="card panel paper"><div class="mhead"><h2></h2><button class="btn sm x" data-close aria-label="Close">✕</button></div>
       <div class="cframe"><canvas class="cchart"></canvas></div><div class="ccap" role="status"></div><div class="sask hidden" role="alertdialog"><b></b><button class="btn sm"></button><button class="btn sm"></button></div><div class="small mhint"></div></div>`);
     // Hoot's Field Notes (S-037a): two pages, the list and the detail with Hoot's margin note (js/hud/journal.js)
+    const more = (c) => `<button class="jmore" data-for="${c}" tabindex="-1" aria-label="${esc(text('ui.journal.more.' + c))}">${esc(text('ui.journal.more'))}</button>`;
     this.journalEl = this.overlay('journal', `<div class="card panel journal"><div class="jhead"><h2></h2><div class="jtabs" role="tablist"></div></div>
-      <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div></div>
-      <div class="cfoot"><span class="small fkeys"></span><button class="btn sm" data-close>Back</button></div></div>`);
+      <div class="jbody"><div class="jlist"></div><div class="jdetail"><div class="jdbody"></div><div class="jmargin"></div></div>${more('jlist')}</div>
+      <div class="cfoot"><span class="small fkeys"></span>${more('jdbody')}<button class="btn sm" data-close>Back</button></div></div>`);
     this.boardEl = this.overlay('board', '<div class="card panel bcard"></div>');   // Hoot's Board (S-076, js/hud/sketches.js)
     // a letter or a page of the Lamplighters' Book (S-075a, js/hud/letter.js): one sheet of paper
     this.letterEl = this.overlay('lettercard', `<div class="card lcard"><div class="lview"></div><div class="lfoot"><span class="small fkeys"></span><button class="btn sm" data-close>${esc(text('ui.letter.close'))}</button></div></div>`);
@@ -422,7 +423,8 @@ export class UI {
     const C = this.realmCardEl, own = this.cardUrl(id), back = this.cardUrl(null), late = !!own && !this.cardIn.has(own);
     const put = (s, u) => { $(s, C).style.backgroundImage = u ? `url("${u}")` : ''; };
     put('.lbg', own || back); put('.lback', late ? back : null);
-    C.classList.toggle('art', !!(own || back) && !late);
+    const e = own && Assets.entry('ui', 'load_' + id); $('.lbg', C).style.backgroundPosition = e && e.at && own !== e.tall ? e.at + ' 50%' : '';
+    C.classList.toggle('art', !!(own || back) && !late); C.classList.toggle('own', !!own);
     this.cardShown = own;
     if (late) this.cardArt(id).then((im) => { if (im && this.cardShown === own) C.classList.add('art'); });
     $('.lt', C).textContent = name; $('.ltip', C).textContent = tip;
@@ -430,11 +432,12 @@ export class UI {
     C.classList.add('show');
   }
   hideRealmCard() { this.realmCardEl.classList.remove('show'); }
-  /** the file of realm id's own loading card (null: the shared one; 'sailing': the Dandelion's), or null. The small one on phones and at low quality */
+  /** the file of realm id's own loading card (null: the shared one; 'sailing': the Dandelion's), or null. The small one on phones and at low quality;
+   *  on an upright screen the `tall` one, when it has one: Nell and Pip both, where the wide one's height would fill the screen with him alone */
   cardUrl(id) {
     const e = Assets.entry('ui', id ? 'load_' + id : 'loading_bg');
     let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch (err) { /* ignore */ }
-    return e ? ((coarse || Assets.lowRes) && e.lo ? e.lo : e.src) : null;
+    return e ? (e.tall && window.innerHeight > window.innerWidth ? e.tall : (coarse || Assets.lowRes) && e.lo ? e.lo : e.src) : null;
   }
   /** realm id's own loading card (null: the shared one) fetched ahead of the rest of its land and decoded, kept for the next swap (S-062:
    *  js/realms/manager.js asks as soon as Pip can go there, for the swap blocks the page long before a file of its size would arrive) → a

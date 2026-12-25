@@ -7,7 +7,8 @@
 // textures: seamless tiles (THREE textures, repeat). `<name>_hd` = 1024² version, loaded after the title; its `lo`
 //           (512²) is used on phones / low quality. `atlas` = JSON of named cells { cells: { name: {x,y,w,h} }, size }.
 // billboards: transparent painted cards (THREE textures, clamped): sky sprites, foliage / grass cards, effects.
-// ui:       full images used by the DOM (title art, icons, backdrops); only `title` and `eager` ones are preloaded.
+// ui:       full images used by the DOM (title art, icons, backdrops); only `title` and `eager` ones are preloaded. A loading card may have
+//           `tall`, the same painting for an upright screen, or `at`, the place across it such a screen looks at ('0%' left, '100%' right).
 // models:   GLB files normalised to origin bottom-centre (feet), facing +Z, exactly 1 unit tall.
 //           { src, height } — height = in-game size in metres (scale uniformly by it).
 // realm:    any entry may carry realm: '<realmId>' (S-029): its file lives under assets/realms/<realmId>/ and ships in
@@ -444,11 +445,11 @@ window.ASSET_MANIFEST = {
     // S-062 the painted faces of the dialogue box (512², core; js/ui.js say; fallback: a drawn disc with the initial)
     portrait_rollo: { src: 'assets/ui/portraits/portrait_rollo.webp' },
     // S-062 loading cards (js/ui.js showRealmCard; fallback: loading_bg)
-    load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', realm: 'under_roots' },
-    load_sailing: { src: 'assets/ui/load_sailing.webp', lo: 'assets/ui/load_sailing_lo.webp' },   // S-081: every crossing on the Dandelion (js/realms/manager.js)
+    load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', at: '70%', realm: 'under_roots' },
+    load_sailing: { src: 'assets/ui/load_sailing.webp', lo: 'assets/ui/load_sailing_lo.webp', tall: 'assets/ui/load_sailing_tall.webp', at: '8%' },   // S-081: every crossing on the Dandelion (js/realms/manager.js)
     // S-085 Duskwick: its loading card (js/ui.js showRealmCard) and the painting under the markers of its map card (js/hud/nav.js; laid out on the
     // land by tools/maps/duskwick.py: run it again when the ground, a path or a deck moves)
-    load_duskwick: { src: 'assets/realms/duskwick/load_duskwick.webp', lo: 'assets/realms/duskwick/load_duskwick_lo.webp', realm: 'duskwick' },
+    load_duskwick: { src: 'assets/realms/duskwick/load_duskwick.webp', lo: 'assets/realms/duskwick/load_duskwick_lo.webp', at: '83%', realm: 'duskwick' },
     map_duskwick: { src: 'assets/realms/duskwick/map_duskwick.webp', realm: 'duskwick' },
     // S-076 Hoot's vistas (512 × 288, core; js/hud/sketches.js, js/vistas-mod.js; fallback: a cream page with the view's name)
     sketch_home_1: { src: 'assets/ui/sketches/sketch_home_1.webp' },
