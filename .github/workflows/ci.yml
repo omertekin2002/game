@@ -167,6 +167,11 @@ jobs:
         run: node tests/inpage.mjs journal-layout
         env:
           INPAGE_VIEWPORT: 667x375
+      - name: The journal's pages on the smallest phone (320x568) and at 1920x1080
+        if: matrix.id == 'story-species-journal' && !cancelled()
+        run: INPAGE_VIEWPORT=320x568 node tests/inpage.mjs journal-layout && INPAGE_VIEWPORT=1920x1080 node tests/inpage.mjs journal-layout
+        env:
+          INPAGE_OPTS: '{"only":"playtest of M12"}'
       - name: Wenna's frame and the sea chart on a portrait phone (390x844) with no art (?noassets=all)
         if: matrix.id == 'wenna-1' && !cancelled()
         run: node tests/inpage.mjs wenna-layout

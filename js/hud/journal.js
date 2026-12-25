@@ -4,7 +4,8 @@
 //  Frame: .jhead (the title, the tab strip .jtabs), .jbody (.jlist on the left, .jdetail on the right with Hoot's margin
 //    note .jmargin at its foot), .cfoot (key hints, Back). Two paper pages over a 2 px gutter (styles.css #journal).
 //  Tabs: registerTab({ id, order, label, icon, glyph, render(S, el, journal), select(row, el, S, journal),
-//    visible?(S, journal), pick?(row, S, journal), input?(nav, journal), margin?(row, S) }). visible, when given, answers cheaply whether
+//    visible?(S, journal), begin?(journal), pick?(row, S, journal), input?(nav, journal), margin?(row, S) }). begin, when given, runs when
+//    the tab is opened, to begin on another row than the first. visible, when given, answers cheaply whether
 //    the tab shows for S (the strip is built without rendering every tab); without it the tab renders into a scratch
 //    element and shows unless render gives null. render fills the list element and returns the rows (an array; []
 //    shows the tab's empty state), or null when the tab has nothing to show yet: then it is hidden. select fills the
@@ -23,7 +24,10 @@
 //    picks (the list → the first button; a button → presses it); {back}, Esc, the journal key and pad Start close
 //    (UI.menuInput); {tabPrev} / {tabNext} switch tabs, and {tabPrev} on the first tab goes back to the map card when
 //    the journal was opened from it. Mouse: hover selects, click picks; touch taps tabs, rows and buttons, and the list
-//    scrolls natively. A detail too long for its page with no button on it is scrolled by left / right, and the hints say so.
+//    scrolls natively. A detail too long for its page with no button on it is scrolled by left / right, and the hints say so; with
+//    buttons, right goes on down the page from the last of them, and left comes back up first.
+//  More of it (cue): a list or a detail that goes on past its foot has the settings card's "more ▾" chip there (a click or a tap
+//    turns the page), and at rest no page ends or begins in the middle of a line: what does not fit whole is left out until it does.
 //  Hoot's margin note: the tab's margin(row, S) when it has one to give, else js/hints.js marginNote: hoot.margin.<tab>.<act> or the
 //    act's before it; none for a tab that never had one. It stands at the page's foot while the detail fits above it, else it follows the detail's text (fitPage).
 //  Ask the Tree (S-038b, js/hints.js): every quest row that is not done has the button. The first press drops a leaf card
@@ -52,6 +56,8 @@ import { uiSfx } from './sound.js';
 /** the tabs' places in the strip (steps S-037a: later steps register the others) */
 export const TAB_ORDER = { quests: 10, items: 20, bestiary: 30, lore: 40, map: 50, completion: 60 };
 const TABS = [];
+/** what a page shows whole or not at all (cue), beside the lines of its text; and up to what height: a picture or a card taller than that may be cut */
+const WHOLE = '.jrow, .jslot, .jsec, .jbcount, .jdt, .jchip, .ico, .jpor, button', TALL = 100;
 
 /** register (or replace) a journal tab → its id. A tab needs an id, render and select */
 export function registerTab(def) {
@@ -169,8 +175,7 @@ registerTab({
       uiSfx(next > lv ? 'uiOpen' : 'uiMove');
       if (hintVoice(S) === 'wenna' && G.game && G.game.wennaAsked) G.game.wennaAsked();
       J.redetail();
-      // a short page (the painted cover) shows the card below the fold: bring it up, then the answer when there is one
-      for (const e of [J.detEl.querySelector('.jask'), J.detEl.querySelector('.jask .janswer')]) if (e && e.scrollIntoView) e.scrollIntoView({ block: 'nearest' });
+      J.showAsk();
     });
   },
 });
@@ -181,12 +186,14 @@ export class Journal {
     this.card = card; this.ui = ui; this.nav = new Nav();
     this.tabsEl = card.querySelector('.jtabs'); this.listEl = card.querySelector('.jlist');
     this.detEl = card.querySelector('.jdbody'); this.marginEl = card.querySelector('.jmargin'); this.footEl = card.querySelector('.fkeys');
+    this.chips = new Map([[this.listEl, card.querySelector('.jmore[data-for="jlist"]')], [this.detEl, card.querySelector('.jmore[data-for="jdbody"]')]]);
     card.querySelector('h2').textContent = t('ui.journal.title');
-    this.tab = 'quests'; this.sel = 0; this.f = -1; this.rows = []; this.btns = []; this.open = false; this.from = 'play'; this.long = false;
+    this.tab = 'quests'; this.sel = 0; this.f = -1; this.rows = []; this.btns = []; this.open = false; this.from = 'play'; this.long = false; this.stop = 0;
     this.tabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b && b.dataset.t !== this.tab) { this.setTab(b.dataset.t); uiSfx('uiTab'); } });
     // hover selects only when the pointer really moved (rows re-rendered under a resting cursor get synthetic events)
     this.listEl.addEventListener('mousemove', (e) => {
       if (e.clientX === this.mx && e.clientY === this.my) return;
+      if (this.listEl.classList.contains('more-dn') && e.clientY > this.listEl.getBoundingClientRect().bottom - this.listEl.dn) return;   // (on the way to the chip, over a row that does not show)
       this.mx = e.clientX; this.my = e.clientY;
       const r = e.target.closest('.jrow');
       if (r && +r.dataset.i !== this.sel) { this.f = -1; this.select(+r.dataset.i); }
@@ -199,6 +206,12 @@ export class Journal {
       if (!(d && d.pick && d.pick(this.rows[this.sel], this.S, this))) uiSfx('uiMove');
     });
     this.detEl.addEventListener('mousemove', (e) => { const b = e.target.closest('button.btn'); const i = b ? this.btns.indexOf(b) : -1; if (i >= 0 && i !== this.f) { this.f = i; this.mark(); } });
+    this.detEl.addEventListener('animationend', () => this.showAsk());   // (the leaf card has come down: where it is only now can be seen)
+    for (const [el, chip] of this.chips) {
+      // under way both ends are soft; the lines are settled once it rests
+      el.addEventListener('scroll', () => { if (el.scrollTop === el.at) return; this.cue(el, true); clearTimeout(el.rest); el.rest = setTimeout(() => this.cue(el), 140); }, { passive: true });
+      chip.addEventListener('click', () => el.scrollBy({ top: Math.max(40, (el.clientHeight - el.dn) * 0.9), behavior: this.ui.reduced ? 'auto' : 'smooth' }));
+    }
     card.querySelector('[data-close]').addEventListener('click', () => this.ui.closeMenu());
     loadSheet('icons_journal');   // the tab icons are ready by the first open
     this._cover = 'idle';         // the cover painting loads on first use (loadCover), not at boot
@@ -233,7 +246,7 @@ export class Journal {
   /** open on tab (falls back to the first shown tab); from: 'play' | 'pause' | 'map' */
   show(tab, S, from = 'play') {
     this.loadCover();
-    this.open = true; this.S = S; this.from = from; this.mx = this.my = null;
+    this.open = true; this.S = S; this.from = from; this.mx = this.my = null; this.fresh = true;
     this.tabs = this.visibleTabs(S);
     this.tabsEl.innerHTML = this.tabs.map((d) => `<button class="jtab" data-t="${esc(d.id)}" title="${esc(t(d.label))}">${d.icon ? iconHtml(d.icon, d.glyph || '', 'jtico') : ''}<span>${esc(t(d.label))}</span></button>`).join('');
     this.setTab(this.tabs.some((d) => d.id === tab) ? tab : (this.tabs[0] ? this.tabs[0].id : tab));
@@ -257,6 +270,7 @@ export class Journal {
     }
     show((b) => b.dataset.t === this.tab);
     this.fitPage();
+    if (this.fresh) { this.fresh = false; this.begin(); }   // (now that there is something to measure)
   }
   /** the detail in the room there is: Hoot's note stands at the page's foot, unless the text then runs under it: it follows
    *  the text instead. `long`: the page still does not fit and has nothing to press, so left / right scroll it (input) */
@@ -266,6 +280,46 @@ export class Journal {
     if (over()) d.append(this.marginEl);
     this.long = !this.btns.length && over();
     if (was !== this.long) this.foot();
+    this.cue();
+  }
+  /** the sign that a page goes on, and where it is cut, as it lies now: `dn` and `up` px at its foot and head are left out. moving: it is being scrolled */
+  cue(el = null, moving = false) {
+    if (!el) { for (const e of this.chips.keys()) this.cue(e); return; }
+    if (!this.open || !el.offsetHeight) return;
+    const chip = this.chips.get(el), r = el.getBoundingClientRect(), k = r.height / el.offsetHeight || 1;   // (k: the card grows as it opens)
+    const dn = el.scrollHeight - el.clientHeight - el.scrollTop > 2 + parseFloat(getComputedStyle(el).paddingBottom), up = el.scrollTop > 2;
+    let foot = dn && el === this.listEl ? r.bottom - (chip.offsetHeight + 4) * k : r.bottom, head = r.top, soft = moving;   // (the detail's chip is beside Back, under the page)
+    el.classList.toggle('more-dn', dn); el.classList.toggle('more-up', up); el.classList.toggle('moving', moving);
+    chip.classList.toggle('on', dn); chip.parentNode.classList.toggle('up-' + chip.dataset.for, up);
+    if (!moving && (dn || up)) {
+      const L = this.lines(el).filter((q) => q.height <= TALL * k && q.bottom > r.top && q.top < r.bottom), mid = (r.top + r.bottom) / 2, ask = el.querySelector('.jask, .frame-letter, .jwenna');
+      const cut = (y) => L.filter((q) => q.top < y - k && q.bottom > y + k);
+      for (let c, y = foot; dn && (c = cut(y)).length;) { y = Math.min(...c.map((q) => q.top)); if (y < mid) break; foot = y; }
+      if (ask) { const q = ask.getBoundingClientRect(); soft = q.top < foot - k && q.bottom > foot + k; }   // (paper that goes on is not cut off sharp)
+      for (let c, y = head; up && (c = cut(y)).length;) { y = Math.max(...c.map((q) => q.bottom)); if (y > mid) break; head = y; }
+    }
+    el.dn = (r.bottom - foot) / k; el.up = (head - r.top) / k; el.at = moving ? null : el.scrollTop;
+    el.classList.toggle('soft', soft); el.style.setProperty('--dn', el.dn.toFixed(1) + 'px'); el.style.setProperty('--up', el.up.toFixed(1) + 'px');
+  }
+  /** the Tree's card on a short page (the painted cover) is below the fold: bring it up, then the answer when there is one */
+  showAsk() {
+    const D = this.detEl;
+    for (const e of [D.querySelector('.jask'), D.querySelector('.jask .janswer')]) if (e) e.scrollIntoView({ block: 'nearest' });
+    this.stop = Math.min(this.stop, D.scrollTop); this.cue(D);
+  }
+  /** the boxes on page el that are not to be cut: its rows, headings, pictures and buttons, and every line of its text */
+  lines(el) {
+    const out = [...el.querySelectorAll(WHOLE)].map((e) => e.getBoundingClientRect()), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), R = document.createRange();
+    if (el === this.detEl) for (let n; (n = w.nextNode());) if (n.data.trim()) { R.selectNodeContents(n); out.push(...R.getClientRects()); }
+    return out;
+  }
+  /** bring the list's rows from i to j into view, as many as there is room for, i above all */
+  reveal(i, j = i) {
+    const L = this.listEl, was = L.scrollTop;
+    for (const n of j === i ? [i] : [j, i]) { const e = L.querySelector(`.jrow[data-i="${n}"]`); if (e) e.scrollIntoView({ block: 'nearest' }); }
+    if (!i && !j) L.scrollTop = 0;   // (the first row's heading with it)
+    this.cue(L);
+    if (i === j && L.scrollTop > was && L.up > 0) { L.scrollTop += L.up; this.cue(L); }   // down the list: a whole row at its head too
   }
   get def() { return TABS.find((d) => d.id === this.tab) || null; }
   setTab(id) {
@@ -273,7 +327,10 @@ export class Journal {
     this.tabsEl.querySelectorAll('.jtab').forEach((b) => b.classList.toggle('on', b.dataset.t === id));
     this.render();
     this.listEl.scrollTop = 0; this.detEl.scrollTop = 0;
+    this.begin();
   }
+  /** a tab just opened begins on its first row, or where it says (begin) */
+  begin() { const d = this.def; if (d && d.begin) d.begin(this); this.cue(); }
   /** re-render the list and the selected row's detail (after Track: the pin moves) */
   render() {
     const d = this.def, S = this.S;
@@ -298,8 +355,7 @@ export class Journal {
     if (this.f >= this.btns.length) this.f = this.btns.length - 1;
     this.mark();
     this.fitPage();
-    const row = this.listEl.querySelector(`.jrow[data-i="${i}"]`);
-    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+    this.reveal(i);
   }
   mark() {
     this.listEl.querySelectorAll('.jrow').forEach((e) => { e.classList.toggle('sel', +e.dataset.i === this.sel); e.classList.toggle('foc', +e.dataset.i === this.sel && this.f < 0); });
@@ -326,13 +382,19 @@ export class Journal {
     if (o.y && this.rows.length) { const n = this.rows.length; this.select((((this.sel + o.y) % n) + n) % n); uiSfx('uiMove'); }
     if (o.x) {
       const f = Math.max(-1, Math.min(this.btns.length - 1, this.f + o.x));
-      if (f !== this.f) { this.f = f; this.mark(); uiSfx('uiMove'); }
-      if (this.long) this.detEl.scrollTop += o.x * 60;
+      // with buttons: right from the last of them goes on down the page, and left comes back up to it (`stop`: where the page lay) first
+      const D = this.detEl, at = D.scrollTop, on = this.f >= 0 && this.f === this.btns.length - 1;
+      if (this.long || (on && (o.x > 0 || at > this.stop + 1))) { D.scrollTop = Math.max(this.long || o.x > 0 ? 0 : this.stop, at + o.x * 60); this.cue(D); }
+      else if (f !== this.f) {
+        this.f = f; this.mark(); uiSfx('uiMove');
+        if (f < 0) D.scrollTop = 0; else this.btns[f].scrollIntoView({ block: 'nearest' });
+        this.stop = D.scrollTop; this.cue(D);
+      }
     }
     if (o.ok) {
       if (this.f < 0) {
         if (d && d.pick && d.pick(this.rows[this.sel], this.S, this)) return null;
-        if (this.btns.length) { this.f = 0; this.mark(); uiSfx('uiMove'); }
+        if (this.btns.length) { this.f = 0; this.mark(); uiSfx('uiMove'); this.btns[0].scrollIntoView({ block: 'nearest' }); this.stop = this.detEl.scrollTop; this.cue(this.detEl); }
       } else if (this.btns[this.f]) this.btns[this.f].click();
     }
     return null;

@@ -1470,7 +1470,7 @@ The Act One card keeps the shipped `ending_art` (then `ending_art_v2`).
 
 Every realm swap shows a painted loading card (S-021 card UI, `ui.setLoading`), 0.3-4 s, with one rotating tip in the
 bottom fifth (cream text, 2 px brown shadow). Key `load_<realm>`, 1600×900 webp q80 ≤ 200 KB, plus `lo` 960×540
-≤ 70 KB for phones and quality low. Card art is in each land's section; fallback `F-home:loading_bg`. Dungeons and
+≤ 70 KB for phones and quality low; the manifest's `at` says where across it an upright phone looks (decision 57). Card art is in each land's section; fallback `F-home:loading_bg`. Dungeons and
 Hollows use their land's card; interiors use no card (a 0.3 s fade). The chart sailing card `load_sailing` (S-081)
 is core and doubles as the loading card of any sea crossing:
 
@@ -2482,3 +2482,6 @@ file without touching anything else.
     the slot's name, in metres, colours in its corners, `_GLOW` and `_INK`. A generator's textured GLB in one of them was passed over without a word, so `tools/kit_mesh.mjs` makes the one of the other; the manifest's `height` means nothing there. `duskwick_chimney` had its brief and no slot: it has one now. *Mended on the way*:
     Mote in a GLB showed his painted face under the hood, where ours is dark (`js/starkin.js`: under the hood a GLB's `face` is away); his jam jar was inked, which made the glass black, and its test counted the wrong line. *What cannot be had with a GLB yet*: Granny Wick's lamp and candle, the Wicklings' six looks and their
     sleep, Mote's own light. Those three briefs say wait; the code step has no number. Mote's brief is in this batch, not in 14 as cast.md had it.
+57. **Pages that go on, and cards on an upright screen** (2026-12-25, the playtest of M12). *The Bestiary's card* was 256 px whatever the page: at 1280 × 720 nothing else was on it. It takes 44 % of the page's width or 48 % of its height, whichever is less, 72 to 256 px, with the name, the land and the counts beside
+    it and the notes under it. *A page of the Field Notes that goes on* has the settings card's "more ▾" chip and ends with a whole line; a tool's name takes two lines on its tile. *Loading cards on a phone held upright* show a quarter of the wide painting: §11.3 asks each new one for its landmark's place across it (`at`), so that this quarter
+    is the landmark. The sailing card's quarter could not hold Nell and Pip both, so it has an upright file of its own (`tall`, 828 × 1840, 98 KB, core), made from the same painting with its sky and sea carried on ([command](../../art/prompts.md#load-sailing-tall-command)); no new one was ordered.

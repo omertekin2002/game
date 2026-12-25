@@ -276,6 +276,16 @@ test('S-081: the sailing card and its lo are core, at their sizes, at most 270 K
   const row = readFileSync(join(ROOT, 'docs/art/prompts.md'), 'utf8').split('\n').find((l) => l.startsWith('| <a id="load_sailing"></a>`load_sailing`'));
   expect(!!row && /S-081/.test(row) && row.includes('A little sailing boat with a dandelion-yellow sail and a pelican at the tiller') && /webp/.test(row)).toBe(true);
 });
+test('the sailing card for an upright screen (the playtest of M12) is the same painting: the boat, Nell, Pip and the sail in the places js/debug/tests/travel-sail.js looks for them', async () => {
+  const e = manifest().ui.load_sailing, f = join(ROOT, e.tall), wide = sharp(join(ROOT, e.src)).removeAlpha(), up = sharp(f).removeAlpha();
+  expect([e.realm, imageSize(f), statSync(f).size <= 130 * 1024]).toEqual([undefined, [828, 1840], true]);
+  expect(readFileSync(join(ROOT, 'docs/art/prompts.md'), 'utf8')).toContain('<a id="load-sailing-tall-command"></a>');
+  const mean = async (im, x, y, r) => { const { data, info } = await im.clone().extract({ left: Math.round(x - r), top: Math.round(y - r), width: Math.round(2 * r), height: Math.round(2 * r) }).raw().toBuffer({ resolveWithObject: true }); const s = [0, 0, 0]; for (let i = 0; i < data.length; i++) s[i % 3] += data[i]; return s.map((v) => v / (info.width * info.height)); };
+  for (const [what, x, y] of [['Nell\'s hat', 173, 375], ['her scarf', 250, 425], ['the sail', 640, 170], ['Pip\'s hood', 690, 420], ['his face', 742, 413], ['the hull', 480, 660]]) {
+    const a = await mean(wide, x, y, 8), b = await mean(up, ((x - 46) / 890) * 828, ((y + 520) / 1978) * 1840, 8 * 0.93);
+    expect([what, Math.max(...a.map((v, i) => Math.abs(v - b[i]))) < 12]).toEqual([what, true]);
+  }
+});
 
 // ------------------------------------------------------------------ S-085: Duskwick's paintings (art-audio.md #duskwick)
 describe('S-085 Duskwick', () => {
@@ -397,8 +407,8 @@ describe('S-085 Duskwick', () => {
 // ------------------------------------------------------------------ S-029b: the manifest audit
 const KB = 1024;   // the limits below are in KiB (× 1024 bytes), like LIMITS above
 const SECTIONS = ['sprites', 'textures', 'billboards', 'models', 'ui'];
-/** the files an entry points at: src, lo, atlas, loAtlas */
-const FILE_FIELDS = ['src', 'lo', 'atlas', 'loAtlas'];
+/** the files an entry points at: src, lo, tall, atlas, loAtlas */
+const FILE_FIELDS = ['src', 'lo', 'tall', 'atlas', 'loAtlas'];
 const entryOf = (v) => (v ? (typeof v === 'string' ? { src: v } : v) : null);
 /** every manifest entry as [section, key, entry] */
 function entries(M) {
@@ -536,7 +546,7 @@ describe('the manifest audit (S-029b, art-audio.md #bundles)', () => {
     }
   })('assets');
 
-  test('every uncommented entry\'s files exist (src, lo, atlas, loAtlas)', () => {
+  test('every uncommented entry\'s files exist (src, lo, tall, atlas, loAtlas)', () => {
     const missing = [];
     for (const [sec, k, e] of all) {
       if (typeof e.src !== 'string' || !e.src) missing.push(`${sec}.${k}: no src`);

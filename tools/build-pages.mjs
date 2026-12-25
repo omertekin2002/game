@@ -236,7 +236,7 @@ async function onlineFiles() {
   const sandbox = { window: {} }, files = new Set(debugChunks);
   vm.runInNewContext(await readFile(join(out, 'assets', 'manifest.js'), 'utf8'), sandbox);
   for (const entries of Object.values(sandbox.window.ASSET_MANIFEST || {})) for (const e of Object.values(entries || {})) {
-    if (e && e.precache === false) for (const f of [e.src, e.lo, e.atlas, e.loAtlas]) if (f) files.add(posix.normalize(f));
+    if (e && e.precache === false) for (const f of [e.src, e.lo, e.tall, e.atlas, e.loAtlas]) if (f) files.add(posix.normalize(f));
   }
   return files;
 }
