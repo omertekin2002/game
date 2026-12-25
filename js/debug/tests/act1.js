@@ -223,10 +223,12 @@ function sight(game, name) {
   }
   return seen / cards.length;
 }
-/** main-pass draw calls of the current view (the shadow map not redrawn) */
+/** main-pass draw calls of the current view (the shadow map not redrawn). The grass window is filled first: its tiles are made a
+ *  few a frame, by the clock, and flowers that came up between two counts were one call more in the second */
 function mainCalls(game) {
-  const r = game.renderer;
+  const r = game.renderer, w7 = game.modules.find((m) => m && m.name === 'wp7-perf');
   game.render(1, 0);
+  if (w7 && w7.grassOn && w7.grass && w7.grass.on) w7.grass.update(game.camera, 0, true);
   const au = r.shadowMap.autoUpdate, ar = r.info.autoReset;   // the loop runs with autoReset off (main.js): put it back
   r.shadowMap.autoUpdate = false; r.info.autoReset = false; r.info.reset();
   r.render(game.scene, game.camera);

@@ -1475,7 +1475,10 @@ message, `or` lists alternatives: any one of them would do.
 
 **9b.7 The realm** (`DungeonWorld`). Built by the pipeline of §9a.2 with the compile counted in `genMs` (budget 150 ms).
 `W.walkable` is the compiled walk grid. Pip alone may step off an edge into a gap (`W.hazard`) and is kept from walking
-up a ledge (`W.ledge`). Reachability is the solver's: every floor cell counts as reached and nothing is carved (on the
+up a ledge (`W.ledge`). What fills a tile (a pedestal, a crystal, a chest) stops his middle at the tile's side, and he
+slides along it: a dungeon's `walkNormal` gives a closed cell the normal of that side, not the gradient of the floor's
+slope, which beside a wall or on a mound pointed along the side and stopped him dead (`tests/dungeon-realm.test.js`
+walks past every one). Reachability is the solver's: every floor cell counts as reached and nothing is carved (on the
 island a corridor would be). `W.roomAt(x, z)`, `tileAt` and `cellKind` ask where something is. Its spawn is `entry`, its
 portals `<id>:exit`; a save inside a dungeon or Hollow Continues at the entrance. `W.palette` is registered under the
 data's id, `S.dungeons` ids in `DUNGEON_IDS`, both from `DUNGEON_DATA`. `recipes/*.js` must not import

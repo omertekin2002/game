@@ -975,14 +975,13 @@ describe('the landmarks (S-084b)', () => {
     const spots = [[120, -122, 14.7], [120, -124, 21.5], [120, -124, 27.5], [118.6, -124, 24.5], [119.3, -128.3, 17], [119.3, -119.7, 26], [119.5, -119.9, 32], [121.6, -119.6, 32], [122.7, -120.7, 32], [-8, 39, -0.25], [-8, 39, DECK_H], [118.6, -124, 14], [-64, 28, W.hAt(-64, 28)]];
     for (const [x, z, y] of spots) {
       const h = Math.max(-0.25, W.groundFor(x, z, y)), o = realmSave(R, W, 'jetty', { x, y: h, z });
-      const { at } = savedRealm({ facing: 1, pitch: 0, px: o.px, pz: o.pz, py: o.py, realm: o.realm }, REALMS, true);   // (a debug load, while the land is hidden)
+      const { at } = savedRealm({ facing: 1, pitch: 0, px: o.px, pz: o.pz, py: o.py, realm: o.realm }, REALMS);   // (a player's load: the land is out since S-091)
       expect([x, z, y, standable(W, at.x, at.z, at.y), Math.abs(W.groundFor(at.x, at.z, at.y, false) - h) < 0.06]).toEqual([x, z, y, true, true]);
     }
-    const old = savedRealm({ px: 121.6, pz: -119.6, facing: 1, pitch: 0, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS, true).at;
+    const old = savedRealm({ px: 121.6, pz: -119.6, facing: 1, pitch: 0, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS).at;
     expect(old).toEqual({ x: 121.6, z: -119.6, facing: 1, pitch: 0 });
     expect(standable(W, old.x, old.z, old.y ?? null)).toBe(true);
-    for (const py of ['x', null, NaN, {}]) expect(savedRealm({ px: 1, pz: 2, py, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS, true).at.y).toBeUndefined();
-    expect(savedRealm({ px: 1, pz: 2, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS) === null).toBe(R.hidden === true);   // (no ship leaves a hidden land)
+    for (const py of ['x', null, NaN, {}]) expect(savedRealm({ px: 1, pz: 2, py, realm: { id: 'duskwick', spawn: 'jetty' } }, REALMS).at.y).toBeUndefined();
     expect(realmSave(REALMS.sandbox, generateRealm('sandbox'), 'centre', { x: 1, y: 2, z: 3 }).py).toBeUndefined();   // a land without decks saves what it did
   });
 
@@ -1045,8 +1044,9 @@ describe('the landmarks (S-084b)', () => {
     expect(W.portals.filter((p) => !p.piece && p.to).map((p) => [p.id, p.x, p.z, p.to.realm, p.needs, p.back, p.verb + ' · ' + p.name])).toEqual([
       ['duskwick:tower', 121, -119, 'lamplighters_tower', 'flag:towerOpen', 'tower', "Enter · The Lamplighters' Tower"], ['duskwick:library', -34, 101, 'wick_library', 'flag:ch8', 'library', "Enter · Granny Wick's Library"]]);
     const S = { flags: { towerOpen: true, ch8: true } };
-    for (const p of W.portals.filter((q) => q.to)) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, !p.piece, 'hidden']);   // (the Hollows are built, S-093: no Lantern here, and their land is hidden)
+    for (const p of W.portals.filter((q) => q.to)) { expect([p.id, REALMS[p.to.realm] === undefined, portalState(p, S)]).toEqual([p.id, !p.piece, 'hidden']);   // (the Hollows are out, S-093: their doors wait for the Lantern, which this save has not got)
       expect(W.spawns[p.back]).toBeDefined(); expect(reached(W.spawns[p.back].x, W.spawns[p.back].z)).toBe(true); }
+    for (const p of W.portals.filter((q) => q.piece)) expect([p.id, portalState(p, { flags: {}, items: { lantern: 1 } })]).toEqual([p.id, 'open']);
     expect(W.portals[0].facing).toBeCloseTo(facingOf(225), 9);
   });
 

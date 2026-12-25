@@ -116,6 +116,17 @@ export class DungeonWorld extends RealmWorld {
     const k = this.cellAt(x, z);
     return k >= 0 && this.dungeon.cells.walk[k] === 1;
   }
+  /** the edge the player slides along (js/phys.js slideWalk): a closed cell (a pedestal, a crystal, a chest) has straight sides the
+   *  walkability field knows nothing of: beside a wall or on a mound its gradient is the floor's own, and it stopped Pip dead there.
+   *  So the normal is that of the cell's nearest side with floor (or a pit) beyond it; on an open cell (a ledge's slope) the field's */
+  walkNormal(x, z, out = {}, e = 0.25, y = null) {
+    const open = (px, pz) => this.walkable(px, pz) || this.hazard(px, pz);
+    if (open(x, z)) return super.walkNormal(x, z, out, e, y);
+    const fx = x - Math.floor(x), fz = z - Math.floor(z);   // (half is whole: the cells' sides lie on whole metres)
+    let best = Infinity;
+    for (const [d, nx, nz] of [[fx, -1, 0], [1 - fx, 1, 0], [fz, 0, -1], [1 - fz, 0, 1]]) if (d < best && open(x + nx, z + nz)) { best = d; out.x = nx; out.z = nz; }
+    return best < Infinity ? out : null;
+  }
   /** a pit or deep-water cell (R4): never walkable or reachable, but the player may step off the edge into one
    *  (js/phys.js standOK, the player's slide walker only); dungeon-mod brings him back out */
   hazard(x, z) { const c = this.cellKind(x, z); return c === CELL_PIT || c === CELL_DEEP; }
