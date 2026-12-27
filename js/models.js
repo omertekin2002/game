@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
-import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
+import { starShape, heartShape, CHEST, chestParts, paintedPart, addPaintedPart } from './props.js';
 import { TAU, clamp, inSteps } from './util.js';
 import { ENEMY } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
@@ -175,25 +175,36 @@ export function enemyDef(type) {
     switch (type) {
       case 'slime': {
         const body = new GB(), face_ = new GB();
-        const sl = new THREE.Color(0x8cc63a), sl2 = new THREE.Color(0xc8ec7a), t = new THREE.Color();
-        body.sphere(0.38, 0, { y: 0.3, sy: 0.82, sx: 1.08, sz: 1.0, ws: 22, hs: 14, colorFn: (x, y, z, nx, ny) => t.copy(sl).lerp(sl2, Math.max(0, ny) * 0.8).getHex() });
-        body.sphere(0.15, 0xe8ffd0, { x: -0.16, y: 0.48, z: 0.14, sx: 1.3, sy: 0.55, sz: 0.6, rz: 0.5, outline: false, glow: 0.4 });
-        face_.cyl(0.012, 0.012, 0.08, 0x5a7a2a, { y: 0.63, seg: 5, outline: false });
-        face_.sphere(0.1, 0x6fb03a, { x: 0.06, y: 0.68, sx: 1.3, sy: 0.25, rz: -0.35, ws: 10, hs: 5 });
-        face(face_, { y: 0.34, z: 0.33, dx: 0.1, r: 0.045, bz: 0.32, by: 0.27, bdx: 0.18, mouthY: 0.24, mouthR: 0.03 });
-        return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body, transparent: true }, { name: 'face', parent: 'body', pivot: [0, 0, 0], b: face_ }]);
+        const painted = addPaintedPart(body, 'slime_body');
+        if (!painted) {
+          const sl = new THREE.Color(0x8cc63a), sl2 = new THREE.Color(0xc8ec7a), t = new THREE.Color();
+          body.sphere(0.38, 0, { y: 0.3, sy: 0.82, sx: 1.08, sz: 1.0, ws: 22, hs: 14, colorFn: (x, y, z, nx, ny) => t.copy(sl).lerp(sl2, Math.max(0, ny) * 0.8).getHex() });
+          body.sphere(0.15, 0xe8ffd0, { x: -0.16, y: 0.48, z: 0.14, sx: 1.3, sy: 0.55, sz: 0.6, rz: 0.5, outline: false, glow: 0.4 });
+        }
+        if (!addPaintedPart(face_, 'slime_face')) {
+          face_.cyl(0.012, 0.012, 0.08, 0x5a7a2a, { y: 0.63, seg: 5, outline: false });
+          face_.sphere(0.1, 0x6fb03a, { x: 0.06, y: 0.68, sx: 1.3, sy: 0.25, rz: -0.35, ws: 10, hs: 5 });
+          face(face_, { y: 0.34, z: 0.33, dx: 0.1, r: 0.045, bz: 0.32, by: 0.27, bdx: 0.18, mouthY: 0.24, mouthR: 0.03 });
+        }
+        return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body, transparent: !painted }, { name: 'face', parent: 'body', pivot: [0, 0, 0], b: face_ }]);
       }
       case 'mushroom': {
         const body = new GB(), cap = new GB(), legL = new GB(), legR = new GB();
-        body.lathe([[0, 0.1], [0.24, 0.1], [0.27, 0.25], [0.24, 0.45], [0.18, 0.55], [0, 0.56]], 0xf6dcb8, { seg: 16 });
-        face(body, { y: 0.34, z: 0.25, dx: 0.085, r: 0.038, angry: true, smile: false, by: 0.27, bdx: 0.16, bz: 0.23 });
-        body.torus(0.03, 0.01, INK, { y: 0.23, z: 0.26, arc: Math.PI, ts: 8, rs: 4, outline: false });
-        cap.sphere(0.38, 0xe2574c, { y: 0.52, sy: 0.72, t1: Math.PI * 0.58, ws: 18, hs: 10 });
-        cap.lathe([[0.36, 0], [0.25, 0.06], [0, 0.08]], 0xf0d0a8, { y: 0.49, seg: 16 });
-        for (const [a, th, r] of [[0, 0.5, 0.11], [1.6, 0.7, 0.09], [3.1, 0.6, 0.1], [4.5, 0.75, 0.09], [0.8, 1.1, 0.07], [2.4, 1.15, 0.07], [5.4, 0.25, 0.08]]) {
-          cap.sphere(r * 0.85, 0xffe9d0, { x: Math.sin(a) * Math.sin(th) * 0.38, y: 0.52 + Math.cos(th) * 0.38 * 0.72, z: Math.cos(a) * Math.sin(th) * 0.38, sy: 0.35, rx: Math.cos(a) * th, rz: -Math.sin(a) * th, ws: 8, hs: 5, outline: false });
+        if (!addPaintedPart(body, 'mushroom_body')) {
+          body.lathe([[0, 0.1], [0.24, 0.1], [0.27, 0.25], [0.24, 0.45], [0.18, 0.55], [0, 0.56]], 0xf6dcb8, { seg: 16 });
+          face(body, { y: 0.34, z: 0.25, dx: 0.085, r: 0.038, angry: true, smile: false, by: 0.27, bdx: 0.16, bz: 0.23 });
+          body.torus(0.03, 0.01, INK, { y: 0.23, z: 0.26, arc: Math.PI, ts: 8, rs: 4, outline: false });
         }
-        for (const [b, x] of [[legL, 0.11], [legR, -0.11]]) b.sphere(0.09, 0x8a5a3a, { x, y: 0.06, z: 0.03, sy: 0.7, sz: 1.2, ws: 10, hs: 8 });
+        if (!addPaintedPart(cap, 'mushroom_cap')) {
+          cap.sphere(0.38, 0xe2574c, { y: 0.52, sy: 0.72, t1: Math.PI * 0.58, ws: 18, hs: 10 });
+          cap.lathe([[0.36, 0], [0.25, 0.06], [0, 0.08]], 0xf0d0a8, { y: 0.49, seg: 16 });
+          for (const [a, th, r] of [[0, 0.5, 0.11], [1.6, 0.7, 0.09], [3.1, 0.6, 0.1], [4.5, 0.75, 0.09], [0.8, 1.1, 0.07], [2.4, 1.15, 0.07], [5.4, 0.25, 0.08]]) {
+            cap.sphere(r * 0.85, 0xffe9d0, { x: Math.sin(a) * Math.sin(th) * 0.38, y: 0.52 + Math.cos(th) * 0.38 * 0.72, z: Math.cos(a) * Math.sin(th) * 0.38, sy: 0.35, rx: Math.cos(a) * th, rz: -Math.sin(a) * th, ws: 8, hs: 5, outline: false });
+          }
+        }
+        for (const [b, x] of [[legL, 0.11], [legR, -0.11]]) {
+          if (!addPaintedPart(b, x > 0 ? 'mushroom_legL' : 'mushroom_legR')) b.sphere(0.09, 0x8a5a3a, { x, y: 0.06, z: 0.03, sy: 0.7, sz: 1.2, ws: 10, hs: 8 });
+        }
         return buildRig([
           { name: 'body', pivot: [0, 0.1, 0], b: body }, { name: 'cap', parent: 'body', pivot: [0, 0.5, 0], b: cap },
           { name: 'legL', pivot: [0.11, 0.1, 0], b: legL }, { name: 'legR', pivot: [-0.11, 0.1, 0], b: legR },
@@ -219,14 +230,18 @@ export function enemyDef(type) {
       }
       case 'bee': {
         const body = new GB(), wl = new GB(), wr = new GB();
-        body.sphere(0.25, 0, { ws: 20, hs: 14, colorFn: (x, y, z) => (z < -0.04 && Math.floor((z + 0.4) * 11) % 2 === 0 ? 0x3a2a20 : 0xffc93c) });
-        body.cone(0.05, 0.12, 0x3a2a20, { z: -0.28, rx: -Math.PI / 2, seg: 6 });
-        for (const sd of [-1, 1]) {
-          body.cyl(0.01, 0.01, 0.2, 0x3a2a20, { x: sd * 0.08, y: 0.27, z: 0.08, rz: -sd * 0.3, seg: 4, outline: false });
-          body.sphere(0.035, 0xffb020, { x: sd * 0.11, y: 0.37, z: 0.08, ws: 8, hs: 6 });
+        if (!addPaintedPart(body, 'bee_body')) {
+          body.sphere(0.25, 0, { ws: 20, hs: 14, colorFn: (x, y, z) => (z < -0.04 && Math.floor((z + 0.4) * 11) % 2 === 0 ? 0x3a2a20 : 0xffc93c) });
+          body.cone(0.05, 0.12, 0x3a2a20, { z: -0.28, rx: -Math.PI / 2, seg: 6 });
+          for (const sd of [-1, 1]) {
+            body.cyl(0.01, 0.01, 0.2, 0x3a2a20, { x: sd * 0.08, y: 0.27, z: 0.08, rz: -sd * 0.3, seg: 4, outline: false });
+            body.sphere(0.035, 0xffb020, { x: sd * 0.11, y: 0.37, z: 0.08, ws: 8, hs: 6 });
+          }
+          face(body, { y: 0.03, z: 0.23, dx: 0.08, r: 0.034, by: -0.03, bdx: 0.14, bz: 0.21, mouthR: 0.022, mouthY: -0.05 });
         }
-        face(body, { y: 0.03, z: 0.23, dx: 0.08, r: 0.034, by: -0.03, bdx: 0.14, bz: 0.21, mouthR: 0.022, mouthY: -0.05 });
-        for (const [b, sd] of [[wl, 1], [wr, -1]]) b.sphere(0.16, 0xf0f6ff, { x: sd * 0.14, y: 0.08, sx: 1.0, sy: 0.12, sz: 0.62, rz: sd * 0.5, glow: 0.35, ws: 12, hs: 6 });
+        for (const [b, sd] of [[wl, 1], [wr, -1]]) {
+          if (!addPaintedPart(b, sd > 0 ? 'bee_wingL' : 'bee_wingR')) b.sphere(0.16, 0xf0f6ff, { x: sd * 0.14, y: 0.08, sx: 1.0, sy: 0.12, sz: 0.62, rz: sd * 0.5, glow: 0.35, ws: 12, hs: 6 });
+        }
         return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'wingL', parent: 'body', pivot: [0.06, 0.2, -0.04], b: wl }, { name: 'wingR', parent: 'body', pivot: [-0.06, 0.2, -0.04], b: wr }]);
       }
       case 'crab': {
