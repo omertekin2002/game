@@ -212,15 +212,18 @@ export function enemyDef(type) {
       }
       case 'bat': {
         const body = new GB(), wl = new GB(), wr = new GB();
-        body.sphere(0.24, 0x7a5a8c, { y: 0, ws: 16, hs: 12 });
-        body.sphere(0.16, 0x9a7aac, { y: -0.04, z: 0.12, sy: 0.9, sz: 0.5, outline: false });
-        for (const sd of [-1, 1]) {
-          body.cone(0.11, 0.26, 0x7a5a8c, { x: sd * 0.14, y: 0.24, rz: -sd * 0.35, seg: 8 });
-          body.cone(0.065, 0.17, 0xf0a0b0, { x: sd * 0.135, y: 0.22, z: 0.035, rz: -sd * 0.35, seg: 8, sz: 0.4, outline: false });
-          body.cone(0.02, 0.05, 0xffffff, { x: sd * 0.035, y: -0.09, z: 0.2, rx: Math.PI, seg: 4, outline: false });
+        if (!addPaintedPart(body, 'bat_body')) {
+          body.sphere(0.24, 0x7a5a8c, { y: 0, ws: 16, hs: 12 });
+          body.sphere(0.16, 0x9a7aac, { y: -0.04, z: 0.12, sy: 0.9, sz: 0.5, outline: false });
+          for (const sd of [-1, 1]) {
+            body.cone(0.11, 0.26, 0x7a5a8c, { x: sd * 0.14, y: 0.24, rz: -sd * 0.35, seg: 8 });
+            body.cone(0.065, 0.17, 0xf0a0b0, { x: sd * 0.135, y: 0.22, z: 0.035, rz: -sd * 0.35, seg: 8, sz: 0.4, outline: false });
+            body.cone(0.02, 0.05, 0xffffff, { x: sd * 0.035, y: -0.09, z: 0.2, rx: Math.PI, seg: 4, outline: false });
+          }
+          face(body, { y: 0.03, z: 0.21, dx: 0.075, r: 0.035, by: -0.03, bdx: 0.13, bz: 0.19, smile: false });
         }
-        face(body, { y: 0.03, z: 0.21, dx: 0.075, r: 0.035, by: -0.03, bdx: 0.13, bz: 0.19, smile: false });
         for (const [b, sd] of [[wl, 1], [wr, -1]]) {
+          if (addPaintedPart(b, sd === 1 ? 'bat_wingL' : 'bat_wingR')) continue;
           const wing = new THREE.Shape();
           wing.moveTo(0, 0.06); wing.lineTo(sd * 0.5, 0.16); wing.lineTo(sd * 0.6, -0.05); wing.quadraticCurveTo(sd * 0.48, 0.0, sd * 0.42, -0.12); wing.quadraticCurveTo(sd * 0.32, -0.04, sd * 0.24, -0.13); wing.quadraticCurveTo(sd * 0.14, -0.05, 0, -0.08); wing.closePath();
           b.shape(wing, 0.015, 0x8d6aa0, { x: sd * 0.16, bevel: 0.006 });
@@ -246,18 +249,23 @@ export function enemyDef(type) {
       }
       case 'crab': {
         const body = new GB(), cl = new GB(), cr = new GB(), legs = new GB();
-        body.sphere(0.36, 0xf07a3a, { y: 0.3, sy: 0.55, sz: 0.8, ws: 18, hs: 12 });
-        body.sphere(0.28, 0xffc890, { y: 0.24, z: 0.08, sy: 0.4, sz: 0.65, outline: false });
-        for (const sd of [-1, 1]) {
-          body.cyl(0.025, 0.03, 0.2, 0xf07a3a, { x: sd * 0.12, y: 0.52, z: 0.1, seg: 6 });
-          body.sphere(0.075, 0xffffff, { x: sd * 0.12, y: 0.63, z: 0.11, ws: 10, hs: 8 });
-          body.sphere(0.04, INK, { x: sd * 0.12, y: 0.635, z: 0.17, ws: 8, hs: 6, outline: false });
-          body.sphere(0.015, 0xffffff, { x: sd * 0.12 + 0.012, y: 0.65, z: 0.205, glow: 1, ws: 6, hs: 4, outline: false });
-          body.sphere(0.045, 0xff9f9f, { x: sd * 0.2, y: 0.32, z: 0.25, sz: 0.3, sy: 0.6, ws: 8, hs: 5, outline: false });
+        if (!addPaintedPart(body, 'crab_body')) {
+          body.sphere(0.36, 0xf07a3a, { y: 0.3, sy: 0.55, sz: 0.8, ws: 18, hs: 12 });
+          body.sphere(0.28, 0xffc890, { y: 0.24, z: 0.08, sy: 0.4, sz: 0.65, outline: false });
+          for (const sd of [-1, 1]) {
+            body.cyl(0.025, 0.03, 0.2, 0xf07a3a, { x: sd * 0.12, y: 0.52, z: 0.1, seg: 6 });
+            body.sphere(0.075, 0xffffff, { x: sd * 0.12, y: 0.63, z: 0.11, ws: 10, hs: 8 });
+            body.sphere(0.04, INK, { x: sd * 0.12, y: 0.635, z: 0.17, ws: 8, hs: 6, outline: false });
+            body.sphere(0.015, 0xffffff, { x: sd * 0.12 + 0.012, y: 0.65, z: 0.205, glow: 1, ws: 6, hs: 4, outline: false });
+            body.sphere(0.045, 0xff9f9f, { x: sd * 0.2, y: 0.32, z: 0.25, sz: 0.3, sy: 0.6, ws: 8, hs: 5, outline: false });
+          }
+          body.torus(0.04, 0.012, INK, { y: 0.3, z: 0.29, arc: Math.PI, rz: Math.PI, ts: 8, rs: 4, outline: false });
+        }
+        if (!addPaintedPart(legs, 'crab_legs')) for (const sd of [-1, 1]) {
           for (let k = 0; k < 3; k++) legs.cyl(0.025, 0.02, 0.32, 0xe06a2a, { x: sd * (0.33 + k * 0.02), y: 0.14, z: -0.15 + k * 0.13, rz: sd * 0.9, seg: 5 });
         }
-        body.torus(0.04, 0.012, INK, { y: 0.3, z: 0.29, arc: Math.PI, rz: Math.PI, ts: 8, rs: 4, outline: false });
         for (const [b, sd] of [[cl, 1], [cr, -1]]) {
+          if (addPaintedPart(b, sd === 1 ? 'crab_clawL' : 'crab_clawR')) continue;
           b.cyl(0.04, 0.05, 0.22, 0xf07a3a, { x: sd * 0.4, y: 0.4, z: 0.12, rz: sd * 0.6, seg: 6 });
           b.sphere(0.13, 0xf07a3a, { x: sd * 0.5, y: 0.55, z: 0.15, sy: 0.85, ws: 12, hs: 10 });
           b.cone(0.06, 0.17, 0xf58a4a, { x: sd * 0.53, y: 0.7, z: 0.2, rx: 0.3, seg: 6 });
@@ -267,14 +275,18 @@ export function enemyDef(type) {
       }
       case 'snowpuff': {
         const body = new GB(), top = new GB();
-        const puffs = [[0, 0.35, 0, 0.32], [0.22, 0.3, 0.05, 0.22], [-0.22, 0.3, 0.05, 0.22], [0.15, 0.5, -0.05, 0.2], [-0.15, 0.52, -0.05, 0.2], [0, 0.18, 0.05, 0.22], [0.25, 0.42, -0.12, 0.18], [-0.25, 0.42, -0.12, 0.18], [0, 0.55, 0.08, 0.2]];
-        const wc = new THREE.Color(0xdbe8f8), wc2 = new THREE.Color(0xffffff), t = new THREE.Color();
-        for (const [x, y, z, r] of puffs) body.sphere(r, 0, { x, y, z, ws: 14, hs: 10, colorFn: (a, b2, c, nx, ny) => t.copy(wc).lerp(wc2, ny * 0.5 + 0.5).getHex() });
-        face(body, { y: 0.36, z: 0.3, dx: 0.09, r: 0.036, angry: true, blushCol: 0x9cc8f0, by: 0.3, bdx: 0.16, bz: 0.29, mouthY: 0.27, mouthR: 0.025 });
-        top.add(new THREE.OctahedronGeometry(0.1, 0), 0xa8e0ff, { y: 0.78, sy: 1.7, flat: true, glow: 0.35 });
-        top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: 0.08, y: 0.72, rz: -0.6, sy: 1.6, flat: true, glow: 0.35 });
-        top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: -0.08, y: 0.72, rz: 0.6, sy: 1.6, flat: true, glow: 0.35 });
-        for (const [x, y, r] of [[0.05, 0.02, 0.05], [-0.06, -0.06, 0.035], [0.02, -0.12, 0.025]]) body.sphere(r, 0xffffff, { x, y, z: 0.05, ws: 8, hs: 6 });
+        if (!addPaintedPart(body, 'snowpuff_body')) {
+          const puffs = [[0, 0.35, 0, 0.32], [0.22, 0.3, 0.05, 0.22], [-0.22, 0.3, 0.05, 0.22], [0.15, 0.5, -0.05, 0.2], [-0.15, 0.52, -0.05, 0.2], [0, 0.18, 0.05, 0.22], [0.25, 0.42, -0.12, 0.18], [-0.25, 0.42, -0.12, 0.18], [0, 0.55, 0.08, 0.2]];
+          const wc = new THREE.Color(0xdbe8f8), wc2 = new THREE.Color(0xffffff), t = new THREE.Color();
+          for (const [x, y, z, r] of puffs) body.sphere(r, 0, { x, y, z, ws: 14, hs: 10, colorFn: (a, b2, c, nx, ny) => t.copy(wc).lerp(wc2, ny * 0.5 + 0.5).getHex() });
+          face(body, { y: 0.36, z: 0.3, dx: 0.09, r: 0.036, angry: true, blushCol: 0x9cc8f0, by: 0.3, bdx: 0.16, bz: 0.29, mouthY: 0.27, mouthR: 0.025 });
+          for (const [x, y, r] of [[0.05, 0.02, 0.05], [-0.06, -0.06, 0.035], [0.02, -0.12, 0.025]]) body.sphere(r, 0xffffff, { x, y, z: 0.05, ws: 8, hs: 6 });
+        }
+        if (!addPaintedPart(top, 'snowpuff_top')) {
+          top.add(new THREE.OctahedronGeometry(0.1, 0), 0xa8e0ff, { y: 0.78, sy: 1.7, flat: true, glow: 0.35 });
+          top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: 0.08, y: 0.72, rz: -0.6, sy: 1.6, flat: true, glow: 0.35 });
+          top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: -0.08, y: 0.72, rz: 0.6, sy: 1.6, flat: true, glow: 0.35 });
+        }
         return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'top', parent: 'body', pivot: [0, 0.7, 0], b: top }]);
       }
       // S-058, creatures.md#enemy-dimling: an upside-down teardrop with a round pale face and an unlit wick, 0.6 m tall,

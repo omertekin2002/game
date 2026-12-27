@@ -149,7 +149,8 @@ export default {
       }
       const s = e.state === 'windup' ? Ease.outBack(Math.min(1, k.wind * 1.6)) : 0;
       e.heldBall.visible = s > 0.01;
-      e.heldBall.scale.setScalar(Math.max(0.001, s));
+      const size = Math.max(0.001, s);
+      e.heldBall.scale.set(size / k.sx, size / k.sy, size / k.sx);
     }
   },
   hooks: {

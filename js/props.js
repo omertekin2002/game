@@ -885,7 +885,7 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
   'kit_ruin_pillar', 'kit_ruin_arch', 'kit_ruin_lampstump', 'kit_ruin_ring', 'kit_log_niche', 'kit_log_page', 'kit_hollow_door', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];   // S-082b
 export function installPropModels(models) {
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
   for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
