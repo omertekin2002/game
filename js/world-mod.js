@@ -26,7 +26,7 @@ import { buildVillage, chimneySteam } from './village.js';
 import { canopy } from './canopy.js';
 import { Halos } from './fx.js';
 import { SIGNS, SEED_ORDER } from './data.js';
-import { HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS, rootDoorBuilt, ROOT_DOOR_SIZE } from './props.js';
+import { paintedPart, HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS, rootDoorBuilt, ROOT_DOOR_SIZE } from './props.js';
 import { portalState } from './portals.js';
 import { len2, TAU, angDiff, yawOf, lerp } from './util.js';
 
@@ -1017,6 +1017,29 @@ const mod = {
     // Keep short uneven runs, with gaps long enough for a trail to break off.
     const st = (game.world.edgeStones || []).filter(s => s.k > 0.19 && Math.sin(s.x * 0.54 + s.z * 0.79) > -0.76);
     if (!st.length) return;
+    const kerbs = ['a', 'b', 'c'].map((k) => paintedPart('kerb_' + k));
+    if (kerbs.every((p) => p?.ol)) {
+      const g = new THREE.Group(), mat = toonMat({ glow: true }), W = game.world;
+      kerbs.forEach((part, j) => {
+        const row = st.filter((s) => Math.floor(s.rot * 3 / TAU) === j);
+        if (!row.length) return;
+        const im = new THREE.InstancedMesh(weldIndexed(part.geo), mat, row.length);
+        const om = new THREE.InstancedMesh(part.ol, this.mats.olPropInst, row.length);
+        row.forEach(({ x, y, z, s, k }, i) => {
+          // Path distance increases across the path. Local +X follows the tangent.
+          const dx = W.pathDAt(x + 1, z) - W.pathDAt(x - 1, z), dz = W.pathDAt(x, z + 1) - W.pathDAt(x, z - 1);
+          _q.setFromAxisAngle(_v.set(0, 1, 0), Math.atan2(dx, dz) + (k - 0.5) * 0.32);
+          im.setMatrixAt(i, _m.compose(_v.set(x, y, z), _q, _s.setScalar(s * (0.58 + k * 0.51))));
+        });
+        im.receiveShadow = true; om.raycast = () => {}; om.instanceMatrix = im.instanceMatrix;
+        im.computeBoundingSphere(); om.computeBoundingSphere();   // before warm-up temporarily draws just the first instance
+        g.add(im, om);
+      });
+      this.root.add(this.spanCull(g, st.flatMap((s) => [s.x, s.z]), 70));
+      this.edgeStones = g;
+      this.stats.edgeStones = st.length;
+      return;
+    }
     const b = new GB();
     b.ico(0.2, 0xb8ab98, { y: 0.06, sy: 0.55, sx: 1.2, detail: 0, jitter: 0.22, seed: 7, colorFn: (x, y, z, nx, ny) => (ny > 0.75 ? 0xc8bca8 : 0xb0a390) });
     const built = b.build();
@@ -1082,6 +1105,8 @@ const mod = {
     for (const id in W.arenas || {}) {
       if (W.arenas[id].shape === 'rect') continue;   // a dungeon's hall has its walls (S-061a)
       const a = W.arenas[id], R = a.ring ? a.ring.R : a.r + 0.02, half = a.ring ? a.ring.gap : 0.36, ring = new GB(), gate = new GB();   // world.js a.ring: the stones' colliders
+      const pieces = ['a', 'b', 'c'].map((k) => paintedPart('ring_' + id + '_' + k));
+      const rows = pieces.every(Boolean) ? pieces.map(() => [[], []]) : null;
       const tone = id === 'peaks' ? [0x9aa4ae, 0xf6faff] : id === 'shores' ? [0xe8d2a8, 0xf5e6c8] : [0x9aa070, 0x8ab048];   // peaks: grey stone, snow caps (reads on snow)
       const n = a.ring ? a.ring.n : Math.round((TAU * R) / 0.62);
       for (let k = 0; k < n; k++) {
@@ -1089,6 +1114,16 @@ const mod = {
         if (a.ring && a.ring.open.some((b) => Math.abs(angDiff(ang, b)) < 0.3)) continue;   // opened toward a nook (world.js openRings)
         const x = Math.sin(ang) * R, z = Math.cos(ang) * R, y = W.hAt(a.x + x, a.z + z) - a.h;
         const B = inGap ? gate : ring, s = 0.85 + 0.3 * frac(k * 0.618);
+        if (rows) {
+          const wood = id === 'woods';
+          const j = k % (wood ? 6 : 5) === 0 ? 2 : frac(k * 0.381 + Math.sin(k) * 0.24) < 0.5 ? 0 : 1;
+          _q.setFromAxisAngle(_v.set(0, 1, 0), ang + (j === 2 && wood ? 0.82 : (wood ? 0.32 : 0.18) * Math.sin(k * 2.1)));
+          const offset = wood ? 0.067 * Math.sin(k * 2.36) : 0;
+          const girth = wood ? s * (1 + 0.073 * Math.cos(k * 1.51)) : s;
+          _v.set(x + offset * Math.sin(ang), y, z + offset * Math.cos(ang));
+          rows[j][+inGap].push(_m.compose(_v, _q, _s.set(s, girth, girth)).clone());
+          continue;
+        }
         B.ico(0.3 * s, 0, { x, y: y + 0.12 * s, z, sy: 0.75, sx: 1.25, ry: ang, detail: 0, jitter: 0.18, seed: k, colorFn: (px, py, pz, nx, ny) => (ny > 0.6 ? tone[1] : tone[0]), glow: inGap ? 0.25 : 0 });
         if (!inGap && k % 3 === 0) {
           if (id === 'shores') B.cone(0.1, 0.14, 0xffb8c0, { x: x * 0.985, y: y + 0.31 * s, z: z * 0.985, rx: -0.4, seg: 7, outline: false });
@@ -1098,8 +1133,19 @@ const mod = {
       }
       const g = new THREE.Group();
       g.position.set(a.x, a.h, a.z);
-      g.add(meshPair(geoOnly(ring), this.mats.ring, null, { receive: true }));   // no outline: no hull to build
-      const gm = meshPair(geoOnly(gate), this.mats.ring, null, { receive: true });
+      const gm = rows ? new THREE.Group() : meshPair(geoOnly(gate), this.mats.ring, null, { receive: true });
+      if (!rows) g.add(meshPair(geoOnly(ring), this.mats.ring, null, { receive: true }));
+      else rows.forEach((pair, j) => pair.forEach((batch, entrance) => {
+        if (!batch.length) return;
+        const geo = weldIndexed(pieces[j].geo);
+        const draw = entrance ? geo.clone() : geo;
+        if (entrance) draw.attributes.glow.array.fill(0.25);
+        const im = new THREE.InstancedMesh(draw, this.mats.ring, batch.length);
+        batch.forEach((matrix, i) => im.setMatrixAt(i, matrix));
+        im.computeBoundingSphere();
+        im.castShadow = true; im.receiveShadow = true;
+        (entrance ? gm : g).add(im);
+      }));
       gm.position.y = -0.55; gm.visible = false;   // sunk out of sight (and not drawn) until a fight
       g.add(gm);
       this.moving.add(gm);

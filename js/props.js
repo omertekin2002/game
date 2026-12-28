@@ -884,8 +884,9 @@ const kit = new Map();
 const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: each a GLB slot whose mesh carries the slot's name
   'kit_ruin_pillar', 'kit_ruin_arch', 'kit_ruin_lampstump', 'kit_ruin_ring', 'kit_log_niche', 'kit_log_page', 'kit_hollow_door', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];   // S-082b
 export function installPropModels(models) {
+  for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
   for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
@@ -901,6 +902,8 @@ export function installLandModels(models, land) {
     delete cache[key];
   }
 }
+
+export const hasStoneLook = (name) => kit.has(name);
 
 export function paintedPart(name) {
   const src = kit.get(name);
@@ -963,6 +966,10 @@ export function propModel(type, skin = null) {
   if (skin && LANDS[skin] && LANDS[skin].SKINS[type]) {
     const key = type + '@' + skin;
     if (cache[key]) return cache[key];
+    if (skin === 'duskwick' && (type === 'rock' || type === 'boulder')) {
+      const dusk = paintedPart(type + '_dusk');
+      if (dusk) return (cache[key] = dusk);
+    }
     const m = propModel(type), plain = skinGeo(m.geo, type, skin), more = LANDS[skin].EXTRAS[type];
     if (!more) return (cache[key] = { ...m, geo: plain });
     const geo = mergeGeometries([plain, more().geo], false);
@@ -971,7 +978,7 @@ export function propModel(type, skin = null) {
   }
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
-  if (!f) return null;
+  if (!f) return /^(rock|boulder)_/.test(type) ? (cache[type] = paintedPart(type)) : null;
   const painted = paintedPart(type);
   // (a painted piece of the Lamplighter kit keeps the proxy its builder made, outline range and all: none is fitted to a few instances)
   return (cache[type] = !painted ? f() : LAMPLIGHTER.includes(type) ? { ...painted, lod: f().lod } : painted);

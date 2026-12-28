@@ -24,12 +24,13 @@
 // objects compose their matrix once (matrixAutoUpdate off); the moving parts (a chest lid, a shell, a lantern's paper,
 // the scarf, the spring, a thornvine ring) keep theirs.
 import * as THREE from 'three';
+import { REGION } from './data.js';
 import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
 import { bedModel, gateModel, lookModel, rockModel } from './props-finds.js';
-import { propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { hasStoneLook, propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
@@ -531,11 +532,24 @@ export class Scenery {
   }
   buildInstanced(list) {
     const byType = new Map();
-    for (const p of list) { let a = byType.get(p.type); if (!a) byType.set(p.type, (a = [])); a.push(p); }
     const skin = (this.W.palette && this.W.palette.props) || null;   // S-084a: a land's own colours for the shipped props (js/realms/props/<land>.js)
-    for (const [type, items] of byType) {
+    for (const p of list) {
+      let look = p.type;
+      if ((look === 'rock' || look === 'boulder') && hasStoneLook(look)) {
+        const alt = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 53) < 0.5;
+        const region = this.W.regionAt?.(p.x, p.z);
+        const suffix = skin === 'duskwick' ? (alt ? '_dusk_b' : '') :
+          region === REGION.PEAKS ? '_snow' : region === REGION.SHORES ? '_shore' : alt ? '_b' : '';
+        if (suffix && hasStoneLook(look + suffix)) look += suffix;
+      }
+      let a = byType.get(look);
+      if (!a) byType.set(look, (a = []));
+      a.push(p);
+    }
+    for (const [look, items] of byType) {
+      const type = items[0].type;
       const cards = landCards(type, skin), atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null, tufts = !!(atlas && atlas.cells);   // its painted tufts, once their picture is here
-      const model = tufts ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(type, skin);
+      const model = tufts ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(look, skin);
       if (!model || !model.geo) continue;
       const kind = KIND[PROP_KIND[type]] ? PROP_KIND[type] : 'solid';
       const base = mats()[kind];
@@ -554,7 +568,7 @@ export class Scenery {
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
       const cut = cls === 'tree' ? derived(model.geo, 'cut', () => canopyCut(model.geo)) : null;   // r3: canopy cutaway beside the TP camera (full model only)
       const L = {
-        type, kind, cls, n, items, cast: base.cast, rad: bs.radius, cy: bs.center.y, cut,
+        type, look, kind, cls, n, items, cast: base.cast, rad: bs.radius, cy: bs.center.y, cut,
         x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), r: new Float32Array(n),
         M: new Float32Array(n * 16), C: VARIATION[type] ? new Float32Array(n * 3) : null, hidden: new Uint8Array(n),
         slot0: new Int32Array(n).fill(-1), slot1: new Int32Array(n).fill(-1), slotS: new Int32Array(n).fill(-1), slotO: new Int32Array(n).fill(-1),
@@ -625,7 +639,7 @@ export class Scenery {
       }
       if (base.ol && model.ol) {
         // its own material: no hull while the eye is inside this model's radial profile (in a pine tier, a bush, a crown)
-        const olm = olVariant(kind, band, 0, null, type, cut);
+        const olm = olVariant(kind, band, 0, null, look, cut);
         setHullProfile(olm, derived(model.ol, 'prof', () => radialProfile(model.ol)));
         const om = this.own(new THREE.InstancedMesh(model.ol, olm, n));   // own instance buffer: only the items inside the hull's fade end
         om.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -786,7 +800,7 @@ export class Scenery {
     let tris = 0;
     for (const L of this.layers) {
       const t0 = L.m0.geometry.index ? L.m0.geometry.index.count / 3 : L.m0.geometry.attributes.position.count / 3;
-      out.layers[L.type] = { cls: L.cls, n: L.n, full: L.n0, outlined: L.nOl, proxy: L.n1, proxyHull: !!L.olP, proxyShadow: L.n1s, shadowOnly: L.ns, lodTris: L.lodTris || null };
+      out.layers[L.look] = { cls: L.cls, n: L.n, full: L.n0, outlined: L.nOl, proxy: L.n1, proxyHull: !!L.olP, proxyShadow: L.n1s, shadowOnly: L.ns, lodTris: L.lodTris || null };
       tris += L.n0 * t0;
     }
     out.fullTris = tris;
