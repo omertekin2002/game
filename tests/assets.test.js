@@ -202,14 +202,15 @@ describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {
     expect(imageSize(join(ROOT, d.src))).toEqual([256, 256]);
     expect(statSync(join(ROOT, d.src)).size).toBeLessThanOrEqual(20 * KB1);
   });
-  test('the step grows core by ≤ 520 KB: its new files (the art and the kit module) ≤ 500 KB, 20 KB left for its edits', () => {
+  test('the step grows core by ≤ 530 KB: its new files (the art and the kit module) ≤ 510 KB, 20 KB left for its edits', () => {
     // core growth is the whole precache delta (decimal KB, as build-pages prints sizes). The step's new runtime files are
     // counted here; its edits to files that already shipped (the manifest, the fallbacks, the dungeon modules, the
     // in-page tests) measured 12 KB against its base and get the other 20 KB
+    // (500 KB until the art redraw: the module also takes the painted meshes of js/props.js' kits, 10 KB for those hooks)
     const files = [...SETS.flatMap((k) => [M.textures[k].src, M.textures[k].lo]), M.billboards.card_fx_torchflame.src, M.billboards.decal_plate.src, 'js/props-interior.js'];
     const bytes = files.reduce((s, f) => s + statSync(join(ROOT, f)).size, 0);
     console.log('[assets] S-051 new core files', (bytes / 1000).toFixed(1), 'KB');
-    expect(bytes).toBeLessThanOrEqual(500 * 1000);
+    expect(bytes).toBeLessThanOrEqual(510 * 1000);
   });
 });
 

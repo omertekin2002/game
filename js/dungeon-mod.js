@@ -975,7 +975,7 @@ export default {
       kr.shown = shown;
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
-    for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+    for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening, dt, snap);
     for (const q of P.things) {   // S-077
       const taken = isOpen(D, q.e.id);
       if (q.taken === taken) continue;
@@ -1216,11 +1216,27 @@ export default {
     for (const [rid, w] of P.waves) live[rid] = { wave: w.wave + 1, waves: w.plan.length, alive: w.alive.filter((e) => e.alive && !e.removed).length, queued: w.queue.length, poofs: w.poofs };
     return { live, cleared: [...P.cleared], sealed: P.doors.filter((d) => d.sealed).map((d) => d.e.id) };
   },
-  /** a chest's look: an opened (or opening) chest is dimmed */
-  poseChest(ch, open) {
+  /** Tip a hinged lid through the reward beat. The one-piece fallback still dims. */
+  poseChest(ch, open, dt = 0, snap = false) {
     const kit = this.view && this.view.kit;
-    if (!kit || ch.posed === open) return;
-    ch.posed = open;
+    if (!kit) return;
+    const to = open ? 1 : 0;
+    if (ch.posed === to) return;
+    const k = snap || !ch._opening ? to : Math.min(1, (ch.posed || 0) + dt / 0.42);
+    const rx = -5 * Math.PI / 12 * k * k * (3 - 2 * k);
+    if (kit.pose(ch.ent.id, ['chest_small_lid', 'chest_big_lid'], { rx, dx: 0 })) {
+      ch.posed = k;
+      const dy = -0.45 * Math.sin(rx) - 0.08 * k ** 4;
+      if (kit.pose(ch.ent.id, ['spark_root'], { dy, dx: 0 })) {
+        const light = this.view.roots?.list.find((o) => o.piece === 'spark_root');
+        if (light) {
+          for (const p of light.path.points) p.y += dy - light.mesh.position.y;
+          light.mesh.position.y = dy;
+        }
+      }
+      return;
+    }
+    ch.posed = to;
     kit.pose(ch.ent.id, ['chest_small', 'chest_big'], { color: open ? CHEST_DONE : 0xffffff });
   },
   /** Pip walks onto a small key: keys + 1 (at most 9), taken for good, the item-get beat */

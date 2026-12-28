@@ -34,6 +34,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, outlineMat, outlineGeometry } from './toon.js';
+import { addPaintedPart } from './props.js';
 import { perf as TP } from './tune.js';
 import { Assets, makeModel } from './assets.js';
 import { WINDOW_SKY, windowCard } from './window-card.js';
@@ -99,10 +100,17 @@ export const PIECES = {
 /** a piece's variants (another geometry under the same model slot): chest lid icons, the hold plate's square inlay, a
  *  crystal switch that is on (S-053: both stand on the tile, js/dungeon-mod.js shows one) */
 const VARIANTS = { 'chest_small:map': 'chest_small', 'chest_small:chime': 'chest_small', 'plate:hold': 'plate', 'switch:on': 'switch', 'lantern_wall:on': 'lantern_wall', 'block:root': 'block' };
+/** a painted mesh of js/props.js' kits into a KB, with the zero uv its merge needs; false when the kit is absent */
+function fitting(o, name, matrix) {
+  if (!addPaintedPart(o.prop, 'int_' + name, matrix)) return false;
+  const geo = o.prop.parts.at(-1);
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+  return true;
+}
 /** what a variant adds over its base piece (drawn over the base's GLB too, when one lands in the slot) */
 const OVERLAY = {
-  'chest_small:map': (o) => o.prop.cyl(0.07, 0.07, 0.5, 0xf4e6c6, { seg: 6, rz: Math.PI / 2, y: 0.83, outline: false }),   // a rolled map
-  'chest_small:chime': (o, P) => o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false }),                        // the Chime Stone's star
+  'chest_small:map': (o, P, m) => fitting(o, 'chest_small_map', m) || o.prop.cyl(0.07, 0.07, 0.5, 0xf4e6c6, { seg: 6, rz: Math.PI / 2, y: 0.83, outline: false }),   // a rolled map
+  'chest_small:chime': (o, P, m) => fitting(o, 'chest_small_chime', m) || o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false }),                        // the Chime Stone's star
   'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
   'switch:on': (o) => o.prop.octa(0.32, KIT.crystalOn, { y: 0.98, sy: 1.4, glow: 0.35 }),                                     // the crystal in gold
   'lantern_wall:on': (o) => o.lamp.ico(0.27, KIT.lit, { y: 1.97, z: 0.5, glow: 0.36, outline: false }),                           // the paper lit from inside, seen from across the dark
@@ -287,9 +295,11 @@ function leaf(o, w = 1.9, h = 2.5, d = 0.25) {
   return o;
 }
 // (a leaf is seen from either side: its knob or its lock is on both)
-export function door_leafParts() { const o = leaf(parts()); for (const s of [1, -1]) o.prop.ico(0.08, KIT.brass, { x: 0.62, y: 1.2, z: 0.17 * s }); return o; }
+export function door_leafParts() { const o = parts(); if (fitting(o, 'door_leaf')) return o; leaf(o); for (const s of [1, -1]) o.prop.ico(0.08, KIT.brass, { x: 0.62, y: 1.2, z: 0.17 * s }); return o; }
 export function door_lockedParts() {
-  const o = leaf(parts());
+  const o = parts();
+  if (fitting(o, 'door_locked')) return o;
+  leaf(o);
   for (const s of [1, -1]) {
     o.prop.cyl(0.25, 0.25, 0.06, KIT.brass, { seg: 8, rx: Math.PI / 2, y: 1.3, z: 0.15 * s, glow: 0.1 });   // the keyhole plate
     o.prop.box(0.07, 0.18, 0.04, KIT.iron, { y: 1.27, z: 0.19 * s, outline: false });
@@ -298,6 +308,7 @@ export function door_lockedParts() {
 }
 export function door_bossParts(P) {
   const o = parts();
+  if (fitting(o, 'door_boss')) return o;
   for (const side of [-1, 1]) {
     // a half-moon leaf: square at the jamb, its top curving down to the meeting edge
     const s = new THREE.Shape();
@@ -512,14 +523,28 @@ function chest(o, w, h, d, trim, P) {
   for (const x of [-w / 2 + 0.08, w / 2 - 0.08]) o.prop.box(0.1, h + d / 2 + 0.02, d + 0.04, trim, { x, y: (h + d / 2) / 2, outline: false });
   return o;
 }
+// The map and chime are authored in the closed chest frame. Move them to the hinge with the lid.
+function chestLid(name, P, variant) {
+  const o = parts();
+  if (fitting(o, name) && variant) OVERLAY['chest_small:' + variant](o, P, new THREE.Matrix4().makeTranslation(0, -0.45, 0.35));
+  return o;
+}
+addPieces({
+  chest_small_lid: { build: (P, variant) => chestLid('chest_small_lid', P, variant) },
+  chest_big_lid: { build: (P) => chestLid('chest_big_lid', P) },
+});
 export function chest_smallParts(P, variant) {
-  const o = chest(parts(), 1.0, 0.45, 0.7, KIT.brass, P);
+  const o = parts();
+  if (fitting(o, 'chest_small')) return o;
+  chest(o, 1.0, 0.45, 0.7, KIT.brass, P);
   o.prop.ico(0.09, KIT.brass, { y: 0.42, z: 0.37, sz: 0.4 });            // the leaf clasp
   if (variant) OVERLAY['chest_small:' + variant](o, P);
   return o;
 }
 export function chest_bigParts(P) {
-  const o = chest(parts(), 1.4, 0.6, 0.9, 0xe0b84e, P);
+  const o = parts();
+  if (fitting(o, 'chest_big')) return o;
+  chest(o, 1.4, 0.6, 0.9, 0xe0b84e, P);
   o.prop.box(1.2, 0.05, 0.92, 0xffe9a8, { y: 0.6, glow: 0.8, outline: false });   // the seam glow
   o.prop.disc(0.18, P.accent, { seg: 8, rx: -Math.PI / 2 + 0.6, y: 0.98, z: 0.15, glow: 0.4, outline: false });   // the lid spiral
   return o;
@@ -666,7 +691,11 @@ export function layoutDungeon(W) {
   });
   dress.curtains.forEach((q, i) => out.push({ piece: 'root_curtain', x: q.x, y: q.y, z: q.z, rot: hash(i * 31) * 6, id: 'curtain:' + i, room: q.room }));
   for (const q of dress.props || []) out.push({ piece: q.piece, x: q.x, y: q.y, z: q.z, rot: q.rot, dress: true });   // S-077
-  for (const q of dress.roots || []) out.push({ piece: q.piece, x: q.x, y: q.y, z: q.z, rot: 0, dress: true });   // S-067
+  for (const q of dress.roots || []) {
+    // The hanging tip rides on the Lantern chest's crown. Give it the chest's id so it can rise with the lid.
+    const chest = Assets.gltf.kit_chests_doors && q.piece === 'spark_root' && Object.values(c.ents).find((e) => e.x === q.x && e.z === q.z && e.y === q.y);
+    out.push({ piece: q.piece, x: q.x, y: q.y, z: q.z, rot: 0, ...(chest ? { id: chest.id } : { dress: true }) });
+  }
   // entities: doors (an arch and its leaf), the props on their tiles, torches and lanterns on the wall beside them
   for (const e of Object.values(c.ents)) {
     const t = e.t, x = e.x, z = e.z, y = e.y, room = c.rooms.find((r) => r.id === e.room);
@@ -700,6 +729,11 @@ export function layoutDungeon(W) {
       let [piece, dy] = Array.isArray(p) ? p : [p, 0];
       if (home && piece === 'arch') piece = shell.arch;
       out.push({ piece, x, y: y + dy, z, rot, id: e.id });
+      if (Assets.gltf.kit_chests_doors && (piece === 'chest_big' || piece === 'chest_small' || piece.startsWith('chest_small:'))) {
+        const big = piece === 'chest_big', back = big ? 0.45 : 0.35;
+        out.push({ piece: piece.replace(/^chest_(small|big)/, '$&_lid'), x: x - Math.sin(rot) * back,
+          y: y + dy + (big ? 0.6 : 0.45), z: z - Math.cos(rot) * back, rot, id: e.id });
+      }
     }
     // a home's way out is a shut door, a little outside the middle of its tile (the recipe's box behind it is solid)
     if (home && (e.glyph === 'X' || e.kind === 'deck')) out.push({ piece: shell.exit, x: x - Math.sin(rot) * 0.15, y, z: z - Math.cos(rot) * 0.15, rot, id: e.id });
@@ -903,8 +937,10 @@ export class InteriorKit {
     const byPiece = new Map(), dress = new Map();
     for (const p of layout) {
       const m = p.dress ? dress : byPiece;
-      if (!m.has(p.piece)) m.set(p.piece, []);
-      m.get(p.piece).push(p);
+      // Only the painted lids differ. The three bodies can share an instance batch.
+      const key = Assets.gltf.kit_chests_doors && p.piece.startsWith('chest_small:') ? 'chest_small' : p.piece;
+      if (!m.has(key)) m.set(key, []);
+      m.get(key).push(p);
       this.counts[p.piece] = (this.counts[p.piece] || 0) + 1;
     }
     for (const [piece, list] of byPiece) {
