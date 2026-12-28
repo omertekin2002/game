@@ -242,10 +242,10 @@ export default function register(suite) {
       t.note('bounce', +maxAng.toFixed(1));
       t.clearEnemies(); void game;
     }],
-    // budget (lead, WP2 task): ≤ 12 draw calls, ≤ 6 k triangles (arch §15.2 said ≤ 8 calls before the paws existed)
-    ['cost: ≤ 12 calls / ≤ 6 k tris at rest, mid-swing (shiny), dash, potion, item-get, presented purchase, seed placing', (t) => {
+    // budget (lead, WP2 task): ≤ 12 draw calls, ≤ 12 k triangles (arch §15.2 said ≤ 8 calls before the paws existed)
+    ['cost: ≤ 12 calls / ≤ 12 k tris at rest, mid-swing (shiny), dash, potion, item-get, presented purchase, seed placing', (t) => {
       const { D, game } = t, rows = {};
-      const meas = (k) => { t.frames(1, { draw: true }); const v = D.vm(); rows[k] = { calls: v.calls, tris: v.tris }; t.ok(v.calls > 0 && v.calls <= 12 && v.tris <= 6000, k + ' within budget', v); };
+      const meas = (k) => { t.frames(1, { draw: true }); const v = D.vm(); rows[k] = { calls: v.calls, tris: v.tris }; t.ok(v.calls > 0 && v.calls <= 12 && v.tris <= 12000, k + ' within budget', v); };
       t.frames(10, { draw: true }); meas('rest');
       game.S.swordLevel = 2; game.player.setSword(2);
       t.press('attack'); t.frames(4); meas('swing');

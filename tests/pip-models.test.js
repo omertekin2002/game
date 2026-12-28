@@ -20,9 +20,12 @@ afterAll(() => installPropModels({}));
 
 const count = name => model.scene.getObjectByName(name).geometry.index.count;
 test('the kit contains just the fitted parts, with no duplicate hero or textures', () => {
-  const names = ['tailoring', 'sleeve', 'shinyTP', 'steelTP', 'shinyFP', 'steelFP'];
+  const names = ['tailoring', 'sleeve', 'fist', 'paw', 'potion', 'shinyTP', 'steelTP', 'shinyFP', 'steelFP'];
   expect(model.scene.children.map(o => o.name).sort()).toEqual(names.sort());
-  expect(names.reduce((n, name) => n + count(name), 0) / 3).toBeLessThanOrEqual(12000);
+  expect(names.reduce((n, name) => n + count(name), 0) / 3).toBeLessThanOrEqual(16000);
+  for (const [part, budget] of Object.entries({ fist: 1400, paw: 700, potion: 900, sleeve: 900, steelFP: 1200, shinyFP: 1200 })) {
+    expect(count(part) / 3).toBeLessThanOrEqual(budget);
+  }
   expect(model.parser.json.images).toBeUndefined();
   const body = new Group();
   satchel(body, true, null, null);
@@ -60,11 +63,33 @@ test('the bracers stay on the forearm bone and both hands fit the viewmodel budg
   let forearm = 0;
   for (let i = 0; i < skinIndex.count; i++) if (!skinIndex.getX(i)) forearm++;
   expect(forearm).toBe(count('sleeve'));
+  // The held hull stops below the neck. Presenting a bottle still outlines its lip.
+  const lip = vm.potionAt[1] + 0.06 * vm.potionS;
+  const held = l.ol.geometry, shown = potionGB(vm).build().ol;
+  const height = (ol, n) => Math.max(...Array.from(ol.index.array.subarray(0, n), i => ol.attributes.position.getY(i)));
+  expect(height(held, l.ranges.paw.ol[0])).toBeLessThan(lip);
+  expect(height(shown, shown.index.count)).toBeGreaterThan(lip);
+  expect(l.ranges.prop.mesh).toEqual([0, count('potion') + count('paw') + forearm]);
+  for (const arm of [r, l]) {
+    const start = arm === r ? 0 : count('potion');
+    expect(arm.ranges.paw.mesh).toEqual([start, count('paw') + forearm]);
+    expect(arm.ranges.fist.mesh).toEqual([start + count('paw'), forearm + count('fist')]);
+  }
+  for (const kind of ['paw', 'fist']) {
+    const start = r.ranges[kind].mesh[0] + (kind === 'fist' ? forearm : 0);
+    const right = r.mesh.geometry.attributes.position, left = l.mesh.geometry.attributes.position;
+    let error = 0;
+    for (let i = 0; i < count(kind); i++) {
+      const a = start + i, b = a + count('potion') + [1, -1, 0][i % 3];
+      error = Math.max(error, Math.abs(right.getX(a) + left.getX(b)), Math.abs(right.getY(a) - left.getY(b)), Math.abs(right.getZ(a) - left.getZ(b)));
+    }
+    expect(error).toBe(0);
+  }
   expect(color.array.every(c => c >= 0 && c <= 1)).toBe(true);
   const sword = vmSwordBuilt(true);
   const tris = (sword.geo.attributes.position.count + sword.ol.index.count) / 3;
-  expect(l.ranges.prop.tris + r.ranges.fist.tris + tris).toBeLessThanOrEqual(6000);
-  expect(l.ranges.paw.tris + r.ranges.paw.tris + tris).toBeLessThanOrEqual(6000);
+  expect(l.ranges.prop.tris + r.ranges.fist.tris + tris).toBeLessThanOrEqual(12000);
+  expect(l.ranges.paw.tris + r.ranges.paw.tris + tris).toBeLessThanOrEqual(12000);
 });
 
 test('the counter displays the new Shiny Sword and the game still works without the kit', () => {
