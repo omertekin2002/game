@@ -147,6 +147,12 @@ function healMask(mat, lo) {
   mat.userData.heal = H;
   return mat;
 }
+/** one instanced batch of path stones, with the full list of its places (WP9 sortKerbs draws a part of it) */
+function kerbRow(im, om, row) {
+  im.userData.warm = om.userData.warm = true;   // whichever is hidden at boot is compiled all the same
+  return { im, om, P: Float32Array.from(row.flatMap((s) => [s.x, s.z])), M: im.instanceMatrix.array.slice(), C: im.instanceColor ? im.instanceColor.array.slice() : null };
+}
+const KERB_NEAR = 26, RING_NEAR = 48;   // m from the camera to a path stone, and to the middle of an arena
 /** C10 tag for an object that stands at its own origin (a group placed where it stands: arena rings, the frog). WP7's
  *  culler measures from the object's origin, so only `o` carries the distance: its children ride on its visibility and
  *  fade and are tagged { dist: Infinity } (never tracked on their own), and an instanced mesh is never put in the generic
@@ -191,7 +197,7 @@ function drawIconFallback(x, id, cx, cy, r) {
 
 /** what one build of the world is (S-021: kept whole for a resident parent realm, stashBuild) */
 const BUILD_KEYS = ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards',
-  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor', 'anim', 'spans', 'keep', 'stats'];
+  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'kerbs', 'ringLods', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor', 'anim', 'spans', 'keep', 'stats'];
 
 /** mesh m's triangles that reach into a box ([half width, y0, y1, z0, z1] in the space `M` takes m's to), cut at its faces → { mesh, geo, all (its
  *  index, or null), cut (the index without them), patch (a Mesh of the parts outside the box, in m's place) } or null. The Great Tree has 54,000
@@ -246,7 +252,7 @@ const mod = {
     this.fogCap = { value: TW.landmarkFogCap };
     const lmOpts = { glow: true, nightGlow: true, glowBase: TW_LM.glowBase, nightGlowAmt: 2.2, occ: true, nearFade: true };
     this.mats = {
-      solid: toonMat({ glow: true }), ring: toonMat(lmOpts),
+      solid: toonMat({ glow: true }), ring: toonMat(lmOpts), market: toonMat({ ...lmOpts, leafPrint: 'orchard' }),
       door: toonMat({ glow: true, nightGlow: true, glowBase: 1, nightGlowAmt: 0.7, occ: true }),   // S-056a: the root door stands in the Tree's own shade
       lm: capFog(toonMat(lmOpts), this.fogCap), olLm: capFog(outlineMat({ width: 0.05, occ: true }), this.fogCap),
       // S-011: the lighthouse and the Cairn have their own copy of the landmark material (same program) for their heal part
@@ -367,7 +373,7 @@ const mod = {
     for (const g of geos) if (!keep.has(g)) g.dispose();
     for (const o of objs) if (o.isInstancedMesh) o.dispose();   // its instance buffers
     for (const t of texs) if (t && t.userData && t.userData.wp9) t.dispose();
-    for (const k of ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards', 'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor']) this[k] = null;
+    for (const k of ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards', 'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'kerbs', 'ringLods', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor']) this[k] = null;
     this.anim = []; this.spans = [];
   },
   /** old saves: a saved position inside a prop that did not exist when it was saved goes to the nearest free spot */
@@ -856,7 +862,7 @@ const mod = {
     const batches = buildVillage(W);
     for (const [i, { geo, ol }] of batches.entries()) {
       if (!geo) continue;
-      const g = meshPair({ geo: weldIndexed(geo), ol }, this.mats.ring, this.mats.olProp, { receive: true, cast: !i });
+      const g = meshPair({ geo: weldIndexed(geo), ol }, i ? this.mats.ring : this.mats.market, this.mats.olProp, { receive: true, cast: !i });
       g.name = i ? 'Garden walks' : 'Sprout market';
       this.root.add(this.spanCull(g, pts, i ? 49 : 87));
     }
@@ -1018,8 +1024,9 @@ const mod = {
     const st = (game.world.edgeStones || []).filter(s => s.k > 0.19 && Math.sin(s.x * 0.54 + s.z * 0.79) > -0.76);
     if (!st.length) return;
     const kerbs = ['a', 'b', 'c'].map((k) => paintedPart('kerb_' + k));
-    if (kerbs.every((p) => p?.ol)) {
-      const g = new THREE.Group(), mat = toonMat({ glow: true }), W = game.world;
+    const g = new THREE.Group(), near = kerbs.every((p) => p?.ol) ? [] : null;
+    if (near) {
+      const mat = toonMat({ glow: true }), W = game.world;
       kerbs.forEach((part, j) => {
         const row = st.filter((s) => Math.floor(s.rot * 3 / TAU) === j);
         if (!row.length) return;
@@ -1034,12 +1041,10 @@ const mod = {
         im.receiveShadow = true; om.raycast = () => {}; om.instanceMatrix = im.instanceMatrix;
         im.computeBoundingSphere(); om.computeBoundingSphere();   // before warm-up temporarily draws just the first instance
         g.add(im, om);
+        near.push(kerbRow(im, om, row));
       });
-      this.root.add(this.spanCull(g, st.flatMap((s) => [s.x, s.z]), 70));
-      this.edgeStones = g;
-      this.stats.edgeStones = st.length;
-      return;
     }
+    // the code-built stones: all of them without the kit, and with it the ones too far off to tell apart (sortKerbs)
     const b = new GB();
     b.ico(0.2, 0xb8ab98, { y: 0.06, sy: 0.55, sx: 1.2, detail: 0, jitter: 0.22, seed: 7, colorFn: (x, y, z, nx, ny) => (ny > 0.75 ? 0xc8bca8 : 0xb0a390) });
     const built = b.build();
@@ -1055,10 +1060,33 @@ const mod = {
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.computeBoundingSphere(); om.computeBoundingSphere();
     im.castShadow = false; im.receiveShadow = true; om.raycast = () => {};
-    const g = new THREE.Group(); g.add(im, om);
+    g.add(im, om);
+    if (near) this.kerbs = { near, far: kerbRow(im, om, st), x: Infinity, z: Infinity, all: false };
     this.root.add(this.spanCull(g, st.flatMap((s) => [s.x, s.z]), 70));   // world-space instances: no scale fade (it would scale them about the origin)
     this.edgeStones = g;
     this.stats.edgeStones = st.length;
+  },
+
+  /** a kerb of the kit is 280 triangles with its ink, seven times the code-built stone: only those within KERB_NEAR of the
+   *  camera are drawn, the others as the code-built stone. Sorted again once the camera has moved a stride */
+  sortKerbs(c, all) {
+    const K = this.kerbs;
+    if (all === K.all && Math.abs(c.x - K.x) + Math.abs(c.z - K.z) < 2) return;
+    K.x = c.x; K.z = c.z; K.all = all;
+    const pick = ({ im, om, P, M, C }, close) => {
+      let n = 0;
+      for (let i = 0; i < P.length / 2; i++) {
+        const dx = P[2 * i] - c.x, dz = P[2 * i + 1] - c.z;
+        if ((all || dx * dx + dz * dz < KERB_NEAR * KERB_NEAR) !== close) continue;
+        im.instanceMatrix.array.set(M.subarray(16 * i, 16 * i + 16), 16 * n);
+        if (C) im.instanceColor.array.set(C.subarray(3 * i, 3 * i + 3), 3 * n);
+        n++;
+      }
+      im.count = om.count = n; im.visible = om.visible = n > 0;
+      im.instanceMatrix.needsUpdate = true; if (C) im.instanceColor.needsUpdate = true;
+    };
+    for (const row of K.near) pick(row, true);
+    pick(K.far, false);
   },
 
   /** every lamp (plaza ring, paths, bridge ends) as one instanced mesh + outline: 2 draw calls island-wide instead of 2 per
@@ -1101,7 +1129,7 @@ const mod = {
    *  fight so the clamp is never an invisible wall */
   buildArenaEdges(game) {
     const W = game.world;
-    this.gates = {};
+    this.gates = {}; this.ringLods = [];
     for (const id in W.arenas || {}) {
       if (W.arenas[id].shape === 'rect') continue;   // a dungeon's hall has its walls (S-061a)
       const a = W.arenas[id], R = a.ring ? a.ring.R : a.r + 0.02, half = a.ring ? a.ring.gap : 0.36, ring = new GB(), gate = new GB();   // world.js a.ring: the stones' colliders
@@ -1122,7 +1150,7 @@ const mod = {
           const girth = wood ? s * (1 + 0.073 * Math.cos(k * 1.51)) : s;
           _v.set(x + offset * Math.sin(ang), y, z + offset * Math.cos(ang));
           rows[j][+inGap].push(_m.compose(_v, _q, _s.set(s, girth, girth)).clone());
-          continue;
+          if (inGap) continue;   // the others are code-built as well, for the ring seen from afar
         }
         B.ico(0.3 * s, 0, { x, y: y + 0.12 * s, z, sy: 0.75, sx: 1.25, ry: ang, detail: 0, jitter: 0.18, seed: k, colorFn: (px, py, pz, nx, ny) => (ny > 0.6 ? tone[1] : tone[0]), glow: inGap ? 0.25 : 0 });
         if (!inGap && k % 3 === 0) {
@@ -1134,8 +1162,10 @@ const mod = {
       const g = new THREE.Group();
       g.position.set(a.x, a.h, a.z);
       const gm = rows ? new THREE.Group() : meshPair(geoOnly(gate), this.mats.ring, null, { receive: true });
-      if (!rows) g.add(meshPair(geoOnly(ring), this.mats.ring, null, { receive: true }));
-      else rows.forEach((pair, j) => pair.forEach((batch, entrance) => {
+      const far = meshPair(geoOnly(ring), this.mats.ring, null, { receive: true }), near = new THREE.Group();
+      g.add(far);
+      if (rows) { near.userData.warm = far.userData.warm = true; g.add(near); this.ringLods.push({ x: a.x, z: a.z, near, far }); }
+      if (rows) rows.forEach((pair, j) => pair.forEach((batch, entrance) => {
         if (!batch.length) return;
         const geo = weldIndexed(pieces[j].geo);
         const draw = entrance ? geo.clone() : geo;
@@ -1144,7 +1174,7 @@ const mod = {
         batch.forEach((matrix, i) => im.setMatrixAt(i, matrix));
         im.computeBoundingSphere();
         im.castShadow = true; im.receiveShadow = true;
-        (entrance ? gm : g).add(im);
+        im.userData.warm = !entrance; (entrance ? gm : near).add(im);
       }));
       gm.position.y = -0.55; gm.visible = false;   // sunk out of sight (and not drawn) until a fight
       g.add(gm);
@@ -1390,6 +1420,8 @@ const mod = {
       s.near = near;
       s.o.visible = near && (!s.gate || s.gate());
     }
+    if (this.kerbs) this.sortKerbs(c, !!off);
+    for (const L of this.ringLods || []) L.far.visible = !(L.near.visible = !!off || (L.x - c.x) ** 2 + (L.z - c.z) ** 2 < RING_NEAR * RING_NEAR);
   },
 
   // ---------------------------------------------------------------- per frame

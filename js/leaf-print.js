@@ -59,23 +59,27 @@ function print() {
   return texture;
 }
 
-/** Blend three projections in model space. Only the near tree material uses
+/** Blend three projections in model space. Only near foliage uses
  * the sampler. The pre-sway coordinates keep each leaf attached in the wind. */
-export function patchLeafPrint(sh) {
+export function patchLeafPrint(sh, kind) {
+  const orchard = kind === 'orchard';
   sh.uniforms.tLeafPrint = { value: print() };
   const varyings = 'varying vec3 vBarkP; varying vec3 vBarkN;\n';
-  sh.vertexShader = varyings + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    vBarkP = position * 0.48;
+  const mask = orchard ? 'varying float vLeafMask;\n' : '';
+  sh.vertexShader = mask + (orchard ? 'attribute float leafMask;\n' : '') + varyings + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    ${orchard ? 'vLeafMask = leafMask;' : ''}
+    vBarkP = position * ${kind === 'bush' ? '0.81' : '0.48'};
     vBarkN = normal;`);
-  sh.fragmentShader = varyings + 'uniform sampler2D tLeafPrint;\n' +
+  sh.fragmentShader = mask + varyings + 'uniform sampler2D tLeafPrint;\n' +
     sh.fragmentShader.replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
       vec3 wLeaf = vBarkN * vBarkN; wLeaf *= wLeaf;
       wLeaf /= dot(wLeaf, vec3(1.0)) + 0.0001;
       vec2 mark = texture2D(tLeafPrint, vBarkP.zy).rg * wLeaf.x
         + texture2D(tLeafPrint, vBarkP.xz).rg * wLeaf.y
         + texture2D(tLeafPrint, vBarkP.xy).rg * wLeaf.z - 0.502;
-      float leaf = step(diffuseColor.r * 0.83, diffuseColor.g);
+      float leaf = ${orchard ? 'max(vLeafMask, 0.0)' : 'step(diffuseColor.r * 0.83, diffuseColor.g)'};
       float pattern = mix(mark.y * 0.85, mark.x * 1.48, leaf);
-      diffuseColor.rgb *= 1.0 + pattern * (1.0 - smoothstep(18.0, 38.0, vViewDepth));
+      ${orchard ? 'if (vLeafMask > 0.0 && diffuseColor.r > diffuseColor.g) pattern *= 0.30;' : ''}
+      diffuseColor.rgb *= 1.0 + ${orchard ? 'abs(vLeafMask) *' : ''} pattern * (1.0 - smoothstep(18.0, 38.0, vViewDepth));
     `);
 }

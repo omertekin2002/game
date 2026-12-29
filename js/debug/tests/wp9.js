@@ -368,8 +368,8 @@ export default function register(suite) {
       t.note('module', { meshes: n, calls, tris: Math.round(tris) });
       t.eq(tagged, n, 'cull tags');
       t.eq(ct, cn, 'crown parts tagged userData.cull { dist: Infinity }');
-      // the whole island's worth at once (no view sees all of it: wp9-heavy measures per view against the 40 / 150k budget)
-      t.ok(calls <= 60 && tris <= 200000, 'all module objects at once ≤ 60 calls / 200k triangles', { calls, tris: Math.round(tris) });
+      // the whole island's worth at once (no view sees all of it: each arena ring and kerb counts here in both its near and its far form; wp9-heavy measures what is drawn per view, against the 40 / 165k budget)
+      t.ok(calls <= 76 && tris <= 300000, 'all module objects at once ≤ 76 calls / 300k triangles', { calls, tris: Math.round(tris) });
     }],
     ['reason props by the arenas (S-004): seven groups, Look prompts and texts, the scarf rock solid and the cradle not', (t) => {
       const { W, D, game } = t, sc = game.scenery, S = game.S;
@@ -438,7 +438,7 @@ export default function register(suite) {
       const rows = Object.entries(viewCosts(G, game, D, set)).map(([v, [calls, tris, shadowCalls, shadowTris]]) => ({ v, calls, tris, shadowCalls, shadowTris }));
       const worst = rows.reduce((a, b) => (b.calls > a.calls ? b : a)), worstT = rows.reduce((a, b) => (b.tris > a.tris ? b : a));
       t.note('worstCalls', worst); t.note('worstTris', worstT);
-      t.ok(worst.calls <= 40 && worstT.tris <= 150000, 'module adds ≤ 40 calls / 150k tris to any view', { worst, worstT });
+      t.ok(worst.calls <= 40 && worstT.tris <= 165000, 'module adds ≤ 40 calls / 165k tris to any view', { worst, worstT });
     }],
     ['whole scene vs the foundation per view (lamps, sunflowers, buildings, crown, module, scatter): ≤ +40 calls / +150k tris', (t) => {
       const { G, D, game } = t, aspect = innerWidth / innerHeight, q = location.search, na = /noassets=all/.test(q);

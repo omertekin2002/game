@@ -229,7 +229,7 @@ const NEAR_FRAG = /* glsl */`
   if (vCutK > 0.004) {
     float cK = vCutK * smoothstep(uCut.x - 0.3, uCut.x - 0.02, vCutP.x);   // full at the canopy base (a tier's flat underside)
     #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
-      if (vColor.r > vColor.g * 1.2) cK = 0.0;   // bark (trunk, roots, coconuts) stays
+      if (vCutP.y <= uCut.z && vColor.r > vColor.g * 1.2) cK = 0.0;   // keep the bole, cut the forks with the canopy
     #endif
     if (cK > bayer4(gl_FragCoord.xy)) discard;
   }
@@ -379,10 +379,10 @@ export function toonMat(o = {}) {
     sh.vertexShader = vs;
     sh.fragmentShader = fs;
     if (nearOn) patchDaylight(sh);
-    if (flags.cut) patchLeafPrint(sh);
+    if (flags.cut || o.leafPrint) patchLeafPrint(sh, o.leafPrint);
   };
   m.userData.gates = gates;
-  m.customProgramCacheKey = () => 'toon' + (o.map ? 'm' : '') + (flags.near ? 'n' : '') + (flags.cut ? 'c' : '');
+  m.customProgramCacheKey = () => 'toon' + (o.map ? 'm' : '') + (flags.near ? 'n' : '') + (flags.cut ? 'c' : '') + (o.leafPrint || '');
   return m;
 }
 

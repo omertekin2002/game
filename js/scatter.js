@@ -211,7 +211,7 @@ function canopyCut(geo) {
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); top = Math.max(top, y); if (c.getX(i) > c.getY(i) * 1.2) continue; base = Math.min(base, y); R = Math.max(R, Math.hypot(p.getX(i), p.getZ(i))); }
   let keep = 0;
   for (let i = 0; i < p.count; i++) if (c.getX(i) > c.getY(i) * 1.2 && p.getY(i) >= base) keep = Math.max(keep, Math.hypot(p.getX(i), p.getZ(i)));
-  return R > 0 && base < top ? [base, R, Math.min(keep + 0.05, 0.45), top] : null;
+  return R > 0 && base < top ? [base, R, geo.userData.trunkRadius ?? Math.min(keep + 0.05, 0.45), top] : null;
 }
 const triCount = (g) => (g.index ? g.index.count / 3 : g.attributes.position.count / 3);
 
@@ -535,6 +535,7 @@ export class Scenery {
     const skin = (this.W.palette && this.W.palette.props) || null;   // S-084a: a land's own colours for the shipped props (js/realms/props/<land>.js)
     for (const p of list) {
       let look = p.type;
+      if ((!skin || skin === 'duskwick') && look === 'bush' && hash2(Math.round(p.x * 10), Math.round(p.z * 10), 37) < 0.5) look = 'bush_b';
       if ((look === 'rock' || look === 'boulder') && hasStoneLook(look)) {
         const alt = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 53) < 0.5;
         const region = this.W.regionAt?.(p.x, p.z);
@@ -627,7 +628,11 @@ export class Scenery {
         return m;
       };
       const fo = range ? { instFade: range } : {}, use = L.C ? 'instCol' : 'inst';
-      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }, use) : variant(kind, fo, use);
+      const near = kind === 'bush' && (!skin || skin === 'duskwick') ? { ...fo, leafPrint: 'bush' } : fo;
+      // A forked pine keeps only its central bole. All other trees
+      // keep the old full bark mask, including bent palms and coconuts.
+      const bodyCut = cut && !model.geo.userData.trunkRadius ? [cut[0], cut[1], cut[1], cut[3]] : cut;
+      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...near, ...(bodyCut ? { cut: bodyCut } : {}) }, use) : variant(kind, near, use);
       L.m0 = inst(geo, mat0, base.cast);
       // draw order (three sorts opaque meshes by renderOrder, then material id, then depth): the trees' full models first
       // (the big near occluders), every outline hull after the terrain (renderOrder 1), so hull and ground fragments

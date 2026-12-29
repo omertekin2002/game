@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, outlineGeometry } from './toon.js';
-import { treeRound, treePine, treePalm } from './grove.js';
+import { treeRound, treePine, treePalm, bushCrown } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
 import { LOG_NICHE, gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
 import { landKeepsake } from './content/keepsakes.js';
@@ -77,19 +77,7 @@ export function heartShape(s = 1) {
 
 // ---------------------------------------------------------------- nature
 function bush() {
-  const b = new GB();
-  const leaf = shade(0x4a8a30, 0x96cc4c);
-  b.sphere(0.6, 0, { y: 0.5, colorFn: leaf, sy: 0.9, ws: 8, hs: 6 });
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TAU + 0.3;
-    b.sphere(0.42, 0, { x: Math.sin(a) * 0.48, y: 0.36, z: Math.cos(a) * 0.48, colorFn: leaf, ws: 8, hs: 4 });
-  }
-  b.sphere(0.4, 0, { y: 0.86, x: 0.1, colorFn: leaf, ws: 8, hs: 6 });
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.1;
-    b.add(new THREE.OctahedronGeometry(0.1, 0), 0xb8e070, { x: Math.sin(a) * 0.62, y: 0.55 + (i % 2) * 0.2, z: Math.cos(a) * 0.62, sx: 1.4, sy: 0.5, ry: a, outline: false });
-  }
-  return b.build();
+  return bushCrown();
 }
 function rock(big) {
   const b = new GB();
@@ -848,7 +836,7 @@ function houseFront() {
 
 const PROP_BUILDERS = {
   tree_round: () => treeRound(), tree_pine: () => treePine(false), tree_snow: () => treePine(true), tree_palm: () => treePalm(),
-  bush: () => bush(), rock: () => rock(false), boulder: () => rock(true), stump: () => stump(),
+  bush: () => bush(), bush_b: () => bushCrown(true), rock: () => rock(false), boulder: () => rock(true), stump: () => stump(),
   flowers: () => flowers(), grass: () => grassTuft(false), tallgrass: () => grassTuft(true), fern: () => fern(),
   pebble: () => pebble(), shell: () => shell(), crystal: () => crystal(), glowshroom: () => glowshroom(),
   fence: () => fence(), lamp: () => lamp(), sign: () => sign(), pot: () => pot(), well: () => well(), pedestal: () => pedestal(),
@@ -889,12 +877,14 @@ export function installPropModels(models) {
   for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
+  installFoliage(models);
   for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
 }
 
 /** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
  *  stays as first installed for the session; nothing to do while they are empty */
 export function installLandModels(models, land) {
+  if (land === 'duskwick' && !kit.has('hibiscus')) installFoliage(models);
   for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) {
     const slot = models[key] ? key : 'prop_' + key;   // (a landmark's slot is prop_duskwick_tower for the type duskwick_tower: S-084b)
     if (!models[slot] || kit.has(key)) continue;
@@ -925,6 +915,12 @@ export function paintedPart(name) {
   return { geo, ol: outlineGeometry([hull]) };
 }
 
+function installFoliage(models) {
+  const flower = models.kit_foliage?.scene?.getObjectByName('hibiscus');
+  if (flower?.isMesh) kit.set('hibiscus', flower.geometry);
+  delete cache['bush@duskwick'];
+  delete cache['bush_b@duskwick'];
+}
 // Join painted details to an existing procedural mesh without a new draw call.
 // GB needs float colours on every part, including the meshopt kit's packed RGB.
 export function addPaintedPart(builder, name, transform) {
@@ -963,6 +959,14 @@ export const landCards = (type, skin) => (skin && LANDS[skin] && LANDS[skin].CAR
 /** a prop type's model ({ geo, ol, lod? }), made once a session; `skin`: in the colours of that land's set (its outline is the shipped one) and with
  *  what it wears there (EXTRAS); `plain`: without that, for a proxy */
 export function propModel(type, skin = null) {
+  if ((type === 'bush' || type === 'bush_b') && skin === 'duskwick') {
+    const key = type + '@duskwick';
+    if (cache[key]) return cache[key];
+    if (kit.has('hibiscus')) {
+      return (cache[key] = bushCrown(type === 'bush_b', (b, m) => addPaintedPart(b, 'hibiscus', m)));
+    }
+    type = 'bush';   // use the existing skin and coral stars without the kit
+  }
   if (skin && LANDS[skin] && LANDS[skin].SKINS[type]) {
     const key = type + '@' + skin;
     if (cache[key]) return cache[key];

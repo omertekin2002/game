@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GB, U } from './toon.js';
 import { mulberry32, TAU } from './util.js';
+import { orchardCrown } from './grove.js';
 import { starShape } from './props.js';
 
 const { sin, cos, PI } = Math;
@@ -197,51 +198,9 @@ function barrow(florist, rng) {
   return b;
 }
 
-// Espalier-like branches carry flat sprays of blossom or small, bright
-// clusters of fruit. Keep a clear band under the crown above the footpath.
+// Fruit and blossom hang from the same folded hems as the wild trees.
 function orchard(variant, rng) {
-  const b = new GB();
-  const colors = [
-    [0x9b435e, 0xd75975, 0xfc8595, 0xffabb2, 0xffccc4],
-    [0x255f47, 0x397b44, 0x68a237, 0x91bb43, 0xbdcf54],
-    [0x22605a, 0x267958, 0x50a657, 0x77bf69, 0xb0d861],
-  ][variant];
-  const bark = 0x85423c;
-  b.cyl(0.164, 0.336, 2.72, bark, { y: 1.16, seg: 8, rz: -0.081 });
-  for (let j = 0; j < 5; j++) {
-    const a = TAU * j / 5;
-    b.ico(1, j % 2 ? bark : wood, { x: sin(a) * 0.24 - 0.09, y: 0.061, z: cos(a) * 0.24,
-      sx: 0.162, sy: 0.184, sz: 0.432, ry: a, rx: 0.37, order: 'YXZ', detail: 0, outline: false });
-  }
-  for (let j = 0; j < 6; j++) {
-    const a = j * 2.4, r = 1.04 + 0.28 * rng();
-    const x = j ? sin(a) * r : 0.12, z = j ? cos(a) * r : -0.145;
-    const y = j ? 2.73 + 0.85 * rng() : 3.89 + 0.36 * rng();
-    if (j) b.tube([[0, 1.3 + j * 0.133, 0], [x * 0.7, y - 0.84, z * 0.7], [x, y, z]], 0.112,
-      bark, { tseg: 4, rs: 5, outline: false });
-    const w = j ? 0.93 + rng() * 0.38 : 1.72, h = j ? 0.69 + rng() * 0.23 : 1.05;
-    const spray = (u, v, t, k, main = true) => b.ico(1, 0, {
-      x: u, y: v, z: t, sx: w * k, sy: h * k, sz: w * k * 0.87, ry: a, detail: main ? 1 : 0,
-      jitter: 0.084, seed: j * 0.17, flat: false, outline: main, glow: variant ? 0 : 0.12,
-      colorFn: (px, py, pz) => colors[Math.min(4, Math.max(0, Math.floor(2.1 + (py - v) / (h * k) * 2.26 + sin(px * 7 + pz * 5) * 0.39)))],
-    });
-    spray(x, y, z, 1, true);
-    spray(x + w * 0.55 * cos(a), y + h * 0.53, z - w * 0.53 * sin(a), 0.615, false);
-    if (!variant) {
-      for (let i = 0; i < 5; i++) {
-        const t = a + (rng() - 0.5) * 2.44, k = (rng() - 0.5) * 1.21;
-        const u = x + sin(t) * w * 0.94 * cos(k), v = y + sin(k) * h, l = z + cos(t) * w * 0.94 * cos(k);
-        daisy(b, u, v, l, t, 0.12 + rng() * 0.11, i % 3 === 0 ? rose : 0xffdfcf);
-      }
-    } else if (j) {
-      for (let i = 0; i < 3; i++) {
-        const t = a + i * 0.96 - 0.96, k = 0.39 + 0.81 * rng(), f = 0.15 + rng() * 0.077;
-        const u = x + sin(t) * w * 0.89 * cos(k), v = y - sin(k) * h, l = z + cos(t) * w * 0.89 * cos(k);
-        fruit(b, u, v, l, f, variant === 1 ? (i % 2 ? 0xff7623 : 0xffac2f) : (i % 2 ? 0xf84937 : 0xff7454), true, false);
-      }
-    }
-  }
-  return b;
+  return orchardCrown(variant, rng);
 }
 
 function gardenBench() {
@@ -358,7 +317,20 @@ export function buildVillage(W) {
       }
     }
   }
-  return [big.build(), details.build()];
+  // Positive for the leaf print, negative for bark. Mark the finished batch so all other
+  // GB parts retain their standard attributes, including the fruit stalls.
+  const market = big.build();
+  if (market.geo) {
+    const mask = new Float32Array(market.geo.attributes.position.count);
+    let start = 0;
+    for (const g of big.parts) {
+      const end = start + g.attributes.position.count;
+      if (g.userData.leafPrint) mask.fill(g.userData.leafPrint, start, end);
+      start = end;
+    }
+    market.geo.setAttribute('leafMask', new THREE.BufferAttribute(mask, 1));
+  }
+  return [market, details.build()];
 }
 
 // In still weather, little curls of steam escape from the chimney caps.
