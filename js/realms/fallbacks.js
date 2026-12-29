@@ -140,7 +140,8 @@ export const FALLBACKS = {
   'billboards.moon': 'F-canvas:cream crescent (js/sky.js drawFallback)',
   'billboards.sky_isle': 'F-none',
   'billboards.grass_cards': MESH,              // the scatter's grass tufts (js/perf/grass.js)
-  'billboards.flower_cards': 'F-none',         // flower cards come only with the grass cards
+  'billboards.deco_cards': MESH,               // fern and tallgrass
+  'billboards.flower_cards': MESH,             // scatter flowers (near grass omits them)
   'billboards.gt_foliage_card': 'F-canvas:drawn leaf tuft on a twig (js/world-mod.js)',
   'billboards.gt_foliage_card_b': 'F-canvas:round tuft of painted leaves (js/scatter.js leafFallback)',
   'billboards.fx_slash_swoosh': MESH,          // the code-built trail ribbon in its plain colour (js/fx-trail.js, js/vm/fx.js)

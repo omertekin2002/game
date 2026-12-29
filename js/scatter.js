@@ -30,7 +30,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
 import { bedModel, gateModel, lookModel, rockModel } from './props-finds.js';
-import { hasStoneLook, propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { hasStoneLook, propModel, skinGeo, landCards, HOME_CARDS, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
@@ -236,13 +236,24 @@ function proxyOf(geo, tris, type, skin = null) {
  *  both sides, lit like the ground (normals up), darker at the foot. */
 function cardTuft(spec, atlas) {
   const pos = [], nor = [], col = [], uv = [], [W, H] = atlas.size;
-  for (const [cell, h, x, z, yaw] of spec.quads) {
-    const c = atlas.cells[cell], hw = (h * c.w) / c.h / 2, dx = Math.cos(yaw) * hw, dz = -Math.sin(yaw) * hw;
-    const at = (s, v) => [x + dx * s, v * h - 0.02, z + dz * s, c.x + ((s + 1) / 2) * c.w, c.y + (1 - v) * c.h, v];
-    const a = at(-1, 0), b = at(1, 0), d = at(1, 1), e = at(-1, 1);
-    for (const q of [a, b, d, a, d, e, b, a, d, a, e, d]) {
-      const k = 0.5 + 0.5 * q[5];
-      pos.push(q[0], q[1], q[2]); nor.push(0, 1, 0); uv.push(q[3] / W, 1 - q[4] / H); col.push(spec.tint[0] * k, spec.tint[1] * k, spec.tint[2] * k);
+  for (const [cell, h, x, z, yaw, curve = [[0, 0], [0, 1]], scale = 1, fold = 0] of spec.quads) {
+    const c = atlas.cells[cell], [u, v, w, ht] = spec.crop?.[cell] || [0, 0, c.w, c.h];
+    const ca = Math.cos(yaw), sa = Math.sin(yaw), last = curve.length - 1;
+    // One more vertex on the midrib cups the lower frond. Its edges stay visible even edge-on.
+    const sink = spec.crop ? 0.06 : 0;
+    for (let j = 0; j < last; j++) {
+      // 0/1 are the lower corners, 2/3 the upper, 4 the shared midpoint of row 1.
+      const face = fold && j === 0 ? [0, 1, 4, 1, 3, 4, 0, 4, 2]
+        : fold && j === 1 ? [0, 4, 2, 4, 3, 2, 4, 1, 3] : [0, 1, 3, 0, 3, 2];
+      for (const i of [...face, ...face.slice().reverse()]) {
+        const row = i === 4 ? 1 : j + (i >> 1), side = i === 4 ? 0.5 : i & 1;
+        const [reach, rise] = curve[row], t = row / last;
+        const width = (side - 0.5) * h * w / ht * scale;
+        const k = 0.5 + 0.5 * t, out = reach - (i === 4 ? fold : 0);
+        pos.push(x + ca * width + sa * out * h, rise * h - 0.02 - sink * (1 - t), z - sa * width + ca * out * h);
+        nor.push(0, 1, 0); uv.push((c.x + u + side * w) / W, 1 - (c.y + v + (1 - t) * ht) / H);
+        col.push(spec.tint[0] * k, spec.tint[1] * k, spec.tint[2] * k);
+      }
     }
   }
   const g = new THREE.BufferGeometry(), n = pos.length / 3;
@@ -549,7 +560,7 @@ export class Scenery {
     }
     for (const [look, items] of byType) {
       const type = items[0].type;
-      const cards = landCards(type, skin), atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null, tufts = !!(atlas && atlas.cells);   // its painted tufts, once their picture is here
+      const cards = skin ? landCards(type, skin) : HOME_CARDS[type], atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null, tufts = !!(atlas && atlas.cells);   // its painted tufts, once their picture is here
       const model = tufts ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(look, skin);
       if (!model || !model.geo) continue;
       const kind = KIND[PROP_KIND[type]] ? PROP_KIND[type] : 'solid';
@@ -632,8 +643,12 @@ export class Scenery {
       // A forked pine keeps only its central bole. All other trees
       // keep the old full bark mask, including bent palms and coconuts.
       const bodyCut = cut && !model.geo.userData.trunkRadius ? [cut[0], cut[1], cut[1], cut[3]] : cut;
-      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...near, ...(bodyCut ? { cut: bodyCut } : {}) }, use) : variant(kind, near, use);
+      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, ...(!skin && { grad: 'terrain', rim: 0 }), map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...near, ...(bodyCut ? { cut: bodyCut } : {}) }, use) : variant(kind, near, use);
       L.m0 = inst(geo, mat0, base.cast);
+      if (tufts && !skin) {
+        // Low quality switches the existing layer back to the code tuft. Keep its slots and cut state.
+        L.cards = { geo, mat: mat0, mesh: weldIndexed(propModel(type).geo), plain: variant(kind, fo, use), colors: L.C };
+      }
       // draw order (three sorts opaque meshes by renderOrder, then material id, then depth): the trees' full models first
       // (the big near occluders), every outline hull after the terrain (renderOrder 1), so hull and ground fragments
       // behind a body fail the early depth test. Same picture; 0.5-0.7 ms less GPU in the woods at 1080p
@@ -673,6 +688,29 @@ export class Scenery {
       // (no instance colours, its own instanced material: drawn by the depth pass only)
       if (base.cast) { L.ms = inst(pg || geo, variant(kind, {}, 'inst'), true, false); L.ms.layers.set(LAYER_SHADOW); L.ms.receiveShadow = false; L.msProxy = !!pg; }
       this.layers.push(L);
+    }
+  }
+  /** Match NearGrass's splat tint once per build, and share its quality setting. */
+  setGroundCards(tint) {
+    for (const L of this.layers) {
+      const c = L.cards;
+      if (!c) continue;
+      if (tint && !c.tinted) {
+        c.tinted = c.colors.slice();
+        const W = this.W, A = W.splatK && W.splatA;
+        for (let i = 0; i < L.n; i++) {
+          const k = A ? W.splatK(L.x[i], L.z[i]) * 4 : 0;
+          const f = A?.[k + 1] || 0, m = A?.[k + 2] || 0, g = A?.[k] || (f + m ? 0 : 1);
+          for (let j = 0; j < 3; j++) {
+            const t = (g * tint.grass[j] + f * tint.forest[j] + m * tint.meadow[j]) / (g + f + m);
+            c.tinted[i * 3 + j] *= L.type === 'flowers' ? 0.75 + 0.25 * t : t;
+          }
+        }
+      }
+      L.m0.geometry = tint ? c.geo : c.mesh;
+      L.m0.material = tint ? c.mat : c.plain;
+      L.C = tint ? c.tinted : c.colors;
+      L.dirty = true;
     }
   }
   composeFor(p) {

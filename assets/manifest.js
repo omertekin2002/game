@@ -115,6 +115,7 @@ window.ASSET_MANIFEST = {
     moon: { src: 'assets/sprites/moon.webp', deferred: true },
     sky_isle: { src: 'assets/sprites/sky_isle.webp', deferred: true },
     grass_cards: { src: 'assets/sprites/grass_cards.webp', atlas: 'assets/sprites/grass_cards.json' },     // cells: short, airy, clover, seed_heads (bottom-aligned)
+    deco_cards: { src: 'assets/sprites/deco_cards.webp', atlas: 'assets/sprites/deco_cards.json' },
     flower_cards: { src: 'assets/sprites/flower_cards.webp', atlas: 'assets/sprites/flower_cards.json' },  // cells: daisies, cosmos, forget_me_nots, buttercups
     gt_foliage_card: { src: 'assets/sprites/gt_foliage_card.webp' },
     gt_foliage_card_b: { src: 'assets/sprites/gt_foliage_card_b.webp' },

@@ -954,6 +954,25 @@ export function skinGeo(geo, type, skin) {
   g.userData = geo.userData;
   return g;
 }
+// [cell, height, x, z, yaw, curve?, width scale?, fold?]. Curve samples are [outward reach, rise] in units of height.
+// Crop the original sheets to the painted footprints (left, top, width, height within a cell).
+const arch = [[0, 0], [0.37, 0.68], [0.99, 0.96], [1.56, 0.69]];
+const upright = [[0, 0], [0.24, 0.52], [0.57, 0.91], [1, 0.99]];
+const curl = [[0, 0], [0.01, 0.48], [0.07, 0.86], [0.16, 0.98], [0.24, 1], [0.32, 0.97],
+  [0.36, 0.9], [0.35, 0.84], [0.3, 0.8], [0.25, 0.82], [0.24, 0.87]];
+const bow = [[0, 0], [0.018, 0.36], [0.065, 0.7], [0.17, 1]];
+export const HOME_CARDS = {
+  grass: { key: 'grass_cards', tint: [0.86, 0.94, 1.09], crop: { short: [5, 329, 203, 178] },
+    quads: [['short', 0.41, 0, 0, 0], ['short', 0.37, 0, 0, 1.58]] },
+  flowers: { key: 'flower_cards', tint: [0.86, 0.94, 1.09], crop: { daisies: [5, 160, 246, 347], cosmos: [5, 153, 246, 354], buttercups: [5, 147, 246, 360] },
+    quads: [['daisies', 0.42, -0.071, 0.02, -0.69], ['cosmos', 0.405, 0.053, -0.066, 0.26], ['buttercups', 0.37, 0.052, 0.075, 1.69]] },
+  tallgrass: { key: 'deco_cards', tint: [0.86, 0.94, 1.09],
+    quads: [['reed', 0.73, 0, 0, 0.18, bow], ['reed', 0.63, 0.01, 0, 2.3, bow], ['reed', 0.51, 0, -0.01, 4.54, bow]] },
+  fern: { key: 'deco_cards', tint: [0.82, 1.05, 1.66],
+    quads: [['fern_b', 0.30, 0, 0, -0.1, arch, 1.18], ['fern_a', 0.41, 0, 0, 0.86, upright, 1.08], ['fern_a', 0.32, 0, 0, 2.12, arch, 1.25, 0.14],
+      ['fern_b', 0.43, 0, 0, 3.18, upright, 1.08], ['fern_a', 0.345, 0, 0, 4.23, arch, 1.18], ['fern_b', 0.32, 0, 0, 5.16, arch, 1.25, 0.14],
+      ['fern_a', 0.48, 0, 0, 1.35, curl, 0.36]] },
+};
 /** the painted cards a deco type is drawn with in land set `skin` (its CARDS row), or null */
 export const landCards = (type, skin) => (skin && LANDS[skin] && LANDS[skin].CARDS[type]) || null;
 /** a prop type's model ({ geo, ol, lod? }), made once a session; `skin`: in the colours of that land's set (its outline is the shipped one) and with
