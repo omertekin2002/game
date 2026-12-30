@@ -882,7 +882,7 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
 export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_cottages', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
     // Save the chest body under its own key before the pickup named 'heart' loads.
     if (key === 'kit_chests' && kit.has('heart')) {
@@ -891,7 +891,7 @@ export function installPropModels(models) {
     }
   }
   installFoliage(models);
-  for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+  for (const key of ['well', 'pedestal', 'fence', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
   delete cache.rootDoor; delete cache.paradeLantern;
   delete cache.house_front;
 }
@@ -1071,12 +1071,12 @@ function squareWindow(b, wd) {
   b.box(0.04, h, 0.03, WOOD, { x: m.x, y: m.y, z: m.z, ry, outline: false });
   b.box(w, 0.04, 0.03, WOOD, { x: m.x, y: m.y, z: m.z, ry, outline: false });
 }
-function roundFrame(b, wd) {
+function roundFrame(b, wd, sill = true) {
   const { x, y, z, ry, r } = wd;
   b.torus(r, 0.065, WOOD, { x, y, z, ry, ts: 12, rs: 6 });
   b.box(0.04, r * 2, 0.03, WOOD, { x: x + Math.sin(ry) * 0.012, y, z: z + Math.cos(ry) * 0.012, ry, outline: false });
   b.box(r * 2, 0.04, 0.03, WOOD, { x: x + Math.sin(ry) * 0.012, y, z: z + Math.cos(ry) * 0.012, ry, outline: false });
-  b.box(r * 1.5, 0.06, 0.16, WOOD, { x: x + Math.sin(ry) * 0.05, y: y - r - 0.05, z: z + Math.cos(ry) * 0.05, ry });
+  if (sill) b.box(r * 1.5, 0.06, 0.16, WOOD, { x: x + Math.sin(ry) * 0.05, y: y - r - 0.05, z: z + Math.cos(ry) * 0.05, ry });
 }
 function stoneSteps(b, z0, w = 1.0) {
   rbox3(b, w, 0.3, 0.34, STONE, { y: 0.15, z: z0 + 0.17, radius: 0.05 });
@@ -1093,9 +1093,13 @@ function barrel(b, x, z, y0 = 0, s = 1) {
   b.lathe([[0, 0], [0.24 * s, 0], [0.29 * s, 0.3 * s], [0.24 * s, 0.6 * s], [0, 0.6 * s]], 0xa86a34, { x, y: y0, z, seg: 8 });
   for (const yy of [0.12, 0.48]) b.torus(0.272 * s, 0.018, 0x5a3a24, { x, y: y0 + yy * s, z, rx: Math.PI / 2, ts: 8, rs: 3, outline: false });
 }
-function laundry(b, ax, az, bx, bz, h = 1.5) {
+function laundry(b, ax, az, bx, bz, h = 1.5, reverse = false) {
   for (const [x, z] of [[ax, az], [bx, bz]]) b.cyl(0.04, 0.05, h + 0.1, WOOD, { x, y: (h + 0.1) / 2, z, seg: 6 });
   const len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az) - Math.PI / 2;
+  // Hang the washing at the far post from the back window of each cottage.
+  const line = new THREE.Matrix4().makeRotationY(ry + (reverse ? Math.PI : 0))
+    .scale(new THREE.Vector3(len, 1, 1)).setPosition((ax + bx) / 2, h, (az + bz) / 2);
+  if (addPaintedPart(b, 'laundry', line)) return;
   b.cyl(0.008, 0.008, len, 0xf0e4c8, { x: (ax + bx) / 2, y: h - 0.04, z: (az + bz) / 2, rz: Math.PI / 2, ry, seg: 3, outline: false });
   [0xff9fb6, 0x9fdcff, 0xfff3a0].forEach((c, i) => {
     const t = 0.25 + i * 0.25, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
@@ -1196,8 +1200,11 @@ function slateRoof(b) {
 
 export function houseA() {
   const b = new GB();
-  b.cyl(2.35, 2.45, 0.45, 0, { y: 0.22, seg: 11, colorFn: (x, y, z) => (Math.floor(Math.atan2(x, z) * 3) % 2 ? 0xb8aca0 : 0xa89c8e) });
-  b.cyl(1.95, 2.05, 2.3, 0xf6e6c8, { y: 1.5, seg: 18 });
+  const body = addPaintedPart(b, 'house_a_body');
+  if (!body) {
+    b.cyl(2.35, 2.45, 0.45, 0, { y: 0.22, seg: 11, colorFn: (x, y, z) => (Math.floor(Math.atan2(x, z) * 3) % 2 ? 0xb8aca0 : 0xa89c8e) });
+    b.cyl(1.95, 2.05, 2.3, 0xf6e6c8, { y: 1.5, seg: 18 });
+  }
   // A warm upturned lip with a band of pleated cream gills.
   b.sphere(2.95, 0, { y: 2.45, sy: 0.72, t1: Math.PI * 0.505, ws: 28, hs: 11,
     colorFn: shade(0xab3541, 0xf56246) });
@@ -1208,11 +1215,13 @@ export function houseA() {
     b.sphere(1, i % 2 ? 0xffdda2 : 0xf2b976, { x: 2.43 * Math.sin(a), z: 2.43 * Math.cos(a),
       y: 2.315, sx: 0.121, sy: 0.085, sz: 0.545, ry: a, rx: 0.275, order: 'YXZ', ws: 6, hs: 4, outline: false });
   }
-  const spots = [[0.62, 1.86, 0.44], [-0.68, 1.75, 0.48], [1.39, 2.23, 0.26], [-1.16, 2.18, 0.2], [0.3, 1.0, 0.45], [1.6, 0.6, 0.38], [-1.5, 0.75, 0.4], [-0.6, 0.35, 0.3], [0.9, 0.25, 0.32], [-0.2, 1.3, 0.28], [2.1, 1.2, 0.3], [-2.0, 1.9, 0.32], [0.4, 2.3, 0.3], [3.4, 0.9, 0.36], [4.4, 0.7, 0.34]];
-  for (const [a, p, r] of spots) {
-    const th = p * 0.62;
-    const x = Math.sin(a) * Math.sin(th) * 2.95, z = Math.cos(a) * Math.sin(th) * 2.95, y = 2.45 + Math.cos(th) * 2.95 * 0.72;
-    b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.185, ry: a, rx: Math.atan(Math.tan(th) * 0.72), order: 'YXZ', outline: false, ws: 11, hs: 5 });
+  if (!body) {
+    const spots = [[0.62, 1.86, 0.44], [-0.68, 1.75, 0.48], [1.39, 2.23, 0.26], [-1.16, 2.18, 0.2], [0.3, 1.0, 0.45], [1.6, 0.6, 0.38], [-1.5, 0.75, 0.4], [-0.6, 0.35, 0.3], [0.9, 0.25, 0.32], [-0.2, 1.3, 0.28], [2.1, 1.2, 0.3], [-2.0, 1.9, 0.32], [0.4, 2.3, 0.3], [3.4, 0.9, 0.36], [4.4, 0.7, 0.34]];
+    for (const [a, p, r] of spots) {
+      const th = p * 0.62;
+      const x = Math.sin(a) * Math.sin(th) * 2.95, z = Math.cos(a) * Math.sin(th) * 2.95, y = 2.45 + Math.cos(th) * 2.95 * 0.72;
+      b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.185, ry: a, rx: Math.atan(Math.tan(th) * 0.72), order: 'YXZ', outline: false, ws: 11, hs: 5 });
+    }
   }
   chimney(b, 1.3, -0.9, 3.74, 4.93);
   // The baker's round skylight looks out from under a small copper hood.
@@ -1230,37 +1239,44 @@ export function houseA() {
   plaque(b, -0.66, 1.62, 2.0);
   stoneSteps(b, 2.44);
   // low peekable windows (cards: world-mod.js) + one high window that just glows
-  for (const w of HOUSE_WINDOWS.house_a) roundFrame(b, w);
+  for (const w of HOUSE_WINDOWS.house_a) roundFrame(b, w, !body);
   windowRound(b, -1.15, 2.05, -1.62, 0.22, Math.PI + 0.62);
   // side: flower box under the side window; ivy on the other side
   { const w = HOUSE_WINDOWS.house_a[3]; flowerBox(b, w.x + Math.sin(w.ry) * 0.12, w.y - w.r - 0.15, w.z + Math.cos(w.ry) * 0.12, w.ry, 0.7); }
-  ivy(b, [[2.0, 0.9, 0.35, 1], [2.02, 1.35, 0.1, 1.1], [1.95, 1.8, -0.35, 0.9], [1.9, 1.15, -0.6, 1], [1.98, 2.15, 0.2, 0.8]].map(([x, y, z, s2]) => { const th = Math.atan2(x, z); const R = wallR(y) + 0.05; return [Math.sin(th) * R, y, Math.cos(th) * R, s2]; }));
+  if (!body) ivy(b, [[2.0, 0.9, 0.35, 1], [2.02, 1.35, 0.1, 1.1], [1.95, 1.8, -0.35, 0.9], [1.9, 1.15, -0.6, 1], [1.98, 2.15, 0.2, 0.8]].map(([x, y, z, s2]) => { const th = Math.atan2(x, z); const R = wallR(y) + 0.05; return [Math.sin(th) * R, y, Math.cos(th) * R, s2]; }));
   // back: woodpile, barrels, laundry line
   woodpile(b, -0.45, -2.55);
   barrel(b, 1.75, -1.95); barrel(b, 2.12, -1.4, 0, 0.85);
   laundry(b, -1.15, -2.75, 0.95, -2.85, 1.5);
-  // little bushes
-  for (const s2 of [-1, 1]) {
-    b.sphere(0.45, 0x6aae3a, { x: s2 * 1.75, y: 0.5, z: 1.35, ws: 8, hs: 6 });
-    b.sphere(0.32, 0x7cc048, { x: s2 * 2.15, y: 0.4, z: 0.85, ws: 8, hs: 6 });
+  if (!body) {
+    // little bushes
+    for (const s2 of [-1, 1]) {
+      b.sphere(0.45, 0x6aae3a, { x: s2 * 1.75, y: 0.5, z: 1.35, ws: 8, hs: 6 });
+      b.sphere(0.32, 0x7cc048, { x: s2 * 2.15, y: 0.4, z: 0.85, ws: 8, hs: 6 });
+    }
   }
   return b.build();
 }
 export function houseB() {
   const b = new GB();
-  b.box(4.2, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
-  b.box(3.7, 2.3, 3.1, 0xf6e6c8, { y: 1.55 });
+  const body = addPaintedPart(b, 'house_b_body');
+  if (!body) {
+    b.box(4.2, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
+    b.box(3.7, 2.3, 3.1, 0xf6e6c8, { y: 1.55 });
+  }
   // timber frame (all four sides)
   const tim = WOOD;
   for (const x of [-1.85, 1.85]) for (const z of [-1.55, 1.55]) b.box(0.18, 2.35, 0.18, tim, { x, z, y: 1.55 });
-  for (const z of [1.56, -1.56]) { b.box(3.8, 0.16, 0.18, tim, { y: 2.66, z }); b.box(3.8, 0.16, 0.18, tim, { y: 0.48, z }); }
-  b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: 1.86 });
-  b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: -1.86 });
-  // diagonal braces: the east one sits on the window-free half of its wall (the side window is at z −0.3)
-  for (const x of [1.86, -1.86]) { b.box(0.16, 0.16, 3.2, tim, { y: 0.48, x }); b.box(0.12, 2.0, 0.12, tim, { x, y: 1.55, z: x > 0 ? 0.8 : 0.45, rx: 0.62 }); }
+  for (const z of body ? [1.56] : [1.56, -1.56]) { b.box(3.8, 0.16, 0.18, tim, { y: 2.66, z }); b.box(3.8, 0.16, 0.18, tim, { y: 0.48, z }); }
+  if (!body) {
+    b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: 1.86 });
+    b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: -1.86 });
+    // diagonal braces: the east one sits on the window-free half of its wall (the side window is at z −0.3)
+    for (const x of [1.86, -1.86]) { b.box(0.16, 0.16, 3.2, tim, { y: 0.48, x }); b.box(0.12, 2.0, 0.12, tim, { x, y: 1.55, z: x > 0 ? 0.8 : 0.45, rx: 0.62 }); }
+  }
   // gable fill
   const gable = new THREE.Shape(); gable.moveTo(-1.85, 0); gable.lineTo(1.85, 0); gable.lineTo(0, 1.45); gable.closePath();
-  b.shape(gable, 2.9, 0xf6e6c8, { y: 2.66, bevel: 0.02 });
+  b.shape(gable, 2.9, body ? 0xffdda3 : 0xf6e6c8, { y: 2.66, bevel: 0.02 });
   slateRoof(b);
   // door, plaque, steps
   rbox3(b, 0.95, 1.55, 0.15, 0x9a6038, { y: 1.15, z: 1.58, radius: 0.06 });
@@ -1275,52 +1291,62 @@ export function houseB() {
   windowRound(b, 0, 3.2, 1.5, 0.28);
   windowRound(b, 0, 3.2, -1.5, 0.24, Math.PI);
   // ivy up the west wall; back: woodpile, barrels, laundry line
-  ivy(b, [[-1.9, 0.9, 0.8, 1.1], [-1.92, 1.4, 0.35, 1], [-1.9, 1.9, 0.6, 0.9], [-1.9, 1.2, -0.4, 1], [-1.92, 2.2, -0.1, 0.8]]);
+  if (!body) ivy(b, [[-1.9, 0.9, 0.8, 1.1], [-1.92, 1.4, 0.35, 1], [-1.9, 1.9, 0.6, 0.9], [-1.9, 1.2, -0.4, 1], [-1.92, 2.2, -0.1, 0.8]]);
   woodpile(b, -0.6, -2.2);
   barrel(b, 0.75, -2.1); barrel(b, 1.2, -2.05, 0, 0.85);
-  laundry(b, -1.1, -2.6, 1.1, -2.62, 1.55);
+  laundry(b, -1.1, -2.6, 1.1, -2.62, 1.55, true);
   return b.build();
 }
 export function shopModel() {
   const b = new GB();
-  b.box(4.6, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
-  b.box(4.1, 2.4, 3.1, 0xf8e8cc, { y: 1.6 });
+  const shell = addPaintedPart(b, 'shop_shell');
+  if (!shell) {
+    b.box(4.6, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
+    b.box(4.1, 2.4, 3.1, 0xf8e8cc, { y: 1.6 });
+  }
   for (const x of [-2.05, 2.05]) for (const z of [-1.55, 1.55]) b.box(0.18, 2.45, 0.18, WOOD, { x, z, y: 1.6 });
-  // roof (rounded orange-brown) with cat ears
-  b.rbox(4.7, 0.9, 3.8, 0xd9783a, { y: 3.15, radius: 0.4 });
-  b.rbox(4.0, 0.6, 3.2, 0xe08a48, { y: 3.65, radius: 0.28 });
-  for (const s2 of [-1, 1]) {
-    b.cone(0.75, 1.2, 0xd9783a, { x: s2 * 1.45, y: 4.3, z: 0.6, seg: 4, ry: Math.PI / 4, sz: 0.55, rz: -s2 * 0.15 });
-    b.cone(0.45, 0.8, 0xffb8c0, { x: s2 * 1.45, y: 4.18, z: 0.8, seg: 4, ry: Math.PI / 4, sz: 0.3, rz: -s2 * 0.15, outline: false });
+  if (!shell) {
+    // roof (rounded orange-brown) with cat ears
+    b.rbox(4.7, 0.9, 3.8, 0xd9783a, { y: 3.15, radius: 0.4 });
+    b.rbox(4.0, 0.6, 3.2, 0xe08a48, { y: 3.65, radius: 0.28 });
+    for (const s2 of [-1, 1]) {
+      b.cone(0.75, 1.2, 0xd9783a, { x: s2 * 1.45, y: 4.3, z: 0.6, seg: 4, ry: Math.PI / 4, sz: 0.55, rz: -s2 * 0.15 });
+      b.cone(0.45, 0.8, 0xffb8c0, { x: s2 * 1.45, y: 4.18, z: 0.8, seg: 4, ry: Math.PI / 4, sz: 0.3, rz: -s2 * 0.15, outline: false });
+    }
   }
   // sprout on top
   b.cyl(0.05, 0.06, 0.45, 0x5a9a3a, { y: 4.15, seg: 6 });
   b.sphere(0.25, 0x8fd14f, { x: 0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: 0.4, ws: 8, hs: 4 });
   b.sphere(0.25, 0x8fd14f, { x: -0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: -0.4, ws: 8, hs: 4 });
-  // striped awning (green / cream, art §4.4): 8 stripes of 0.375 m, one box segment each, coloured per face so the edges
-  // are hard; each stripe runs on into the valance scallop below it (scallop i sits at stripe i's centre)
-  b.add(new THREE.BoxGeometry(3.0, 0.08, 1.2, 8, 1, 1), 0, { x: 0.5, y: 2.55, z: 2.05, rx: 0.35 });
-  faceColor(b, (x) => (Math.min(7, Math.max(0, Math.floor((x - 0.5 + 1.5) / 0.375))) % 2 ? 0x7cc35a : 0xfff6e2));
-  for (let i = 0; i < 8; i++) b.sphere(0.19, i % 2 ? 0x7cc35a : 0xfff6e2, { x: -0.85 + i * 0.385, y: 2.3, z: 2.62, sz: 0.4, sy: 0.6, ws: 8, hs: 4 });
+  if (!shell) {
+    // striped awning (green / cream, art §4.4): 8 stripes of 0.375 m, one box segment each, coloured per face so the edges
+    // are hard; each stripe runs on into the valance scallop below it (scallop i sits at stripe i's centre)
+    b.add(new THREE.BoxGeometry(3.0, 0.08, 1.2, 8, 1, 1), 0, { x: 0.5, y: 2.55, z: 2.05, rx: 0.35 });
+    faceColor(b, (x) => (Math.min(7, Math.max(0, Math.floor((x - 0.5 + 1.5) / 0.375))) % 2 ? 0x7cc35a : 0xfff6e2));
+    for (let i = 0; i < 8; i++) b.sphere(0.19, i % 2 ? 0x7cc35a : 0xfff6e2, { x: -0.85 + i * 0.385, y: 2.3, z: 2.62, sz: 0.4, sy: 0.6, ws: 8, hs: 4 });
+  }
   for (const x of [-0.95, 1.95]) b.cyl(0.05, 0.05, 2.3, WOOD, { x, y: 1.15, z: 2.6, seg: 6 });
   // the window behind Miso (kitchen card: world-mod.js) and the outdoor counter. Its top is at SHOP_COUNTER.top (0.57 m,
   // below Miso's chin from Pip's 0.88 m eye) and the goods stand at its two ends, so the middle metre in front of Miso
   // (model x 0.04–1.05; she stands at x 0.55) is clear: from the FP eye you see her whole face over the counter
   HOUSE_WINDOWS.shop.forEach((w, i) => { squareWindow(b, w); if (i > 1) flowerBox(b, w.x + Math.sin(w.ry) * 0.13, w.y - w.h / 2 - 0.17, w.z, w.ry, 0.7); });
   const ct = SHOP_COUNTER.top, cy = ct - 0.035;
-  b.box(2.2, cy - 0.04, 0.46, 0xa86a34, { x: 0.55, y: (cy - 0.04) / 2, z: 2.55 });
-  for (let i = 0; i < 5; i++) b.box(0.03, cy - 0.1, 0.02, 0x8a5428, { x: -0.4 + i * 0.47, y: (cy - 0.04) / 2, z: 2.79, outline: false });
-  rbox3(b, 2.36, 0.07, 0.58, 0xc88a4a, { x: 0.55, y: cy, z: 2.55, radius: 0.025 });
-  // goods: bread and a honey jar on the left end, a potion row and the shiny sword on a little stand on the right end
-  b.sphere(0.17, 0xe0a050, { x: -0.33, y: ct + 0.065, z: 2.5, sx: 1.45, sy: 0.6, ws: 8, hs: 6 });
-  for (let k = 0; k < 3; k++) b.box(0.025, 0.02, 0.12, 0xb87830, { x: -0.43 + k * 0.1, y: ct + 0.165, z: 2.5, outline: false });
-  b.cyl(0.08, 0.08, 0.16, 0xffc870, { x: -0.05, y: ct + 0.085, z: 2.45, seg: 8, glow: 0.15 });
-  b.cyl(0.085, 0.085, 0.03, WOOD, { x: -0.05, y: ct + 0.175, z: 2.45, seg: 8 });
-  for (let k = 0; k < 3; k++) {
-    const x = 1.12 + k * 0.15;
-    b.sphere(0.065, 0xff7ab0, { x, y: ct + 0.065, z: 2.6, ws: 8, hs: 4, glow: 0.3 });
-    b.cyl(0.022, 0.025, 0.07, 0xe8f4ff, { x, y: ct + 0.155, z: 2.6, seg: 6, outline: false });
-    b.cyl(0.026, 0.026, 0.025, WOOD, { x, y: ct + 0.205, z: 2.6, seg: 6, outline: false });
+  const front = addPaintedPart(b, 'shop_front');
+  if (!front) {
+    b.box(2.2, cy - 0.04, 0.46, 0xa86a34, { x: 0.55, y: (cy - 0.04) / 2, z: 2.55 });
+    for (let i = 0; i < 5; i++) b.box(0.03, cy - 0.1, 0.02, 0x8a5428, { x: -0.4 + i * 0.47, y: (cy - 0.04) / 2, z: 2.79, outline: false });
+    rbox3(b, 2.36, 0.07, 0.58, 0xc88a4a, { x: 0.55, y: cy, z: 2.55, radius: 0.025 });
+    // goods: bread and a honey jar on the left end, a potion row and the shiny sword on a little stand on the right end
+    b.sphere(0.17, 0xe0a050, { x: -0.33, y: ct + 0.065, z: 2.5, sx: 1.45, sy: 0.6, ws: 8, hs: 6 });
+    for (let k = 0; k < 3; k++) b.box(0.025, 0.02, 0.12, 0xb87830, { x: -0.43 + k * 0.1, y: ct + 0.165, z: 2.5, outline: false });
+    b.cyl(0.08, 0.08, 0.16, 0xffc870, { x: -0.05, y: ct + 0.085, z: 2.45, seg: 8, glow: 0.15 });
+    b.cyl(0.085, 0.085, 0.03, WOOD, { x: -0.05, y: ct + 0.175, z: 2.45, seg: 8 });
+    for (let k = 0; k < 3; k++) {
+      const x = 1.12 + k * 0.15;
+      b.sphere(0.065, 0xff7ab0, { x, y: ct + 0.065, z: 2.6, ws: 8, hs: 4, glow: 0.3 });
+      b.cyl(0.022, 0.025, 0.07, 0xe8f4ff, { x, y: ct + 0.155, z: 2.6, seg: 6, outline: false });
+      b.cyl(0.026, 0.026, 0.025, WOOD, { x, y: ct + 0.205, z: 2.6, seg: 6, outline: false });
+    }
   }
   // The same sword that Miso hands over, fitted into a brass display socket.
   const stand = new THREE.Matrix4().makeRotationZ(0.21).multiply(new THREE.Matrix4().makeRotationY(-0.31));
@@ -1341,20 +1367,24 @@ export function shopModel() {
     b.cyl(0.16, 0.12, 0.1, 0x9a6438, { x, y: 0.55, z, seg: 8 });
     for (const [ax, az, ac] of [[-0.04, -0.02, 0xff6a5a], [0.06, 0.06, 0x9ad04e], [0.02, -0.06, 0xff6a5a], [-0.06, 0.08, 0xff6a5a]]) b.sphere(0.06, ac, { x: x + ax, y: 0.64, z: z + az, ws: 6, hs: 4 });
   }
-  // door
-  rbox3(b, 0.85, 1.5, 0.15, 0x9a6038, { x: -1.4, y: 1.1, z: 1.58, radius: 0.06 });
-  b.cyl(0.425, 0.425, 0.15, 0x9a6038, { x: -1.4, y: 1.85, z: 1.58, rx: Math.PI / 2, seg: 12 });
-  b.sphere(0.06, 0xf5c040, { x: -1.15, y: 1.1, z: 1.7, ws: 6, hs: 4, outline: false });
+  if (!front) {
+    // door
+    rbox3(b, 0.85, 1.5, 0.15, 0x9a6038, { x: -1.4, y: 1.1, z: 1.58, radius: 0.06 });
+    b.cyl(0.425, 0.425, 0.15, 0x9a6038, { x: -1.4, y: 1.85, z: 1.58, rx: Math.PI / 2, seg: 12 });
+    b.sphere(0.06, 0xf5c040, { x: -1.15, y: 1.1, z: 1.7, ws: 6, hs: 4, outline: false });
+  }
   // paw sign on a bracket
   b.box(0.9, 0.08, 0.08, WOOD, { x: 2.45, y: 2.75, z: 1.4 });
   b.cyl(0.36, 0.36, 0.08, 0xf5c040, { x: 2.75, y: 2.3, z: 1.4, rx: Math.PI / 2, seg: 12 });
   b.cyl(0.29, 0.29, 0.02, 0xffe080, { x: 2.75, y: 2.3, z: 1.45, rx: Math.PI / 2, seg: 12, outline: false });
   b.sphere(0.11, WOOD, { x: 2.75, y: 2.22, z: 1.47, sz: 0.3, ws: 8, hs: 4, outline: false });
   for (let i = 0; i < 4; i++) b.sphere(0.05, WOOD, { x: 2.75 + (i - 1.5) * 0.09, y: 2.36 + (i === 0 || i === 3 ? 0 : 0.04), z: 1.47, sz: 0.3, ws: 6, hs: 4, outline: false });
-  // flower pot by the door
-  b.cyl(0.25, 0.2, 0.35, 0xc87848, { x: -2.0, y: 0.62, z: 1.55, seg: 8 });
-  b.sphere(0.28, 0x6aae3a, { x: -2.0, y: 0.9, z: 1.55, ws: 8, hs: 6 });
-  for (let k = 0; k < 3; k++) b.sphere(0.08, 0xff8fa8, { x: -2.0 + (k - 1) * 0.15, y: 1.1, z: 1.65, ws: 6, hs: 4, outline: false });
+  if (!front) {
+    // flower pot by the door
+    b.cyl(0.25, 0.2, 0.35, 0xc87848, { x: -2.0, y: 0.62, z: 1.55, seg: 8 });
+    b.sphere(0.28, 0x6aae3a, { x: -2.0, y: 0.9, z: 1.55, ws: 8, hs: 6 });
+    for (let k = 0; k < 3; k++) b.sphere(0.08, 0xff8fa8, { x: -2.0 + (k - 1) * 0.15, y: 1.1, z: 1.65, ws: 6, hs: 4, outline: false });
+  }
   // back and sides: stacked crates, barrels, ivy
   for (const [x, y, z] of [[1.2, 0.25, -2.05], [1.75, 0.25, -2.0], [1.45, 0.74, -2.05]]) b.box(0.5, 0.48, 0.5, 0xb07a48, { x, y, z, ry: x * 0.3 });
   barrel(b, -1.4, -2.05); barrel(b, -0.9, -2.15, 0, 0.85);
