@@ -1093,7 +1093,8 @@ function ivy(b, pts) {
   }
 }
 function flowerBox(b, x, y, z, ry, w = 0.8) {
-  const m = new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(w / 0.8, 1, 1)).setPosition(x, y, z);
+  // (a little shallower than it is painted, measured from the wall: its front stays within the house's collider, world-collide.js)
+  const m = new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(w / 0.8, 1, 0.83)).setPosition(x - 0.02 * Math.sin(ry), y, z - 0.02 * Math.cos(ry));
   if (addPaintedPart(b, 'window_box', m)) return;
   b.box(w, 0.18, 0.22, 0xa86a34, { x, y, z, ry });
   for (let k = 0; k < 4; k++) {
