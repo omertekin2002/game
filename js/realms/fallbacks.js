@@ -215,6 +215,7 @@ export const FALLBACKS = {
   'models.kit_puzzle_pieces': MESH,
   'models.kit_root_rooms': MESH,
   'models.kit_treasures': MESH,
+  'models.kit_cloudbell_isles': MESH,
   'models.kit_chests': MESH,    // js/props.js: both bodies and lids
   'models.prop_home_well': MESH,
   // commented slots in assets/manifest.js: code-built until their GLB lands
