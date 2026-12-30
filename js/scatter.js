@@ -34,6 +34,7 @@ import { hasPart, propModel, skinGeo, landCards, HOME_CARDS, PROP_KIND, houseA, 
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
+import { paintedPart } from './props.js';
 import { decoCovered } from './world-post.js';
 import { PILLAR_H, layOn } from './props-kit.js';
 import { perf as TP, world as TW } from './tune.js';
@@ -546,12 +547,13 @@ export class Scenery {
     const skin = (this.W.palette && this.W.palette.props) || null;   // S-084a: a land's own colours for the shipped props (js/realms/props/<land>.js)
     for (const p of list) {
       let look = p.type;
-      if ((!skin || skin === 'duskwick') && look === 'bush' && hash2(Math.round(p.x * 10), Math.round(p.z * 10), 37) < 0.5) look = 'bush_b';
+      // (a second look is two to four more draw calls: Duskwick has room for them, home's village has not, and a turned bush or stone looks another one)
+      if (skin === 'duskwick' && look === 'bush' && hash2(Math.round(p.x * 10), Math.round(p.z * 10), 37) < 0.5) look = 'bush_b';
       if ((look === 'rock' || look === 'boulder') && hasPart(look)) {
         const alt = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 53) < 0.5;
         const region = this.W.regionAt?.(p.x, p.z);
         const suffix = skin === 'duskwick' ? (alt ? '_dusk_b' : '') :
-          region === REGION.PEAKS ? '_snow' : region === REGION.SHORES ? '_shore' : alt ? '_b' : '';
+          region === REGION.PEAKS ? '_snow' : region === REGION.SHORES ? '_shore' : '';
         if (suffix && hasPart(look + suffix)) look += suffix;
       }
       let a = byType.get(look);
@@ -1196,7 +1198,7 @@ export class Scenery {
       this.tintLantern(L);
     }
   }
-  /** Miso's guardian plushies: one small copy of each guardian's model (one mesh + its outline, no shadow) on the counter,
+  /** Miso's guardian plushies: a soft toy or a small copy of each guardian (one mesh + its outline, no shadow) on the counter,
    *  in a group that shares the shop's transform, at fixed offsets (props.js PLUSHIE_SPOTS: no world RNG, no colliders).
    *  All hidden; game.syncPlushies / a purchase shows the bought ones. Without a guardian model, a small toon blob */
   buildPlushies() {
@@ -1210,9 +1212,12 @@ export class Scenery {
     const keys = { woods: 'boss_shroom', shores: 'boss_crab', peaks: 'boss_frost' }, tint = { woods: 0xb07ad8, shores: 0xff7a5a, peaks: 0xc8ecff };
     const box = new THREE.Box3(), size = new THREE.Vector3();
     const make = (id) => {
-      const m = this.ownModel(makeModel(keys[id], { outline: 'prop', cast: false, height: 1 }));
+      const toy = this.ownBuilt(paintedPart('plush_' + id));
+      const m = !toy && this.ownModel(makeModel(keys[id], { outline: 'prop', cast: false, height: 1 }));
       let o;
-      if (m) {
+      if (toy) {
+        o = meshWithOutline(toy, mats().solid.m, mats().solid.ol, { cast: false });
+      } else if (m) {
         o = m.group;
         box.setFromObject(o); box.getSize(size);   // fit the 1 m model inside the plushie's box, feet on the counter
         o.scale.setScalar(Math.min(PLUSHIE_SIZE.h / Math.max(size.y, 1e-3), PLUSHIE_SIZE.w / Math.max(size.x, size.z, 1e-3)));
@@ -1226,7 +1231,7 @@ export class Scenery {
       const [x, z, ry] = PLUSHIE_SPOTS[id];
       o.position.set(x, SHOP_COUNTER.top, z);
       o.rotation.y = ry;
-      return { o, glb: !!m };
+      return { o, glb: !!toy || !!m };
     };
     for (const id of Object.keys(PLUSHIE_SPOTS)) {
       const { o, glb } = make(id);

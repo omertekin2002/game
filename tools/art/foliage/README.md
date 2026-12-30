@@ -16,7 +16,7 @@ The script builds one cupped five-petal flower with a raised stamen. The packer 
 
 The kit is registered in `installPropModels` (`js/props.js`), `assets/manifest.js` and `js/realms/fallbacks.js`. Without it the bush falls back to the Duskwick palette with coral stars. A mask added after the village merge confines the orchard print to foliage and bark. The pink cushions use 30% of the leaf print. The pine cutaway keeps the narrow trunk and fades the forks with their tier.
 
-`js/scatter.js` picks one of the two bush silhouettes by position, at home and in Duskwick. The prop type and interaction IDs stay the same.
+`js/scatter.js` picks one of the two bush silhouettes by position in Duskwick; home draws the first one only, to stay within its draw calls. The prop type and interaction IDs stay the same.
 
 ## Geometry
 

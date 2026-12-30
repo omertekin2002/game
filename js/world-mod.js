@@ -1023,26 +1023,26 @@ const mod = {
     // Keep short uneven runs, with gaps long enough for a trail to break off.
     const st = (game.world.edgeStones || []).filter(s => s.k > 0.19 && Math.sin(s.x * 0.54 + s.z * 0.79) > -0.76);
     if (!st.length) return;
-    const kerbs = ['a', 'b', 'c'].map((k) => paintedPart('kerb_' + k));
-    const g = new THREE.Group(), near = kerbs.every((p) => p?.ol) ? [] : null;
+    const kerb = paintedPart('kerb_a');
+    const g = new THREE.Group(), near = kerb?.ol ? [] : null;
     if (near) {
       const mat = toonMat({ glow: true }), W = game.world;
-      kerbs.forEach((part, j) => {
-        const row = st.filter((s) => Math.floor(s.rot * 3 / TAU) === j);
-        if (!row.length) return;
+      const row = st, part = kerb;   // one shape, turned end for end and stretched: a shape more is two more draw calls
+      {
         const im = new THREE.InstancedMesh(weldIndexed(part.geo), mat, row.length);
         const om = new THREE.InstancedMesh(part.ol, this.mats.olPropInst, row.length);
-        row.forEach(({ x, y, z, s, k }, i) => {
+        row.forEach(({ x, y, z, s, k, rot }, i) => {
           // Path distance increases across the path. Local +X follows the tangent.
           const dx = W.pathDAt(x + 1, z) - W.pathDAt(x - 1, z), dz = W.pathDAt(x, z + 1) - W.pathDAt(x, z - 1);
-          _q.setFromAxisAngle(_v.set(0, 1, 0), Math.atan2(dx, dz) + (k - 0.5) * 0.32);
-          im.setMatrixAt(i, _m.compose(_v.set(x, y, z), _q, _s.setScalar(s * (0.58 + k * 0.51))));
+          _q.setFromAxisAngle(_v.set(0, 1, 0), Math.atan2(dx, dz) + (k - 0.5) * 0.32 + (rot > Math.PI ? Math.PI : 0));
+          const r = s * (0.58 + k * 0.51), f = Math.sin(rot * 5);
+          im.setMatrixAt(i, _m.compose(_v.set(x, y, z), _q, _s.set(r * (1 + 0.2 * f), r * (1 - 0.14 * f), r * (1 + 0.12 * Math.sin(rot * 11)))));
         });
         im.receiveShadow = true; om.raycast = () => {}; om.instanceMatrix = im.instanceMatrix;
         im.computeBoundingSphere(); om.computeBoundingSphere();   // before warm-up temporarily draws just the first instance
         g.add(im, om);
         near.push(kerbRow(im, om, row));
-      });
+      }
     }
     // the code-built stones: all of them without the kit, and with it the ones too far off to tell apart (sortKerbs)
     const b = new GB();
@@ -1060,7 +1060,7 @@ const mod = {
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.computeBoundingSphere(); om.computeBoundingSphere();
     im.castShadow = false; im.receiveShadow = true; om.raycast = () => {};
-    g.add(im, om);
+    g.add(im); if (!near) g.add(om);   // (as the far stones they are a few pixels high: no ink)
     if (near) this.kerbs = { near, far: kerbRow(im, om, st), x: Infinity, z: Infinity, all: false };
     this.root.add(this.spanCull(g, st.flatMap((s) => [s.x, s.z]), 70));   // world-space instances: no scale fade (it would scale them about the origin)
     this.edgeStones = g;

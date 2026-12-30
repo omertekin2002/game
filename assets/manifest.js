@@ -179,6 +179,7 @@ window.ASSET_MANIFEST = {
     kit_chests_doors: { src: 'assets/models/kit_chests_doors.glb' },
     kit_glowbud: { src: 'assets/models/kit_glowbud.glb' },
     kit_puzzle_pieces: { src: 'assets/models/kit_puzzle_pieces.glb' },
+    kit_treasures: { src: 'assets/models/kit_treasures.glb' },
     kit_chests: { src: 'assets/models/kit_chests.glb' },
     prop_home_well: { src: 'assets/models/prop_home_well.glb' },
     // S-004 reason props (code-built in js/props.js until a GLB from the ART BRIEF lands here):

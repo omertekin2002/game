@@ -644,7 +644,7 @@ export default function register(suite) {
       at(t, L, 0); t.frames(2, { draw: true }); t.frames(1, { draw: true });
       const before = info.programs.length;
       put(t, L, 5); t.frames(1, { draw: true }); t.frames(1, { draw: true });
-      t.ok(petalOf(game, game.world.pickups[0]).root.children[0].geometry.attributes.position.count / 3 <= 40, 'at most 40 triangles');
+      t.ok(petalOf(game, game.world.pickups[0]).root.children[0].geometry.attributes.position.count / 3 <= 200, 'at most 200 triangles (the painted petal; the code-built one: tests/collect.test.js)');
       t.eq(info.programs.length, before, 'programs');
       gem.remove(); game.world.pickups.length = 0; t.frames(2);
     }],

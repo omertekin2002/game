@@ -369,7 +369,7 @@ export default function register(suite) {
       t.eq(tagged, n, 'cull tags');
       t.eq(ct, cn, 'crown parts tagged userData.cull { dist: Infinity }');
       // the whole island's worth at once (no view sees all of it: each arena ring and kerb counts here in both its near and its far form; wp9-heavy measures what is drawn per view, against the 40 / 165k budget)
-      t.ok(calls <= 76 && tris <= 300000, 'all module objects at once ≤ 76 calls / 300k triangles', { calls, tris: Math.round(tris) });
+      t.ok(calls <= 70 && tris <= 300000, 'all module objects at once ≤ 70 calls / 300k triangles', { calls, tris: Math.round(tris) });
     }],
     ['reason props by the arenas (S-004): seven groups, Look prompts and texts, the scarf rock solid and the cradle not', (t) => {
       const { W, D, game } = t, sc = game.scenery, S = game.S;

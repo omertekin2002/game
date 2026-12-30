@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
 import { starShape, heartShape, CHEST, chestParts, paintedPart, addPaintedPart } from './props.js';
 import { TAU, clamp, inSteps } from './util.js';
-import { ENEMY } from './data.js';
+import { ENEMY, SEEDS } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
 import { mothParts } from './moth.js';
 import { MISO, catParts } from './cat.js';
@@ -1243,6 +1243,8 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
 // ---------------------------------------------------------------- pickups & small things
 export function gemBuilt() {
   return cached('gem', () => {
+    const part = paintedPart('gem');
+    if (part) return part;
     const b = new GB();
     b.add(new THREE.OctahedronGeometry(0.17, 0), 0x2ed6b0, { sy: 1.25, flat: true, glow: 0.35 });
     b.add(new THREE.OctahedronGeometry(0.09, 0), 0xb8fff0, { sy: 1.2, z: 0.07, y: 0.04, flat: true, glow: 0.7, outline: false });
@@ -1251,6 +1253,8 @@ export function gemBuilt() {
 }
 export function heartBuilt() {
   return cached('heart', () => {
+    const part = paintedPart('heart');
+    if (part) return part;
     const b = new GB();
     b.shape(heartShape(0.42), 0.09, 0xff4a6a, { glow: 0.3 });
     b.sphere(0.05, 0xffffff, { x: -0.1, y: 0.08, z: 0.09, glow: 1, ws: 6, hs: 4, outline: false });
@@ -1261,6 +1265,8 @@ export function heartBuilt() {
  *  few cm either way, pink, paling to its glowing rim. 40 triangles: a fan of 20 on each side */
 export function petalBuilt() {
   return cached('petal', () => {
+    const part = paintedPart('petal');
+    if (part) return part;
     const b = new GB(), edge = heartShape(0.3).getPoints(5).slice(0, 20), c = [0, 0.005], puff = 0.035, pos = [], nor = [];
     for (const side of [1, -1]) edge.forEach((p, i) => {
       const q = edge[(i + 1) % edge.length], [u, v] = side > 0 ? [p, q] : [q, p];
@@ -1277,6 +1283,9 @@ export function petalBuilt() {
 }
 export function seedBuilt(color) {
   return cached('seed' + color, () => {
+    const id = Object.keys(SEEDS).find((k) => SEEDS[k].color === color);
+    const part = id && paintedPart('seed_' + id);
+    if (part) return part;
     const b = new GB();
     b.shape(starShape(0.32, 0.17), 0.12, color, { glow: 0.55 });
     b.shape(starShape(0.16, 0.085), 0.12, 0xffffff, { z: 0.06, glow: 0.8, outline: false });
@@ -1288,6 +1297,8 @@ export function seedBuilt(color) {
 }
 export function heartContainerBuilt() {
   return cached('heartc', () => {
+    const part = paintedPart('heart_container');
+    if (part) return part;
     const b = new GB();
     b.shape(heartShape(0.6), 0.14, 0xff5a7a, { glow: 0.4 });
     b.shape(heartShape(0.36), 0.14, 0xffd0dc, { z: 0.05, glow: 0.6, outline: false });

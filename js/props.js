@@ -874,8 +874,13 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
 export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_village_planting', 'kit_rollo', 'kit_puzzle_pieces', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_village_planting', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
+    // Save the chest body under its own key before the pickup named 'heart' loads.
+    if (key === 'kit_chests' && kit.has('heart')) {
+      kit.set('chest_heart', kit.get('heart'));
+      kit.delete('heart');
+    }
   }
   installFoliage(models);
   for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
@@ -1586,7 +1591,7 @@ export const lamplighterChestParts = inSteps(function* () {   // (S-087b: in pie
 });
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';
-  const base = paintedPart(name), top = paintedPart(name + 'Lid');
+  const base = paintedPart(heart ? 'chest_heart' : name), top = paintedPart(name + 'Lid');
   if (base && top) return { body: base, lid: top };
   const body = new GB(), lid = new GB();
   chestInto(body, lid, heart);
