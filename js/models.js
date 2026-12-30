@@ -52,6 +52,8 @@ export function instRig(def, o = {}) {
     const parent = p.parent ? nodes[p.parent] : root;
     const pp = p.parent ? def.byName[p.parent].pivot : [0, 0, 0];
     const g = new THREE.Group();
+    // Draw attachments after a translucent shell so its depth hides their embedded ends.
+    if (p.built.afterBody) g.renderOrder = 1;
     g.position.set(p.pivot[0] - pp[0], p.pivot[1] - pp[1], p.pivot[2] - pp[2]);
     g.userData.rest = g.position.clone();
     if (p.built.geo) {
@@ -294,6 +296,13 @@ export function enemyDef(type) {
       case 'dimling': {
         const body = new GB(), tail = new GB(), wick = new GB();
         const R = 0.26, SY = 0.88, CY = 0.32, J = 0.72;   // the body's radius, squash and centre; the tail joins it J rad under its waist
+        const shell = paintedPart('dimling_body'), tipPart = paintedPart('dimling_tail'), wickPart = paintedPart('dimling_wick');
+        // Only the wick wears the opaque material. Its neighbours share the translucent one.
+        if (shell && tipPart && wickPart) return buildRig([
+          { name: 'body', pivot: [0, CY, 0], made: shell, transparent: 0.85, noShadow: true },
+          { name: 'tail', parent: 'body', pivot: [0, 0.015, -0.13], made: { ...tipPart, afterBody: true }, transparent: 0.85, noShadow: true },
+          { name: 'wick', parent: 'body', pivot: [0, CY + R * SY, 0], made: { ...wickPart, afterBody: true }, noShadow: true },
+        ]);
         // its lilac-grey (#b9b3d6) is painted bluer, darker toward the tail: the only light it is seen in is warm lamplight
         const top = new THREE.Color(0xaaa2e0), tip = new THREE.Color(0x8478c4), t = new THREE.Color();
         const shade = (x, y) => t.copy(tip).lerp(top, clamp((y - 0.04) / 0.36, 0, 1)).getHex();
@@ -872,6 +881,18 @@ function rolloRig() {
   const red = (x, y, z, nx, ny) => t.copy(RED).lerp(ROSE, Math.max(0, ny * 0.6 + 0.35)).getHex();
   const body = new GB(), bands = new GB(), head = new GB(), eyes = new GB(), shut = new GB(), dizzy = new GB(), plume = new GB(), ball = new GB(), roots = new GB();
   const feelers = [new GB(), new GB()], legs = [new GB(), new GB(), new GB()];
+  const FY = 0.6, B = ROLLO_BALL;
+  const spec = [
+    { name: 'loaf', pivot: [0, 0, 0], b: body }, { name: 'bands', parent: 'loaf', pivot: [0, RY, 0], b: bands },
+    { name: 'head', parent: 'loaf', pivot: [0, FY, 0.35], b: head }, { name: 'eyes', parent: 'head', pivot: [0, FY, 1.1], b: eyes, noShadow: true },
+    { name: 'shut', parent: 'head', pivot: [0, FY, 1.1], b: shut, noShadow: true }, { name: 'dizzy', parent: 'head', pivot: [0, FY, 1.1], b: dizzy, noShadow: true },
+    { name: 'feelerL', parent: 'loaf', pivot: [0.2, 1.12, 0.7], b: feelers[0] }, { name: 'feelerR', parent: 'loaf', pivot: [-0.2, 1.12, 0.7], b: feelers[1] },
+    { name: 'plume', parent: 'loaf', pivot: [0, 1.24, 0.26], b: plume },
+    { name: 'legs0', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[0] }, { name: 'legs1', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[1] }, { name: 'legs2', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[2] },
+    { name: 'ball', pivot: [0, B, 0], b: ball }, { name: 'roots', pivot: [0, 0, 0], b: roots },
+  ];
+  const kit = spec.map(p => paintedPart('rollo_' + p.name));
+  if (kit.every(Boolean)) return buildRig(spec.map((p, i) => ({ ...p, made: kit[i] })));
   // the plates, front to back: each stands off the dome at its back edge, over the front of the next; its lower corners are round
   const TH = 1.8, ends = [[0.98, 0.34], [0.44, 0.04], [0.14, -0.26], [-0.16, -0.54], [-0.44, -0.79], [-0.7, -1.01], [-0.93, -1.235]];
   const ease = (a, lo) => { const k = clamp((Math.abs(a) - lo) / (1 - lo), 0, 1); return k * k; };
@@ -895,7 +916,7 @@ function rolloRig() {
   fan.computeVertexNormals();
   body.add(fan, 0x7d7690, { outline: false });
   // the face
-  const FY = 0.6, FZ = 0.66, on = (x, y, k = 1) => { const u = x / 0.6, v = (y - FY) / 0.44; return FZ + 0.52 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) * k; };
+  const FZ = 0.66, on = (x, y, k = 1) => { const u = x / 0.6, v = (y - FY) / 0.44; return FZ + 0.52 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) * k; };
   head.sphere(1, SKIN, { y: FY, z: FZ, sx: 0.6, sy: 0.44, sz: 0.52, ws: 14, hs: 8, glow: 0.1 });
   for (const s of [-1, 1]) {
     const x = s * 0.21, y = FY + 0.08, z = on(x, y), turn = { ry: s * 0.36, rx: -0.12 };
@@ -933,7 +954,7 @@ function rolloRig() {
   }
   // the ball: plates like the wedges of an orange, their edges raised, poles at his sides; the plume's tip and, at the front, a slot
   // he peeks out of
-  const B = ROLLO_BALL, W = 7;
+  const W = 7;
   ball.sphere(B - 0.02, 0, { y: B, rz: Math.PI / 2, ws: 16, hs: 8, colorFn: slate });
   for (let i = 0; i < W; i++) {
     const a = (i / W) * TAU + 0.45, pts = [];
@@ -953,15 +974,7 @@ function rolloRig() {
     for (let j = 0; j <= 4; j++) { const a = (i / 4) * TAU + j * 0.5, r = 1.04 - Math.sin((j / 4) * Math.PI) * 0.12; pts.push([Math.sin(a) * r, 0.02 + Math.sin((j / 4) * Math.PI) * 0.4 + (i % 2) * 0.06, Math.cos(a) * r]); }
     limb(roots, pts, [0.05, 0.1, 0.12, 0.1, 0.03], i % 2 ? 0x8a5a3c : 0x6f4630, { tseg: 5, rs: 4 });
   }
-  return buildRig([
-    { name: 'loaf', pivot: [0, 0, 0], b: body }, { name: 'bands', parent: 'loaf', pivot: [0, RY, 0], b: bands },
-    { name: 'head', parent: 'loaf', pivot: [0, FY, 0.35], b: head }, { name: 'eyes', parent: 'head', pivot: [0, FY, 1.1], b: eyes, noShadow: true },
-    { name: 'shut', parent: 'head', pivot: [0, FY, 1.1], b: shut, noShadow: true }, { name: 'dizzy', parent: 'head', pivot: [0, FY, 1.1], b: dizzy, noShadow: true },
-    { name: 'feelerL', parent: 'loaf', pivot: [0.2, 1.12, 0.7], b: feelers[0] }, { name: 'feelerR', parent: 'loaf', pivot: [-0.2, 1.12, 0.7], b: feelers[1] },
-    { name: 'plume', parent: 'loaf', pivot: [0, 1.24, 0.26], b: plume },
-    { name: 'legs0', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[0] }, { name: 'legs1', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[1] }, { name: 'legs2', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[2] },
-    { name: 'ball', pivot: [0, B, 0], b: ball }, { name: 'roots', pivot: [0, 0, 0], b: roots },
-  ]);
+  return buildRig(spec);
 }
 
 /** the procedural body of boss `id` (its key's short part: 'rollo' of 'under_roots:rollo') */
