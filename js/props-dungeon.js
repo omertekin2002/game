@@ -78,6 +78,7 @@ function pitplate(P) {
  *  half of the heart and curls over the top, down into the spiral */
 export function heartwoodParts() {
   const o = parts(), b = o.prop, bark = (x, y, z) => mix(R.bark, R.light, Math.max(0, Math.min(1, 0.15 + y * 0.28 + Math.max(0, z) * 0.7)));
+  if (b.painted('int_heartwood')) { o.pulse.painted('int_heartwood_veins'); return o; }
   for (const s of [-1, 1]) {
     limb(b, [[s * 0.1, 0.12, 0.04 * s], [s * 0.34, 0.5, 0], [s * 0.64, 1.14, -0.02], [s * 0.62, 1.76, -0.02], [s * 0.28, 2.03, 0.08], [s * 0.1, 1.62, 0.3], [s * 0.1, 1.28, 0.34]], 0.3, 0.15, 0, { colorFn: bark });
     limb(o.pulse, [[s * 0.22, 0.3, 0.29], [s * 0.6, 1.04, 0.25], [s * 0.68, 1.68, 0.2], [s * 0.4, 2.05, 0.2]], 0.03, 0.022, R.vein, { tseg: 4, rs: 3, glow: 1 });
@@ -155,12 +156,14 @@ export const ROOTS = {
 function sparkRoot(P) {
   // (its upper end is the void's own colour, and no ink: nothing closes a room above its walls, and the cut would show; as the hanging roots', props-interior.js)
   const o = parts(), Q = ROOTS.spark_root, up = (y) => Math.max(0, Math.min(1, (y - 2.2) / 1.5)), look = { colorFn: (x, y) => mix(R.light, P.dark, up(y)), glowFn: (x, y) => 0.6 * up(y), ...plain };
+  if (o.prop.painted('spark_root')) return o;
   limb(o.prop, Q.pts, Q.r[0], Q.r[1], 0, { tseg: 12, ...look });
   limb(o.prop, [[1.02, 4, 1.5], [0.86, 3, 1.4], [0.75, 1.9, 1.22], [0.5, 1.45, 1.0], [0.56, 1.2, 0.86]], 0.08, 0.02, 0, { tseg: 7, rs: 4, ...look });
   return o;
 }
 function spiralRoot() {
   const o = parts(), b = o.prop, Q = ROOTS.spiral_root, [ex, , ez] = Q.pts.at(-1), wall = ex - 0.13;
+  if (b.painted('spiral_root')) return o;
   limb(b, Q.pts, Q.r[0], Q.r[1], R.light, { tseg: 14 });
   b.disc(0.5, R.pit, { seg: 14, ry: -Math.PI / 2, x: wall, y: 0.22, z: ez, ...plain });   // out into the dark
   b.torus(0.5, 0.1, R.bark, { rs: 4, ts: 14, ry: Math.PI / 2, x: wall, y: 0.22, z: ez });
@@ -219,6 +222,7 @@ function lanternPost() {
 }
 function floorRoots() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_floor_roots')) return o;
   limb(b, [[-1, -0.14, -0.62], [-0.55, 0.07, -0.38], [0.2, 0.1, -0.5], [1, -0.14, -0.18]], 0.1, 0.07, R.bark, { tseg: 6 });
   limb(b, [[-1, -0.14, 0.3], [-0.4, 0.09, 0.02], [0.45, 0.09, 0.3], [1, -0.14, 0.1]], 0.11, 0.08, R.light, { tseg: 6 });
   limb(b, [[-0.62, -0.12, 1], [-0.4, 0.07, 0.6], [0.3, 0.09, 0.7], [0.8, -0.12, 1]], 0.09, 0.06, R.bark, { tseg: 5 });

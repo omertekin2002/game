@@ -147,8 +147,8 @@ export function mix(a, b, k) { return _c.setHex(a).lerp(_c2.setHex(b), k).getHex
  *  the piece (one repeat per 2 m on the face's two axes), so a wall run on the 2 m grid tiles in world space; o.uv
  *  'own' keeps the geometry's own uv (cards) */
 class KB {
-  painted(name) {
-    if (!addPaintedPart(this, name)) return false;
+  painted(name, matrix) {
+    if (!addPaintedPart(this, name, matrix)) return false;
     this.paintedLamp = name === 'int_lantern_wall' || name === 'int_torch';
     const g = this.parts.at(-1);
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -360,8 +360,47 @@ addPieces({
 /** S-059: the edge of a raised floor that takes a hop (2 digits or more): three gnarled roots lying along it, over the heightfield's
  *  slope, which nobody can walk up. Its origin is the middle of the edge on the lower floor, +z toward it; LEDGE_H high */
 export const LEDGE_H = 0.6;
-export function ledgeParts(P) {
+export function ledgeParts(P, edges) {
   const o = parts(), c = mix(P.rock, P.trim, 0.75);
+  if (edges) {
+    // A straight run is 2 m. A re-entrant corner takes one whole braid around
+    // two sides, on a circular arc tangent to both. Carry its ink with it.
+    for (const p of edges) {
+      _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot);
+      _m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, p.sy, 1));
+      if (!p.skip) {
+        o.prop.painted('int_ledge');
+        for (const g of [o.prop.parts.at(-1), o.prop.ol.at(-1)]) {
+          const { position, normal } = g.attributes;
+          for (let i = 0; i < position.count; i++) {
+            const x = position.getX(i) / (Math.round(1.45 * 16384) / 16384), z = position.getZ(i);
+            if (!p.bend) {
+              position.setX(i, x);
+              // The last turn at a pit dives under the turf before the lip.
+              if (p.dive && x > 0.35) {
+                const k = ((x - 0.35) / 0.65) ** 2;
+                position.setX(i, x - 0.16 * k);
+                position.setY(i, position.getY(i) - 0.67 * k);
+              }
+              continue;
+            }
+            const radius = 1.35, reach = 2 - radius, mid = radius - 0.55;
+            const arc = mid * Math.PI / 2, d = (x + 1) * (reach + arc / 2) - reach;
+            const a = Math.max(0, Math.min(Math.PI / 2, d / mid)), s = Math.sin(a), c = Math.cos(a);
+            position.setX(i, 1 - radius + (radius - z) * s + Math.min(0, d));
+            position.setZ(i, radius - (radius - z) * c + Math.max(0, d - arc));
+            const nx = normal.getX(i), nz = normal.getZ(i);
+            normal.setX(i, nx * c - nz * s);
+            normal.setZ(i, nx * s + nz * c);
+          }
+          g.applyMatrix4(_m);
+        }
+      }
+      if (p.corner) o.prop.painted('int_ledge_corner', _m.setPosition(p.x + Math.cos(p.rot), p.y, p.z - Math.sin(p.rot)));
+    }
+    return o;
+  }
+  if (o.prop.painted('int_ledge')) return o;
   for (const [y, z, r, w] of [[0.44, 0.17, 0.19, 1], [0.27, 0.46, 0.18, -1], [0.08, 0.74, 0.15, 1]]) {
     const at = new THREE.CatmullRomCurve3([[-1.45, y - 0.16, z - 0.05], [-0.7, y, z + 0.04 * w], [0.1, y + 0.02, z - 0.04 * w], [0.8, y - 0.01, z + 0.03 * w], [1.45, y - 0.16, z - 0.05]].map((p) => new THREE.Vector3(...p)));
     o.prop.add(new THREE.TubeGeometry(at, 6, r, 5, false), c);
@@ -389,6 +428,7 @@ function budLeaf(P) {
 export const CURTAIN = { n: 8, long: [1, 2.5], hz: 0.3, tilt: 0.045 };
 export function root_curtainParts(P) {
   const o = parts(), base = mix(KIT.root, P.trim, 0.5), top = P.dark;
+  if (o.prop.painted('int_root_curtain')) return o;
   for (let i = 0; i < CURTAIN.n; i++) {
     const a = i * 2.4, k = (i + 0.5) / CURTAIN.n, r = 0.12 + 0.5 * Math.sqrt(k), L = CURTAIN.long[0] + (CURTAIN.long[1] - CURTAIN.long[0]) * (i / (CURTAIN.n - 1));
     const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7, w = L * (0.02 + 0.03 * hash(i * 13));   // (a short one bends as gently as a long one)
@@ -671,7 +711,11 @@ const puzzleBox = new THREE.Box3(), puzzleCentre = new THREE.Vector3(), puzzleSi
 function puzzleInView(im, i, frustum, eye, walls) {
   im.getMatrixAt(i, _m);
   if (_m.getMaxScaleOnAxis() < 0.005) return false;   // inactive switch or vanished block
-  puzzleBox.copy(im.geometry.boundingBox).applyMatrix4(_m).expandByScalar(0.055);
+  puzzleBox.copy(im.geometry.boundingBox).applyMatrix4(_m);
+  return boxInView(frustum, eye, walls);
+}
+function boxInView(frustum, eye, walls) {
+  puzzleBox.expandByScalar(0.055);
   if (!frustum.intersectsBox(puzzleBox)) return false;
   const c = puzzleBox.getCenter(puzzleCentre), r = puzzleBox.getSize(puzzleSize).multiplyScalar(0.5);
   const dx = c.x - eye.x, dz = c.z - eye.z;
@@ -809,7 +853,14 @@ export function layoutDungeon(W) {
     if (T.room[t] < 0 || T.cls[t] === GAP) continue;
     for (const [u, dx, dz] of [[t - TW, 0, -1], [t + TW, 0, 1], [t - 1, -1, 0], [t + 1, 1, 0]]) {
       if (T.room[u] !== T.room[t] || T.cls[u] === GAP || T.dig[t] - T.dig[u] < 2) continue;
-      out.push({ piece: 'ledge', x: cx(t) + dx, y: T.y[u], z: cz(t) + dz, rot: Math.atan2(dx, dz), sy: ((T.y[t] - T.y[u]) / LEDGE_H) });
+      // The +x end owns the outside bend when the next side drops to the same floor.
+      const along = dz - dx * TW;
+      const same = (v, h) => T.room[v] === T.room[t] && T.cls[v] !== GAP && T.dig[v] === T.dig[h];
+      const corner = same(t + along, u);
+      const bend = same(t + along, t) && same(u + along, t);
+      const skip = same(t - along, t) && same(u - along, t);
+      const dive = T.cls[t + along] === GAP;
+      out.push({ piece: 'ledge', x: cx(t) + dx, y: T.y[u], z: cz(t) + dz, rot: Math.atan2(dx, dz), sy: ((T.y[t] - T.y[u]) / LEDGE_H), corner, bend, skip, dive });
     }
   }
   out.push(...loosePlaces(c));   // S-093
@@ -1007,6 +1058,10 @@ export class InteriorKit {
       this.counts[p.piece] = (this.counts[p.piece] || 0) + 1;
     }
     for (const [piece, list] of byPiece) {
+      if (piece === 'ledge' && hasPart('int_ledge') && hasPart('int_ledge_corner')) {
+        this.draw(piece, ledgeParts(this.P, list), [{ piece, x: 0, y: 0, z: 0, id: 'root:ledge' }], true);
+        continue;
+      }
       const glb = piece === 'door_glowbud' ? modelParts(piece, true) : undefined;
       if (glb !== null) { this.instance(piece, list, glb); if (piece === 'root_curtain') this.curtains = list.map((p) => ({ id: p.id, room: p.room, k: 0 })); continue; }
       const P = list.map(budPlaces);   // S-057: the code bud, in pieces that can move; S-062: the painted door once its art is there
@@ -1048,7 +1103,7 @@ export class InteriorKit {
       const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
       const im = this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
       // The dungeon spans many rooms. Keep one draw per material, with its visible lamps first.
-      const puzzle = /^(block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
+      const puzzle = /^(heartwood|spark_root|root_curtain|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
       if ((puzzle || (o.prop.paintedLamp && list.length > 1)) && list.every((p) => p.id)) {
         if (puzzle) { geo.computeBoundingBox(); im.frustumCulled = false; if (im.userData.hull) im.userData.hull.frustumCulled = false; }
         this.lampBatches.push({ im, puzzle, slots: list.map((p) => this.slots[p.id].at(-1)) });
@@ -1092,7 +1147,14 @@ export class InteriorKit {
    *  (the instanced materials and programs; no extra program for a plain mesh) */
   merged(dress) {
     const acc = { prop: [], crack: [], wall: [] }, ol = [];
-    for (const [piece, list] of dress) {
+    // Keep static roots last so a wall can hide them with a shorter draw range.
+    const roots = (piece) => (piece === 'spiral_root' && hasPart(piece)) || (piece === 'floor_roots' && hasPart('int_floor_roots'));
+    let cut;
+    for (const [piece, list] of [...dress].sort(([a], [b]) => roots(a) - roots(b))) {
+      if (!cut && roots(piece)) {
+        const count = (a) => a.reduce((n, g) => n + (g.index || g.attributes.position).count, 0);
+        cut = { geo: count(acc.prop), hull: count(ol), bounds: new THREE.Box3() };
+      }
       const o = pieceParts(piece, this.P);
       for (const k of Object.keys(acc)) {
         if (o[k].empty) continue;
@@ -1102,6 +1164,12 @@ export class InteriorKit {
           g.applyMatrix4(_m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, 1, 1)));
           acc[k].push(g);
           if (k === 'prop' && o.prop.ol.includes(g0)) ol.push(g);
+          if (cut && k === 'prop') {
+            // Each painted root has one body and its own selective ink hull.
+            if (o.prop.ol.length) ol.push(o.prop.ol[0].clone().applyMatrix4(_m));
+            g.computeBoundingBox();
+            cut.bounds.union(g.boundingBox);
+          }
         }
         for (const g0 of o[k].parts) g0.dispose();
       }
@@ -1113,6 +1181,7 @@ export class InteriorKit {
       const hull = k === 'prop' && ol.length ? outlineGeometry(ol) : null;
       for (const g of list) g.dispose();
       this.mesh('dressing_' + k, geo, this.mats[k], one, hull);
+      if (k === 'prop' && cut) this.rootDress = { cut, geo, hull };
     }
   }
 
@@ -1203,6 +1272,13 @@ export class InteriorKit {
   }
   /** Compact the lamp instances in place. Keep the hidden slots addressable for Kindle and the Wick Wheel. */
   cullLamps(frustum, eye, walls) {
+    if (this.rootDress) {
+      const { cut, geo, hull } = this.rootDress;
+      puzzleBox.copy(cut.bounds);
+      const show = boxInView(frustum, eye, walls);
+      geo.setDrawRange(0, show ? Infinity : cut.geo);
+      if (hull) hull.setDrawRange(0, show ? Infinity : cut.hull);
+    }
     for (const { im, slots, puzzle } of this.lampBatches) {
       const a = im.instanceMatrix, c = im.instanceColor;
       let n = 0;
