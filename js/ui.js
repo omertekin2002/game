@@ -17,7 +17,7 @@ import { settings } from './settings.js';
 import { Assets } from './assets.js';
 import { hud as TH } from './tune.js';
 import { fmtKeys, keyParts, deviceKind, esc } from './hud/keys.js';
-import { iconAgain, iconHtml, iconUrl, leafHtml, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
+import { iconAgain, iconReady, iconHtml, iconUrl, leafHtml, preloadIcons, splitKey, CELL_GLYPH } from './hud/icons.js';
 import { Feedback, sty } from './hud/feedback.js';
 import { uiSfx } from './hud/sound.js';
 import { Feed, Notices, Coach, KeyHints, hudMem } from './hud/notify.js';
@@ -761,7 +761,21 @@ export class UI {
     this.root.classList.toggle('in-house', !!W.dungeon);   // (the minimap: dark round the rooms, no sea)
     this.mapMake = typeof mapCanvas === 'function' ? mapCanvas : null;
     this.mapImg = this.mapMake ? null : mapCanvas;
+    this.miniArt = null;
     if (this.mapImg) this.minimap.setMap(this.mapImg, W);
+    if (!W.realm || W.realm === 'home') {
+      iconAgain('minimap_home');
+      iconReady('minimap_home').then((img) => {
+        if (img && this.W === W) {
+          // Home is painted at 3 px/m. The 1024 px file omits an equal strip of open water on each side.
+          img.style.boxSizing = 'border-box';
+          img.style.padding = (W.size - img.naturalWidth / 3) / 2 + 'px';
+          img.style.backgroundColor = '#62bdb4';
+          this.miniArt = img;
+          this.minimap.setMap(img, W);
+        }
+      });
+    }
     // region label positions (centroids) from the world's own region table (S-027); key: the region's S.visited key
     const { half, n } = W, RS = W.regions || [], home = !W.realm || W.realm === 'home', acc = RS.map(() => ({ x: 0, z: 0, n: 0 }));
     for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
@@ -781,7 +795,7 @@ export class UI {
       const make = this.mapMake;
       this.mapMake = null;
       this.mapImg = make();
-      if (this.mapImg) this.minimap.setMap(this.mapImg, this.W);
+      if (this.mapImg) this.minimap.setMap(this.miniArt || this.mapImg, this.W);
     }
     return this.mapImg;
   }

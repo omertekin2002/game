@@ -12,7 +12,7 @@ import { ATMO_GLSL } from './sky.js';
 import { G } from './core.js';
 import { settings } from './settings.js';
 import { TILE, WALL } from './realms/dungeon-compile.js';
-import { MAP_ROOM, MAP_WALL, mapModel } from './dungeon-puzzle.js';
+import { MAP_ROOM, MAP_WALL, MAP_DOOR_PLAIN, mapModel } from './dungeon-puzzle.js';
 import { HOME_LAYERS, PALETTES, waterOf } from './realms/palettes.js';
 import { mapColours, slotTint } from './layer-tint.js';
 
@@ -1151,11 +1151,11 @@ function drawHouse(x, W) {
 export function drawRooms(canvas, W, D) {
   const x = canvas.getContext('2d'), M = mapModel(W.dungeon, W.half, D), box = (cx, cz, r) => x.fillRect(cx - r + W.half, cz - r + W.half, 2 * r, 2 * r);
   x.clearRect(0, 0, canvas.width, canvas.height);
-  x.fillStyle = MAP_WALL;
+  x.fillStyle = '#8a6244';
   for (const [cx, cz] of M.walls) box(cx, cz, 1);
-  x.fillStyle = MAP_ROOM;
+  x.fillStyle = '#fff3d6';
   for (const R of M.rooms) for (const [cx, cz] of R.cells) box(cx, cz, 1);
-  for (const d of M.doors) { x.fillStyle = d.colour; box(d.x, d.z, 1); }
+  for (const d of M.doors) { x.fillStyle = d.colour === MAP_DOOR_PLAIN ? '#fff3d6' : d.colour; box(d.x, d.z, 1); }
 }
 export function buildMapCanvas(W) {
   const { size, half, n } = W;

@@ -414,6 +414,8 @@ export const FALLBACKS = {
   'ui.load_under_roots': 'F-home:loading_bg',
   'ui.load_sailing': 'F-home:loading_bg',      // S-081
   'ui.load_duskwick': 'F-home:loading_bg',     // S-085 (js/ui.js showRealmCard)
+  'ui.map_home': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
+  'ui.minimap_home': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
   'ui.map_duskwick': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
   'ui.sketch_home_1': SKETCH,   // S-076
   'ui.sketch_home_2': SKETCH,

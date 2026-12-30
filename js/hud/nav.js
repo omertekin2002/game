@@ -16,7 +16,7 @@ import { REALMS } from '../realms/index.js';
 import { t } from '../text/index.js';
 import { labelChart } from '../cloudbell/chart.js';
 import { gardenGoal } from '../cloudbell/gardens.js';
-import { mapModel, MAP_DOOR_PLAIN, MAP_ROOM, MAP_WALL, solvedHollow } from '../dungeon-puzzle.js';
+import { mapModel, MAP_DOOR_PLAIN, solvedHollow } from '../dungeon-puzzle.js';
 import { drawSpiral } from '../spiral.js';
 import { has as hasItem } from '../items.js';
 import { CHEST_PRIZES } from '../content/prizes.js';
@@ -302,7 +302,7 @@ export class Minimap {
     for (const e of this.els.values()) e._c = {};
     this.lp = null; this.qt = this.qw = this.qa = this.qn = undefined;
   }
-  /** canvas: buildMapCanvas(W), W.size px square; W: the world it shows (its grid: W.size, W.half) */
+  /** canvas: buildMapCanvas(W) or the painted home minimap; W: the world it shows (its grid: W.size, W.half) */
   setMap(canvas, W) {
     if (!canvas || this.mapImg === canvas) return;
     if (this.mapImg && this.mapImg.parentNode) this.mapImg.remove();   // another world's map (a realm swap, S-021)
@@ -383,6 +383,7 @@ export class MapCard {
   /** world ↔ canvas (CSS px) */
   toWorld(cx, cy) { const s = this.sc; return { x: (cx - this.cw / 2) / s, z: (cy - this.cw / 2) / s }; }
   open(ctx) {
+    this.outlines = null;
     this.ctx = ctx;   // { mapImg, labels, W, S, pl, facing, halfFov, list, obj, benches: [{ id, x, z, name }] }
     this.cursor = null;
     this.select(null);
@@ -507,24 +508,27 @@ export class MapCard {
    *  Stone's marks. this.dmodel keeps what was drawn (tests) */
   drawDungeon(c, s) {
     const x = this.x, W = c.W, id = W.realm, D = c.S && c.S.dungeons && c.S.dungeons[id];
-    const M = (this.dmodel = mapModel(W.dungeon, W.half, D || null, (c.S && c.S.chests) || {}, id)), h = s;   // a tile: 2 m = 2s px
-    x.fillStyle = '#4a3a2c'; x.fillRect(-this.cw / 2, -this.cw / 2, this.cw, this.cw);
-    x.fillStyle = MAP_WALL;
-    for (const [wx, wz] of M.walls) x.fillRect((wx - 1) * s, (wz - 1) * s, 2 * s, 2 * s);
-    x.fillStyle = MAP_ROOM;
-    for (const R of M.rooms) for (const [rx, rz] of R.cells) x.fillRect((rx - 1) * s - 0.3, (rz - 1) * s - 0.3, 2 * s + 0.6, 2 * s + 0.6);
-    for (const d of M.doors) {
-      if (d.bud) { x.fillStyle = MAP_DOOR_PLAIN; x.fillRect((d.x - 1) * s, (d.z - 1) * s, 2 * s, 2 * s); }   // (round: its yellow is near the locks')
-      x.fillStyle = d.colour; x.beginPath();
-      if (d.bud) x.arc(d.x * s, d.z * s, 0.85 * s, 0, TAU); else x.rect((d.x - 0.8) * s, (d.z - 0.8) * s, 1.6 * s, 1.6 * s);
-      x.fill();
+    this.art = null;
+    const M = (this.dmodel = mapModel(W.dungeon, W.half, D || null, (c.S && c.S.chests) || {}, id));
+    // The cursor can redraw every frame. Only the set of rooms, never a room's outline, changes on a visit.
+    if (!this.outlines || this.planScale !== s) {
+      this.planScale = s; this.outlines = new Map();
     }
+    inkPlan(x, M, s, this.cw, id === 'under_roots', this.outlines);
     // S-060b: stairs, three steps on their tile, and a dotted line to where they lead (a cellar is drawn apart from the rest), a colour a pair
     const pairs = M.stairs.filter((q) => q.to).map((q) => [Math.min(q.x, q.to.x), q]).filter(([lo, q]) => q.x === lo), tone = (q) => STAIRS[Math.max(0, pairs.findIndex(([, e]) => e === q || (e.to.x === q.x && e.to.z === q.z))) % STAIRS.length];
     x.save(); x.lineWidth = Math.max(1.5, s * 0.5); x.setLineDash([s, s * 1.3]);
     for (const [, q] of pairs) { x.strokeStyle = tone(q); x.beginPath(); x.moveTo(q.x * s, q.z * s); x.lineTo(q.to.x * s, q.to.z * s); x.stroke(); }
     x.restore();
-    for (const q of M.stairs) { x.fillStyle = tone(q); for (let i = 0; i < 3; i++) x.fillRect((q.x - 0.9 + i * 0.3) * s, (q.z - 0.9 + i * 0.65) * s, (1.8 - i * 0.6) * s, 0.45 * s); }
+    for (const q of M.stairs) {
+      x.fillStyle = tone(q);
+      const step = Math.max(3.6, Math.min(s, 5));
+      for (let i = 0; i < 3; i++) {
+        const r = (1.3 - i * 0.35) * step;
+        x.beginPath(); x.roundRect(q.x * s - r, q.z * s + (i - 1.35) * step * 0.85, r * 2, step * 0.65, 1.5);
+        x.strokeStyle = FLOOR; x.lineWidth = 1.3; x.stroke(); x.fill();
+      }
+    }
     if (M.spiral) {
       const cx = M.spiral.x * s, cz = M.spiral.z * s;
       x.strokeStyle = '#c2563f'; x.lineWidth = 2.5; x.beginPath();
@@ -560,6 +564,141 @@ export class MapCard {
     }
   }
 }
+// Trace only exposed tile sides, keeping the floor on the right. A room can have recesses and holes.
+// Reduce straight runs to their corners before rounding them. Coordinates start in world metres.
+function roomOutline(room, s) {
+  const sides = new Map();
+  function side(x, z, u, v) {
+    const k = x + ',' + z, back = u + ',' + v;
+    const opposite = sides.get(back)?.findIndex((p) => p[0] === x && p[1] === z);
+    if (opposite >= 0) {
+      sides.get(back).splice(opposite, 1);
+      if (!sides.get(back).length) sides.delete(back);
+    } else {
+      if (!sides.has(k)) sides.set(k, []);
+      sides.get(k).push([u, v]);
+    }
+  }
+  for (const [x, z] of room.cells) {
+    side(x - 1, z - 1, x + 1, z - 1);
+    side(x + 1, z - 1, x + 1, z + 1);
+    side(x + 1, z + 1, x - 1, z + 1);
+    side(x - 1, z + 1, x - 1, z - 1);
+  }
+  const outline = new Path2D(), seed = [...room.id].reduce((h, c) => 31 * h + c.charCodeAt(0), 0);
+  while (sides.size) {
+    const start = sides.keys().next().value, loop = [];
+    let key = start;
+    do {
+      const [x, z] = key.split(',').map(Number), ends = sides.get(key), prev = loop.at(-1);
+      loop.push([x, z]);
+      // At touching corners take the right turn.
+      const idx = prev && ends.length > 1 ? ends.findIndex(([u, v]) => (x - prev[0]) * (v - z) > (z - prev[1]) * (u - x)) : 0;
+      const [p] = ends.splice(idx, 1);
+      if (!ends.length) sides.delete(key);
+      key = p.join(',');
+    } while (key !== start);
+    const corners = loop.filter(([x, z], i) => {
+      const a = loop.at(i - 1), b = loop[(i + 1) % loop.length];
+      return a[0] !== b[0] && a[1] !== b[1];
+    });
+    // On small maps a wall tile can span 25 px. Extend each floor up to its side of the shared 10 px wall.
+    const inset = Math.max(0, s - 5);
+    const pts = corners.map(([x, z], i) => {
+      const a = corners.at(i - 1), b = corners[(i + 1) % corners.length];
+      return [x * s + inset * Math.sign(b[1] - a[1]), z * s - inset * Math.sign(b[0] - a[0])];
+    });
+    const bend = (a, b) => Math.min(7, s * 1.55, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.42);
+    const near = (a, b) => a.map((v, j) => v + Math.sign(b[j] - v) * bend(a, b));
+    for (let i = 0; i < corners.length; i++) {
+      const a = pts.at(i - 1), b = pts[i], c = pts[(i + 1) % pts.length];
+      const [u, v] = near(a, b), [x, y] = near(b, a), wobble = Math.sin(seed + i * 23) * Math.min(1.5, s * 0.3);
+      if (!i) outline.moveTo(u, v);
+      outline.quadraticCurveTo((u + x) / 2 + (u === x ? wobble : 0), (v + y) / 2 + (v === y ? wobble : 0), x, y);
+      outline.quadraticCurveTo(b[0], b[1], ...near(b, c));
+    }
+    outline.closePath();
+  }
+  return outline;
+}
+
+const FLOOR = '#fff3d6', WALL = '#8a6244', EDGE = '#3a2a20';
+function inkPlan(x, model, s, w, roots, outlines) {
+  x.save();
+  const paper = x.createRadialGradient(0, 0, 0, 0, 0, w * 0.7);
+  paper.addColorStop(0, '#ffebbc'); paper.addColorStop(0.66, '#f6d59e'); paper.addColorStop(1, '#d9b27c');
+  x.fillStyle = paper; x.fillRect(-w / 2, -w / 2, w, w);
+  // Build the darker paper edge with translucent washes, in CSS pixels at any device pixel ratio.
+  for (let i = 0; i < 4; i++) {
+    x.save(); x.rotate(i * Math.PI / 2);
+    const wash = x.createLinearGradient(-w / 2, 0, -w * 0.4, 0);
+    wash.addColorStop(0, '#d9b27c'); wash.addColorStop(0.3, 'rgba(217,178,124,.35)');
+    wash.addColorStop(1, 'rgba(217,178,124,0)');
+    x.fillStyle = wash; x.fillRect(-w / 2, -w / 2, w * 0.1, w); x.restore();
+  }
+  const scale = Math.min(1, s / 5);
+  const plans = model.rooms.map((r) => {
+    if (!outlines.has(r.id)) outlines.set(r.id, roomOutline(r, s));
+    return outlines.get(r.id);
+  });
+  const cells = new Set(model.rooms.flatMap((r) => r.cells.map((p) => p.join(','))));
+  x.lineJoin = x.lineCap = 'round';
+  if (roots) for (const r of model.rooms) {
+    const [cx, cz] = r.cells.reduce((a, b) => b[1] > a[1] || (b[1] === a[1] && b[0] > a[0]) ? b : a);
+    x.save(); x.translate(cx * s, (cz + 1) * s); x.scale(scale, scale);
+    if (r.id.charCodeAt(r.id.length - 1) % 2) x.scale(-1, 1);
+    x.rotate(Math.sin(cx + cz) * 0.38);
+    x.fillStyle = '#a57347';
+    x.beginPath(); x.moveTo(-3, 0); x.bezierCurveTo(-2, 15, 14, 7, 12, 24);
+    x.bezierCurveTo(18, 10, 3, 12, 2, 0); x.fill();
+    x.beginPath(); x.moveTo(5, 11); x.bezierCurveTo(4, 17, -3, 14, -6, 22);
+    x.bezierCurveTo(0, 17, 9, 18, 8, 12); x.fill();
+    x.restore();
+  }
+  for (const [colour, width] of [[EDGE, 14], [WALL, 10]]) {
+    x.strokeStyle = colour; x.lineWidth = width * scale;
+    for (const path of plans) x.stroke(path);
+  }
+  for (const path of plans) {
+    x.fillStyle = FLOOR; x.fill(path);
+    x.save(); x.clip(path);
+    x.translate(2 * scale, 3 * scale);
+    for (const width of [9, 5, 2]) {
+      x.lineWidth = width * scale; x.strokeStyle = 'rgba(107,68,102,0.11)'; x.stroke(path);
+    }
+    x.restore();
+  }
+  for (const d of model.doors) {
+    x.save(); x.translate(d.x * s, d.z * s);
+    const floorAt = (dx, dz) => cells.has([d.x + dx, d.z + dz].join(','));
+    const across = floorAt(-2, 0) || floorAt(2, 0);
+    const unit = Math.max(0.77, scale);
+    if (d.colour === MAP_DOOR_PLAIN) {
+      if (across) x.rotate(-Math.PI / 2);
+      const before = across ? floorAt(-2, 0) : floorAt(0, -2);
+      const after = across ? floorAt(2, 0) : floorAt(0, 2);
+      const start = before ? -10 * scale : -2 * scale, end = after ? 10 * scale : 2 * scale;
+      x.fillStyle = FLOOR; x.fillRect(-6 * unit, start, 12 * unit, end - start);
+      x.lineWidth = 1.5 * unit; x.strokeStyle = EDGE;
+      for (const sign of [-1, 1]) {
+        x.beginPath(); x.moveTo(sign * 6 * unit, before ? -5 * scale : start); x.lineTo(sign * 6 * unit, after ? 5 * scale : end); x.stroke();
+      }
+    } else {
+      x.scale(unit, unit);
+      x.fillStyle = d.colour; x.lineWidth = 2; x.strokeStyle = EDGE;
+      x.beginPath(); x.roundRect(-6, -7, 12, 14, [6, 6, 1, 1]); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(-3.5, -2); x.quadraticCurveTo(-2, -6, 1, -4.5);
+      x.strokeStyle = '#fff0b3'; x.lineWidth = 1.25; x.stroke();
+      if (d.bud) {
+        x.strokeStyle = EDGE; x.lineWidth = 1.7;
+        x.beginPath(); x.arc(0, 0, 2.5, 0, TAU); x.stroke();
+      }
+    }
+    x.restore();
+  }
+  x.restore();
+}
+
 /** the sticker of `land` in Hoot's Field Notes, once Pip has found it (S-086a; js/content/prizes.js) → { key, name, swatch } or null */
 export function stickerOf(S, land) {
   const p = CHEST_PRIZES.find((q) => q.item === 'sticker_' + land);
