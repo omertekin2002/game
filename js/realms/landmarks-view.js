@@ -9,6 +9,7 @@
 // The lanterns follow game.landDim by themselves (the mesh's userData.uLit: 0 the dim land … 1 every one lit): when the beacon is kindled the strings light down
 // from the mast's top over LIGHT_DOWN s.
 import * as THREE from 'three';
+import { paintedPart } from '../props.js';
 import { Assets } from '../assets.js';
 import { GB, toonMat, U } from '../toon.js';
 import { G } from '../core.js';
@@ -26,19 +27,25 @@ const WOODC = { pole: 0x8d6f4e, dark: 0x5e4a34, cord: 0x8a6a52, brass: 0x6e5530 
 
 // ------------------------------------------------------------------ the lanterns
 /** paper lit from inside: the toon paper by day, and by night the lantern's own light if it burns (aLamp: its phase, burns while the land is dim, when it comes on) */
-function lanternMat(uLit) {
+function lanternMat(uLit, split) {
   const m = toonMat({ glow: true, glowBase: 0.12, nightGlow: true, nightGlowAmt: 1.0, side: THREE.DoubleSide, rim: 0.5 }), prev = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) {
     prev.call(this, sh, r);
     sh.uniforms.uLit = uLit;
+    if (split) {
+      sh.vertexShader = 'attribute float aCord, farGlow; attribute vec3 farPosition, farNormal, farColor;\n' + sh.vertexShader
+        .replace('void main() {', 'void main() {\n bool smallLamp = aCord > 0.5 || distance(cameraPosition.xz, instanceMatrix[3].xz) > 12.0 * length(instanceMatrix[0].xyz);')
+        .replace('#include <color_vertex>', '#include <color_vertex>\n if (smallLamp) vColor.rgb = farColor;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n if (smallLamp) objectNormal = farNormal;')
+        .replace('#include <begin_vertex>', 'vec3 transformed = smallLamp ? farPosition : position;');
+    }
     sh.vertexShader = 'attribute vec3 aLamp; uniform float uLit;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+      .replace('vGlow = uGlowOn > 0.5 ? glow : 0.0;', /* glsl */`vGlow = ${split ? '(smallLamp ? farGlow : glow)' : 'glow'} * max(aLamp.y, smoothstep(aLamp.z, aLamp.z + 0.12, uLit * 1.12));
         { float t = uTime * 1.5 + aLamp.x * 6.2832, a = ${SWAY.toFixed(3)} * (0.75 * sin(t) + 0.25 * sin(t * 2.3 + 1.0)), b = ${SWAY.toFixed(3)} * 0.7 * sin(t * 0.83 + 2.0);
           transformed.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * transformed.xy;
-          transformed.zy = mat2(cos(b), sin(b), -sin(b), cos(b)) * transformed.zy; }`)
-      .replace('vGlow = uGlowOn > 0.5 ? glow : 0.0;', 'vGlow = glow * max(aLamp.y, smoothstep(aLamp.z, aLamp.z + 0.12, uLit * 1.12));');
+          transformed.zy = mat2(cos(b), sin(b), -sin(b), cos(b)) * transformed.zy; }`);
   };
-  m.customProgramCacheKey = function () { return key.call(this) + '|lantern'; };
+  m.customProgramCacheKey = function () { return key.call(this) + (split ? '|paper' : '|lantern'); };
   return m;
 }
 /** the light round each lantern by night: soft discs that face the eye, added to what is behind them */
@@ -69,7 +76,19 @@ function haloMat(uLit) {
 }
 function lanterns(L) {
   const n = L.lamps.length, uLit = { value: 0 }, attr = new Float32Array(n * 3), ball = new THREE.Sphere();
-  const geo = mothLantern(), mat = lanternMat(uLit), mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const near = paintedPart('moth_lantern')?.geo, far = paintedPart('moth_lantern_far')?.geo;
+  const split = !!(near && far), geo = split ? near : mothLantern();
+  // Two non-indexed shapes in the same draw. The short stream ends with
+  // zero-area triangles at the pivot when a nearby lamp needs the long one.
+  if (split) {
+    for (const k of ['position', 'normal', 'color', 'glow']) {
+      const a = far.attributes[k], data = new a.array.constructor(geo.attributes.position.count * a.itemSize);
+      data.set(a.array);
+      geo.setAttribute('far' + k[0].toUpperCase() + k.slice(1), new THREE.BufferAttribute(data, a.itemSize, a.normalized));
+    }
+    geo.setAttribute('aCord', new THREE.InstancedBufferAttribute(Float32Array.from(L.lamps, (l) => l.cord ? 1 : 0), 1));
+  }
+  const mat = lanternMat(uLit, split), mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   const box = new THREE.Box3();
   L.lamps.forEach((l, i) => {
     mesh.setMatrixAt(i, M.compose(p.set(l.x, l.y, l.z), q.setFromAxisAngle(up, l.yaw), s.setScalar(l.s)));
@@ -83,7 +102,12 @@ function lanterns(L) {
   mesh.userData.uLit = uLit;
   // it follows the land: set at first sight, eased from then on
   let was = -1;
-  mesh.onBeforeRender = () => {
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    if (split) {
+      const eye = camera.position;
+      const detail = L.lamps.some((l) => !l.cord && (eye.x - l.x) ** 2 + (eye.z - l.z) ** 2 <= 145 * l.s * l.s);
+      geo.setDrawRange(0, (detail ? near : far).attributes.position.count);
+    }
     const to = G.game && G.game.landDim ? 0 : 1, now = U.uTime.value;
     uLit.value = was < 0 || now < was ? to : uLit.value + Math.sign(to - uLit.value) * Math.min(Math.abs(to - uLit.value), (now - was) / LIGHT_DOWN);
     was = now;

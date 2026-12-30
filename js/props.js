@@ -932,6 +932,11 @@ const shoreParts = new WeakSet();
 /** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
  *  stays as first installed for the session; nothing to do while they are empty */
 export function installLandModels(models, land) {
+  if (land === 'duskwick') models.kit_wickhaven?.scene?.traverse((o) => {
+    if (!o.isMesh) return;
+    const type = o.name.replace(/^prop_/, '');
+    if (!kit.has(type)) { kit.set(type, o.geometry); delete cache[type]; }
+  });
   if (land === 'duskwick' && !kit.has('hibiscus')) installFoliage(models);
   if (land === 'duskwick') models.kit_moths?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   if (land === 'duskwick') models.kit_coral_shore?.scene?.traverse((o) => {
@@ -1061,6 +1066,10 @@ export function propModel(type, skin = null) {
   const f = PROP_BUILDERS[type];
   if (!f) return /^(rock|boulder)_/.test(type) ? (cache[type] = paintedPart(type)) : null;
   const painted = paintedPart(type);
+  if (painted && (type === 'duskwick_stilt_house' || type === 'duskwick_long_house')) {
+    const far = f();
+    return (cache[type] = { ...painted, lod: { geo: far.geo, hull: far.ol, band: [40, 55], together: true } });
+  }
   if (painted && type === 'duskwick_coral_shrub') {
     const far = paintedPart(type + '_far');
     if (far) painted.lod = { geo: far.geo, hull: far.ol, band: [38, 48], ink: [44, 55] };

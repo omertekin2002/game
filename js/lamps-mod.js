@@ -19,6 +19,8 @@ import { G, sfx } from './core.js';
 import { test } from './cond.js';
 import { hintDone } from './entities.js';
 import { EV } from './events.js';
+import { paintedPart } from './props.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JETTY_LAMP } from './props-kit.js';
 import { ALL, LAMP, PAST, ROUND, burnAt, flag, lampsLit, lightLamp, nextLamp, roundOn, settle } from './lamp-round.js';
 import { LAMPS, LONG_DOOR, awake, lampFlag } from './realms/duskwick/stories.js';
@@ -122,11 +124,20 @@ export default {
   },
   /** the way into the Long House: what is seen of its room, and its round door on its hinge */
   buildDoor(W, h) {
-    const m = longHouseDoor(), mat = toonMat({ occ: true, glow: true, nightGlow: true, glowBase: 0.35 }), g = (this.group = new THREE.Group());
+    const painted = paintedPart('longhouse_room'), m = longHouseDoor(painted), mat = toonMat({ occ: true, glow: true, nightGlow: true, glowBase: 0.35 }), g = (this.group = new THREE.Group());
     this.own = [mat, m.room.geo, m.room.ol, m.leaf.geo, m.leaf.ol].filter(Boolean);
     this.room = meshWithOutline(m.room, mat, null, { cast: false, receive: true });
     this.leaf = meshWithOutline(m.leaf, mat, sharedOutline('prop'), { cast: true, receive: true });
     this.leaf.position.set(...m.hinge);
+    // At rest the furniture and swinging leaf can share a single ink draw.
+    // Express the room hull in the fully open leaf's coordinates.
+    if (painted?.ol) {
+      const ink = this.leaf.children.find((o) => o.geometry === m.leaf.ol);
+      const room = painted.ol.translate(...m.hinge.map((x) => -x)).rotateY(DOOR.open);
+      const open = mergeGeometries([m.leaf.ol, room]);
+      this.own.push(open);
+      this.leaf.userData.doorInk = { ink, open, moving: m.leaf.ol };
+    }
     g.add(this.room, this.leaf); g.name = 'long house door';
     g.position.set(h.x, h.y, h.z); g.rotation.y = h.rot || 0;
     g.traverse((o) => { o.userData.warm = true; });
@@ -145,6 +156,8 @@ export default {
     if (!this.group) return;
     this.room.visible = this.leaf.visible = k > 0;   // (shut, the house's own painted one is there)
     this.leaf.rotation.y = -DOOR.open * smoothstep(0, 1, k);
+    const hull = this.leaf.userData.doorInk;
+    if (hull) hull.ink.geometry = k === 1 ? hull.open : hull.moving;
   },
   /** everything at once as the save has it: a new session, a new World, the title */
   sync() {

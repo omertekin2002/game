@@ -593,11 +593,12 @@ export class Scenery {
       let smax = 0;
       for (const p of items) smax = Math.max(smax, p.s || 1);
       const cls = classOf(kind, bs.radius * smax);
-      const own = model.lod || null;   // S-082a: a model that brings its proxy ({ geo, hull, band, ink })
+      const together = model.lod?.together ? model.lod : null;
+      const own = together ? null : model.lod || null;   // S-082a: a model that brings its proxy ({ geo, hull, band, ink })
       const range = classRange(cls);
       // LOD: trees always; other classes when the model is heavy ([band start, band end, proxy triangles])
       // (a layer of a few instances, such as the 12 lamps or the one well, keeps its full model: the saving is nil)
-      const lodCfg = own ? own.band : cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
+      const lodCfg = together ? null : own ? own.band : cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
       // the welded draw copy of the model and its LOD proxy (+ the proxy's hull): cached with the model (derived())
       const geo = weldIndexed(model.geo), px = own ? { pg: weldIndexed(own.geo), hull: own.hull } : lodCfg ? proxyOf(model.plain || model.geo, lodCfg[2], type, skin) : null, pg = px ? px.pg : null;
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
@@ -670,6 +671,9 @@ export class Scenery {
       const bodyCut = cut && !model.geo.userData.trunkRadius ? [cut[0], cut[1], cut[1], cut[3]] : cut;
       const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, ...(!skin && { grad: 'terrain', rim: 0 }), map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...near, ...(bodyCut ? { cut: bodyCut } : {}) }, use) : variant(kind, near, use);
       L.m0 = inst(geo, mat0, base.cast);
+      // Swap the whole house layer with hysteresis. A mixed view keeps the detailed
+      // cabins in one draw and one hull, without a second pair for distant cabins.
+      if (together) L.swap = { band: together.band, near: geo, ink: model.ol, far: weldIndexed(together.geo), hull: together.hull };
       if (tufts && !skin) {
         // Low quality switches the existing layer back to the code tuft. Keep its slots and cut state.
         L.cards = { geo, mat: mat0, mesh: weldIndexed(propModel(type).geo), plain: variant(kind, fo, use), colors: L.C };
@@ -836,6 +840,13 @@ export class Scenery {
         if (cone && !off && d > lod0 && d <= far1) { if (L.cast && inBox(k)) tmp.c[nc++] = k; else tmp.d[nd++] = k; }
         if (!cone && L.ms && !off && d < 120 && inBox(k)) tmp.e[ne++] = k;
       }
+    }
+    if (L.swap) {
+      const s = L.swap, limit = s.band[L.m0.geometry === s.far ? 0 : 1];
+      const far = !off && !L.items.some((_, k) => Math.hypot(L.x[k] - v.x, L.z[k] - v.z) < limit);
+      L.m0.geometry = far ? s.far : s.near;
+      if (L.ol0) L.ol0.geometry = far ? s.hull : s.ink;
+      if (L.ms) L.ms.geometry = s.far;
     }
     L.n0 = na + nb; L.n0s = na; L.nOl = no; L.n1 = nc + nd; L.n1s = nc; L.ns = ne;
     writeMesh(L, L.m0, L.slot0, tmp.a, na, tmp.b, nb);
