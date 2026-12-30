@@ -489,12 +489,14 @@ export function barrelParts() {
 export function blockParts(P, variant) {
   const o = parts();
   if (variant) OVERLAY['block:' + variant](o, P);
+  if (o.prop.painted('int_block')) return o;
   o.wall.rbox(1.9, 1.9, 1.9, 0.22, P.body, { y: 0.95 });
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; o.prop.disc(0.36, KIT.spiral, { seg: 4, ry: a, x: Math.sin(a) * 0.96, z: Math.cos(a) * 0.96, y: 0.95, glow: 0.3, outline: false }); }
   return o;
 }
 /** S-062: two knotted roots round a push-block, a little out of its faces: one lying over its inlays, one upright beside them (int_block_root) */
 function blockBands(o) {
+  if (o.prop.painted('int_block_root')) return;
   const band = (flat) => {
     const pts = [], n = 16, R = 0.99;
     for (let i = 0; i < n; i++) {
@@ -507,14 +509,17 @@ function blockBands(o) {
 }
 export function plateParts(P, variant) {
   const o = parts();
-  o.wall.cyl(0.8, 0.8, 0.1, P.rock, { seg: 10, y: 0.05 });
-  if (variant === 'hold') OVERLAY['plate:hold'](o, P);
-  else o.wall.disc(0.45, P.key, { seg: 6, rx: -Math.PI / 2, y: 0.102, outline: false });
+  if (!o.prop.painted(variant === 'hold' ? 'int_plate_hold' : 'int_plate')) {
+    o.wall.cyl(0.8, 0.8, 0.1, P.rock, { seg: 10, y: 0.05 });
+    if (variant === 'hold') OVERLAY['plate:hold'](o, P);
+    else o.wall.disc(0.45, P.key, { seg: 6, rx: -Math.PI / 2, y: 0.102, outline: false });
+  }
   if (variant !== 'hold') o.decal.add(new THREE.PlaneGeometry(1.5, 1.5), 0xffffff, { rx: -Math.PI / 2, y: 0.105, uv: 'own', outline: false });
   return o;
 }
 export function switchParts(P, variant) {
   const o = parts();
+  if (o.prop.painted(variant === 'on' ? 'int_switch_on' : 'int_switch')) return o;
   o.prop.cyl(0.22, 0.3, 0.6, P.rock, { seg: 6, y: 0.3 });
   if (variant === 'on') OVERLAY['switch:on'](o, P);
   else o.prop.octa(0.3, KIT.crystal, { y: 0.98, sy: 1.4, glow: 0.6 });
@@ -581,11 +586,13 @@ export function rubbleParts(P) {
 }
 export function leverParts(P) {
   const o = parts();
+  if (o.prop.painted('int_lever')) return o;
   o.prop.cyl(0.3, 0.3, 0.2, P.rock, { seg: 6, y: 0.1 });
   return o;
 }
 export function lever_armParts(P) {
   const o = parts();
+  if (o.prop.painted('int_lever_arm')) return o;
   o.prop.box(0.08, 0.9, 0.08, KIT.wood, { y: 0.4, rx: 0.45, z: 0.2 });       // the arm (tilted toward +z: at rest)
   o.prop.ico(0.1, P.accent, { y: 0.8, z: 0.39 });
   return o;
@@ -655,6 +662,27 @@ function lampInView(p, frustum, eye, walls) {
     const x = w.x - eye.x, z = w.z - eye.z;
     const k = w.hx < w.hz ? x / dx : z / dz;   // parallel rays fail the range check below
     if (k > 0 && k < 1 && Math.abs(x - k * dx) < w.hx - lampBall.radius && Math.abs(z - k * dz) < w.hz - lampBall.radius) return false;
+  }
+  return true;
+}
+// Cull the posed bounds, including a margin for the ink. At the wall's centre plane
+// every ray to this box must fall in solid stone before it can hide a puzzle piece.
+const puzzleBox = new THREE.Box3(), puzzleCentre = new THREE.Vector3(), puzzleSize = new THREE.Vector3();
+function puzzleInView(im, i, frustum, eye, walls) {
+  im.getMatrixAt(i, _m);
+  if (_m.getMaxScaleOnAxis() < 0.005) return false;   // inactive switch or vanished block
+  puzzleBox.copy(im.geometry.boundingBox).applyMatrix4(_m).expandByScalar(0.055);
+  if (!frustum.intersectsBox(puzzleBox)) return false;
+  const c = puzzleBox.getCenter(puzzleCentre), r = puzzleBox.getSize(puzzleSize).multiplyScalar(0.5);
+  const dx = c.x - eye.x, dz = c.z - eye.z;
+  for (const w of walls) {
+    if (w.low) continue;
+    const x = w.x - eye.x, z = w.z - eye.z;
+    const k = w.hx < w.hz ? x / dx : z / dz;
+    if (!(k > 0 && k < 1)) continue;
+    const y = eye.y + k * (c.y - eye.y);
+    if (y - k * r.y < w.h - WALL_H || y + k * r.y > w.h - 0.2) continue;
+    if (Math.abs(x - k * dx) + k * r.x < w.hx && Math.abs(z - k * dz) + k * r.z < w.hz) return false;
   }
   return true;
 }
@@ -1020,8 +1048,10 @@ export class InteriorKit {
       const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
       const im = this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
       // The dungeon spans many rooms. Keep one draw per material, with its visible lamps first.
-      if (o.prop.paintedLamp && list.length > 1 && list.every((p) => p.id)) {
-        this.lampBatches.push({ im, slots: list.map((p) => this.slots[p.id].at(-1)) });
+      const puzzle = /^(block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
+      if ((puzzle || (o.prop.paintedLamp && list.length > 1)) && list.every((p) => p.id)) {
+        if (puzzle) { geo.computeBoundingBox(); im.frustumCulled = false; if (im.userData.hull) im.userData.hull.frustumCulled = false; }
+        this.lampBatches.push({ im, puzzle, slots: list.map((p) => this.slots[p.id].at(-1)) });
       }
     }
   }
@@ -1173,13 +1203,14 @@ export class InteriorKit {
   }
   /** Compact the lamp instances in place. Keep the hidden slots addressable for Kindle and the Wick Wheel. */
   cullLamps(frustum, eye, walls) {
-    for (const { im, slots } of this.lampBatches) {
+    for (const { im, slots, puzzle } of this.lampBatches) {
       const a = im.instanceMatrix, c = im.instanceColor;
       let n = 0;
       for (let i = 0; i < slots.length; i++) {
         const sl = slots[i];
         // The Y scale stays on the diagonal for these upright fixtures. The inactive variant is scaled to 0.001.
-        if (a.array[a.itemSize * i + 5] < 0.01 || !lampInView(sl.p, frustum, eye, walls)) continue;
+        if (puzzle ? !puzzleInView(im, i, frustum, eye, walls)
+                   : a.array[a.itemSize * i + 5] < 0.01 || !lampInView(sl.p, frustum, eye, walls)) continue;
         if (i !== n) {
           const other = slots[n];
           im.getMatrixAt(i, _m); im.getColorAt(i, _c);
