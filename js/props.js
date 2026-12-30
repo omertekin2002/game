@@ -886,6 +886,7 @@ export function installPropModels(models) {
  *  stays as first installed for the session; nothing to do while they are empty */
 export function installLandModels(models, land) {
   if (land === 'duskwick' && !kit.has('hibiscus')) installFoliage(models);
+  if (land === 'duskwick') models.kit_moths?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) {
     const slot = models[key] ? key : 'prop_' + key;   // (a landmark's slot is prop_duskwick_tower for the type duskwick_tower: S-084b)
     if (!models[slot] || kit.has(key)) continue;
