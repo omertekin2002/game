@@ -4,4 +4,4 @@ Run `python3 tools/art/lighthouse-furniture/build.py` from the game checkout wit
 
 All dimensions are metres in each builder’s own frame. The lamp glass is centred on its turning axis and the game supplies its height and glow. The bottle is an open-front half-shell. The recessed crab is cut into the hammock panel. No runtime randomness or collision records are added.
 
-`accepted.patch` is the complete integration diff against `3174b7f96f10b726e891c74feb72b5aab6a5f553`. It includes the lighthouse builder edits. The procedural versions remain available with `?noassets=kit_lighthouse`.
+The procedural versions remain available with `?noassets=kit_lighthouse`.
