@@ -24,6 +24,7 @@ import { Assets, makeModel } from './assets.js';
 import { treeFestival } from './festival.js';
 import { buildVillage, chimneySteam } from './village.js';
 import { canopy } from './canopy.js';
+import { shadowOnlyNear } from './scatter.js';
 import { Halos } from './fx.js';
 import { SIGNS, SEED_ORDER } from './data.js';
 import { paintedPart, HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS, rootDoorBuilt, ROOT_DOOR_SIZE } from './props.js';
@@ -152,7 +153,7 @@ function kerbRow(im, om, row) {
   im.userData.warm = om.userData.warm = true;   // whichever is hidden at boot is compiled all the same
   return { im, om, P: Float32Array.from(row.flatMap((s) => [s.x, s.z])), M: im.instanceMatrix.array.slice(), C: im.instanceColor ? im.instanceColor.array.slice() : null };
 }
-const KERB_NEAR = 26, RING_NEAR = 48;   // m from the camera to a path stone, and to the middle of an arena
+const KERB_NEAR = 26, RING_NEAR = 36;   // m from the camera to a path stone, and to the middle of an arena
 /** C10 tag for an object that stands at its own origin (a group placed where it stands: arena rings, the frog). WP7's
  *  culler measures from the object's origin, so only `o` carries the distance: its children ride on its visibility and
  *  fade and are tagged { dist: Infinity } (never tracked on their own), and an instanced mesh is never put in the generic
@@ -871,6 +872,7 @@ const mod = {
       if (!geo) continue;
       const g = meshPair({ geo: weldIndexed(geo), ol }, i ? this.mats.ring : this.mats.market, this.mats.olProp, { receive: true, cast: !i });
       g.name = i ? 'Garden walks' : 'Sprout market';
+      if (!i) shadowOnlyNear(g, [...W.village.props.map((p) => [p.x, p.y + 1.5, p.z, 4]), ...W.houses.map((h) => [h.x, h.y + 0.5, h.z, 7])]);
       this.root.add(this.spanCull(g, pts, i ? 49 : 87));
     }
   },

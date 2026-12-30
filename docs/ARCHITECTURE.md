@@ -2649,7 +2649,7 @@ needs no code change.
 - Scenery (`scatter.js`): one instanced layer per prop type, packed on the CPU per frame by view cone and distance class
   (`Scenery.cull(view, force)`). Deco (grass, flowers, pebbles, shells) shrinks away over 25–35 m, glowing deco over
   50–60 m, small props over 80–90 m; boulders, buildings, bridges and the Great Tree are never culled. Trees and heavy
-  props have generated proxies (`perf/lod.js`) with their own ink hull, crossfaded over 38–48 m. Full models cast their
+  props have generated proxies (`perf/lod.js`) with their own ink hull, crossfaded over 30–40 m. Full models cast their
   own shadow within 20 m, proxies beyond and behind the view (`LAYER_SHADOW`). Stable prop ids: `p._inst = { L, k }`;
   `scenery.hide(p) / show(p)`. A chest is one mesh and one line while its lid rests, shut or open (`ch.still`), and box and lid only while it moves (`stillChest`, S-087).
 - Canopy cutaway: a scatter tree whose axis is within its canopy radius + 1.2 m of the camera (ground plane) is dithered
@@ -3671,5 +3671,5 @@ keep those numbers. The detail files record each round's measurements and decisi
 build session), none of which are part of the repository. Decisions that differ
 from the original plan and are kept on purpose: the ending looks up with FOV +8°; the TP lock boom grows +2.0 m during
 Frostbun's leap; one swing-magnetism table for both views; boss HP doubled (48 / 48 / 50) with every big attack taking
-half a heart; passive enemy contact does not hurt; tree LOD over 38–48 m; dynamic resolution scales the main pass, not
+half a heart; passive enemy contact does not hurt; tree LOD over 30–40 m; dynamic resolution scales the main pass, not
 the canvas; the sky drawn in the main scene at depth 1; fog full by 270 m; the lighthouse on the beach by Pinch's cove.

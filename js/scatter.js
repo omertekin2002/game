@@ -46,6 +46,27 @@ import { landmarkParts } from './realms/landmarks-view.js';
 
 /** how far a chest's lid opens (rad) */
 const CHEST_LID = 1.9;
+/** a mesh of many things merged in world coordinates casts only the shadows that can fall into the sun's shadow box: `balls` ([x, y, z, radius, start,
+ *  count]) are the things in it, start and count their part of the index (left out: the whole mesh). three only tests the ball round them all, so the
+ *  whole village was drawn into the shadow map for one house at the box's edge */
+export function shadowOnlyNear(root, balls) {
+  const v = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    let start = 0, count = Infinity;
+    o.onBeforeShadow = function (r, ob, cam, sun) {
+      const E = Math.max(sun.right, -sun.left, sun.top, -sun.bottom), G = this.geometry;
+      ({ start, count } = G.drawRange);
+      let a = Infinity, b = 0;
+      for (const [x, y, z, d, s = 0, n = Infinity] of balls) {
+        v.set(x, y, z).applyMatrix4(sun.matrixWorldInverse);
+        if (Math.abs(v.x) < E + d && Math.abs(v.y) < E + d) { a = Math.min(a, s); b = Math.max(b, s + n); }
+      }
+      G.setDrawRange(b ? a : 0, b ? b - a : 0);
+    };
+    o.onAfterShadow = function () { this.geometry.setDrawRange(start, count); };
+  });
+}
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
 const THORN_GLB = { ring: 'thornvine_ring', pouch: 'home_gem_pouch' };   // S-013 model slots
@@ -866,6 +887,8 @@ export class Scenery {
     const put = (k) => mergeGeometries(all.map(([m, at]) => m[k].clone().rotateY(at.rot).translate(at.x, at.y - 0.05, at.z)), false);
     const g = meshWithOutline(this.ownBuilt({ geo: put('geo'), ol: put('ol') }), big.m, big.ol, { receive: true });
     g.name = 'buildings';
+    let start = 0;
+    shadowOnlyNear(g, all.map(([m, at]) => { const n = m.geo.index ? m.geo.index.count : m.geo.attributes.position.count; start += n; return [at.x, at.y + 2.4, at.z, 5, start - n, n]; }));
     g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance
     this.root.add(g);
   }

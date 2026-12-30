@@ -490,10 +490,10 @@ export const perf = {
   far: 300,                   // world camera far plane (the sky is its own layer, WP8)
   // instanced scenery: per class cull distance (scale fade over the last `fade` m); trees swap to LOD1 over lodBand
   cull: { deco: 35, decoFade: 10, glow: 60, glowFade: 10, small: 90, smallFade: 10, big: Infinity },
-  // full tree + hull below lodBand[1], a ≤ lodTris proxy (+ its own hull) above lodBand[0] (Bayer crossfade). 38–48 m, not
-  // arch's 45–55: the fitted proxies hold up at 35 m and trees are the biggest GPU cost (a round tree is 1526 + 1454 hull
+  // full tree + hull below lodBand[1], a ≤ lodTris proxy (+ its own hull) above lodBand[0] (Bayer crossfade). 30–40 m, not
+  // arch's 45–55: the fitted proxies hold up at 30 m and trees are the biggest GPU cost (a round tree is 1746 + 1634 hull
   // triangles, its proxy 172 + 172). 180, not 150: a round tree's 8 canopy lobes stay icosahedra (octahedra read as diamonds)
-  lodBand: [38, 48], lodTris: 180,
+  lodBand: [30, 40], lodTris: 180,
   // proxies for the other heavy layers (model > lodMin triangles): [band start, band end, proxy triangles] per class
   lod: { small: [40, 50, 120], glow: [24, 32, 60], big: [50, 60, 80] }, lodMin: 400, lodMinTotal: 20000, // (layers ≥ that many triangles)
   coneMargin: 22,             // degrees added to the frustum's XZ half-angle; re-pack when the look turns by half of it
@@ -501,7 +501,7 @@ export const perf = {
   repackMove: 1.0,            // re-pack when the camera moved this far (m) since the last pack
   nearAll: 3.0,               // items within this (+ their radius) are packed whatever the view direction
   shadowPad: 4,               // light-space margin (m) for shadow-only casters behind the view
-  shadowFullR: 20,            // full models cast their own shadow up to this distance; beyond it (and behind the view) the proxy does
+  shadowFullR: 14,            // full models cast their own shadow up to this distance; beyond it (and behind the view) the proxy does
   // outlines: clip-space px at 1080p (scaled by the pass height), far fade band (m), and near the eye never thinner than
   // `w` metres projected (the foundation's near ink: 0.75 × its world widths), capped at outlineCap px at 1080p
   outline: {
