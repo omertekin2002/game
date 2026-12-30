@@ -422,6 +422,9 @@ export default {
       if (b.solid && !b.mode && Math.abs(p.x - b.x) < BLOCK_HALF && Math.abs(p.z - b.z) < BLOCK_HALF) b.solid = b.col.active = false;
     }
   },
+  afterCamera() {
+    if (this.view) this.view.kit.cullLamps(this.game.frustum, this.game.camera.position, this.W.dungeon.walls);
+  },
   afterStep(dt) {
     const g = this.game, W = this.W;
     if (this.warmActors.length) this.dropWarm();

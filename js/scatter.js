@@ -30,7 +30,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
 import { bedModel, gateModel, lookModel, rockModel } from './props-finds.js';
-import { hasStoneLook, propModel, skinGeo, landCards, HOME_CARDS, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { hasPart, propModel, skinGeo, landCards, HOME_CARDS, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
@@ -547,12 +547,12 @@ export class Scenery {
     for (const p of list) {
       let look = p.type;
       if ((!skin || skin === 'duskwick') && look === 'bush' && hash2(Math.round(p.x * 10), Math.round(p.z * 10), 37) < 0.5) look = 'bush_b';
-      if ((look === 'rock' || look === 'boulder') && hasStoneLook(look)) {
+      if ((look === 'rock' || look === 'boulder') && hasPart(look)) {
         const alt = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 53) < 0.5;
         const region = this.W.regionAt?.(p.x, p.z);
         const suffix = skin === 'duskwick' ? (alt ? '_dusk_b' : '') :
           region === REGION.PEAKS ? '_snow' : region === REGION.SHORES ? '_shore' : alt ? '_b' : '';
-        if (suffix && hasStoneLook(look + suffix)) look += suffix;
+        if (suffix && hasPart(look + suffix)) look += suffix;
       }
       let a = byType.get(look);
       if (!a) byType.set(look, (a = []));
@@ -659,7 +659,7 @@ export class Scenery {
       }
       if (base.ol && model.ol) {
         // its own material: no hull while the eye is inside this model's radial profile (in a pine tier, a bush, a crown)
-        const olm = olVariant(kind, band, 0, null, look, cut);
+        const olm = olVariant(kind, band, 0, null, skin ? look + '@' + skin : look, cut);
         setHullProfile(olm, derived(model.ol, 'prof', () => radialProfile(model.ol)));
         const om = this.own(new THREE.InstancedMesh(model.ol, olm, n));   // own instance buffer: only the items inside the hull's fade end
         om.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -825,8 +825,10 @@ export class Scenery {
     this.cullOff = !!on; this.dirty = true;
     const BIG = [1e9, 2e9], keep = this._base || (this._base = new Map());
     for (const L of this.layers) {
-      for (const m of [L.m0, L.ol0, L.m1, L.olP, L.ms]) {
-        const u = m && m.material.userData;
+      const mats = [L.m0, L.ol0, L.m1, L.olP, L.ms].map((m) => m && m.material);
+      if (L.cards) mats.push(L.cards.mat, L.cards.plain);   // the quality level swaps the two: both follow
+      for (const m of mats) {
+        const u = m && m.userData;
         if (!u) continue;
         for (const k of ['lodBand', 'instFade', 'far']) {
           const un = u[k];

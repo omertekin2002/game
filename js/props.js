@@ -874,7 +874,7 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
 export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
   installFoliage(models);
@@ -893,7 +893,7 @@ export function installLandModels(models, land) {
   }
 }
 
-export const hasStoneLook = (name) => kit.has(name);
+export const hasPart = (name) => kit.has(name);
 
 export function paintedPart(name) {
   const src = kit.get(name);
@@ -981,10 +981,7 @@ export function propModel(type, skin = null) {
   if ((type === 'bush' || type === 'bush_b') && skin === 'duskwick') {
     const key = type + '@duskwick';
     if (cache[key]) return cache[key];
-    if (kit.has('hibiscus')) {
-      return (cache[key] = bushCrown(type === 'bush_b', (b, m) => addPaintedPart(b, 'hibiscus', m)));
-    }
-    type = 'bush';   // use the existing skin and coral stars without the kit
+    return (cache[key] = bushCrown(type === 'bush_b', (b, m) => addPaintedPart(b, 'hibiscus', m) || DUSKWICK.bushStar(b, m)));   // (coral stars without the kit)
   }
   if (skin && LANDS[skin] && LANDS[skin].SKINS[type]) {
     const key = type + '@' + skin;

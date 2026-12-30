@@ -1335,6 +1335,12 @@ export function giftBoxBuilt() {
 export function lanternBuilt(s = 1, glow = 1) {
   return cached('lantern' + s + ':' + glow, () => {
     const b = new GB(), at = (x, y, z = 0) => ({ x: x * s, y: y * s, z: z * s });
+    const kit = new GB(), scale = new THREE.Matrix4().makeScale(s, s, s);
+    if (addPaintedPart(kit, 'lantern_twig', scale) && addPaintedPart(kit, 'lantern_bulb', scale)) {
+      const g = kit.parts[1].attributes.glow;
+      for (let i = 0; i < g.count; i++) g.setX(i, g.getX(i) * glow);
+      return kit.build();
+    }
     b.tube([[0, 0, 0], [0.008, 0.04, 0], [-0.004, 0.08, 0.003], [0, 0.115, 0]].map((p) => p.map((v) => v * s)), 0.0125 * s, 0x8a5a3c, { tseg: 4, rs: 5 });
     b.cyl(0.02 * s, 0.013 * s, 0.018 * s, 0x6b4430, { ...at(0, 0.006), seg: 6, outline: false });
     // the glass: a closed bud, a gold vein on every other rib

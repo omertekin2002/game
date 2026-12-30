@@ -551,7 +551,9 @@ export default function register(suite) {
       const { game, D } = t, W = await enter(t);
       if (!W) return;
       const sc = game.scenery, gl = game.renderer.getContext(), M = window.ASSET_MANIFEST.billboards, layer = (type) => sc.layers.find((L) => L.type === type);
-      t.eq(sc.layers.map((L) => L.type).sort().join(' '), W.scatterTypes.filter((q) => q !== 'duskwick_moth_lantern').concat(ONCE, ONE_OF).sort().join(' '), 'a layer for each of its instanced types (the lanterns are a mesh of their own) and each landmark and piece of the kit that stands but once');
+      const twice = sc.layers.map((L) => L.type).sort().filter((q, i, l) => q === l[i - 1]);
+      t.eq(twice.join(' '), 'boulder bush rock', 'the bushes and the stones grow in two shapes, nothing else has a second layer');
+      t.eq([...new Set(sc.layers.map((L) => L.type))].sort().join(' '), W.scatterTypes.filter((q) => q !== 'duskwick_moth_lantern').concat(ONCE, ONE_OF).sort().join(' '), 'a layer for each of its instanced types (the lanterns are a mesh of their own) and each landmark and piece of the kit that stands but once');
       // the shipped palms, rocks and bushes, in the colours of what is drawn, near and (the palm's proxy) far off
       const mean = (g, keep = () => true) => { const c = g.attributes.color, a = [0, 0, 0]; let n = 0; for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)]; if (keep(v)) { v.forEach((q, k) => { a[k] += q; }); n++; } } return n ? a.map((q) => q / n) : [9, 9, 9]; };
       const like = (a, hex, tol) => new t.THREE.Color(hex).toArray().every((v, k) => Math.abs(v - a[k]) < tol), bark = (v) => v[0] > v[1] * 1.2, seenIn = {};
@@ -559,7 +561,7 @@ export default function register(suite) {
         const w = mean(m.geometry, bark), l = mean(m.geometry, (v) => !bark(v)); seenIn[far] = [w, l].map((a) => a.map((v) => +v.toFixed(3)));
         t.ok(like(w, DUSK.trunk, 0.09) && like(l, DUSK.leaf, 0.15), `the palm ${far}: brown trunk, teal leaves`, seenIn[far]);
       }
-      for (const type of ['rock', 'boulder']) t.ok(like(mean(layer(type).m0.geometry), DUSK.basalt, 0.08), `the ${type} is basalt`, mean(layer(type).m0.geometry));
+      for (const L of sc.layers.filter((q) => q.type === 'rock' || q.type === 'boulder')) { const a = mean(L.m0.geometry); t.ok(like(a, DUSK.violet, 0.08) || like(a, DUSK.basalt, 0.08), `the ${L.look} is basalt, painted or code-built`, a); }
       const petals = (g) => { const c = g.attributes.color; let n = 0; for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.9 && c.getY(i) < 0.62 && c.getZ(i) > 0.15) n++; return n; };
       t.ok(petals(layer('bush').m0.geometry) > 40, 'coral blossoms on the bush', petals(layer('bush').m0.geometry));
       t.note('the palm\'s colours', seenIn);
@@ -571,7 +573,7 @@ export default function register(suite) {
       // the pixels a type changes: the frame with it against the frame without it
       const shoot = () => { game.renderer.render(game.scene, game.camera); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
       const seen = (type) => {
-        const L = layer(type), ms = [L.m0, L.ol0, L.m1, L.olP].filter(Boolean), was = ms.map((m) => m.visible), a = shoot();
+        const ms = sc.layers.filter((L) => L.type === type).flatMap((L) => [L.m0, L.ol0, L.m1, L.olP]).filter(Boolean), was = ms.map((m) => m.visible), a = shoot();
         ms.forEach((m) => { m.visible = false; });
         const b = shoot(); ms.forEach((m, i) => { m.visible = was[i]; });
         let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++;
@@ -799,7 +801,7 @@ export default function register(suite) {
       if (!W) return;
       const sc = game.scenery, cam = game.camera, p = game.player.pos, v = new THREE.Vector3(), layer = (type) => sc.layers.find((L) => L.type === type);
       const render = () => { const gl = game.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); game.renderer.render(game.scene, cam); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
-      const seen = (type) => { const L = layer(type), ms = [L.m0, L.ol0, L.m1, L.olP].filter(Boolean), was = ms.map((m) => m.visible), a = render(); ms.forEach((m) => { m.visible = false; }); const b = render(); ms.forEach((m, i) => { m.visible = was[i]; }); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
+      const seen = (type) => { const ms = sc.layers.filter((L) => L.type === type).flatMap((L) => [L.m0, L.ol0, L.m1, L.olP]).filter(Boolean), was = ms.map((m) => m.visible), a = render(); ms.forEach((m) => { m.visible = false; }); const b = render(); ms.forEach((m, i) => { m.visible = was[i]; }); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
       D.setTime(11);
       for (const mode of ['fp', 'tp']) {
         D.setView(mode); D.teleport(-8, 128, Math.PI, 0); t.frames(60); t.frames(2, { draw: true });

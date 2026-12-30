@@ -226,6 +226,7 @@ function nookFrame() {
 /** a glowroot sconce: a root curling out of the wall round a glowing bud */
 function nookSconce() {
   const o = parts(), b = o.prop;
+  if (b.painted('nook_sconce')) return o;
   root(b, [[0, 1.15, 0.02], [0.03, 1.32, 0.13], [-0.02, 1.48, 0.24], [0, 1.6, 0.27]], 0.045, N.rootLight, { tseg: 6 });
   root(b, [[-0.1, 1.95, 0.01], [-0.13, 1.8, 0.12], [-0.08, 1.62, 0.2], [0, 1.52, 0.26]], 0.03, N.root, { tseg: 5, rs: 4 });
   b.lathe([[0.02, 0], [0.1, 0.05], [0.13, 0.15], [0.09, 0.27], [0.001, 0.34]], N.glow, { y: 1.6, z: 0.27, seg: 8, glow: 0.6, ...plain });

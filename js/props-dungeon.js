@@ -210,6 +210,7 @@ function wallLow(P, more = '') {
 }
 function lanternPost() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_lantern_post')) return o;
   limb(b, [[0.02, -0.05, 0.02], [-0.04, 0.7, 0.03], [0.03, 1.5, -0.03], [0, 2.36, 0]], 0.12, 0.07, R.bark, { tseg: 5 });
   b.ico(0.1, R.light, { y: 2.38, sy: 0.7 });
   for (let i = 0; i < 3; i++) { const a = 0.5 + (i * Math.PI * 2) / 3, s = Math.sin(a), c = Math.cos(a); limb(b, [[s * 0.04, 0.3, c * 0.04], [s * 0.16, 0.1, c * 0.16], [s * 0.36, -0.03, c * 0.36]], 0.08, 0.04, R.bark, { tseg: 2, rs: 4 }); }

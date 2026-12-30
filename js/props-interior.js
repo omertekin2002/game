@@ -34,7 +34,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, outlineMat, outlineGeometry } from './toon.js';
-import { addPaintedPart } from './props.js';
+import { addPaintedPart, hasPart } from './props.js';
 import { perf as TP } from './tune.js';
 import { Assets, makeModel } from './assets.js';
 import { WINDOW_SKY, windowCard } from './window-card.js';
@@ -113,7 +113,7 @@ const OVERLAY = {
   'chest_small:chime': (o, P, m) => fitting(o, 'chest_small_chime', m) || o.prop.ico(0.12, P.accent, { y: 0.86, glow: 0.6, outline: false }),                        // the Chime Stone's star
   'plate:hold': (o, P) => o.wall.quad(0.8, 0.8, P.key, { rx: -Math.PI / 2, y: 0.104, outline: false }),                     // the square inlay
   'switch:on': (o) => o.prop.octa(0.32, KIT.crystalOn, { y: 0.98, sy: 1.4, glow: 0.35 }),                                     // the crystal in gold
-  'lantern_wall:on': (o) => o.lamp.ico(0.27, KIT.lit, { y: 1.97, z: 0.5, glow: 0.36, outline: false }),                           // the paper lit from inside, seen from across the dark
+  'lantern_wall:on': (o) => o.lamp.painted('int_lantern_wall_on') || o.lamp.ico(0.27, KIT.lit, { y: 1.97, z: 0.5, glow: 0.36, outline: false }),                           // the paper lit from inside, seen from across the dark
   torch: (o) => torchFlame(o),                                                                                                    // its fire (S-063)
   'block:root': (o) => blockBands(o),                                                                                             // two roots round it (S-062)
 };
@@ -147,6 +147,13 @@ export function mix(a, b, k) { return _c.setHex(a).lerp(_c2.setHex(b), k).getHex
  *  the piece (one repeat per 2 m on the face's two axes), so a wall run on the 2 m grid tiles in world space; o.uv
  *  'own' keeps the geometry's own uv (cards) */
 class KB {
+  painted(name) {
+    if (!addPaintedPart(this, name)) return false;
+    this.paintedLamp = name === 'int_lantern_wall' || name === 'int_torch';
+    const g = this.parts.at(-1);
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    return true;
+  }
   constructor() { this.parts = []; this.ol = []; }
   add(geo, color, o = {}) {
     let g = geo.index ? geo.toNonIndexed() : geo;
@@ -428,6 +435,7 @@ export function stairsParts(P) {
 }
 export function torchParts() {
   const o = parts();
+  if (o.prop.painted('int_torch')) { torchFlame(o); return o; }
   o.prop.box(0.24, 0.34, 0.05, KIT.iron, { y: 1.55, z: 0.025 });          // the wall plate
   o.prop.box(0.07, 0.07, 0.48, KIT.iron, { y: 1.55, z: 0.27 });           // the bracket
   o.prop.cyl(0.14, 0.05, 0.24, KIT.iron, { seg: 6, open: true, y: 1.72, z: 0.52 });   // the tulip cup
@@ -445,6 +453,16 @@ function flameCard(o, x, y, z, w, h) {
 }
 export function lantern_wallParts(P, variant = null) {
   const o = parts(), on = variant === 'on';
+  if (o.prop.painted('int_lantern_wall')) {
+    if (on) {
+      // Only the sleeping petals carry glow. Swap them for the lamp glass, keeping the shared silhouette hull.
+      const g = o.prop.parts[0], glow = g.attributes.glow, mount = [];
+      for (let i = 0; i < glow.count; i += 3) if (!glow.getX(i)) mount.push(i, i + 1, i + 2);
+      o.prop.parts[0] = g.setIndex(mount).toNonIndexed();
+      OVERLAY['lantern_wall:on'](o);
+    }
+    return o;
+  }
   o.prop.box(0.06, 0.06, 0.46, KIT.brass, { y: 2.3, z: 0.23, rx: -0.12 });   // the bracket, curling up a little
   (on ? o.lamp : o.prop).lathe([[0.001, 0], [0.18, 0.06], [0.24, 0.25], [0.18, 0.44], [0.001, 0.5]], on ? KIT.lit : KIT.paper, { seg: 6, y: 1.72, z: 0.5, glow: on ? 0.36 : 0.16 });   // (unlit: pale enough to find in a dark room)
   o.prop.cyl(0.12, 0.14, 0.06, KIT.brass, { seg: 6, y: 2.24, z: 0.5, outline: false });
@@ -624,6 +642,22 @@ const GLYPH = {
   g: ['arch', 'door_glowbud'], p: ['plate'], P: ['plate:hold'], b: ['block'], s: ['switch', 'switch:on'], r: ['lever', ['lever_arm', 0.2]], '^': ['stairs', 'stair_warp'], I: ['pillar'],
   '?': ['sign'], '!': ['brazier'],
 };
+// Radius includes the hook, flame and ink. A wall can hide the entire lamp only if
+// the ray to its centre crosses the wall with a full radius to spare on every side.
+const lampBall = new THREE.Sphere(new THREE.Vector3(), 0.9);
+function lampInView(p, frustum, eye, walls) {
+  const c = lampBall.center.set(p.x + 0.35 * Math.sin(p.rot), p.y + 1.97, p.z + 0.35 * Math.cos(p.rot));
+  if (!frustum.intersectsSphere(lampBall)) return false;
+  const dx = c.x - eye.x, dz = c.z - eye.z;
+  for (const w of walls) {
+    if (w.low || eye.y > w.h - 0.2 || c.y + 0.65 > w.h - 0.2 || Math.min(eye.y, c.y - 0.65) < w.h - WALL_H) continue;
+    // The ray crossing the inset box implies every point of the fixture is occluded at that fraction.
+    const x = w.x - eye.x, z = w.z - eye.z;
+    const k = w.hx < w.hz ? x / dx : z / dz;   // parallel rays fail the range check below
+    if (k > 0 && k < 1 && Math.abs(x - k * dx) < w.hx - lampBall.radius && Math.abs(z - k * dz) < w.hz - lampBall.radius) return false;
+  }
+  return true;
+}
 const MOUNTED = { t: ['torch'], l: ['lantern_wall', 'lantern_wall:on'] };   // (S-057: a lantern unlit and lit, one shown)
 /** a deterministic 0-1 hash of an integer */
 const hash = (n) => (((n + 0x9e3779b9) * 2654435761) >>> 0) / 4294967296;
@@ -836,7 +870,7 @@ export class InteriorKit {
       floor: this.washed(toonMat({ map: floorTex, nearFade: false })),
       prop: toonMat({ glow: true }),
       propOcc: toonMat({ glow: true, occ: true }),
-      flame: toonMat({ map: flame, vc: false, glow: true, glowBase: 0.45, side: THREE.DoubleSide, rim: 0 }),
+      flame: toonMat({ map: flame, vc: false, glow: true, ...(hasPart('int_torch') ? { glowBase: 0.2, color: 0xff904c } : { glowBase: 0.45 }), side: THREE.DoubleSide, rim: 0 }),
       decal: Assets.has('billboards', 'decal_plate') ? toonMat({ map: this.card('decal_plate'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
       bud: Assets.has('billboards', 'decal_glowbud_door') ? toonMat({ map: this.card('decal_glowbud_door'), vc: false, glow: true, glowBase: 0.4, glowLum: [0.74, 0.86], side: THREE.DoubleSide, rim: 0, occ: true }) : null,
       crack: Assets.has('billboards', 'fx_crack') ? toonMat({ map: this.card('fx_crack'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
@@ -852,6 +886,7 @@ export class InteriorKit {
     this.meshes = [];           // every InstancedMesh (body and hull)
     this.geos = [];             // the geometries the kit made (freed with it)
     this.slots = {};            // entity id → [{ piece, mesh, i }] (S-052 moves the instances: doors, lids, levers)
+    this.lampBatches = [];
     this.counts = {};           // piece → instances placed
     this.models = [];           // pieces drawn from a GLB
     this.glbMats = new Set();   // the toon materials makeModel made for them
@@ -983,7 +1018,11 @@ export class InteriorKit {
       const mat = k === 'prop' ? (occ ? this.mats.propOcc : this.mats.prop) : k === 'wall' ? this.wallOf(piece) : this.cardMat(k);
       if (!mat) { o[k].build(false); continue; }
       const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
-      this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
+      const im = this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
+      // The dungeon spans many rooms. Keep one draw per material, with its visible lamps first.
+      if (o.prop.paintedLamp && list.length > 1 && list.every((p) => p.id)) {
+        this.lampBatches.push({ im, slots: list.map((p) => this.slots[p.id].at(-1)) });
+      }
     }
   }
   /** an InstancedMesh of geo / mat at each placement (+ its outline hull, olMat, sharing the matrices) */
@@ -1130,6 +1169,30 @@ export class InteriorKit {
     if (this.mats.fire) {
       const t = this.t, k = 0.5 + 0.3 * Math.sin(t * 7.3) + 0.2 * Math.sin(t * 17.1 + 1.3);
       this.mats.fire.userData.glowK.value.x = FIRE_GLOW[0] + (FIRE_GLOW[1] - FIRE_GLOW[0]) * k;
+    }
+  }
+  /** Compact the lamp instances in place. Keep the hidden slots addressable for Kindle and the Wick Wheel. */
+  cullLamps(frustum, eye, walls) {
+    for (const { im, slots } of this.lampBatches) {
+      const a = im.instanceMatrix, c = im.instanceColor;
+      let n = 0;
+      for (let i = 0; i < slots.length; i++) {
+        const sl = slots[i];
+        // The Y scale stays on the diagonal for these upright fixtures. The inactive variant is scaled to 0.001.
+        if (a.array[a.itemSize * i + 5] < 0.01 || !lampInView(sl.p, frustum, eye, walls)) continue;
+        if (i !== n) {
+          const other = slots[n];
+          im.getMatrixAt(i, _m); im.getColorAt(i, _c);
+          a.copyAt(i, a, n); c.copyAt(i, c, n);
+          im.setMatrixAt(n, _m); im.setColorAt(n, _c);
+          slots[n] = sl; sl.i = n;
+          slots[i] = other; other.i = i;
+          a.needsUpdate = c.needsUpdate = true;
+        }
+        n++;
+      }
+      im.count = n;
+      if (im.userData.hull) im.userData.hull.count = n;
     }
   }
   /** the materials the kit draws with (the four programs: wall, floor, prop / propOcc, the cards; and the hull) */

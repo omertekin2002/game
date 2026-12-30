@@ -32,6 +32,7 @@ function flower(b, r, x, y, z, o = {}) {
 
 function budCurtain(P, half) {
   const o = parts(), b = o.prop, side = half === 'r' ? 1 : -1;
+  if (b.painted(half === 'r' ? 'bud_curtain_r' : 'bud_curtain_l')) return o;
   for (let i = 0; i < 4; i++) {
     const x = side * (0.12 + i * 0.235), top = 2.56 - 0.62 * (1 - Math.sqrt(Math.max(0, 1 - x * x))), foot = 0.2 + rnd(i * 7 + side) * 0.28, z = (i % 2 ? 0.07 : -0.07);
     const sway = 0.03 * (i % 2 ? 1 : -1), n = i % 2 ? 4 : 3;
