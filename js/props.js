@@ -874,11 +874,12 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
 export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_village_planting', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
   }
   installFoliage(models);
   for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+  delete cache.house_front;
 }
 
 /** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
@@ -1092,6 +1093,8 @@ function ivy(b, pts) {
   }
 }
 function flowerBox(b, x, y, z, ry, w = 0.8) {
+  const m = new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(w / 0.8, 1, 1)).setPosition(x, y, z);
+  if (addPaintedPart(b, 'window_box', m)) return;
   b.box(w, 0.18, 0.22, 0xa86a34, { x, y, z, ry });
   for (let k = 0; k < 4; k++) {
     const u = (k - 1.5) * (w / 4.2);

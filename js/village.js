@@ -5,6 +5,13 @@ import { GB, U } from './toon.js';
 import { mulberry32, TAU } from './util.js';
 import { orchardCrown } from './grove.js';
 import { starShape } from './props.js';
+import { addPaintedPart } from './props.js';
+
+// The old sprays share a seeded stream with the paving and orchard.
+function skipDraws(rng, n) { for (let i = 0; i < n; i++) rng(); }
+function plantAt(x, y, z, angle = 0, scale = 1) {
+  return new THREE.Matrix4().makeRotationY(angle).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, y, z);
+}
 
 const { sin, cos, PI } = Math;
 const wood = 0x8f472b, edge = 0x5b3341, plank = 0xc5763b, oak = 0xe6a257;
@@ -50,6 +57,11 @@ function daisy(b, x, y, z, a, r, color, sunflower = false) {
 function bouquet(b, x, y, z, variant, s, rng) {
   const colors = flowers[variant];
   const n = s > 1 ? 8 : 5;
+  // The old four pots only used variants 1 and 2. Put coral at front left.
+  if (addPaintedPart(b, 'bouquet_' + 'abc'[x < 0 && z > 0 ? 0 : variant], plantAt(x, y, z, 0, s))) {
+    skipDraws(rng, 2 * n);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const a = i * 2.4, offset = Math.sqrt(i / n) * s;
     const u = x + sin(a) * offset * 0.28, v = z + cos(a) * offset * 0.23;
@@ -116,6 +128,12 @@ function awning(b, w, tint, dark) {
 
 function wheel(b, x, z, tint) {
   const y = 0.436;
+  if (addPaintedPart(b, 'cart_wheel', plantAt(x, y, z, x < 0 ? PI : 0))) {
+    // The hub alone is painted white so each cart can match its canopy.
+    const rgb = b.parts.at(-1).attributes.color, hub = new THREE.Color(tint);
+    for (let i = 0; i < rgb.count; i++) if (rgb.getZ(i) > 0.6) rgb.setXYZ(i, hub.r, hub.g, hub.b);
+    return;
+  }
   b.torus(0.37, 0.075, edge, { x, y, z, ry: PI / 2, ts: 12, rs: 4 });
   b.torus(0.341, 0.047, oak, { x: x * 1.032, y, z, ry: PI / 2, ts: 12, rs: 4, outline: false });
   for (let j = 0; j < 4; j++) b.box(0.061, 0.72, 0.053, plank, { x, y, z, rx: j * PI / 4, outline: false });
@@ -189,6 +207,15 @@ function barrow(florist, rng) {
         for (const u of [-0.31, 0.31]) b.ico(0.028, wood, { x: x + u, y: top + 0.118, z: z * 1.08, detail: 0, outline: false });
       }
       const color = j < 0 ? 0xff593b : 0xa3ce36;
+      // The skin has a full red channel. Keep stems, leaves and dimples in their own colours.
+      if (addPaintedPart(b, 'crate_fruit', plantAt(x, top, 0))) {
+        const rgb = b.parts.at(-1).attributes.color, tint = new THREE.Color(j < 0 ? 0xff7057 : 0xb5e545);
+        for (let i = 0; i < rgb.count; i++) if (rgb.getX(i) > 0.95)
+          rgb.setXYZ(i, rgb.getX(i) * tint.r, rgb.getY(i) * tint.g, rgb.getZ(i) * tint.b);
+        b.box(0.841, 0.044, 0.947, 0x5e3c28, { x, y: top + 0.181, outline: false });
+        skipDraws(rng, 18);
+        continue;
+      }
       for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++)
         fruit(b, x + 0.266 * (col - 1), top + 0.204 + rng() * 0.04, 0.244 * (row - 1.5), 0.141, color);
       for (let row = 0; row < 3; row++) for (const offset of [-0.135, 0.135])
@@ -226,17 +253,43 @@ function gardenBench() {
 function bed(veg, v, rng) {
   const b = new GB(), w = veg ? 3.03 : 2.4, d = veg ? 1.61 : 0.86, h = veg ? 0.233 : 0.416;
   const color = veg ? woodSet[v] : [0x21908a, 0xba6046, 0x487ca1][v];
+  const planted = addPaintedPart(b, veg ? (v ? 'veg_turnip' : 'veg_carrot') : 'planter_fill', plantAt(0, h + (veg ? 0.124 : 0), 0));
+  // A chamfered profile along each rail. The corner posts cover the ends.
+  const board = (w, h, d, color, o) => {
+    if (veg || !planted) return b.box(w, h, d, color, o);
+    const u = Math.min(w, d) / 2, v = h / 2, bevel = 0.015;
+    const rail = new THREE.Shape();
+    rail.moveTo(-u, -v); rail.lineTo(u, -v); rail.lineTo(u, v - bevel);
+    rail.lineTo(u - bevel, v); rail.lineTo(bevel - u, v); rail.lineTo(-u, v - bevel);
+    const length = Math.max(w, d);
+    const g = new THREE.ExtrudeGeometry(rail, { depth: length, bevelEnabled: false }).translate(0, 0, -length / 2);
+    b.add(g, color, { ...o, ry: w > d ? PI / 2 : 0, outline: false });
+  };
   b.box(w, h + 0.12, d, color, { y: h / 2 - 0.06 });
-  b.box(w - 0.13, 0.062, d - 0.13, edge, { y: h });
+  b.box(w - 0.13, 0.062, d - 0.13, planted ? (veg ? 0x533426 : 0x3f6b34) : edge, { y: h });
   for (const sign of [-1, 1]) {
     const z = (d * 0.5 - 0.036) * sign, x = (w * 0.5 - 0.037) * sign;
-    b.box(w + 0.056, 0.082, 0.112, veg ? plank : oak, { y: h, z });
-    b.box(0.11, 0.082, d + 0.05, veg ? plank : oak, { y: h, x });
+    board(w + 0.056, 0.082, 0.112, veg ? plank : oak, { y: h, z });
+    board(0.11, 0.082, d + 0.05, veg ? plank : oak, { y: h, x });
     for (const s of [-1, 1]) b.box(0.128, h + 0.24, 0.128, veg ? wood : butter, { x, y: h / 2 + 0.028, z: z * s, outline: false });
     if (!veg) {
       b.box(w, 0.048, 0.02, gold, { y: 0.118, z: sign * (d / 2 + 0.008), outline: false });
       for (let j = -2; j <= 2; j++) gem(b, j * 0.411, 0.251, sign * (d / 2 + 0.009), 0.059, cream);
     }
+  }
+  if (planted) {
+    if (!veg) skipDraws(rng, 7 + 4 * 11);
+    else for (let j = -1; j <= 1; j++) {
+      b.sphere(1, 0x6b4a34, { y: h + 0.014, z: j * 0.462, sx: 1.434, sy: 0.115, sz: 0.245, ws: 14, hs: 7, glow: 0.156, outline: false });
+      for (let i = -3; i <= 3; i++) {
+        const dx = rng(), turn = rng(), dz = rng(), size = rng();
+        if (Math.abs(i) === 3 || (!i && !j)) continue; // centre already planted
+        const m = plantAt(i * 0.537 + (dx - 0.5) * 0.057, h + 0.116 - 0.012 * i * i,
+          j * 0.462 + (dz - 0.5) * 0.06, turn * TAU, 0.9 + 0.23 * size);
+        addPaintedPart(b, v ? 'veg_turnip' : 'veg_carrot', m);
+      }
+    }
+    return b;
   }
   if (veg) {
     for (let j = -1; j <= 1; j++) {
@@ -296,13 +349,27 @@ export function buildVillage(W) {
     const { x, y, z, rot: ry, variant: v, kind, s } = p;
     const part = kind === 'orchard' ? orchard(v, rng) : kind === 'bench' ? bench
       : kind === 'plot' || kind === 'box' ? bed(kind === 'plot', v, rng) : barrow(kind === 'flowers', rng);
-    (kind === 'box' || kind === 'plot' ? details : big).merge(part, { x, y, z, ry, s });
+    const target = kind === 'box' || kind === 'plot' ? details : big;
+    target.merge(part, { x, y, z, ry, s });
+    // GB.merge handles body pieces used as their own hull. Carry the kit's separate hull too.
+    for (const hull of part.ol) if (!part.parts.includes(hull)) target.ol.push(hull.clone().applyMatrix4(plantAt(x, y, z, ry, s)));
   }
   walks(W, details, rng);
   // Flowering borders follow the existing fence runs. The flowers are
   // soft, with no extra walls along either side of the gate.
   for (const h of W.houses) {
     for (const side of [-1, 1]) {
+      // Leave open ground at the gate. Stagger the tufts on opposite rails.
+      const border = 'border_' + 'abc'[h.n % 3], angle = h.rot - side * 1.09;
+      const place = (d) => {
+        const x = h.x + cos(h.rot) * 2.88 * side + sin(h.rot) * d;
+        const z = h.z - sin(h.rot) * 2.88 * side + cos(h.rot) * d;
+        return addPaintedPart(details, border, plantAt(x, W.ground(x, z), z, angle, 0.985 + 0.015 * sin(d * 8)));
+      };
+      if (place(side < 0 ? 3.29 : 3.18)) {
+        skipDraws(rng, 7 * 7);
+        continue;
+      }
       const a = 3.65 * side;
       for (let i = 0; i < 7; i++) {
         const d = 1.18 + 0.42 * i;

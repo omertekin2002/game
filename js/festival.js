@@ -3,6 +3,7 @@
 // collision shapes, lights or a draw call per flower / lantern.
 import * as THREE from 'three';
 import { GB } from './toon.js';
+import { addPaintedPart } from './props.js';
 import { TAU, mulberry32 } from './util.js';
 
 const GOLD = 0xffc050, AMBER = 0xbb6335, JADE = 0x26726b, INK = 0x623646;
@@ -38,7 +39,26 @@ function flower(b, x, y, z, a, r, color) {
 }
 
 function garden(b, W) {
-  const rng = mulberry32(927), blade = leafBlade();
+  // The tree group sits 10 cm below the plaza. Bearings and radii follow
+  // the actual low bark (rootRAt is a coarser envelope for collision).
+  const islands = [
+    [0.29, 6.105, 'c'], [0.74, 7.96, 'a'], [1.62, 8.79, 'toadstools'],
+    [3.84, 5.231, 'a'], [4.71, 7.591, 'c'], [5.31, 7.685, 'b'],
+    [5.91, 7.051, 'b'],
+  ];
+  const plants = new GB(), rng = mulberry32(927);
+  if (islands.every(([a, radius, kind]) => {
+    const [x, z] = rad(a, radius);
+    const m = new THREE.Matrix4().makeRotationY(a + 0.16 * Math.sin(13 * a)).setPosition(x, 0.1, z);
+    return addPaintedPart(plants, kind === 'toadstools' ? 'garden_toadstools' : 'garden_clump_' + kind, m);
+  })) {
+    // Match the fallback stream: 36 offsets and sizes, 29 fans, 20 pairs of flowers.
+    for (let i = 0; i < 36 * 2 + 29 * 5 + 20 * 6; i++) rng();
+    b.parts.push(...plants.parts);
+    b.ol.push(...plants.ol);
+    return;
+  }
+  const blade = leafBlade();
   const colors = [0xff6668, 0xffedc0, 0xffb445, 0xf987a6, 0xf6f9ec, 0xa599ff];
   const moss = [0x449351, 0x79ae3e, 0xaac949, 0x57ac67, 0x8fb944];
   for (let i = 0; i < 36; i++) {
