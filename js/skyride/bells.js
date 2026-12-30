@@ -2,7 +2,7 @@
 // little brass wings and a star at the end of the clapper.
 import * as THREE from 'three';
 import { GB, toonMat, sharedOutline, meshWithOutline, weldIndexed } from '../toon.js';
-import { starShape } from '../props.js';
+import { addPaintedPart, starShape } from '../props.js';
 import { TAU, smoothstep, clamp } from '../util.js';
 import { RADIUS } from './course.js';
 
@@ -52,6 +52,12 @@ export function createBell() {
   group.name = 'Sky bell'; group.userData.cull = { dist: 65, fade: 8 };
   const mast = new GB(), shell = new GB();
   const mat = toonMat({ glow: true, nightGlow: true, glowBase: 0.44, nightGlowAmt: 1.15 });
+  if (addPaintedPart(mast, 'skybell_frame') && addPaintedPart(shell, 'skybell_bell')) {
+    const hook = mesh(shell, mat);
+    hook.position.y = 1.899;
+    group.add(mesh(mast, mat), hook);
+    return { group, hook };
+  }
   // A little timber mooring embedded in the east root of the Great Tree.
   mast.cyl(0.58, 0.65, 0.27, 0xaf8460, { y: 0.1, seg: 10 });
   mast.cyl(0.478, 0.53, 0.128, navy, { y: 0.29, seg: 10 });

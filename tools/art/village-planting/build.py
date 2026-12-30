@@ -360,14 +360,22 @@ def gardens():
             ground_spray(i, border)
 
     part('garden_toadstools')
-    cushion((0, -0.03, 0), 0.386, 0.269, 0.162, 15, 1, True, True)
+    # Low tufts spring directly from the cobbles, under the edges of the two caps.
+    for j in range(9):
+        a = j * tau / 9 + 0.19
+        v = cos(1.76 * j)
+        spray_leaf(
+            (0.086 * sin(a), 0.021, 0.046 * cos(a)),
+            a, 0.196 + 0.038 * v, 0.009 + (j % 2) * 0.085,
+            0.066, 0.059, 0.031 * sin(2.46 * j), j, back=False,
+        )
     for k, (x, z, h, cap, r, n) in enumerate(
         [(-0.092, -0.02, 0.355, 'f04b3c', 0.174, 16), (0.143, 0.084, 0.262, 'ff9d27', 0.103, 11)]
     ):
         spin(
             (x, 0.068, z),
             [
-                (0.39 * r, 0, 'c79562', -0.3),
+                (0.39 * r, -0.091, 'c79562', -0.3),
                 (0.44 * r, h * 0.36, 'ffe6ad', 0.08),
                 (0.269 * r, h * 0.72, 'efc895', 0.23),
                 (0.26 * r, h * 0.82, 'b87850', 0),
@@ -399,8 +407,8 @@ def gardens():
             g=0.12,
             axis=axis,
         )
-    blade((0.034, 0.102, 0.088), 0.53, 0.162, 0.066, 0.073, 0.052, sections=3)
-    blade((-0.168, 0.097, 0.0), -1.25, 0.193, 0.093, 0.078, 0.043, sections=3)
+    for x, z, r in [(-0.092, -0.02, 0.146), (0.143, 0.084, 0.114)]:
+        spin((x, 0, z), [(r, -0.016, '466129', 0.45), (0, 0.074, '849e39', 1)], 8)
 
 
 def join_rings(rows):

@@ -174,6 +174,7 @@ window.ASSET_MANIFEST = {
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
     kit_npc_mole: { src: 'assets/models/kit_npc_mole.glb' },
     // Named prop meshes in local metres. The chest lids pivot at their back hinges.
+    kit_plaza: { src: 'assets/models/kit_plaza.glb' },
     kit_village_planting: { src: 'assets/models/kit_village_planting.glb' },
     kit_village: { src: 'assets/models/kit_village.glb' },
     kit_starters_meadow: { src: 'assets/models/kit_starters_meadow.glb' },

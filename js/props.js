@@ -187,6 +187,8 @@ export function rainbowShellModel() { return cache.rainbowShell || (cache.rainbo
  *  own material: the post and the lantern's wooden cap and base (model units ≈ m, 1.5 m tall), and the round paper
  *  body (white vertex colour: the scenery tints it, unlit cream to lit warm, and ramps its glow) */
 function paradePost() {
+  const post = paintedPart('parade_post');
+  if (post) return post;
   const b = new GB();
   b.cyl(0.05, 0.065, 1.42, 0x8a5a30, { y: 0.71, seg: 7 });
   b.box(0.46, 0.05, 0.05, 0x8a5a30, { x: 0.2, y: 1.42 });
@@ -199,6 +201,8 @@ function paradePost() {
 }
 export const PARADE_PAPER = { x: 0.38, y: 1.12 };   // the paper's centre in model space (the post at the origin)
 function paradePaper() {
+  const paper = new GB();
+  if (addPaintedPart(paper, 'parade_paper', new THREE.Matrix4().makeTranslation(PARADE_PAPER.x, PARADE_PAPER.y, 0))) return paper.build();
   const b = new GB();
   b.sphere(0.2, 0xffffff, { x: PARADE_PAPER.x, y: PARADE_PAPER.y, sy: 0.85, ws: 12, hs: 9, glow: 1 });
   return b.build();
@@ -430,6 +434,10 @@ export function tallyCanvas(size = 256) {
  *  frame's space), so it swings inward about y into the lit hollow behind it. ≤ 500 tris in all */
 export const ROOT_DOOR_SIZE = { w: 1.1, h: 1.6, arch: 2.6, sill: 0.16, deep: 1.35, half: 1.06 };
 function rootDoor() {
+  const frame = new GB(), leaf = paintedPart('root_door_leaf');
+  if (leaf && addPaintedPart(frame, 'root_door_frame') && addPaintedPart(frame, 'root_door_room')) {
+    return { frame: frame.build(), leaf, hinge: [-ROOT_DOOR_SIZE.w / 2, ROOT_DOOR_SIZE.sill, -0.05] };
+  }
   const { w, h, arch, sill, deep, half } = ROOT_DOOR_SIZE, BARK = 0x6e4526, DARK = 0x553420, GREEN = 0x7aa63a, r = w / 2, seg = 5;
   /** a round-topped outline hw wide each side of 0, from y0 up to y1 */
   const arched = (S, hw, y0, y1) => { const s = new S(); s.moveTo(-hw, y0); s.lineTo(hw, y0); s.lineTo(hw, y1 - hw); s.absarc(0, y1 - hw, hw, 0, Math.PI, false); s.lineTo(-hw, y0); return s; };
@@ -874,7 +882,7 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
 export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_village_planting', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
     // Save the chest body under its own key before the pickup named 'heart' loads.
     if (key === 'kit_chests' && kit.has('heart')) {
@@ -884,6 +892,7 @@ export function installPropModels(models) {
   }
   installFoliage(models);
   for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+  delete cache.rootDoor; delete cache.paradeLantern;
   delete cache.house_front;
 }
 

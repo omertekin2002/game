@@ -918,6 +918,7 @@ export class Scenery {
     const g = new THREE.Group();
     g.name = 'boughs';
     g.userData.cull = { dist: BOUGH.cull, fade: 0 };
+    if (hasPart('bough_bloom')) return this.paintedBoughs(T, g, H);
     const gb = new GB();
     const list = BOUGHS.map((b, bi) => {
       const az = boughAz(b), sx = Math.sin(az), sz = Math.cos(az), R = B.r * H + b.steps * B.step, r0 = R - B.len * H;
@@ -983,15 +984,119 @@ export class Scenery {
     this.boughs = { group: g, branch, leaf, bloom, list, cards, H, tris: triCount(built.geo) };
     for (const b of list) this.poseBough(b);
   }
+  /** Share the four existing bough draws. The cloud and its ink grow in
+   *  the branch buffers, the two instanced meshes carry leaves and flowers. */
+  paintedBoughs(T, g, H) {
+    const B = BOUGH, wood = weldBuilt(paintedPart('bough_branch')), puff = weldBuilt(paintedPart('bough_bloom'));
+    const colours = [
+      [0xffc2d6, 0xf58bb0, 0xcf5f8c], [0xeaf7ff, 0xa9d4f7, 0x6fa3dc],
+      [0xffd0c0, 0xff9280, 0xd9604f], [0xfff0c0, 0xffd36b, 0xdc9a3a],
+    ];
+    // The south fork sits higher to clear Wenna, the west just under the hanging leaves.
+    const steps = [5, 8, 1, 8], height = [0.586, 0.586, 0.635, 0.566];
+    const list = BOUGHS.map((b, i) => {
+      const az = boughAz(b), R = B.r * H + steps[i] * B.step;
+      const c = new THREE.Vector3(0, H * height[i], R).applyAxisAngle(THREE.Object3D.DEFAULT_UP, az);
+      return { ...b, steps: steps[i], i, az, R, c, on: false, t: B.grow };
+    });
+    const clouds = [], built = {};
+    for (const key of ['geo', 'ol']) {
+      const base = wood[key], shape = puff[key], count = shape.attributes.position.count;
+      // Seat the cut ends inside both canopy states while keeping each tip at c.
+      const stems = list.map(({ az, c, i }) => {
+        const rootLift = [0.92, 0.38, 0, 0.46][i];
+        const stem = base.clone().translate(0, -0.88, -3.6);
+        stem.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, -rootLift / 3.6));
+        return stem.rotateY(az).translate(c.x, c.y, c.z);
+      });
+      const caps = list.map(({ az, c, i }) => {
+        const cap = shape.clone().rotateY(az).translate(c.x, c.y, c.z);
+        if (key === 'geo') {
+          // Only the puff has one of the three north key colours. Leave the
+          // little flowers between lobes cream and gold.
+          const a = cap.attributes.color, palette = colours[i].map(v => new THREE.Color(v));
+          for (let j = 0; j < a.count; j++) {
+            const k = colours[0].indexOf(_c.fromBufferAttribute(a, j).getHex());
+            if (k >= 0) { const v = palette[k]; a.setXYZ(j, v.r, v.g, v.b); }
+          }
+        }
+        return cap;
+      });
+      const geo = built[key] = this.own(mergeGeometries([...stems, ...caps]));
+      geo.computeBoundingSphere();
+      const pos = geo.attributes.position, rest = pos.array.slice(), first = base.attributes.position.count * list.length;
+      // Keep the initial bounds through the animation, including the outBack overshoot.
+      geo.boundingSphere.radius += 0.25;
+      const stemIndices = base.index.count * list.length, block = shape.index.count;
+      const capIndices = geo.index.array.slice(stemIndices);
+      let mask = -1;
+      clouds.push((b, e) => {
+        const start = first + count * b.i, c = b.c;
+        for (let j = start; j < start + count; j++) {
+          const k = j * 3;
+          pos.setXYZ(j, c.x + (rest[k] - c.x) * e, c.y + (rest[k + 1] - c.y) * e, c.z + (rest[k + 2] - c.z) * e);
+        }
+        pos.needsUpdate = true;
+        // Pack only active crowns, even if the player places the seeds out of order.
+        const active = list.reduce((bits, x) => (x.on || x.t < B.grow) ? bits | (1 << x.i) : bits, 0);
+        if (mask === active) return;
+        mask = active;
+        let end = stemIndices;
+        for (const x of list) if (active & (1 << x.i)) {
+          geo.index.array.set(capIndices.subarray(block * x.i, block * (x.i + 1)), end);
+          end += block;
+        }
+        geo.index.needsUpdate = true;
+        geo.setDrawRange(0, end);
+      });
+    }
+    const big = mats().big, branch = meshWithOutline(built, big.m, big.ol, { cast: false });
+    const inst = (name) => {
+      const geo = this.own(weldIndexed(paintedPart(name).geo)), mat = variant('big', {}, name === 'bough_leaf' ? 'inst' : 'instCol');
+      return this.own(new THREE.InstancedMesh(geo, mat, list.length * B.cards));
+    };
+    const leaf = inst('bough_leaf'), bloom = inst('bough_flower'), cards = [];
+    // Fourteen exposed flower seats, in local space relative to the fork.
+    const seats = [
+      [-1.29,-.068,-.058,.759, -.55,-.67,.47], [-1.29,-.068,-.058,.759, -.45,.33,.81],
+      [-1.29,-.068,-.058,.759, -.57,-.25,-.78], [-.618,.416,-.248,.861, -.23,.91,.32],
+      [-.618,.416,-.248,.861, -.04,.05,-.98], [.44,.454,-.16,.911, .49,.46,.74],
+      [.44,.454,-.16,.911, .41,.18,-.91], [1.292,-.09,.057,.741, .43,-.79,.44],
+      [1.292,-.09,.057,.741, .23,.14,.97], [1.292,-.09,.057,.741, .5,-.18,-.84],
+      [-.568,-.246,.39,.863, -.25,.18,.94], [-.568,-.246,.39,.863, .18,-.97,.22],
+      [.54,-.258,.44,.83, .21,-.91,.35], [.54,-.258,.44,.83, .65,.18,.74],
+    ];
+    const up = THREE.Object3D.DEFAULT_UP, forward = new THREE.Vector3(0, 0, 1), white = new THREE.Color(1, 1, 1);
+    for (const b of list) {
+      for (let k = 0; k < B.cards; k++) {
+        const [x, y, z, r, nx, ny, nz] = seats[k], slot = cards.length;
+        const n = new THREE.Vector3(nx, ny, nz).normalize(), s = 0.89 + 0.14 * hash2(b.i, k, 7);
+        const p = new THREE.Vector3(x, y, z).addScaledVector(n, r * 0.975).applyAxisAngle(up, b.az).add(b.c);
+        const q = new THREE.Quaternion().setFromUnitVectors(forward, n.applyAxisAngle(up, b.az));
+        const leafQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.48 * Math.sin(1.6 * k) - 0.3, b.az + 2.4 * k, 0, 'YXZ'));
+        cards.push({ b, slot, p, q, s, root: b.c, leafQ });
+        bloom.setMatrixAt(slot, _m.compose(p, q, _s.setScalar(s)));
+        leaf.setMatrixAt(slot, _m.compose(b.c, leafQ, _s));
+        bloom.setColorAt(slot, _c.setHex(b.tint).lerp(white, 0.52));
+      }
+    }
+    leaf.computeBoundingSphere(); bloom.computeBoundingSphere();
+    bloom.boundingSphere.radius += 0.25;
+    g.add(branch, leaf, bloom); T.group.add(g);
+    this.boughs = { group: g, branch, leaf, bloom, list, cards, H, tris: triCount(built.geo), cloud: (b, e) => clouds.forEach(f => f(b, e)) };
+    for (const b of list) this.poseBough(b);
+  }
   /** write one bough's cards for its state: leaf scale 1 − e and blossom scale e (e eased by Ease.outBack while
    *  blossoming); a mesh with nothing to show is hidden (no draw call) */
   poseBough(b) {
     const Bo = this.boughs, B = BOUGH;
     const k = Math.min(1, b.t / B.grow), e = b.on ? Ease.outBack(k) : 1 - k, l = b.on ? 1 - k : k;
+    if (Bo.cloud) Bo.cloud(b, e);
     for (const c of Bo.cards) {
       if (c.b !== b) continue;
-      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, e) * c.s)); Bo.bloom.setMatrixAt(c.slot, _m);
-      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, l) * c.s)); Bo.leaf.setMatrixAt(c.slot, _m);
+      const p = Bo.cloud ? _p.lerpVectors(b.c, c.p, e) : c.p;
+      _m.compose(p, c.q, _s.setScalar(Math.max(0, e) * c.s)); Bo.bloom.setMatrixAt(c.slot, _m);
+      _m.compose(c.root || c.p, c.leafQ || c.q, _s.setScalar(Math.max(0, l) * c.s)); Bo.leaf.setMatrixAt(c.slot, _m);
     }
     Bo.bloom.instanceMatrix.needsUpdate = true; Bo.leaf.instanceMatrix.needsUpdate = true;
     const busy = (x) => x.t < B.grow;

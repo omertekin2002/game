@@ -198,6 +198,7 @@ export const FALLBACKS = {
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
   'models.kit_npc_mole': MESH,
+  'models.kit_plaza': MESH,
   'models.kit_village_planting': MESH,
   'models.kit_village': MESH,   // js/props.js: pedestal, lamp, pot
   'models.kit_starters_meadow': MESH,
