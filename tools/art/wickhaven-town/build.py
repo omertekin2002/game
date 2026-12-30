@@ -651,19 +651,37 @@ def lamp(far=False, desk=False):
     edge = 'eebf74'
     paper = 'ffe6b4'
     if far:
-        spin(
-            (0, 0, 0),
+        # Eight paper panels, a bevel around the foot and two flat wooden
+        # ends cost 32 + 16 + 12 triangles. Keep the pivot on the cord.
+        dirs = [out(a + pi / 8) for a in angles(8)]
+
+        def ring(r, y):
+            return [add(mul(d, r), (0, y, 0)) for d in dirs]
+
+        foot = ring(0.077, -0.35)
+        base = ring(0.112, -0.323)
+        belly = ring(0.205, -0.174)
+        cap = ring(0.101, 0)
+        for i in range(8):
+            # Split the ribs so light never bleeds across the panel seam.
+            col, glow = (edge, 0.29) if i % 2 else (paper, 1)
+
+            lo, mid, hi = [
+                [point(row[j], add(dirs[j], (0, slope, 0)), mix(col, 'b26223', tint), glow) for j in (i - 1, i)]
+                for row, slope, tint in [(base, -2, 0.36), (belly, 0, 0), (cap, 2, 0.53)]
+            ]
+            fan(lo + mid[::-1])
+            fan(mid + hi[::-1])
+
+        # The bevel catches a honey-coloured glint around the dark disc.
+        strip(
             [
-                (0, -0.369, wood, -1),
-                (0.143, -0.305, edge, -1.06),
-                (0.202, -0.202, paper, 0),
-                (0.148, -0.101, edge, 1),
-                (0, 0, wood, 1),
-            ],
-            10,
+                [point(p, add(d, (0, -1, 0)), c) for p, d in zip(row, dirs, strict=True)]
+                for row, c in [(foot, 'ce8945'), (base, wood)]
+            ]
         )
-        for j in range(1, 31):
-            mesh['_GLOW'][j] = 1
+        poly(foot[::-1], wood, (0, -1, 0))
+        poly(cap, wood, Y)
         return
     # Fluted ribs across the shoulder. In the room the paper is seen straight on.
     n = 8 if desk else 12
