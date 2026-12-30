@@ -191,6 +191,9 @@ export const FALLBACKS = {
   'models.npc_flick': MESH,
   'models.npc_wickling': MESH,
   'models.npc_kinako': MESH,                      // S-092 (js/cat.js)
+  'models.kit_npc_nell': MESH,
+  'models.kit_npc_duck': MESH,
+  'models.kit_npc_puddle': MESH,
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,

@@ -166,6 +166,9 @@ window.ASSET_MANIFEST = {
     // npc_flick: { src: 'assets/models/npc_flick.glb', height: 0.55 },
     // npc_kinako: { src: 'assets/models/npc_kinako.glb', height: 1.1 },   // S-092: built in code until then (js/cat.js)
     // npc_wickling: { src: 'assets/models/npc_wickling.glb', height: 0.75 },
+    kit_npc_nell: { src: 'assets/models/kit_npc_nell.glb' },
+    kit_npc_duck: { src: 'assets/models/kit_npc_duck.glb' },
+    kit_npc_puddle: { src: 'assets/models/kit_npc_puddle.glb' },
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },

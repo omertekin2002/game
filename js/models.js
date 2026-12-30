@@ -435,7 +435,7 @@ export function blobRig(color) {
 }
 
 // ---------------------------------------------------------------- NPCs
-// The four mesh origins are the joints, in metres relative to the feet. Keep the
+// Mesh origins are joints, in metres relative to their parents. Keep the
 // painted face on the head and omit inlays and embroidery from the ink hull.
 const kitHulls = new WeakMap();
 function kitHull(geo) {
@@ -453,6 +453,10 @@ function kitHull(geo) {
 
 export function villagerRig(def, scene) {
   const names = ['body', 'head', 'armL', 'armR'];
+  const parents = { body: 'root', pouch: 'head', extra: 'body', tip: 'extra', pad: 'root' };
+  const look = NPC_LOOKS[def.id];
+  if (look?.acc.includes('rod')) names.push('pouch', 'extra', 'tip');
+  if (look?.acc.includes('lilyPad')) names.push('pad');
   const parts = names.map(name => scene?.getObjectByName(def.id + '_' + name));
   const map = parts[1]?.material?.map;
   if (!map || !parts[1].geometry?.attributes.uv || parts.some(p => !p?.geometry?.index ||
@@ -462,6 +466,9 @@ export function villagerRig(def, scene) {
     return rig;
   }
   const root = new THREE.Group(), nodes = { root };
+  // Like frogDef, weld the tiny hull at authoring size and shrink the whole rig.
+  root.scale.setScalar(look?.scale ?? 1);
+  const line = sharedOutline(look?.h < 0.5 ? 'tiny' : 'char');
   const cloth = toonMat({ glow: true }), face = toonMat({ map, glow: true });
   for (const [i, src] of parts.entries()) {
     const geo = src.geometry;
@@ -469,13 +476,16 @@ export function villagerRig(def, scene) {
     const joint = new THREE.Mesh(geo, names[i] === 'head' ? face : cloth);
     joint.position.copy(src.position);
     joint.castShadow = true;
-    const outline = new THREE.Mesh(kitHull(geo), sharedOutline('char'));
+    const outline = new THREE.Mesh(kitHull(geo), line);
     outline.raycast = () => {};
     joint.add(outline);
-    (nodes.body || root).add(joint);
+    joint.name = names[i];
+    nodes[parents[names[i]] || 'body'].add(joint);
     nodes[names[i]] = joint;
   }
-  return { root, nodes, mats: [cloth, face], painted: true };
+  // The new face maps reserve a white swatch for vertex-coloured parts in the distant mesh.
+  const stillPaint = look?.rig === 'bird' || look?.rig === 'frog' ? { cloth, face } : null;
+  return { root, nodes, mats: [cloth, face], painted: true, stillPaint };
 }
 
 // ---------------------------------------------------------------- the rig families (S-068a on; cast.md "Rig families")
@@ -1310,7 +1320,7 @@ export function heartContainerBuilt() {
 /** Puddle's lily pad held up (S-077): the one under him, big enough to see, tipped toward whoever looks */
 export function lilyPadBuilt() {
   return cached('lily_pad', () => {
-    const { geo, ol } = npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
+    const { geo, ol } = paintedPart('puddle_pad') || npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
     leaf.attributes.glow.array.fill(0.12);
     return { geo: leaf, ol: ol && up(ol) };
   });
