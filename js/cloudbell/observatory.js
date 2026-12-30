@@ -1,6 +1,7 @@
 // The star harp and its clockwork canopy. Four spanning arches leave the
 // approaches from all the bridges open. Each bell wakes a different planet.
 import * as THREE from 'three';
+import { addPaintedPart } from '../props.js';
 import { GB } from '../toon.js';
 import { TAU, angDiff } from '../util.js';
 import { HARP, BELLS, flag, SONG } from './gardens.js';
@@ -138,24 +139,26 @@ function lyre(art, root) {
   b.cyl(1.3, 1.32, 0.057, C.jade, { y: 1.16, seg: 32 });
   b.torus(1.13, 0.025, C.honey, { ...hoop, y: 1.19, glow: 0.6 });
   root.add(art.paint(b));
-  const bow = new GB();
-  for (const d of [-1, 1]) {
-    const arch = [[0, 1.29], [0.59, 1.47], [0.94, 2.06], [0.86, 2.61], [0.98, 3.1], [1.24, 3.35], [1.32, 3.05], [1.18, 2.96]];
-    bow.tube(arch.map(([x, y]) => [d * x, y, 0]), 0.125, C.gold, { rs: 8, tseg: 23 });
-    bow.tube(arch.slice(0, 6).map(([x, y]) => [d * x, y, 0.112]), 0.04, C.honey, { ...line, tseg: 18 });
-    bow.sphere(0.149, C.mint, { x: 1.18 * d, y: 2.96, ...bead, glow: 0.53 });
-    gem(bow, 0.189, C.ruby, { x: d * 0.94, y: 2.11, z: 0.086 });
-    for (let i = 0; i < 3; i++) bow.sphere(1, i % 2 ? C.honey : C.chalk, {
-      ...bead, x: d * (1.18 - 0.046 * i), y: 2.48 - i * 0.145, rz: d * (0.76 - i * 0.17), sx: 0.43 - 0.053 * i, sy: 0.098, sz: 0.075 });
+  const bow = new GB(), painted = addPaintedPart(bow, 'harp_bow');
+  if (!painted) {
+    for (const d of [-1, 1]) {
+      const arch = [[0, 1.29], [0.59, 1.47], [0.94, 2.06], [0.86, 2.61], [0.98, 3.1], [1.24, 3.35], [1.32, 3.05], [1.18, 2.96]];
+      bow.tube(arch.map(([x, y]) => [d * x, y, 0]), 0.125, C.gold, { rs: 8, tseg: 23 });
+      bow.tube(arch.slice(0, 6).map(([x, y]) => [d * x, y, 0.112]), 0.04, C.honey, { ...line, tseg: 18 });
+      bow.sphere(0.149, C.mint, { x: 1.18 * d, y: 2.96, ...bead, glow: 0.53 });
+      gem(bow, 0.189, C.ruby, { x: d * 0.94, y: 2.11, z: 0.086 });
+      for (let i = 0; i < 3; i++) bow.sphere(1, i % 2 ? C.honey : C.chalk, {
+        ...bead, x: d * (1.18 - 0.046 * i), y: 2.48 - i * 0.145, rz: d * (0.76 - i * 0.17), sx: 0.43 - 0.053 * i, sy: 0.098, sz: 0.075 });
+    }
+    bow.tube([[-0.91, 2.83, 0], [0, 3.04, 0], [0.91, 2.83, 0]], 0.087, C.brass, line);
+    bow.sphere(1, C.cocoa, { ...bead, y: 1.39, sx: 0.72, sy: 0.24, sz: 0.38, ws: 14 });
+    star(bow, 0.274, C.honey, { y: 1.41, z: 0.367 });
+    star(bow, 0.24, C.honey, { y: 3.17, z: 0.07 });
   }
-  bow.tube([[-0.91, 2.83, 0], [0, 3.04, 0], [0.91, 2.83, 0]], 0.087, C.brass, line);
-  bow.sphere(1, C.cocoa, { ...bead, y: 1.39, sx: 0.72, sy: 0.24, sz: 0.38, ws: 14 });
-  star(bow, 0.274, C.honey, { y: 1.41, z: 0.367 });
-  star(bow, 0.24, C.honey, { y: 3.17, z: 0.07 });
   for (let i = -3; i <= 3; i++) {
     const x = i * 0.214, top = 3.04 - x * x * 0.33, base = 1.49 + 0.29 * x * x;
     strings.cyl(0.022, 0.024, top - base, i % 2 ? C.honey : C.mint, { x, y: (base + top) / 2, ...trim, seg: 5, glow: 1 });
-    strings.sphere(0.067, C.honey, { x, y: top, z: 0.079, ...bead });
+    if (!painted) strings.sphere(0.067, C.honey, { x, y: top, z: 0.079, ...bead });
   }
   const harp = art.paint(bow), wires = art.paint(strings, false);
   harp.add(wires); root.add(harp);

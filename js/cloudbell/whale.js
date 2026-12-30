@@ -1,6 +1,7 @@
 // Luma, keeper of the moving lighthouse. Her eyes, fins, pennants,
 // bell and flukes move independently of the swimming body.
 import * as THREE from 'three';
+import { addPaintedPart } from '../props.js';
 import { GB } from '../toon.js';
 import { lerp, smoothstep, TAU } from '../util.js';
 import { bead, C, gem, line, star } from './art.js';
@@ -67,27 +68,34 @@ function wing(b, d, sections) {
 
 function face(art, root) {
   const b = new GB(), eyes = [];
+  const cheeks = addPaintedPart(b, 'luma_blush');
   for (const d of [-1, 1]) {
     const eye = new GB();
-    // A dark lid around a turquoise iris, two reflected lights and a
-    // little crescent along the bottom of the pupil.
-    eye.sphere(0.739, ink, { sy: 1.09, sz: 0.39, ws: 20, hs: 14 });
-    eye.sphere(0.664, 0x3a91ac, { y: -0.032, z: 0.112, sy: 1.06, sz: 0.32, ws: 16, hs: 12, outline: false, glow: 0.3 });
-    eye.sphere(0.594, 0x121234, { y: 0.047, z: 0.166, sy: 1.07, sz: 0.29, ws: 18, hs: 12, outline: false });
-    eye.sphere(0.211, 0xfffeef, { ...bead, x: -d * 0.182, y: 0.276, z: 0.32, sz: 0.39, glow: 0.83 });
-    eye.sphere(0.102, 0xb6ffff, { ...bead, x: d * 0.238, y: -0.273, z: 0.304, sz: 0.39, glow: 0.81 });
+    const painted = addPaintedPart(eye, 'luma_eye');
+    if (!painted) {
+      // A dark lid around a turquoise iris, two reflected lights and a
+      // little crescent along the bottom of the pupil.
+      eye.sphere(0.739, ink, { sy: 1.09, sz: 0.39, ws: 20, hs: 14 });
+      eye.sphere(0.664, 0x3a91ac, { y: -0.032, z: 0.112, sy: 1.06, sz: 0.32, ws: 16, hs: 12, outline: false, glow: 0.3 });
+      eye.sphere(0.594, 0x121234, { y: 0.047, z: 0.166, sy: 1.07, sz: 0.29, ws: 18, hs: 12, outline: false });
+      eye.sphere(0.211, 0xfffeef, { ...bead, x: -d * 0.182, y: 0.276, z: 0.32, sz: 0.39, glow: 0.83 });
+      eye.sphere(0.102, 0xb6ffff, { ...bead, x: d * 0.238, y: -0.273, z: 0.304, sz: 0.39, glow: 0.81 });
+    }
     const mesh = art.paint(eye, false);
+    if (painted) mesh.scale.x = d;
     mesh.position.set(...skinPoint(2.68, 0.411, d, 0.071));
     mesh.rotation.set(-0.1, d * 0.78, 0, 'YXZ');
     eyes.push(mesh); root.add(mesh);
     const brow = Array.from({ length: 8 }, (_, i) => skinPoint(2.34 + i * 0.146, 0.244 - 0.015 * sin(i / 7 * PI), d, 0.023));
     b.tube(brow, 0.075, ink, line);
     b.tube(brow.map(([x, y, z]) => [x, y + 0.136, z]), 0.043, C.honey, line);
-    const blush = Array.from({ length: 8 }, (_, i) => skinPoint(3.17 + i * 0.14, 0.48 + 0.01 * sin(i * 0.41), d, 0.028));
-    b.tube(blush, 0.156, 0xff898b, { ...line, glow: 0.4 });
-    for (let i = 0; i < 3; i++) {
-      const [x, y, z] = skinPoint(3.48 + i * 0.21, 0.48, d, 0.214);
-      b.sphere(0.053, pearl, { ...bead, x, y, z, glow: 0.88 });
+    if (!cheeks) {
+      const blush = Array.from({ length: 8 }, (_, i) => skinPoint(3.17 + i * 0.14, 0.48 + 0.01 * sin(i * 0.41), d, 0.028));
+      b.tube(blush, 0.156, 0xff898b, { ...line, glow: 0.4 });
+      for (let i = 0; i < 3; i++) {
+        const [x, y, z] = skinPoint(3.48 + i * 0.21, 0.48, d, 0.214);
+        b.sphere(0.053, pearl, { ...bead, x, y, z, glow: 0.88 });
+      }
     }
     const points = Array.from({ length: 23 }, (_, i) => {
       const k = 2.27 * i / 22;

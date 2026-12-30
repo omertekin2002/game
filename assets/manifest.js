@@ -187,6 +187,7 @@ window.ASSET_MANIFEST = {
     kit_chests_doors: { src: 'assets/models/kit_chests_doors.glb' },
     kit_glowbud: { src: 'assets/models/kit_glowbud.glb' },
     kit_puzzle_pieces: { src: 'assets/models/kit_puzzle_pieces.glb' },
+    kit_cloudbell_play: { src: 'assets/models/kit_cloudbell_play.glb' },
     kit_root_rooms: { src: 'assets/models/kit_root_rooms.glb' },
     kit_treasures: { src: 'assets/models/kit_treasures.glb' },
     kit_chests: { src: 'assets/models/kit_chests.glb' },
