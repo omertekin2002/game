@@ -14,16 +14,16 @@ function around(a, r, y) {
   return { x: r * Math.sin(a), z: r * Math.cos(a), y, ry: a, order: 'YXZ' };
 }
 
-export function mushroomGills(b, cy, cr, sh, u) {
+export function mushroomGills(b, cy, cr, sh, u, painted = false) {
   // A rolled plum lip around a luminous apricot underside, with tapered
   // ribs. The surface winds from the stem out so it faces the ground.
   const y = cy - cr * 0.086;
-  b.lathe([[0.24, 0.095], [0.48, 0.035], [0.84, -0.005], [0.973, 0], [0.992, 0.019]], 0xf6b285,
+  if (!painted) b.lathe([[0.24, 0.095], [0.48, 0.035], [0.84, -0.005], [0.973, 0], [0.992, 0.019]], 0xf6b285,
     { s: cr, y, seg: 32, glow: 0.2, ...flat });
   b.torus(cr * 0.965, cr * 0.034, 0x853768, { ...hoop, y: y + 0.019 * cr, ts: 40, rs: 6 });
   for (let i = 0; i < 32; i++) {
     const a = TAU * i / 32;
-    b.sphere(1, i % 2 ? 0xffd798 : 0xffe7ac, { ...around(a, cr * 0.626, y + 0.018 * cr),
+    if (!painted) b.sphere(1, i % 2 ? 0xffd798 : 0xffe7ac, { ...around(a, cr * 0.626, y + 0.018 * cr),
       sx: cr * 0.031, sy: cr * 0.047, sz: cr * 0.352, rx: 0.138, glow: 0.19, ...small });
     b.ico((i % 2 ? 0.082 : 0.13) * u, i % 2 ? cream : gold,
       { ...around(a, cr * 0.994, cy - 0.011 * cr), detail: 0, glow: 0.46, ...flat });
@@ -33,6 +33,7 @@ export function mushroomGills(b, cy, cr, sh, u) {
       b.add(new THREE.OctahedronGeometry(0.145 * u), 0xffc24a, { ...around(a, r, y - h), sy: 1.7, glow: 0.65 });
     }
   }
+  if (painted) return;
   // Soft, scalloped skirt where the stem flares under the cap.
   for (let i = 0; i < 16; i++) {
     const a = TAU * i / 16;

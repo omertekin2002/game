@@ -93,6 +93,7 @@ function rock(big) {
 }
 function stumpGB() {
   const b = new GB();
+  if (addPaintedPart(b, 'stump')) return b;
   b.lathe([[0, 0], [0.55, 0], [0.47, 0.1], [0.42, 0.45], [0.44, 0.52], [0, 0.53]], 0x8a5a32, { seg: 12 });
   b.cyl(0.4, 0.4, 0.02, 0xe8b878, { y: 0.535, seg: 12 });
   b.torus(0.22, 0.025, 0xc48a50, { y: 0.55, rx: Math.PI / 2, ts: 12, rs: 3, outline: false });
@@ -338,8 +339,10 @@ export function scorchCanvas(size = 256) {
 // facing +Z. ART BRIEFs: docs/roadmap/bible/atlas-home.md #placeReasons
 const D2R = Math.PI / 180;
 /** Grumble's night-lights: a toadstool-shaped glass night-light on a twig stake, 0.42 m tall, cap 0.22 m. Unlit: a
- *  dusty lilac cap with no glow; lit (side story 11, S-195): warm gold, glow 0.9. ≤ 120 tris */
+ *  dusty lilac cap with no glow; lit (side story 11, S-195): warm gold. ≤ 500 tris (fallback ≤ 120) */
 function nightLight(lit) {
+  const lamp = paintedPart(lit ? 'nightlight_lit' : 'nightlight');
+  if (lamp) return lamp;
   const b = new GB();
   b.cyl(0.02, 0.02, 0.3, 0x8a5a32, { y: 0.14, seg: 5 });                          // the twig stake (0.01 m in the ground)
   b.cyl(0.028, 0.038, 0.08, 0xf4ead8, { y: 0.33, seg: 6 });                       // the stem
@@ -514,9 +517,33 @@ export function gemBagModel() { return cache.gemBag || (cache.gemBag = gemBag())
  *  the group sits 0.25 m into the ground, so ground level is local y 0.25): 12 flattened-sphere cushions 0.4-1.1 m,
  *  8 on the stem's root flare and 4 under the cap rim, from hash2 (no RNG): half-domes sitting on the surface, darker toward
  *  their rim. { built, patches: [{ p, n, s }] }, p the
- *  cushion's centre, n its outward normal, s its size (m): the spore cards sit on them. ≤ 600 tris */
+ *  cushion's centre, n its outward normal, s its size (m): spore beads in the kit (≤ 3000 tris), cards on the fallback (≤ 600 tris) */
 export const MOSS = { color: 0x7aa63a, glow: 0x9be86a, day: 0.3, night: 0.8, flare: 8, rim: 4, size: [0.4, 1.1], seed: 113 };
+// Each cushion faces +Z. Wrap its contact plane to the folds of the stem
+// or the underside of the fluted cap (tools/art/woods, authored at H = 21).
+function mossPillow(b, i, a, r, y, s, rim) {
+  addPaintedPart(b, s >= 0.8 ? 'moss_c' : i % 2 ? 'moss_b' : 'moss_a');
+  const geo = b.parts.at(-1), pos = geo.attributes.position;
+  for (let k = 0; k < pos.count; k++) {
+    const u = pos.getX(k) * s, v = pos.getY(k) * s, depth = pos.getZ(k);
+    const h = y + v, theta = a + u / r;
+    let R, Y;
+    if (rim) {
+      R = r + v;
+      Y = 13.91 - (R - 5.82) * 0.032 - (0.36 - (R - 5.82) * 0.11) * (0.5 + 0.5 * Math.cos(32 * theta)) - depth;
+    } else {
+      const t = Math.max(0, Math.min(1, (h - 0.45) / 0.44));
+      const fold = (0.5 + 0.5 * Math.cos(12 * theta + 0.33 * Math.sin(4 * theta) + 0.5 * Math.sin(0.54 * h))) ** 0.82;
+      R = 2.54 - t * 0.23 + Math.max(0, 0.45 - h) * 0.23 - Math.max(0, h - 0.89) * 0.21 + (0.36 + Math.max(0, 0.45 - h) * 0.59 - 0.17 * t - Math.max(0, h - 0.89) * 0.14) * fold + depth;
+      Y = h;
+    }
+    pos.setXYZ(k, Math.sin(theta) * R, Y, Math.cos(theta) * R);
+  }
+  geo.attributes.normal.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(
+    new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(rim ? Math.PI / 2 : -0.35))));
+}
 function healMoss(H) {
+  const beads = H === 21 && ['moss_a', 'moss_b', 'moss_c'].every(hasPart);
   const b = new GB(), w = H / 15, sh = H * 0.7, cr = H * 0.36, cy = sh - 0.2, patches = [];
   // the stem's lathe profile (landmarkParts): radius at local height y on the flare
   const prof = [[2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45]];
@@ -532,7 +559,8 @@ function healMoss(H) {
     const a = ((i + 0.2 + 0.6 * h(i, 0)) / MOSS.flare) * TAU, y = 0.4 + 1.0 * h(i, 1), s = size(i), r = rAt(y);
     const sa = Math.sin(a), ca = Math.cos(a);
     up = [sa, 0, ca];
-    b.sphere(s / 2, 0, { x: sa * (r - 0.03), y, z: ca * (r - 0.03), sx: 1, sy: 0.4, sz: 0.75, rx: Math.PI / 2, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    if (beads) mossPillow(b, i, a, r, y, s, false);
+    else b.sphere(s / 2, 0, { x: sa * (r - 0.03), y, z: ca * (r - 0.03), sx: 1, sy: 0.4, sz: 0.75, rx: Math.PI / 2, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
     patches.push({ p: [sa * (r + 0.08), y, ca * (r + 0.08)], n: [sa, 0, ca], s });
   }
   for (let i = 0; i < MOSS.rim; i++) {
@@ -540,10 +568,11 @@ function healMoss(H) {
     const j = MOSS.flare + i, a = ((i + 0.5 * h(j, 0)) / MOSS.rim) * TAU + 0.4, rr = cr * (0.78 + 0.1 * h(j, 1)), s = size(j);
     const sa = Math.sin(a), ca = Math.cos(a), y = cy - 0.1 + 0.35 * ((cr * 0.97 - rr) / (cr * 0.27)) - 0.06;
     up = [0, -1, 0];
-    b.sphere(s / 2, 0, { x: sa * rr, y: y + 0.03, z: ca * rr, sx: 1, sy: 0.4, sz: 0.8, rx: Math.PI, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    if (beads) mossPillow(b, j, a, rr, y, s, true);
+    else b.sphere(s / 2, 0, { x: sa * rr, y: y + 0.03, z: ca * rr, sx: 1, sy: 0.4, sz: 0.8, rx: Math.PI, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
     patches.push({ p: [sa * rr, y - 0.05, ca * rr], n: [0, -1, 0], s });
   }
-  return { built: b.build(), patches };
+  return { built: b.build(), patches, beads };
 }
 export function healMossModel(H) { const k = 'healMoss' + H; return cache[k] || (cache[k] = healMoss(H)); }
 /** the warm spring by the Peaks (standing on the origin): a 1.2 m water disc 0.2 m above the ground in the shipped water
@@ -610,7 +639,8 @@ export function thornRingModel() { return cache.thornRing || (cache.thornRing = 
  *  pouch's own parts ≤ 300 tris */
 function gemPouch(open) {
   const b = new GB(), T = THORN, y = T.pouchY;
-  b.merge(stumpGB(), { s: T.stumpS });
+  // GB.merge only carries hulls that share the same geometry as the body.
+  if (!addPaintedPart(b, 'stump', new THREE.Matrix4().makeScale(T.stumpS, T.stumpS, T.stumpS))) b.merge(stumpGB(), { s: T.stumpS });
   b.sphere(0.115, T.cloth, { y: y + 0.075, sy: 0.75, ws: 10, hs: 6 });                           // the pouch body
   if (open) {
     b.cyl(0.07, 0.085, 0.04, T.cloth, { y: y + 0.155, seg: 8 });                                 // the open neck
@@ -890,6 +920,8 @@ export function installPropModels(models) {
       kit.delete('heart');
     }
   }
+  models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  for (const name of Object.keys(cache)) if (/^(stump$|glowshroom$|nightLight|gemPouch|healMoss)/.test(name)) delete cache[name];
   installFoliage(models);
   for (const key of ['well', 'pedestal', 'fence', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
   delete cache.rootDoor; delete cache.paradeLantern;
@@ -1675,11 +1707,12 @@ export function landmarkParts(id, H) {
   if (id === 'woods') {
     // Grumble's Crown: a giant purple-capped mushroom with golden spots and a little golden crown on top
     const b = new GB(), sh = H * 0.7, cr = H * 0.36, cy = sh - 0.2, w = H / 15;
-    b.lathe([[0, 0], [2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45], [1.42 * w, sh * 0.8], [1.75 * w, sh], [0, sh + 0.1]], 0, { seg: 18, colorFn: (x, y) => (y < 1.2 ? 0xe8cfa6 : 0xf3dfba) });
-    mushroomGills(b, cy, cr, sh, w);
+    const scale = new THREE.Matrix4().makeScale(H / 21, H / 21, H / 21);
+    if (!addPaintedPart(b, 'crown_stem', scale)) b.lathe([[0, 0], [2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45], [1.42 * w, sh * 0.8], [1.75 * w, sh], [0, sh + 0.1]], 0, { seg: 18, colorFn: (x, y) => (y < 1.2 ? 0xe8cfa6 : 0xf3dfba) });
+    mushroomGills(b, cy, cr, sh, w, addPaintedPart(b, 'crown_gills', scale));
     const capA = new THREE.Color(0x5e3060), capB = new THREE.Color(0x9a5aa0), t = new THREE.Color();
     b.sphere(cr, 0, { y: cy, sy: 0.58, t1: Math.PI * 0.55, ws: 26, hs: 12, colorFn: (x, y, z, nx, ny) => t.copy(capA).lerp(capB, Math.max(0, ny) * 0.75).getHex() });
-    for (const [a, th, r] of [[0, 0.35, 0.95], [1.2, 0.62, 0.85], [2.4, 0.5, 1.0], [3.5, 0.7, 0.8], [4.6, 0.45, 0.95], [5.6, 0.75, 0.8], [0.6, 0.95, 0.6], [1.9, 1.0, 0.65], [3.0, 0.98, 0.6], [4.1, 1.02, 0.62], [5.1, 0.98, 0.6], [6.0, 1.0, 0.55], [0.2, 0.12, 0.7]]) {
+    if (!addPaintedPart(b, 'crown_spots', scale)) for (const [a, th, r] of [[0, 0.35, 0.95], [1.2, 0.62, 0.85], [2.4, 0.5, 1.0], [3.5, 0.7, 0.8], [4.6, 0.45, 0.95], [5.6, 0.75, 0.8], [0.6, 0.95, 0.6], [1.9, 1.0, 0.65], [3.0, 0.98, 0.6], [4.1, 1.02, 0.62], [5.1, 0.98, 0.6], [6.0, 1.0, 0.55], [0.2, 0.12, 0.7]]) {
       b.sphere(r * w, 0xf5c040, { x: Math.sin(a) * Math.sin(th) * cr, y: cy + Math.cos(th) * cr * 0.58, z: Math.cos(a) * Math.sin(th) * cr, sy: 0.3, rx: Math.cos(a) * th * 0.8, rz: -Math.sin(a) * th * 0.8, ws: 10, hs: 6, outline: false, glow: 0.35 });
     }
     const top = cy + cr * 0.58;
@@ -1688,6 +1721,7 @@ export function landmarkParts(id, H) {
     crownJewels(b, cy, cr, top, w);
     // baby mushrooms and moss on the stem's root flare, all inside the collider ring (LANDMARK_R.woods); the group sits
     // 0.25 m into the ground, so ground level is local y 0.25
+    if (addPaintedPart(b, 'crown_foot', scale)) return { main: b.build(), lamp: [0, top + 0.8 * w, 0] };
     for (const [a, d, s] of [[0.5, 2.02, 1], [2.2, 2.05, 0.8], [4.0, 2.0, 1.05], [5.3, 2.05, 0.7]]) {
       const x = Math.sin(a) * d * w, z = Math.cos(a) * d * w;
       b.cyl(0.12 * s, 0.16 * s, 0.6 * s, 0xfff0d8, { x, y: 0.25 + 0.3 * s, z, seg: 8 });

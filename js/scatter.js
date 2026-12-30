@@ -589,7 +589,9 @@ export class Scenery {
         range, band, far0: band ? band[1] : range ? range[1] : Infinity, far1: range ? range[1] : Infinity, olR: Infinity,
         m0: null, ol0: null, m1: null, olP: null, ms: null, msProxy: false, chunks: [], n0: 0, n0s: 0, nOl: 0, n1: 0, n1s: 0, ns: 0,
         // cone margin (deg): cheap short-range deco packs a much wider cone, so turning rarely re-packs it
-        margin: (cls === 'deco' || cls === 'glow' ? TP.coneMarginDeco : TP.coneMargin) * Math.PI / 180, v: null, dirty: true,
+        // Repack the two dense woods layers after 2° of yaw. Keep the full
+        // view, fade range, sphere padding and shadow-only slots.
+        margin: ((type === 'glowshroom' || type === 'stump') && hasPart(type) ? 4 : cls === 'deco' || cls === 'glow' ? TP.coneMarginDeco : TP.coneMargin) * Math.PI / 180, v: null, dirty: true,
       };
       items.forEach((p, k) => {
         this.composeFor(p);

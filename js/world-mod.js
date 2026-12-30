@@ -654,13 +654,27 @@ const mod = {
     g.name = 'healMoss';
     g.visible = false;
     g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
-    const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true }), this.fogCap);
+    const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true, glow: M.beads, glowBase: MOSS.day, nightGlow: true, nightGlowAmt: MOSS.night - MOSS.day }), this.fogCap);
     this.keep.add(M.built.geo);
-    mat.emissive.setHex(MOSS.glow);
+    mat.emissive.setHex(MOSS.glow).multiplyScalar(M.beads ? 0.12 : 1);   // kit crowns supply the rest via vertex glow
     const moss = new THREE.Mesh(M.built.geo, mat);
     moss.castShadow = false; moss.receiveShadow = true;
     moss.name = 'healMossPatches';
     g.add(moss);
+    const cards = M.beads ? null : this.mossCards(M);
+    if (cards) g.add(cards);
+    g.userData.cull = { dist: HEAL.mossCull, fade: 0 };
+    g.traverse((o) => { if (!o.userData.cull) o.userData.cull = { dist: Infinity, fade: 0 }; });
+    this.moss = { group: g, shown: false, mesh: moss, mat, cards, cardMat: cards?.material, patches: M.patches, tris: M.built.geo.attributes.position.count / 3 };
+    this.anim.push(() => {
+      if (!g.visible) return;
+      mat.emissiveIntensity = MOSS.day + (MOSS.night - MOSS.day) * U.uNight.value;
+      if (cards) cards.material.emissiveIntensity = mat.emissiveIntensity;
+    });
+    return g;
+  },
+  // Only the fallback needs spore cards. The kit has beads on the pillows.
+  mossCards(M) {
     let tex = Assets.billboards.card_fx_glowmoss ? Assets.tex('card_fx_glowmoss') : null;
     if (!tex) {   // F-canvas: a #7be0c8 ellipse on transparency
       const cv = canvas(256, 128);
@@ -688,14 +702,7 @@ const mod = {
     });
     cards.computeBoundingSphere();
     cards.castShadow = false; cards.receiveShadow = false;
-    g.add(cards);
-    // C10: the moss group is culled on its own (HEAL.mossCull m, by its nearest point: it spans the stem and the cap rim);
-    // its two meshes ride on it
-    g.userData.cull = { dist: HEAL.mossCull, fade: 0 };
-    g.traverse((o) => { if (!o.userData.cull) o.userData.cull = { dist: Infinity, fade: 0 }; });
-    this.moss = { group: g, shown: false, mesh: moss, mat, cards, cardMat: cm, patches: M.patches, tris: M.built.geo.attributes.position.count / 3 };
-    this.anim.push(() => { if (!g.visible) return; mat.emissiveIntensity = cm.emissiveIntensity = MOSS.day + (MOSS.night - MOSS.day) * U.uNight.value; });
-    return g;
+    return cards;
   },
   /** S-011 controls (module act1 calls them): moss(on) shows the glow-moss; lamp(k) the lighthouse lamp's extra day glow
    *  and day beam (0 = shipped, 1 = HEAL.lampDay by day and the beam at HEAL.beamDay of its night opacity); crystal(k)
