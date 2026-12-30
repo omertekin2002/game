@@ -1426,7 +1426,7 @@ export class Scenery {
       if (!q.stand) put(q.id, q.type, () => gateModel(q.type), q, q.type === 'hookbloom' ? 260 : 110);
       if (q.pole) put(q.id + ':pole', 'pole', () => propModel('leaf_flag'), q.pole, 160);
     }
-    for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => rockModel(r.kind, r.tone), r, 200);
+    for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => propModel('rock_' + r.kind + '_' + r.tone) || rockModel(r.kind, r.tone), r, 200);
     // S-086b: what an acorn lies in, and the small things to look at that are no prop
     for (const a of this.W.acorns || []) if (a.bed) put(a.id + ':bed', 'bed ' + a.bed, () => bedModel(a.bed), a, 60);
     for (const c of this.W.curios || []) if (c.look) put(c.id, 'look ' + c.look, () => lookModel(c.look), c, 70);

@@ -335,6 +335,7 @@ window.ASSET_MANIFEST = {
     // S-084a Duskwick's own props (code-built in js/realms/props/duskwick.js; ART BRIEFs: atlas-isles.md#brief-duskwick-coral, #brief-duskwick-small). One mesh, named after
     // its slot, in local metres with kit_village's vertex data, origin at its foot. The coral is painted in its first colour, #ff8f7a: an instance's tint makes peach and rose of it:
     kit_foliage: { src: 'assets/realms/duskwick/kit_foliage.glb', realm: 'duskwick' },
+    kit_coral_shore: { src: 'assets/realms/duskwick/kit_coral_shore.glb', realm: 'duskwick' },
     // duskwick_coral_shrub: { src: 'assets/realms/duskwick/duskwick_coral_shrub.glb', height: 1.0, realm: 'duskwick' },
     // duskwick_coconut_pile: { src: 'assets/realms/duskwick/duskwick_coconut_pile.glb', height: 0.75, realm: 'duskwick' },
     // S-084b its landmarks and houses (js/realms/props/duskwick-tower.js, duskwick-landmarks.js; ART BRIEFs: atlas-isles.md#brief-duskwick-tower, -wick-mast, -old-fan, -stilt-house,

@@ -186,6 +186,7 @@ export const FALLBACKS = {
   'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
   'models.npc_puddle': MESH,                      // S-077 (js/models.js frogDef)
   'models.npc_duck': MESH,                        // S-068b (js/models.js birdDef)
+  'models.kit_coral_shore': MESH,
   'models.kit_moths': MESH,
   'models.npc_wick': MESH,                        // S-088 (js/moth.js)
   'models.npc_flick': MESH,

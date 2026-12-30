@@ -928,11 +928,24 @@ export function installPropModels(models) {
   delete cache.house_front;
 }
 
+const shoreParts = new WeakSet();
 /** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
  *  stays as first installed for the session; nothing to do while they are empty */
 export function installLandModels(models, land) {
   if (land === 'duskwick' && !kit.has('hibiscus')) installFoliage(models);
   if (land === 'duskwick') models.kit_moths?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  if (land === 'duskwick') models.kit_coral_shore?.scene?.traverse((o) => {
+    if (!o.isMesh) return;
+    // Bundles reload on return. Reuse the first mesh unless a dedicated slot overrides it.
+    const slot = models[o.name] || models['prop_' + o.name];
+    const part = slot?.scene?.getObjectByName(o.name) || slot?.scene?.getObjectByName('prop_' + o.name);
+    if (!part?.isMesh && shoreParts.has(kit.get(o.name))) return;
+    shoreParts.add(o.geometry);
+    const geo = part?.isMesh ? part.geometry : o.geometry;
+    if (kit.get(o.name) === geo) return;
+    kit.set(o.name, geo);
+    delete cache[o.name];
+  });
   for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) {
     const slot = models[key] ? key : 'prop_' + key;   // (a landmark's slot is prop_duskwick_tower for the type duskwick_tower: S-084b)
     if (!models[slot] || kit.has(key)) continue;
@@ -1048,6 +1061,10 @@ export function propModel(type, skin = null) {
   const f = PROP_BUILDERS[type];
   if (!f) return /^(rock|boulder)_/.test(type) ? (cache[type] = paintedPart(type)) : null;
   const painted = paintedPart(type);
+  if (painted && type === 'duskwick_coral_shrub') {
+    const far = paintedPart(type + '_far');
+    if (far) painted.lod = { geo: far.geo, hull: far.ol, band: [38, 48], ink: [44, 55] };
+  }
   // (a painted piece of the Lamplighter kit keeps the proxy its builder made, outline range and all: none is fitted to a few instances)
   return (cache[type] = !painted ? f() : LAMPLIGHTER.includes(type) ? { ...painted, lod: f().lod } : painted);
 }
