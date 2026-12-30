@@ -182,6 +182,7 @@ window.ASSET_MANIFEST = {
     kit_starters_meadow: { src: 'assets/models/kit_starters_meadow.glb' },
     kit_starters_wild: { src: 'assets/models/kit_starters_wild.glb' },
     kit_woods: { src: 'assets/models/kit_woods.glb' },
+    kit_sled: { src: 'assets/models/kit_sled.glb' },
     kit_stones: { src: 'assets/models/kit_stones.glb' },
     kit_chests_doors: { src: 'assets/models/kit_chests_doors.glb' },
     kit_glowbud: { src: 'assets/models/kit_glowbud.glb' },

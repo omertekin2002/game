@@ -921,6 +921,7 @@ export function installPropModels(models) {
     }
   }
   models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const name of Object.keys(cache)) if (/^(stump$|glowshroom$|nightLight|gemPouch|healMoss)/.test(name)) delete cache[name];
   installFoliage(models);
   for (const key of ['well', 'pedestal', 'fence', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
