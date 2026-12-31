@@ -17,6 +17,33 @@ export function windowCard(key) {
     x.save();
     x.beginPath(); x.rect(w * i, 0, w, h); x.clip();
     if (art[i]) { x.drawImage(art[i], w * i, 0, w, h); x.restore(); return; }
+    if (key === 'lh_window') {
+      x.translate(w * i, 0); x.scale(w / 512, h / 512);
+      const sky = x.createLinearGradient(0, 0, 0, 252);
+      sky.addColorStop(0, i ? top : '#8fd0f5'); sky.addColorStop(1, i ? low : '#fdf0d8');
+      x.fillStyle = sky; x.fillRect(0, 0, 512, 252);
+      const oval = (u, v, a, b, color) => {
+        x.fillStyle = color; x.beginPath(); x.ellipse(u, v, a, b, 0, 0, Math.PI * 2); x.fill();
+      };
+      if (i) {
+        for (const [u, v, r] of [[124, 156, 3], [260, 61, 3], [197, 135, 4], [355, 204, 2], [239, 183, 2], [388, 111, 3]]) oval(u, v, r, r, '#fff6d0');
+        oval(318, 141, 41, 41, '#fff0b8'); oval(334, 125, 38, 38, sky);
+      } else {
+        for (const [u, v] of [[136, 142], [378, 184]]) {
+          oval(u, v, 64, 12, '#fff8ed'); oval(u - 7, v - 10, 31, 24, '#fff8ed');
+        }
+      }
+      oval(125, 260, 113, 45, i ? '#2c406d' : '#8cb7af');
+      (i ? ['#4777a1', '#385f90', '#2d5083'] : ['#7fd0d4', '#4fb0c4', '#3a94b4']).forEach((color, j) => {
+        x.fillStyle = color; x.fillRect(0, [252, 315, 393][j], 512, 260);
+      });
+      if (i) for (let j = 0; j < 15; j++) oval(318 + 13 * Math.sin(j * 4), 258 + j * 13, 10 + 2 * j, 2, '#ffe6ab');
+      const u = i ? 194 : 302;
+      x.fillStyle = i ? '#a6bdd8' : '#fff9e6';
+      x.beginPath(); x.moveTo(u, 262); x.lineTo(u, 314); x.lineTo(u - 30, 314); x.fill();
+      oval(u, 321, 30, 6, i ? '#26345f' : '#b76753');
+      x.restore(); return;
+    }
     x.fillStyle = g; x.fillRect(w * i, 0, w, h);
     x.fillStyle = i ? '#2f4a5e' : '#a9d58a';
     x.beginPath(); x.ellipse(w * (i + 0.68), h * 1.12, w * 0.62, h * 0.42, 0, 0, Math.PI * 2); x.fill();

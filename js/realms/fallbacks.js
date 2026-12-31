@@ -154,6 +154,8 @@ export const FALLBACKS = {
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
   'billboards.card_fx_zpuff': 'F-canvas:a soft cream z with a lilac edge (js/acorns-mod.js zTex)',   // S-086b
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
+  'billboards.lh_window': 'F-canvas:a sail at sea (js/window-card.js)',
+  'billboards.lh_window_night': 'F-canvas:moonlight on the sea (js/window-card.js)',
   'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/window-card.js)',   // S-056b
   'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/window-card.js)',
   // S-085, Duskwick's cards: home's grass and flowers grow there without the first; the others are drawn (js/realms/air-cards.js DRAWN)
@@ -208,6 +210,7 @@ export const FALLBACKS = {
   'models.kit_starters_meadow': MESH,
   'models.kit_starters_wild': MESH,
   'models.kit_woods': MESH,
+  'models.kit_lighthouse_room': MESH,
   'models.kit_lighthouse': MESH,
   'models.kit_sled': MESH,
   'models.kit_stones': MESH,

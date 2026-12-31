@@ -375,7 +375,17 @@ def lamp():
                 frame=(X, mul(Y, s), Z),
             )
     start("lh_lamp_glass")
-    amber, light, hot = "ffc45a", "fff0c0", "fff9dc"
+    from math import atan2
+
+    # Fresnel ridges catch a narrow vertical reflection through the keeper's warm daylight tint.
+    amber, light, hot = "e8c98a", "f4ecd2", "fffff4"
+
+    def reflection(a):
+        return mix("9eeaff", "ffffff", max(0, cos(4 * a - 1.26)) ** 4)
+
+    def rim(a):
+        return mix("cfe3d6", hot, max(0, cos(4 * a - 1.26)) ** 4)
+
     lens = [(0, -0.44, -90, B), (0.242, -0.44, -66, G)]
     for i, (r, y, h) in enumerate(
         [
@@ -389,27 +399,49 @@ def lamp():
         ]
     ):
         lens += [
-            (r, y - h * 0.2, -9, amber if i in (0, 6) else light),
-            (r - 0.01, y + h * 0.6, 29, hot),
-            (r - 0.055, y + h, 12, "db7226"),
+            (r, y - h * 0.25, 39, reflection),
+            (r - 0.01, y + h * 0.71, 70, rim),
+            (r - 0.055, y + h, -23, amber),
         ]
     lens += [(0.242, 0.44, 66, G), (0, 0.44, 90, B)]
-    turn(20, lens, glow=0.48)
+    turn(20, lens, glow=0.15)
+    # Let the narrow bright streaks catch sky light instead of the amber ground.
+    for j, vertex in enumerate(vertices):
+        x, y, z, nx, ny, nz, *paint = vertex
+        if abs(y) >= 0.439 or ny < 0:
+            continue
+        k = max(0, cos(4 * atan2(x, z) - 1.26)) ** 4
+        paint[-2] += 0.75 * k
+        vertices[j] = (x, y, z, *norm((nx, ny + k * 2, nz)), *paint)
+    first_eye = len(vertices)
     for a in angles(4):
         normal = (sin(a), 0, cos(a))
         turn(
             14,
             [
                 (0.158, 0.381, -10, B),
-                (0.158, 0.465, 15, "d37d29"),
-                (0.139, 0.477, 66, amber),
-                (0.112, 0.481, 68, "e89127"),
-                (0.096, 0.495, 48, light),
-                (0, 0.516, 90, hot),
+                (0.158, 0.465, 15, gold),
+                (0.139, 0.477, 66, H),
+                (0.112, 0.481, 68, B),
+                (0.096, 0.495, 54, "c4f7ff"),
+                (0, 0.516, 90, light),
             ],
             frame=((cos(a), 0, -sin(a)), normal, Y),
-            glow=0.46,
+            glow=0.48,
         )
+
+    # Glints sit on the shallow cone of each bull’s-eye.
+    for a in angles(4):
+        frame = ((cos(a), 0, -sin(a)), (sin(a), 0, cos(a)), Y)
+        points = []
+        for u, w in [(-.066, .033), (-.047, .064), (-.022, .069), (-.037, .045), (-.058, .021)]:
+            depth = .517 - hypot(u, w) * .21875
+            points.append(v(span(frame, u, depth, w), Y, hot, .92))
+        face(*points)
+    for j in range(first_eye, len(vertices)):
+        x, y, z, nx, ny, nz, *paint = vertices[j]
+        if hypot(x, z) > 0.5:
+            vertices[j] = (x, y, z, *norm((nx, ny + 2.0, nz)), *paint)
 
 
 def radial(a, r, y):

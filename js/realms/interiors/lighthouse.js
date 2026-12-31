@@ -12,7 +12,7 @@ const round = (c, r) => [[c, r, 45], [c + 4, r, -45], [c + 4, r + 4, -135], [c, 
 export default {
   id: 'lighthouse', name: "Pinch's Lighthouse", sub: 'Mind the stairs', kind: 'interior', tile: 2,
   palette: { wall: 'plaster', floor: 'planks' },
-  shell: { wall: 'lh_wall', window: 'lh_porthole', arch: 'lh_arch', exit: 'lh_door' },
+  shell: { wall: 'lh_wall', ceiling: 'lh_beams', card: 'lh_window', window: 'lh_porthole', arch: 'lh_arch', exit: 'lh_door' },
   parent: 'home', door: 'lighthouse_door',
   exit: { realm: 'home', spawn: 'lighthouse_door' },
   entryIn: 1,   // m past the `@`: a camera behind him has room

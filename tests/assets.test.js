@@ -471,12 +471,10 @@ function limitsOf(sec, key, field, file) {
  *  [w, h] } the 1024² rule, each only up to the recorded value (they may not grow); a row covers only what it records.
  *  S-309 re-encodes them and empties the list; a row whose file is back within every limit must go. */
 const LEGACY = {
-  // the WP8 water and planks: jpgs (the bible's limits assume webp, art-audio.md #bundles §4.1); the splat layers, the
+  // the WP8 water: jpgs (the bible's limits assume webp, art-audio.md #bundles §4.1); the splat layers, the
   // cliff and the cobble are .ktx2 now (their own limits above)
   'assets/textures/water_hd.jpg': { bytes: 170909 },
   'assets/textures/water_hd_lo.jpg': { bytes: 57700 },
-  'assets/textures/planks_hd.jpg': { bytes: 182042 },
-  'assets/textures/planks_hd_lo.jpg': { bytes: 53167 },
 };
 
 /** every limit check over the manifest → { over: ['file: rule (have)'], grew: [...], stale: [...] } */

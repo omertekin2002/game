@@ -41,6 +41,7 @@ function bed(P, variant, patch = H.patch) {
 }
 function table() {
   const o = parts(), b = o.prop;
+  if (b.painted('home_table')) return o;
   b.rbox(1.2, 0.09, 0.8, 0.04, H.wood, { y: 0.575 });
   legs(b, 0.47, 0.28, 0.54, 0.09);
   b.box(0.92, 0.08, 0.06, H.dark, { y: 0.47, z: 0.29, ...plain }).box(0.92, 0.08, 0.06, H.dark, { y: 0.47, z: -0.29, ...plain });
@@ -78,6 +79,7 @@ function shelf() {
 }
 function rug() {
   const o = parts(), b = o.prop, flat = (w, d, c, y, z = 0, x = 0, ry = 0) => b.quad(w, d, c, { rx: UP, ry: 0, rz: ry, x, y, z, ...plain });
+  if (b.painted('home_rug')) return o;
   flat(2, 2.8, 0xb8574a, 0.012); flat(1.76, 2.56, H.cloth, 0.017); flat(1.6, 2.4, 0xc9695a, 0.022);
   for (const z of [-0.72, 0, 0.72]) { flat(0.62, 0.62, H.cloth, 0.027, z, 0, Math.PI / 4); flat(0.42, 0.42, 0xd9a54a, 0.032, z, 0, Math.PI / 4); }
   for (const z of [-1.45, 1.45]) for (let i = 0; i < 12; i++) flat(0.07, 0.1, H.cloth, 0.012, z, (i - 5.5) * 0.17);

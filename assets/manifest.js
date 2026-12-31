@@ -129,6 +129,8 @@ window.ASSET_MANIFEST = {
     card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
     card_fx_zpuff: { src: 'assets/sprites/card_fx_zpuff.webp' },   // S-086b: the puff over a Sleeping Acorn as it snores (js/acorns-mod.js), 128²; core: every land has them
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
+    lh_window: { src: 'assets/sprites/lh_window.webp' },
+    lh_window_night: { src: 'assets/sprites/lh_window_night.webp' },
     nook_window: { src: 'assets/realms/under_roots/nook_window.webp', realm: 'under_roots' },   // S-056b: the Woods path through the Nook's knot-hole windows (a round card); with the walls the Nook wears (S-087)
     nook_window_night: { src: 'assets/realms/under_roots/nook_window_night.webp', realm: 'under_roots' },   // ... by night; with the walls the Nook wears (S-087)
     decal_glowbud_door: { src: 'assets/realms/under_roots/decal_glowbud_door.webp', realm: 'under_roots' },   // S-062: the glowbud door's painted face (fallback: the code bud)
@@ -182,6 +184,7 @@ window.ASSET_MANIFEST = {
     kit_starters_meadow: { src: 'assets/models/kit_starters_meadow.glb' },
     kit_starters_wild: { src: 'assets/models/kit_starters_wild.glb' },
     kit_woods: { src: 'assets/models/kit_woods.glb' },
+    kit_lighthouse_room: { src: 'assets/models/kit_lighthouse_room.glb' },
     kit_lighthouse: { src: 'assets/models/kit_lighthouse.glb' },
     kit_sled: { src: 'assets/models/kit_sled.glb' },
     kit_stones: { src: 'assets/models/kit_stones.glb' },

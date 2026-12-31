@@ -37,12 +37,14 @@ function inside(g) {
 // ---------------------------------------------------------------- the shell
 function lhWall() {
   const o = parts(), b = o.prop;
+  if (b.painted('lh_wall')) return o;
   o.wall.box(2, 3.2, 2, 0xffffff, { y: 1.6 });   // (the plaster's own cream)
   b.box(2.03, STRIPE[1], 2.03, LH.coral, { y: STRIPE[0], ...plain }).box(2.05, FOOT[1], 2.05, LH.stone, { y: FOOT[0], ...plain });
   return o;
 }
 function lhCorner() {
   const o = parts(), b = o.prop, z = Math.SQRT2, w = 2 * z;
+  if (b.painted('lh_corner')) return o;
   o.wall.quad(w, HOME_CEIL, 0xffffff, { y: HOME_CEIL / 2, z });
   b.box(w + 0.04, STRIPE[1], 0.06, LH.coral, { y: STRIPE[0], z: z - 0.015, ...plain }).box(w + 0.06, FOOT[1], 0.06, LH.stone, { y: FOOT[0], z: z - 0.005, ...plain });
   return o;
@@ -53,6 +55,7 @@ const pane = (o) => o.window.add(new THREE.CircleGeometry(PANE.r, 20), 0xffffff,
 function lhPorthole() {
   const o = parts(), b = o.prop, { y, r: R } = PANE;
   pane(o);
+  if (b.painted('lh_porthole')) return o;
   b.torus(R + 0.07, 0.1, LH.door, { y, z: 0.03, rs: 4, ts: 16 }).torus(R + 0.01, 0.035, LH.brass, { y, z: 0.1, rs: 4, ts: 16, ...plain });
   for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * TAU; b.octa(0.034, LH.brass, { x: Math.sin(a) * (R + 0.09), y: y + Math.cos(a) * (R + 0.09), z: 0.12, ...plain }); }
   return o;
@@ -60,6 +63,7 @@ function lhPorthole() {
 /** the way out's opening: round-topped, a coral rib round it on either face */
 function lhArch() {
   const o = parts(), s = new THREE.Shape();
+  if (o.prop.painted('lh_arch')) return o;
   s.moveTo(-1, 3.2); s.lineTo(-1, 1.9); s.absellipse(0, 1.9, 1, 0.7, Math.PI, 0, true); s.lineTo(1, 3.2); s.lineTo(-1, 3.2);
   o.wall.extrude(s, 2, 0xffffff, { curve: 7 });
   for (const z of [-1, 1]) tube(o.prop, [[-1, 0, z], [-1, 1.2, z], [-0.96, 2.05, z], [-0.6, 2.5, z], [0, 2.64, z], [0.6, 2.5, z], [0.96, 2.05, z], [1, 1.2, z], [1, 0, z]], 0.1, LH.coral, { tseg: 12, rs: 4, ...plain });
@@ -68,6 +72,7 @@ function lhArch() {
 /** the inside of the tower's blue door */
 function lhDoor() {
   const o = parts(), b = o.prop, W = 1.9, T = 2.5, plank = (x) => (Math.floor((x + W / 2) / 0.38) % 2 ? LH.door : 0x43609a);
+  if (b.painted('lh_door')) return o;
   b.box(W, T, 0.16, 0, { y: T / 2, colorFn: plank });
   for (const y of [0.45, 1.95]) b.box(W, 0.13, 0.05, LH.wood, { y, z: 0.1, ...plain });
   b.torus(0.25, 0.05, LH.brass, { y: 1.42, z: 0.1, rs: 4, ts: 12, ...plain }).disc(0.24, 0xcfe9f5, { y: 1.42, z: 0.1, seg: 12, glow: 0.4, ...plain });
@@ -238,4 +243,9 @@ export const LIGHTHOUSE_PIECES = {
   lh_lamp: { size: [1.5, 1.6, 1.5], tris: 440, occ: true, build: lhLamp, slot: 'lh_lamp' },
 };
 LIGHTHOUSE_PIECES.lh_porthole.overlay = pane;
+// The painted beam and its wall bracket are placed only with the room kit installed.
+function timber(piece, size) {
+  return { size, occ: true, build() { const o = parts(); o.prop.painted(piece); return o; } };
+}
+addPieces({ lh_beams: timber('lh_beams', [2, 0.16, 2]), lh_beams_corner: timber('lh_beams_corner', [0.18, 0.3, 0.5]) });
 addPieces(LIGHTHOUSE_PIECES);

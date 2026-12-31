@@ -775,6 +775,9 @@ export function layoutDungeon(W) {
   const open = (t) => T.lv[t] >= 0 && T.cls[t] !== WALL && T.cls[t] !== 0;   // floor, gap, solid, door: not wall, not void
   const ent = new Map(Object.values(c.ents).map((e) => [e.t, e])), home = !!W.furniture;
   const shell = { wall: 'home_wall', ceiling: 'home_ceiling', window: 'home_window', arch: 'arch', exit: 'door_leaf', ...((W.data && W.data.shell) || {}) };   // (a home's own: Pip's Nook)
+  // Pinch's painted panels have one dressed face. The bare kit still uses its four-sided walls and house beams.
+  const tower = shell.ceiling === 'lh_beams' && hasPart('lh_beams');
+  if (!tower && shell.ceiling === 'lh_beams') shell.ceiling = 'home_ceiling';
   // walls: one per wall tile; a quarter-round post where two open sides meet at a convex corner
   for (let t = 0; t < T.cls.length; t++) {
     if (!isWall(t)) continue;
@@ -782,6 +785,16 @@ export function layoutDungeon(W) {
     const N = open(t - TW), S = open(t + TW), E = open(t + 1), Wt = open(t - 1);
     const corner = [[E, S, t + TW + 1, 0], [E, N, t - TW + 1, Math.PI / 2], [Wt, N, t - TW - 1, Math.PI], [Wt, S, t + TW - 1, -Math.PI / 2]]
       .find(([a, b, d]) => a && b && open(d) && !(N && S) && !(E && Wt));
+    if (tower) {
+      const rot = S ? 0 : N ? Math.PI : E ? Math.PI / 2 : -Math.PI / 2;
+      out.push({ piece: shell.wall, x, y, z, rot });
+      // The outer beams meet the diagonal panels below.
+      const side = E ? 1 : -1;
+      if (!N && !S && (E || Wt) && open(t - TW + side) && open(t + TW + side)) {
+        out.push({ piece: 'lh_beams_corner', x: x + side, y, z, rot });
+      }
+      continue;
+    }
     if (home) { out.push({ piece: shell.wall, x, y, z, rot: 0 }); continue; }
     if (c.low?.has(t)) { posts.add(t); out.push({ piece: lowPiece(c.low, t, TW), x, y, z }); continue; }   // S-093
     if (corner) posts.add(t);
@@ -846,6 +859,11 @@ export function layoutDungeon(W) {
   }
   if (home) {
     for (const r of c.rooms) for (const t of r.cells) out.push({ piece: shell.ceiling, x: cx(t), y: T.y[t], z: cz(t), rot: 0 });
+    // At each chamfer the beam runs east-west through the midpoint, one metre in along each axis.
+    if (tower) for (const f of W.furniture) if (f.piece === 'lh_corner') {
+      const side = Math.sign(Math.sin(f.rot));
+      out.push({ piece: 'lh_beams_corner', x: f.x + side, y: f.y, z: f.z + Math.sign(Math.cos(f.rot)), rot: side * Math.PI / 2 });
+    }
     return out.concat(W.furniture);
   }
   // a raised floor's edges (S-059): a rise of 2 digits or more is a hop, never a walk
