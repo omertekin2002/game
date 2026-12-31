@@ -87,6 +87,7 @@ export default {
     } else {
       const m = o.pinned ? pinnedPageModel() : logNicheModel(), glow = toonMat({ glow: true, glowBase: LETTERS.spiral[0], rim: 0.6 });
       put(m.niche); it.page = put(m.page); put(m.spiral, glow);
+      if (m.open) { it.open = put(m.open); it.open.visible = false; }   // (read, it lies open on the sill)
       it.glow = glow; it.spiral = glow.userData.glowK.value;
     }
     g.name = o.kind + ' ' + o.key;
@@ -140,6 +141,7 @@ export default {
       const got = foundLetter(S, letterRow(it.o.kind, it.o.n));
       if (it.o.kind === 'log') {
         it.page.visible = !got;
+        if (it.open) it.open.visible = got;
         it.spiral.x = got ? 0 : L.spiral[0] + (L.spiral[1] - L.spiral[0]) * Math.sin(Math.PI * it.pulse);
         continue;
       }

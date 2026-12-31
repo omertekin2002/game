@@ -31,6 +31,7 @@ import { test as condTest } from './cond.js';
 import { STARLIGHT } from './gates.js';
 import { benchKey, benchNum } from './travel.js';
 import { BEACON, BENCH, HOLLOW_DOOR, JETTY_LAMP, KIT, LOG_NICHE, ROOT_DOOR, SPIRALS, STAR_DOOR, glowCanvas, inlayGeo, layOn, litGeo, panesGeo, spiralCanvas } from './props-kit.js';
+import { hasPart } from './props.js';
 import { toonMat, U } from './toon.js';
 import { TAU, clamp, lerp, smoothstep } from './util.js';
 
@@ -97,12 +98,12 @@ function paneMat() {
     vertexShader: /* glsl */`
       #include <common>
       #include <fog_pars_vertex>
-      attribute float pane; attribute float disc; attribute float aLit;
-      varying float vOn; varying float vDisc; varying float vRim; varying float vLight;
+      attribute float pane; attribute float disc; attribute float milk; attribute float aLit;
+      varying float vMilk; varying float vOn; varying float vDisc; varying float vRim; varying float vLight;
       void main() {
         float inner = step(7.5, pane);
         vOn = mix(clamp(aLit - pane, 0.0, 1.0), aLit / 8.0, inner);
-        vLight = inner; vDisc = disc;
+        vLight = inner; vDisc = disc; vMilk = milk;
         vec3 p = position;
         if (inner > 0.5 && aLit < 0.01) p = vec3(0.0);   // no light inside a dark one
         vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
@@ -115,14 +116,14 @@ function paneMat() {
       #include <common>
       #include <fog_pars_fragment>
       uniform vec3 uGlass, uLamp, uCore; uniform float uNight;
-      varying float vOn; varying float vDisc; varying float vRim; varying float vLight;
+      varying float vMilk; varying float vOn; varying float vDisc; varying float vRim; varying float vLight;
       void main() {
         float day = mix(1.0, 0.3, uNight);
         vec3 dark = uGlass * day * (0.85 + 0.55 * vRim * vRim + 0.25 * (1.0 - vDisc));
         vec3 lit = mix(uLamp, uCore, max(vLight, 1.0 - vDisc));
         gl_FragColor = vec4(dark, 1.0);
         #include <tonemapping_fragment>
-        gl_FragColor = vec4(mix(gl_FragColor.rgb, lit, vOn), mix(0.55, 0.96, max(vOn, vLight)));   // (the kit's own lamp colours: through the tone mapping, at 2.2, they came out white)
+        gl_FragColor = vec4(mix(gl_FragColor.rgb, lit, vOn), mix(0.55 * (1.0 - vMilk), 0.96, max(vOn, vLight)));   // (the kit's own lamp colours: through the tone mapping, at 2.2, they came out white)
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
@@ -275,10 +276,10 @@ export default {
     };
     const pane = paneMat(), gold = inlayMat(), lit = litMat();
     this.inlay = mesh(inlayGeo(), gold, 'aFill', 2, 0);
-    this.panes = [false, true].map((small) => mesh(panesGeo(small), pane, 'aLit', 1, 4));
+    this.panes = [false, true].map((small) => mesh(panesGeo(small, hasPart('kit_jetty_lamp')), pane, 'aLit', 1, 4));
     this.glows = mesh(new THREE.PlaneGeometry(1, 1), glowMat(), 'aGlow', 3, 6, GLOWS);
     this.cards = mesh(new THREE.PlaneGeometry(1, 1), gold, 'aFill', 2, 0, CARDS);
-    this.lit = Object.fromEntries(LIT.map((k) => [k, mesh(litGeo(k), lit, 'aOn', 1, 5)]));
+    this.lit = Object.fromEntries(LIT.map((k) => [k, mesh(litGeo(k, hasPart(k)), lit, 'aOn', 1, 5)]));
     this.all = root.children.slice();
     game.scene.add(root);
     game.events.on(EV.BENCH, (e) => { const b = e && e.first && this.benches.find((q) => q.b.id === e.id); if (b) { b.fill = 0; b.t = 0; } });

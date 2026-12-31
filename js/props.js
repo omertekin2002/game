@@ -297,7 +297,11 @@ function spiralRibbon(dz = 0) {
   s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2] + dz, outline: false, flat: true, glow: 1 });
   return s.build();
 }
-function logNiche() { return { ...kitLogNiche(), spiral: spiralRibbon() }; }
+function logNiche() {
+  const niche = paintedPart('kit_log_niche'), page = paintedPart('kit_log_page');
+  if (niche && page) return { niche, page, open: paintedPart('kit_log_page_open'), spiral: spiralRibbon() };   // (`open`: the page once it is read)
+  return { ...kitLogNiche(), spiral: spiralRibbon() };
+}
 /** S-093b: a page of the Book pinned to a stone, in the niche's frame (the stone's face at z = 0, the Spiral where the niche has its own): { niche (two brass pins, the
  *  dark round the Spiral: they stay), page (the sheet), spiral } */
 function pinnedPage() {
@@ -495,9 +499,12 @@ export function rootDoorBuilt() { return cache.rootDoor || (cache.rootDoor = roo
  *  bark panel 0.9 × 1.1 m under a low hood of root that grows out of the stump's side. In metres, on the ground, facing +z, the
  *  panel's front at z = 0 and the stump's middle PANEL_D behind it. { frame, panel }: the panel sinks HOLLOW_DOOR.sink m into the
  *  stump's foot to open. The Spirals (js/hollow-mod.js: a card on the panel, one on the back of the doorway behind it) lie at
- *  HOLLOW_DOOR.spiral / .back: [y, z, half their size]. ≤ 300 tris in all */
+ *  HOLLOW_DOOR.spiral / .back: [y, z, half their size]. ≤ 300 tris in all. The painted one (tools/art/lamplighter-kit) is hollow to its
+ *  back, its way down lit from below: the second Spiral (`back`) lies on the lintel over the door instead */
 export const HOLLOW_DOOR = { w: 0.9, h: 1.1, half: 0.66, top: 1.42, deep: 0.95, sink: 1.24, spiral: [0.6, 0.012, 0.33], back: [0.68, -0.36, 0.25] };
 function hollowDoor() {
+  const leaf = paintedPart('hollow_stump_panel'), shell = new GB();
+  if (leaf && addPaintedPart(shell, 'hollow_stump') && addPaintedPart(shell, 'hollow_stump_inside')) return { frame: shell.build(), panel: leaf, back: [1.25, 0.196, 0.088] };
   const { w, h, half, top, deep } = HOLLOW_DOOR, back = 0.375, BARK = 0x6e4526, DARK = 0x4a2e1b, LIGHT = 0x8a5a3c, MOSS = 0x7aa63a;
   const slab = (b, shape, d, c, o = {}) => b.add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 2 }), c, o);
   /** a round-topped outline: hw wide each side of 0, from y0 up to y1 */
@@ -944,7 +951,7 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
 export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_cottages', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', 'kit_root_rooms', 'kit_dungeon_shell', 'kit_cloudbell_play', 'kit_lighthouse_room', 'kit_lighthouse', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_cottages', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', 'kit_root_rooms', 'kit_dungeon_shell', 'kit_cloudbell_play', 'kit_lighthouse_room', 'kit_lighthouse', 'kit_lamplighter', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
     // Save the chest body under its own key before the pickup named 'heart' loads.
     if (key === 'kit_chests' && kit.has('heart')) {
@@ -968,7 +975,7 @@ export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(stump$|glowshroom$|nightLight|gemPouch|healMoss)/.test(name)) delete cache[name];
   installFoliage(models);
   for (const key of ['well', 'pedestal', 'fence', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
-  delete cache.rootDoor; delete cache.paradeLantern;
+  delete cache.rootDoor; delete cache.paradeLantern; delete cache.hollowDoor; delete cache.logNiche;
   delete cache.house_front;
 }
 
