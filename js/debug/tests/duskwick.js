@@ -552,7 +552,7 @@ export default function register(suite) {
       if (!W) return;
       const sc = game.scenery, gl = game.renderer.getContext(), M = window.ASSET_MANIFEST.billboards, layer = (type) => sc.layers.find((L) => L.type === type);
       const twice = sc.layers.map((L) => L.type).sort().filter((q, i, l) => q === l[i - 1]);
-      t.eq(twice.join(' '), 'boulder bush rock', 'the bushes and the stones grow in two shapes, nothing else has a second layer');
+      t.eq(twice.join(' '), 'boulder bush rock shell shell', 'the bushes and the stones grow in two shapes, the shells in three, nothing else has a second layer');
       t.eq([...new Set(sc.layers.map((L) => L.type))].sort().join(' '), W.scatterTypes.filter((q) => q !== 'duskwick_moth_lantern').concat(ONCE, ONE_OF).sort().join(' '), 'a layer for each of its instanced types (the lanterns are a mesh of their own) and each landmark and piece of the kit that stands but once');
       // the shipped palms, rocks and bushes, in the colours of what is drawn, near and (the palm's proxy) far off
       const mean = (g, keep = () => true) => { const c = g.attributes.color, a = [0, 0, 0]; let n = 0; for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)]; if (keep(v)) { v.forEach((q, k) => { a[k] += q; }); n++; } } return n ? a.map((q) => q / n) : [9, 9, 9]; };
