@@ -657,6 +657,13 @@ export function cracked_floorParts() {
 }
 export function rubbleParts(P) {
   const o = parts();
+  if (o.prop.painted('int_rubble_a') && o.prop.painted('int_rubble_b')) {   // two heaps, one or the other by how it lies; merged with its own geometry for ink
+    const by = new THREE.Color(P.rock), tint = [by.r / 0.429, by.g / 0.376, by.b / 0.309];   // painted among home's roots; elsewhere as much paler or pinker as that place's stone is
+    for (const { attributes: { color: c } } of o.prop.parts) for (let i = 0; i < c.count; i++) if (c.getX(i) > c.getY(i)) c.setXYZ(i, ...[c.getX(i), c.getY(i), c.getZ(i)].map((v, k) => Math.min(1, v * tint[k])));   // (not its moss)
+    o.prop.ol = o.prop.parts.slice();
+    o.prop.pick = (p) => [o.prop.parts[Math.floor((p.rot || 0) * 10) & 1]];
+    return o;
+  }
   o.prop.ico(0.3, P.rock, { x: -0.25, y: 0.2, jitter: 0.25, seed: 1, sy: 0.7 });
   o.prop.ico(0.22, P.rock, { x: 0.3, y: 0.14, z: 0.15, jitter: 0.3, seed: 2, sy: 0.7 });
   o.prop.ico(0.16, P.rock, { x: 0.05, y: 0.1, z: -0.3, jitter: 0.3, seed: 3, sy: 0.7 });
@@ -684,6 +691,7 @@ export function signParts() {
 }
 export function pedestal_rootParts(P) {
   const o = parts();
+  if (o.prop.painted('int_pedestal_root')) return o;
   o.prop.lathe([[0.4, 0], [0.34, 0.2], [0.3, 0.6], [0.36, 0.8], [0.001, 0.8]], P.rock, { seg: 6 });
   o.prop.box(0.12, 0.7, 0.12, KIT.root, { x: 0.3, y: 0.3, rz: 0.35 });
   o.prop.box(0.12, 0.6, 0.12, KIT.root, { x: -0.18, z: 0.26, y: 0.25, rx: -0.35, rz: -0.2 });
@@ -951,7 +959,12 @@ export function layoutDungeon(W) {
     const N = isWall(t - TW), S = isWall(t + TW), E = isWall(t + 1), Wt = isWall(t - 1), h = hash(t);
     const near = [t - TW, t + TW, t - 1, t + 1].some((u) => T.cls[u] === DOOR || ent.has(u));
     if ((N || S) && (E || Wt) && !near) {
-      if (h < 0.6) out.push({ piece: 'rubble', x: cx(t) + (E ? 0.45 : -0.45), y: T.y[t], z: cz(t) + (S ? 0.45 : -0.45), rot: h * 20, dress: true });
+      if (h < 0.6) {
+        const x = cx(t) + (E ? 0.45 : -0.45), z = cz(t) + (S ? 0.45 : -0.45), q = { piece: 'rubble', x, y: T.y[t], z, rot: h * 20, dress: true };
+        const by = W.hAt ? [W.hAt(x - 0.3, z) - W.hAt(x + 0.3, z), W.hAt(x, z - 0.3) - W.hAt(x, z + 0.3)] : [0, 0];
+        if (by[0] || by[1]) { q.y = W.hAt(x, z); q.up = new THREE.Vector3(by[0], 0.6, by[1]).normalize(); }   // where the floor climbs it lies along the slope, not under it
+        out.push(q);
+      }
     } else if (!near && hash(t * 7 + 3) < 0.05) out.push({ piece: 'cracked_floor', x: cx(t), y: T.y[t], z: cz(t), rot: quarter(h * 8), dress: true });
   }
   return out;
@@ -1033,6 +1046,7 @@ export class InteriorKit {
       bud: Assets.has('billboards', 'decal_glowbud_door') ? toonMat({ map: this.card('decal_glowbud_door'), vc: false, glow: true, glowBase: 0.4, glowLum: [0.74, 0.86], side: THREE.DoubleSide, rim: 0, occ: true }) : null,
       crack: Assets.has('billboards', 'fx_crack') ? toonMat({ map: this.card('fx_crack'), vc: false, side: THREE.DoubleSide, rim: 0 }) : null,
       ol: outlineMat({ ...TP.outline.prop }),
+      olDress: outlineMat({ ...TP.outline.prop, far: [1e6, 2e6] }),   // the merged dressing's hull: one instance at the world's middle, whose distance is not the pieces' own (fog takes what is far)
       olOcc: outlineMat({ ...TP.outline.prop, occ: true }),   // the hull of a piece that dithers away in front of Pip (a uniform: the same program)
     };
     for (const k of ['flame', 'decal', 'crack', 'bud']) if (this.mats[k]) { this.mats[k].alphaTest = 0.4; this.mats[k].userData.card = true; }
@@ -1187,10 +1201,10 @@ export class InteriorKit {
       const im = this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
       // The dungeon spans many rooms. Keep one draw per material, with its visible lamps first.
       const structure = this.P.shell && /^(arch|pillar|root_stair|root_lift|stair_up)$/.test(piece);
-      const puzzle = structure || piece.startsWith('nook_wall:rib_') || /^(heartwood|spark_root|root_curtain|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
+      const puzzle = structure || piece.startsWith('nook_wall:rib_') || /^(heartwood|spark_root|root_curtain|bridge_root|bridge_stub|pedestal_root|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
       if ((puzzle || (o.prop.paintedLamp && list.length > 1)) && list.every((p) => p.id)) {
         if (puzzle) { geo.computeBoundingBox(); im.frustumCulled = false; if (im.userData.hull) im.userData.hull.frustumCulled = false; }
-        this.lampBatches.push({ im, puzzle, slots: list.map((p) => this.slots[p.id].at(-1)) });
+        this.lampBatches.push({ im, puzzle, slots: list.map((p) => this.slots[p.id].find((s) => s.mesh === im && s.p === p)) });
       }
     }
   }
@@ -1244,7 +1258,7 @@ export class InteriorKit {
       const o = pieceParts(piece, this.P);
       for (const k of Object.keys(acc)) {
         if (o[k].empty) continue;
-        for (const p of list) for (const g0 of o[k].parts) {
+        for (const p of list) for (const g0 of o[k].pick?.(p) || o[k].parts) {
           const g = g0.clone();
           const crown = piece.startsWith('crown_');
           if (p.keystone) {
@@ -1258,6 +1272,7 @@ export class InteriorKit {
           }
           if (crown) shadeTop(g, this.P);
           _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
+          if (p.up) _q.premultiply(_q2.setFromUnitVectors(_n, p.up));
           g.applyMatrix4(_m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, 1, 1)));
           if (crown) {
             g.computeBoundingBox();
@@ -1296,7 +1311,7 @@ export class InteriorKit {
       const geo = mergeGeometries(list, false);
       const hull = k === 'prop' && ol.length ? outlineGeometry(ol) : null;
       for (const g of list) g.dispose();
-      this.mesh('dressing_' + k, geo, this.mats[k], one, hull);
+      this.mesh('dressing_' + k, geo, this.mats[k], one, hull, this.mats.olDress);
       if (k === 'prop' && cut) this.rootDress = { cut, geo, hull };
     }
   }

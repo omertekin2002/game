@@ -50,6 +50,7 @@ function limb(b, pts, r0, r1, color, o = {}) {
 
 function bridgeRoot() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_bridge_root')) { b.painted('int_bridge_root_vein'); return o; }
   for (let i = 0; i < 4; i++) b.box(1.56 - (i % 2) * 0.1, 0.1, 0.44, i % 2 ? R.light : mix(R.light, R.bark, 0.45), { y: -0.03, z: -0.75 + i * 0.5, ry: (i % 2 ? 1 : -1) * 0.03 });
   for (const s of [-1, 1]) {
     limb(b, [[s * 0.82, 0.02, -1], [s * 0.88, 0.05, -0.35], [s * 0.78, 0.04, 0.35], [s * 0.82, 0.02, 1]], 0.12, 0.12, R.bark, { tseg: 5 });
@@ -59,6 +60,7 @@ function bridgeRoot() {
 }
 function bridgeStub() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_bridge_stub')) return o;
   for (const s of [-1, 1]) {
     limb(b, [[s * 0.95, -0.08, -0.7], [s * 0.86, 0.08, -0.25], [s * 0.82, 0.06, 0.12], [s * 0.74, 0.26, 0.42], [s * 0.6, 0.3, 0.3]], 0.13, 0.05, R.bark, { tseg: 6 });
     b.ico(0.09, KIT.lit, { x: s * 0.6, y: 0.32, z: 0.28, glow: 0.4, ...plain });   // a bud at its curled end
@@ -236,15 +238,17 @@ function floorRoots() {
   return o;
 }
 /** S-093b: how far a root of the reliquary folds back (rad), and what is left of its size then (where they stand: js/realms/recipes/dungeon.js CAGE_AT) */
-export const CAGE = { tip: 2.25, open: 0.6 };
+export const CAGE = { tip: 2.25, open: 0.6, sink: -0.28 };   // (sink: m the painted roots slide down the stump, to lie near the floor)
 function reliquaryRoot() {
   const o = parts(), b = o.prop, C = 0x6f5a44, E = 0x8a5a3c;
+  if (b.painted('int_reliquary')) return o;
   limb(b, [[0, 0, -0.02], [0, 0.34, 0.2], [0, 0.72, 0.1], [0, 0.97, -0.19]], 0.085, 0.05, 0, { tseg: 3, rs: 3, colorFn: (x, y) => mix(E, C, Math.min(1, y)), glowFn: () => 0.14 });
   b.octa(0.085, 0x5c4210, { y: 0.95, z: -0.2, sy: 1.3, glow: 2.4, ...plain });   // (a dark colour that glows: gold in any light. 0xffe9a8 itself comes out white beside the prize's light and the Lantern)
   return o;
 }
 function pageStone(P) {
   const o = parts(), b = o.prop, C = mix(P.rock, R.bark, 0.4), dark = mix(P.rock, R.bark, 0.65);
+  if (b.painted('int_page_stone')) return o;
   b.box(1.04, 1.36, 0.32, C, { y: 0.68 }).box(0.8, 0.18, 0.3, C, { x: 0.04, y: 1.42, rz: -0.05 });
   b.ico(0.3, dark, { x: -0.58, y: 0.1, z: 0.1, sy: 0.6 }).ico(0.24, dark, { x: 0.6, y: 0.08, z: -0.05, sy: 0.7 });
   b.ico(0.22, R.moss, { x: 0.24, y: 1.5, sy: 0.32, ...plain }).ico(0.13, R.moss, { x: -0.45, y: 1.36, z: 0.04, sy: 0.4, ...plain });
@@ -252,6 +256,7 @@ function pageStone(P) {
 }
 function jarStone(P) {
   const o = parts(), b = o.prop, C = mix(P.rock, R.bark, 0.4), dark = mix(P.rock, R.bark, 0.65);
+  if (b.painted('int_jar_stone')) return o;
   b.cyl(0.46, 0.6, JAR_Y, C, { seg: 7, y: JAR_Y / 2, flat: true });
   b.ico(0.2, dark, { x: 0.58, y: 0.07, z: 0.24, sy: 0.7 }).ico(0.15, dark, { x: -0.55, y: 0.05, z: 0.3, sy: 0.7 });
   b.ico(0.16, R.moss, { x: -0.26, y: JAR_Y - 0.01, z: -0.16, sy: 0.3, ...plain });

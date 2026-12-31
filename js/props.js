@@ -963,6 +963,7 @@ export function installPropModels(models) {
   models.kit_nook?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_peaks?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const name of ['crystal', 'scarfRock', 'snowCradle', 'healSpring']) delete cache[name];
+  models.kit_hollow_prizes?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the reliquary and its stump, the grown bridge, the Reading Nook's stones, rubble
   models.kit_shells?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const name of ['shell', 'shell_b', 'shell_c', 'rainbowShell']) delete cache[name];
   models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
