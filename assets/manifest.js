@@ -197,6 +197,7 @@ window.ASSET_MANIFEST = {
     kit_lighthouse_room: { src: 'assets/models/kit_lighthouse_room.glb' },
     kit_lighthouse: { src: 'assets/models/kit_lighthouse.glb' },
     kit_sled: { src: 'assets/models/kit_sled.glb' },
+    kit_cellar: { src: 'assets/models/kit_cellar.glb' },
     kit_stones: { src: 'assets/models/kit_stones.glb' },
     kit_chests_doors: { src: 'assets/models/kit_chests_doors.glb' },
     kit_nook: { src: 'assets/models/kit_nook.glb' },

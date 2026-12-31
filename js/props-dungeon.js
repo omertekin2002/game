@@ -71,6 +71,7 @@ function bridgeStub() {
 export const PIT_R = 1.2;
 function pitplate(P) {
   const o = parts(), b = o.prop;
+  if (b.painted('int_pitplate')) return o;
   b.disc(PIT_R - 0.06, R.pit, { seg: 16, rx: -Math.PI / 2, y: 0.014, ...plain });
   for (let i = -2; i <= 2; i++) { const x = i * 0.42, l = 2 * Math.sqrt((PIT_R - 0.1) ** 2 - x * x); b.box(0.09, 0.03, l, KIT.iron, { x, y: 0.03, ...plain }); }
   b.torus(PIT_R - 0.09, 0.1, P.rock, { rs: 4, ts: 16, rx: Math.PI / 2, y: 0.012, sz: 0.45, ...plain });
@@ -121,6 +122,7 @@ function rootStair() {
 export const LID_TIP = -1.45, HUB_Y = 0.7;
 function sealedHatch() {
   const o = parts(), b = o.prop, C = 0x6f5a44;
+  if (b.painted('int_sealed_hatch')) return o;
   for (let i = 0; i < 3; i++) b.box(0.62, 0.1, 1.96, i % 2 ? C : mix(C, R.bark, 0.35), { x: (i - 1) * 0.65, y: 0.07, z: 1 });
   limb(b, [[-0.98, 0.1, 0.5], [-0.2, 0.17, 0.85], [0.35, 0.16, 1.15], [0.98, 0.1, 1.5]], 0.09, 0.07, R.light, { tseg: 4, rs: 3, ...plain });   // the root that holds it shut
   return o;
@@ -135,20 +137,24 @@ function stairUp() {
   limb(b, [[-0.6, 3.05, -0.86], [0, 3.2, -0.82], [0.6, 3.05, -0.86]], 0.09, 0.09, R.bark, { tseg: 3, rs: 4 });
   return o;
 }
-function oilPipe() {
+/** v: 'elbow' round a corner (from its +z arm to its +x one), 'riser' out of the wall at -x and down it (painted only) */
+function oilPipe(P, v) {
   const o = parts(), b = o.prop;
+  if (b.painted('int_oil_pipe' + (v ? '_' + v : ''))) return o;
   b.box(0.11, 0.035, 1, KIT.brass, { y: 0.018, ...plain });
   b.box(0.17, 0.05, 0.08, mix(KIT.brass, R.bark, 0.5), { y: 0.025, z: -0.46, ...plain });
   return o;
 }
 function wickWheel() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_wick_wheel')) return o;
   b.cyl(0.08, 0.13, HUB_Y - 0.04, R.bark, { seg: 4, open: true, y: (HUB_Y - 0.04) / 2, z: -0.1 });
   for (const s of [-1, 1]) limb(b, [[s * 0.06, HUB_Y - 0.06, -0.12], [s * 0.42, 0.5, -0.3], [s * 0.72, 0.62, -0.62], [s * 0.62, 1.15, -0.98]], 0.075, 0.075, KIT.brass, { tseg: 4, rs: 3 });   // two oil pipes, curling away into the wall
   return o;
 }
 function wickRim() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_wick_rim')) return o;
   b.torus(0.45, 0.055, KIT.brass, { rs: 3, ts: 10 });
   for (const a of [0, Math.PI / 2]) b.box(0.86, 0.07, 0.05, R.light, { rz: a + 0.4 });
   b.octa(0.11, R.day, { z: 0.05, glow: 0.35, ...plain });

@@ -684,6 +684,7 @@ export function lever_armParts(P) {
 }
 export function signParts() {
   const o = parts();
+  if (o.prop.painted('int_sign')) return o;
   o.prop.box(0.1, 2.3, 0.1, KIT.woodDark, { x: -0.45, y: 1.15 });
   o.prop.box(0.75, 0.08, 0.08, KIT.woodDark, { x: -0.1, y: 2.25 });
   o.prop.box(0.8, 0.5, 0.06, KIT.wood, { x: 0.05, y: 1.85 });
@@ -799,9 +800,25 @@ function hatchLayout(e, rot, out) {
   const at = (p) => [e.x + (p[0] - e.col) * TILE, e.z + (p[1] - e.row) * TILE];
   if (e.up) out.push({ piece: 'stair_up', x: e.x, y: e.y, z: e.z, rot, id: e.id });
   else out.push({ piece: 'nook_stairwell', x: e.x, y: e.y, z: e.z, rot, id: e.id }, { piece: 'sealed_hatch', x: e.x - Math.sin(rot), y: e.y, z: e.z - Math.cos(rot), rot, id: e.id });
+  if (e.pipe && hasPart('int_oil_pipe')) { pipeLayout(e, e.pipe.map(at), out); return; }
   for (let i = 1; i < (e.pipe || []).length; i++) {
     const [ax, az] = at(e.pipe[i - 1]), [bx, bz] = at(e.pipe[i]), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l));
     for (let k = 0; k < n; k++) out.push({ piece: 'oil_pipe', x: ax + ((bx - ax) * (k + 0.5)) / n, y: e.y, z: az + ((bz - az) * (k + 0.5)) / n, rot: Math.atan2(bx - ax, bz - az), id: e.id });
+  }
+}
+
+/** the painted pipe through corners P ([x, z], m): out of the wall, a metre at a time, an elbow at each corner. Part of the dressing: no draw call of its own */
+const PIPE_BEND = 0.2;   // from a corner to where its elbow ends (tools/art/cellar/build.py ELBOW)
+function pipeLayout(e, P, out) {
+  const put = (piece, x, z, rot, sz = 1) => out.push({ piece, x, y: e.y, z, rot, sz, id: e.id, dress: true });
+  for (let i = 1; i < P.length; i++) {
+    const [ax, az] = P[i - 1], [bx, bz] = P[i], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, rot = Math.atan2(dx, dz);
+    const last = i === P.length - 1, run = l - PIPE_BEND - (last ? 0 : PIPE_BEND), n = Math.max(1, Math.round(run));
+    for (let k = 0; k < n; k++) { const d = PIPE_BEND + (run * (k + 0.5)) / n; put('oil_pipe', ax + dx * d, az + dz * d, rot, run / n); }
+    if (i === 1) put('oil_pipe:riser', ax, az, rot);
+    if (last) continue;
+    const nx = Math.sign(P[i + 1][0] - bx), nz = Math.sign(P[i + 1][1] - bz);   // (its arms: back the way it came, and on; whichever has the other to its left is the mesh's +z)
+    put('oil_pipe:elbow', bx, bz, -dz * nx + dx * nz > 0 ? Math.atan2(-dx, -dz) : Math.atan2(nx, nz));
   }
 }
 
@@ -1201,7 +1218,7 @@ export class InteriorKit {
       const im = this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
       // The dungeon spans many rooms. Keep one draw per material, with its visible lamps first.
       const structure = this.P.shell && /^(arch|pillar|root_stair|root_lift|stair_up)$/.test(piece);
-      const puzzle = structure || piece.startsWith('nook_wall:rib_') || /^(heartwood|spark_root|root_curtain|bridge_root|bridge_stub|pedestal_root|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
+      const puzzle = structure || piece.startsWith('nook_wall:rib_') || /^(nook_stairwell|nook_lid|sealed_hatch|wick_wheel|wick_rim|pitplate|sign|heartwood|spark_root|root_curtain|bridge_root|bridge_stub|pedestal_root|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
       if ((puzzle || (o.prop.paintedLamp && list.length > 1)) && list.every((p) => p.id)) {
         if (puzzle) { geo.computeBoundingBox(); im.frustumCulled = false; if (im.userData.hull) im.userData.hull.frustumCulled = false; }
         this.lampBatches.push({ im, puzzle, slots: list.map((p) => this.slots[p.id].find((s) => s.mesh === im && s.p === p)) });
@@ -1255,7 +1272,7 @@ export class InteriorKit {
         const count = (a) => a.reduce((n, g) => n + (g.index || g.attributes.position).count, 0);
         cut = { geo: count(acc.prop), hull: count(ol), bounds: new THREE.Box3() };
       }
-      const o = pieceParts(piece, this.P);
+      const o = pieceParts(piece, this.P), base = piece.split(':')[0];
       for (const k of Object.keys(acc)) {
         if (o[k].empty) continue;
         for (const p of list) for (const g0 of o[k].pick?.(p) || o[k].parts) {
@@ -1273,7 +1290,7 @@ export class InteriorKit {
           if (crown) shadeTop(g, this.P);
           _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
           if (p.up) _q.premultiply(_q2.setFromUnitVectors(_n, p.up));
-          g.applyMatrix4(_m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, 1, 1)));
+          g.applyMatrix4(_m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, 1, p.sz || 1)));
           if (crown) {
             g.computeBoundingBox();
             const count = g.index.count;
@@ -1284,6 +1301,7 @@ export class InteriorKit {
           }
           acc[k].push(g);
           if (k === 'prop' && o.prop.ol.includes(g0)) ol.push(g);
+          else if (k === 'prop' && base === 'oil_pipe' && o.prop.ol.length) ol.push(o.prop.ol[0].clone().applyMatrix4(_m));
           if (cut && k === 'prop') {
             // Each painted root has one body and its own selective ink hull.
             if (o.prop.ol.length) ol.push(o.prop.ol[0].clone().applyMatrix4(_m));

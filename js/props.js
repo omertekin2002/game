@@ -971,6 +971,7 @@ export function installPropModels(models) {
   models.kit_hidden?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];
   models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_cellar?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_cloudbell_isles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_wardrobe?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const name of Object.keys(cache)) if (/^(stump$|glowshroom$|nightLight|gemPouch|healMoss)/.test(name)) delete cache[name];

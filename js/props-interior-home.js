@@ -331,6 +331,7 @@ export function stairWell(b, { shade, glow, step, sill }) {
 /** Pip's Nook's: roots round it */
 function nookStairwell() {
   const o = parts(), b = o.prop, h = WELL.half;
+  if (b.painted('stairwell')) { b.painted('stairwell_light'); return o; }
   stairWell(b, { shade: N.rootDark, glow: N.glow, step: H.light, sill: H.wood });
   // roots round the hole, half sunk in the floor, open on Pip's side, where the two ends dive into it
   for (const s of [-1, 1]) root(b, [[s * 0.98, -0.1, h + 0.24], [s * 0.96, 0.04, h - 0.02], [s * 0.93, 0.06, 0.4], [s * 0.96, 0.05, -0.35], [s * 0.94, 0.045, -h]], 0.09, N.rootLight, { tseg: 7 });
@@ -340,6 +341,7 @@ function nookStairwell() {
 /** the lid on the stair while its way is not open: a round root lid with a ring to lift it by */
 function nookLid() {
   const o = parts(), b = o.prop, h = WELL.half, D = h + 0.95, z0 = (h - 0.95) / 2;   // (a hair over the floor's edge on the open side, to the middle of the roots on the others)
+  if (b.painted('nook_lid')) return o;
   b.box(1.9, 0.05, D + 0.04, N.rootDark, { y: 0.03, z: z0 + 0.01, ...plain });
   for (let i = 0; i < 5; i++) b.box(0.36, 0.06, D - 0.02, i % 2 ? H.wood : H.light, { x: (i - 2) * 0.375, y: 0.08, z: z0, ...plain });
   for (const z of [-0.6, 0.6]) b.box(1.84, 0.05, 0.16, H.dark, { y: 0.12, z, ...plain });
