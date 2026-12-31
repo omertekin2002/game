@@ -1434,14 +1434,15 @@ export class Scenery {
       if (!m) continue;
       const g = new THREE.Group();
       g.name = 'secret_' + it.id;
-      g.add(meshWithOutline(m.main, mat, ol, { cast: false }));
+      const body = meshWithOutline(m.main, mat, ol, { cast: false });
+      g.add(body);
       const lid = m.lid ? meshWithOutline(m.lid, mat, ol, { cast: false }) : null;
       if (lid) g.add(lid);
       g.position.set(it.x, it.y - 0.02, it.z);
       g.rotation.y = it.rot;
       g.scale.setScalar(1.4);
       this.root.add(g);
-      this.secrets.set(it.id, { group: g, lid, data: it, found: false, shown: true });
+      this.secrets.set(it.id, { group: g, lid, body: body.userData.mesh, model: m, data: it, found: false, shown: true });
     }
   }
   /** S-086a: what stands for the gates of tools to come (js/props-finds.js), the leaf-flag at the far side of a leap (`pole`) and the rock of W.rocks, a group
@@ -1539,6 +1540,7 @@ export class Scenery {
     s.shown = !found || !!keep;
     s.group.visible = s.shown;
     if (s.lid) s.lid.visible = !found;
+    if (s.model.opened) s.body.geometry = found ? s.model.opened : s.model.main.geo;
   }
   /** show / hide a bought guardian plushie on Miso's counter (guardian id, data.js PLUSHIES `boss`) */
   setPlushie(id, on) {

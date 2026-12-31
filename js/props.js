@@ -214,6 +214,8 @@ export function paradeLanternModels() { return cache.paradeLantern || (cache.par
  *  found (the bottle's cork and rolled message), so an opened bottle stays on the sand. Glowing just enough to catch the
  *  eye up close in shade; the scenery adds no light */
 function secretAcorn() {
+  const part = paintedPart('acorn');
+  if (part) return { main: part };
   const b = new GB();
   b.sphere(0.13, 0xd89a48, { y: 0.15, sy: 1.25, ws: 14, hs: 10, glow: 0.5 });
   b.sphere(0.14, 0x7a5030, { y: 0.24, sy: 0.6, t1: Math.PI * 0.5, ws: 14, hs: 6, colorFn: (x, y, z) => (Math.floor((x + 1) * 40) + Math.floor((z + 1) * 40)) % 2 ? 0x7a5030 : 0x6a4428 });
@@ -223,6 +225,8 @@ function secretAcorn() {
   return { main: b.build() };
 }
 function secretStone() {
+  const part = paintedPart('keep_stone');
+  if (part) return { main: part };
   const b = new GB();
   b.ico(0.17, 0x9fb2c2, { y: 0.1, sy: 0.65, detail: 1, jitter: 0.25, seed: 3, colorFn: (x, y, z, nx, ny) => (ny > 0.55 ? 0xf6faff : 0xa8b4c0) });
   b.add(new THREE.OctahedronGeometry(0.09, 0), 0x8fd8ff, { x: 0.03, y: 0.22, sy: 2.0, rz: -0.25, flat: true, glow: 0.8 });
@@ -231,6 +235,20 @@ function secretStone() {
   return { main: b.build() };
 }
 function secretBottle(sand = true) {
+  if (hasPart('bottle_body') && hasPart('bottle_lid') && (!sand || hasPart('bottle_sand'))) {
+    const body = new GB(), top = new GB();
+    addPaintedPart(body, 'bottle_body');
+    addPaintedPart(top, 'bottle_lid');
+    if (sand) addPaintedPart(body, 'bottle_sand');
+    const main = body.build(), lid = top.build();
+    if (!sand) return { main, lid };
+    // Only the cork is beyond the shoulder. Lay it beside the opened bottle in the same draw.
+    const cork = lid.geo.clone(), x = cork.attributes.position, ids = [];
+    for (let i = 0; i < x.count; i++) if (x.getX(i) > 0.24) ids.push(i);
+    cork.setIndex(ids);
+    cork.translate(-0.295, -0.07, 0).rotateY(-0.7).translate(0.19, 0.04, 0.105);
+    return { main, lid, opened: mergeGeometries([main.geo, cork.toNonIndexed()], false) };
+  }
   const b = new GB(), l = new GB();
   // lying on its side along X, half sunk in the sand
   b.cyl(0.08, 0.08, 0.28, 0x9fe0d8, { y: 0.07, rz: Math.PI / 2, seg: 12, glow: 0.25 });
@@ -244,6 +262,8 @@ function secretBottle(sand = true) {
   return { main: b.build(), lid: l.build() };
 }
 function secretPouch() {
+  const part = paintedPart('keep_pouch');
+  if (part) return { main: part };
   const b = new GB();
   b.sphere(0.13, 0xc8a070, { y: 0.11, sy: 0.85, ws: 14, hs: 10, colorFn: (x, y) => (Math.floor(y * 60) % 2 ? 0xc8a070 : 0xbc9466) });
   b.cyl(0.05, 0.08, 0.08, 0xc8a070, { y: 0.24, seg: 10 });
@@ -503,6 +523,8 @@ export function hollowDoorBuilt() { return cache.hollowDoor || (cache.hollowDoor
 /** a Hollow's 60-gem bag (S-073; the glyph `*`): a fat cloth pouch 0.4 m tall, tied, three gems at its neck. It stands on its
  *  own foot */
 function gemBag() {
+  const part = paintedPart('gem_bag');
+  if (part) return part;
   const b = new GB(), T = THORN;
   b.sphere(0.19, T.cloth, { y: 0.14, sy: 0.78, ws: 10, hs: 6 });
   b.cyl(0.05, 0.1, 0.1, T.cloth, { y: 0.29, seg: 8 });
@@ -612,6 +634,8 @@ export const THORN = { r: 1.9, h: 1.1, arcs: 18, stem: 0x5a2a6a, thorn: 0xb05ab8
  *  up to 0.55-1.1 m and comes down 40-55° further on, alternately inside and outside so they cross), curled cone thorns,
  *  a few dusky flowers and leaves. One geometry shared by every ring (cached). ≤ 700 tris, outer radius ≤ 1.9 m */
 function thornRing() {
+  const part = paintedPart('thorn_ring');
+  if (part) return part;
   const b = new GB(), T = THORN, n = T.arcs, tr = 0.075;
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * TAU + hash2(i, 1, 71) * 0.12, span = (40 + hash2(i, 2, 71) * 15) * (Math.PI / 180);
@@ -646,6 +670,7 @@ function gemPouch(open) {
   const b = new GB(), T = THORN, y = T.pouchY;
   // GB.merge only carries hulls that share the same geometry as the body.
   if (!addPaintedPart(b, 'stump', new THREE.Matrix4().makeScale(T.stumpS, T.stumpS, T.stumpS))) b.merge(stumpGB(), { s: T.stumpS });
+  if (addPaintedPart(b, open ? 'gem_pouch_open' : 'gem_pouch')) return b.build();
   b.sphere(0.115, T.cloth, { y: y + 0.075, sy: 0.75, ws: 10, hs: 6 });                           // the pouch body
   if (open) {
     b.cyl(0.07, 0.085, 0.04, T.cloth, { y: y + 0.155, seg: 8 });                                 // the open neck
@@ -930,6 +955,8 @@ export function installPropModels(models) {
   models.kit_peaks?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const name of ['crystal', 'scarfRock', 'snowCradle', 'healSpring']) delete cache[name];
   models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_hidden?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];
   models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_cloudbell_isles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_wardrobe?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
