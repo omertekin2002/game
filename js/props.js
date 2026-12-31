@@ -968,6 +968,7 @@ export function installPropModels(models) {
   for (const name of ['shell', 'shell_b', 'shell_c', 'rainbowShell']) delete cache[name];
   models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_gates?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the root-gate and its earth, the gates of tools to come, a Lamp Log's wall
+  models.kit_boat?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); }); delete cache.leaf_flag;   // the Dandelion and her rudder, a mooring pole, the leaf flag
   models.kit_hidden?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];
   models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
@@ -1658,9 +1659,39 @@ export function bridgeGeo(br) {
 // ---------------------------------------------------------------- the Dandelion (S-068b; docs/roadmap/bible/systems.md#brief-boat)
 /** Nell's boat, in metres: length, beam, the deck, the gunwale amidships and the mast's top over the water; the bow points to +z */
 export const DANDELION = { len: 5.5, beam: 2.0, deck: 0.34, rim: 0.62, mast: 6.0, sail: { z: 0.62, foot: 1.35, top: 5.75, aft: -2.35, belly: 0.42 } };
+/** her two nameboards, one on each bow: the middle and half the length of a board (m along her), its middle's height amidships and half its height, how far out of the planks its face is (build.py's BOARD) */
+const NAMEBOARD = { z: 0.93, half: 0.56, y: 0.508, h: 0.082, off: 0.0455 };
+/** the cloth of the painted boat: the sail full of wind, one smooth skin of 10 x 14, and her name on the two boards, which follow the planks */
+function dandelionSails() {
+  const D = DANDELION, S = D.sail, L = D.len / 2, N = NAMEBOARD, pos = [], uv = [], idx = [];
+  const skin = (n, m, at) => {
+    const o = pos.length / 3, w = n + 1;
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const [p, q] = at(i / n, j / m); pos.push(...p); uv.push(...q); }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = o + j * w + i; idx.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); }
+  };
+  skin(10, 14, (u, k) => {
+    const v = k * (1.12 - 0.12 * k), wide = 1 - v, full = S.belly * Math.sin(Math.PI * u ** 0.85) * Math.sin(Math.PI * (0.13 + 0.87 * v)) * wide ** 0.62;
+    return [[full, S.foot + (S.top - S.foot) * v - 0.05 * Math.sin(Math.PI * u) * (1 - v) ** 6, S.z + (S.aft - S.z) * u * wide], [u * wide * 0.5, v]];
+  });
+  const x = (z) => { const t = z / L, r = 0.992; return r * Math.sqrt(1 - (t / r) ** 2) * (1 - 0.3 * Math.max(0, t) ** 3) * D.beam / 2; };
+  const ends = [-1, -0.97, -0.91, -0.7, -0.45, -0.2, 0, 0.2, 0.45, 0.7, 0.91, 0.97, 1], round = N.h / N.half;
+  for (const s of [1, -1]) skin(ends.length - 1, 1, (i, j) => {
+    const u = ends[Math.round(i * (ends.length - 1))] * -s, e = Math.max(0, (Math.abs(u) - 1 + round) / round), up = (j * 2 - 1) * 0.92 * Math.sqrt(1 - e * e);   // (from left to right as it is read)
+    const z = N.z + u * N.half * 0.99, y = N.y + up * N.h, d = (x(z + 0.01) - x(z)) / 0.01, k = N.off / Math.hypot(1, d), t = z / L;
+    return [[s * (x(z) + k), y + (y + 0.1) * 0.75 * t * t, z - d * k], [0.75 - s * u * 0.23, 0.07 + up * 0.054]];
+  });
+  const cloth = new THREE.BufferGeometry();
+  cloth.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  cloth.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  cloth.setIndex(idx); cloth.computeVertexNormals(); cloth.computeBoundingSphere();
+  const n = cloth.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < 11 * 15; i++) { v.fromBufferAttribute(n, i); v.x += Math.sign(v.x) * 3; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }   // the sail takes the light almost as if it were flat: no edge of shade across the clock
+  return cloth;
+}
 /** the boat → { body: a GB's build (hull, deck, mast, tiller, bow lantern hook), cloth: the geometry of what is painted (the sail, and her name on both bows; uv: dandelionCloth's picture) } */
 export function dandelionModel() {
   const D = DANDELION, b = new GB(), L = D.len / 2, B = D.beam / 2, WOOD = 0x9b7a52;
+  if (addPaintedPart(b, 'dandelion_hull')) { addPaintedPart(b, 'dandelion_rudder'); return { body: b.build(), cloth: dandelionSails() }; }
   /** a round-bellied lathe pulled out to a boat: pointed a little at the bow, and rising to both ends */
   const hull = (pts, color, o = {}) => {
     const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 22), p = g.attributes.position;
@@ -1708,30 +1739,47 @@ export function dandelionModel() {
   cloth.computeVertexNormals(); cloth.computeBoundingSphere();
   return { body: b.build(), cloth };
 }
-/** what is painted on her: the yellow sail with a white dandelion clock on the left half, her name along the foot of the right one → a canvas, or null without a DOM */
+/** what is painted on her: the butter-yellow sail with the dandelion clock on the left half, her name along the foot of the right one → a canvas, or null without a DOM */
 export function dandelionCloth() {
   if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
   const x = c.getContext('2d');
   if (!x) return null;
-  x.fillStyle = '#f6d36b'; x.fillRect(0, 0, 512, 512);
-  x.strokeStyle = 'rgba(190,140,50,0.35)'; x.lineWidth = 3;
-  for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(0, 512 - i * 86); x.lineTo(512, 512 - i * 86 + 14); x.stroke(); }   // the cloth's seams
-  // the clock of seeds: a ring of little parachutes round a heart, two of them already on their way
-  const cx = 158, cy = 322, R = 92;
-  x.strokeStyle = x.fillStyle = '#fffbe8'; x.lineCap = 'round'; x.lineWidth = 7;
-  const seed = (a, r0, r1) => {
-    const p = (r, d = 0) => [cx + Math.cos(a + d) * r, cy + Math.sin(a + d) * r];
-    x.beginPath(); x.moveTo(...p(r0)); x.lineTo(...p(r1)); x.stroke();
-    for (const d of [-0.16, 0, 0.16]) { x.beginPath(); x.moveTo(...p(r1)); x.lineTo(...p(r1 + 22, d)); x.stroke(); }
+  const S = DANDELION.sail, W = S.z - S.aft, H = S.top - S.foot, TAU2 = Math.PI * 2;
+  const line = (w, color, ...p) => { x.strokeStyle = color; x.lineWidth = w; x.beginPath(); x.moveTo(p[0], p[1]); if (p.length > 4) x.quadraticCurveTo(...p.slice(2)); else x.lineTo(p[2], p[3]); x.stroke(); };
+  const disc = (r, color, X = 0, Y = 0) => { x.fillStyle = color; x.beginPath(); x.arc(X, Y, r, 0, TAU2); x.fill(); };
+  x.fillStyle = '#ffcd5e'; x.fillRect(0, 0, 512, 1024);
+  // the sail in metres: aft from the mast, up from its foot
+  x.save(); x.beginPath(); x.rect(0, 0, 512, 1024); x.clip(); x.transform(512 / W, 0, 0, -1024 / H, 0, 1024); x.lineCap = x.lineJoin = 'round';
+  const veil = (g, ...stops) => { for (const [k, a] of stops) g.addColorStop(k, `rgba(220,174,74,${a})`); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+  veil(x.createLinearGradient(0, 0, 0.5, 0), [0, 0.75], [1, 0]);                     // a warm shade by the mast and along the foot
+  veil(x.createLinearGradient(0, 0, 0, 0.42), [0, 0.7], [1, 0]);
+  for (const y of [2.42, 3.32]) { line(0.05, 'rgba(220,174,74,0.85)', 0, y, W * 0.25, y - 0.11, W, y - 0.02); line(0.014, 'rgba(255,240,180,0.7)', 0, y + 0.034, W * 0.25, y - 0.076, W, y + 0.014); }   // two seams
+  line(0.13, '#dcae4a', 0, H, W, 0); line(0.12, '#dcae4a', 0, 0.01, W, 0.01);         // the hem
+  // the clock: a stalk with its leaf, a round heart, two dozen seeds on their stems, each with five soft hairs
+  const white = '#fffbe8', seed = (r0, r1, f) => {                                   // (along +x)
+    line(0.026, white, r0, 0, r1, 0);
+    x.fillStyle = 'rgba(255,251,232,0.5)'; x.beginPath(); x.moveTo(r1 - 0.01, 0); x.arc(r1, 0, f * 0.86, -0.5, 0.5); x.fill();
+    for (const a of [-0.56, -0.28, 0, 0.28, 0.56]) line(0.026, white, r1, 0, r1 + f * Math.cos(a), f * Math.sin(a));
   };
-  for (let i = 0; i < 14; i++) if (i !== 10 && i !== 12) seed((i / 14) * Math.PI * 2, 24, R - 16);
-  seed(-1.32, R + 34, R + 66); seed(-0.72, R + 44, R + 74);
-  x.beginPath(); x.arc(cx, cy, 21, 0, Math.PI * 2); x.fill();
-  x.lineWidth = 10; x.beginPath(); x.moveTo(cx - 6, cy + 26); x.quadraticCurveTo(cx - 26, cy + 100, cx - 6, cy + 182); x.stroke();
-  x.fillStyle = '#f3e3c3'; x.fillRect(512, 0, 512, 512);
-  x.fillStyle = '#7a4a2e'; x.font = "700 50px 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('Dandelion', 768, 512 - 0.07 * 512);
+  const at = (X, Y, turn, k, f) => { x.save(); x.translate(X, Y); x.rotate(turn); x.scale(k, k); f(); x.restore(); };
+  const cx = 1.0, cy = 1.36;
+  line(0.075, '#8a9440', cx, cy, cx - 0.16, cy - 0.7, cx + 0.03, 0.14);
+  at(cx - 0.04, 0.3, 0.5, 1, () => { x.fillStyle = '#8a9440'; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(0.2, 0.2, 0.52, 0.03); x.quadraticCurveTo(0.24, -0.14, 0, 0); x.fill(); line(0.018, '#b9bd62', 0.05, 0.005, 0.42, 0.03); });
+  const down = x.createRadialGradient(cx, cy, 0.1, cx, cy, 0.85);
+  down.addColorStop(0, 'rgba(212,154,54,0.7)'); down.addColorStop(0.8, 'rgba(212,154,54,0.55)'); down.addColorStop(1, 'rgba(212,154,54,0)');
+  disc(0.85, down, cx, cy);
+  for (let i = 0; i < 24; i++) if (i !== 7 && i !== 8) at(cx, cy, (i / 24) * TAU2 + 0.06, 1.12, () => seed(0.1, i % 2 ? 0.36 + 0.02 * Math.sin(i * 2.6) : 0.49 + 0.045 * Math.sin(i * 1.9), i % 2 ? 0.13 : 0.18));   // (two have left the rim)
+  disc(0.15, white, cx, cy); disc(0.12, '#7d7434', cx, cy); disc(0.05, '#a9a254', cx - 0.03, cy + 0.035);
+  for (const [X, Y, turn, k] of [[0.5, 2.3, 1.2, 1.25], [0.96, 2.38, 1.45, 1.05], [0.36, 2.88, 1.1, 1.05], [0.2, 3.38, 1.3, 0.85]]) at(X, Y, turn, k, () => { seed(0, 0.2, 0.13); disc(0.034, '#7d7434'); });   // four are on their way
+  x.restore();
+  // her name
+  x.fillStyle = '#fbeed2'; x.fillRect(512, 0, 512, 1024);
+  x.save(); x.translate(768, 1024 * 0.93); x.scale(1, 1.33);                           // (a board is 1.1 x 0.17 m)
+  x.fillStyle = x.strokeStyle = '#7a4a2e'; x.lineWidth = 2.5; x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.font = "700 87px 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif";
+  x.fillText('Dandelion', 0, 30, 440); x.strokeText('Dandelion', 0, 30, 440);
+  x.restore();
   return c;
 }
 

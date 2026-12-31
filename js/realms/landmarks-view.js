@@ -9,7 +9,7 @@
 // The lanterns follow game.landDim by themselves (the mesh's userData.uLit: 0 the dim land … 1 every one lit): when the beacon is kindled the strings light down
 // from the mast's top over LIGHT_DOWN s.
 import * as THREE from 'three';
-import { paintedPart } from '../props.js';
+import { addPaintedPart, paintedPart } from '../props.js';
 import { Assets } from '../assets.js';
 import { GB, toonMat, U } from '../toon.js';
 import { G } from '../core.js';
@@ -135,7 +135,10 @@ function cords(W, L) {
     b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.35], [0.02, p.h * 0.5], [0, p.h * 0.72], [0.09, p.h * 0.9], [0.3, p.h + 0.02], [0.58, p.h + 0.08], [0.84, p.h + 0.03], [1, ty - p.y]].map(([k, y]) => new THREE.Vector3(...at(k, p.y + y)))), 14, 0.042, 5, false), WOODC.pole, {});
     b.cyl(0.1, 0.1, 0.14, 0xe0cfa8, { x: p.x, y: p.y + 0.86, z: p.z, seg: 6, open: true, outline: false });   // lashed to the rail
   }
-  for (const m of W.moorings || []) for (let i = 0; i < 7; i++) b.cyl(0.13, 0.13, 0.62, i % 2 ? 0xe8c46a : 0xb55d4c, { x: m.x, y: m.y + i * 0.62, z: m.z, seg: 8, open: i < 6 });
+  (W.moorings || []).forEach((m, k) => {
+    if (addPaintedPart(b, 'mooring_pole', new THREE.Matrix4().makeRotationY(0.6 + k * 2.4).setPosition(m.x, m.y, m.z))) return;   // (each leans its own way)
+    for (let i = 0; i < 7; i++) b.cyl(0.13, 0.13, 0.62, i % 2 ? 0xe8c46a : 0xb55d4c, { x: m.x, y: m.y + i * 0.62, z: m.z, seg: 8, open: i < 6 });
+  });
   return b.empty ? null : b.build();
 }
 

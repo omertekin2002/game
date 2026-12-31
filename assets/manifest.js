@@ -193,6 +193,7 @@ window.ASSET_MANIFEST = {
     kit_hollow_prizes: { src: 'assets/models/kit_hollow_prizes.glb' },
     kit_peaks: { src: 'assets/models/kit_peaks.glb' },
     kit_gates: { src: 'assets/models/kit_gates.glb' },
+    kit_boat: { src: 'assets/models/kit_boat.glb' },
     kit_lamplighter: { src: 'assets/models/kit_lamplighter.glb' },
     kit_lighthouse_room: { src: 'assets/models/kit_lighthouse_room.glb' },
     kit_lighthouse: { src: 'assets/models/kit_lighthouse.glb' },
