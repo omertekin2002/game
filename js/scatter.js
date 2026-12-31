@@ -1464,8 +1464,8 @@ export class Scenery {
       this.root.add(g);
       this.finds.set(id, { group: g });
     };
-    for (const q of this.W.gates || []) {
-      if (!q.stand) put(q.id, q.type, () => paintedPart('gate_' + q.type) || gateModel(q.type), q, q.type === 'hookbloom' ? 260 : 110);
+    for (const q of this.W.gates || []) {   // (a gate with no code shape here is drawn with the scenery kit: the star door, above)
+      if (!q.stand) put(q.id, q.type, () => { const code = gateModel(q.type); return code && (paintedPart('gate_' + q.type) || code); }, q, q.type === 'hookbloom' ? 260 : 110);
       if (q.pole) put(q.id + ':pole', 'pole', () => propModel('leaf_flag'), q.pole, 160);
     }
     for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => propModel('rock_' + r.kind + '_' + r.tone) || rockModel(r.kind, r.tone), r, 200);
