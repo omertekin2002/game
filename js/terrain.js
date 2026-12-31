@@ -938,22 +938,39 @@ function waterMaterial(W, blank = false) {
         else if (ly * k > lx) dx *= sqrt(ly * k / max(lx, 1e-20));
         return textureGrad(t, uv, dx, dy);
       }
-      // A fleet of short curved brush strokes. Give each a different
-      // position, length and lifetime. The small ripples in tWater still
-      // supply the fine pattern seen while wading.
-      float whitecaps(vec2 world, float footprint) {
-        vec2 uv = mat2(0.18, -0.064, 0.032, 0.475) * (world + vec2(0.12, -0.45) * uTime);
-        vec2 id = floor(uv);
-        vec3 r = fract(vec3(id.x, id.y, id.x) * vec3(0.1031, 0.1030, 0.0973));
+      // Wave crests: shallow arcs of foam, one to a cell of open water, each there for 3 s of its cell's 5 and then
+      // somewhere else in it. They all lie within 12 degrees of square to one wind. p is in metres: x along the crests,
+      // y to their crisp back edge; the soft front edge is broken by the ripples (grain), which the caller has fetched.
+      // Most of the sea leaves at one of the early returns: a sleeping cell, or water off the ends of its crest.
+      float whitecaps(vec2 world, float footprint, float dist, float grain, float wind) {
+        const vec2 cell = vec2(3.0, 2.0);
+        vec2 p = mat2(0.1940, 0.4065, -0.2710, 0.2910) * world;
+        p.x += 0.37 * floor(p.y);
+        vec2 id = floor(p);
+        vec3 r = fract(id.xyx * vec3(0.1031, 0.1030, 0.0973));
         r += dot(r, r.yzx + 33.33);
         r = fract((r.xxy + r.yzz) * r.zyx);
-        vec2 q = fract(uv) - 0.5 - (r.xy - 0.5) * vec2(0.46, 0.61);
-        float life = 0.5 + 0.5 * sin(uTime * (0.79 + r.y) + r.z * 6.283);
-        q.x /= 0.12 + 0.16 * r.z;
-        q.y += q.x * (r.x - 0.5) * 0.21 + (r.y - 0.32) * 0.093 * q.x * q.x;
-        float h = abs(q.y) * 2.1 - (0.068 + 0.076 * r.x) * (life - q.x * q.x);
-        float aa = clamp(footprint * 0.61, 0.025, 0.23);
-        return (1.0 - smoothstep(-aa, aa, h)) * life * (1.0 - smoothstep(0.22, 0.64, footprint));
+        float k = uTime * 0.2 + r.z, age = fract(k);
+        if (age > 0.6) return 0.0;
+        // most of them where the wind lies on the water (0 to 1), fewer close by, and fewer again far off, as from Nori's back
+        float some = clamp(wind * (6.0 + 5.0 * clamp((dist - 11.0) * 0.125, 0.0, 1.0) - 7.0 * clamp((dist - 24.0) * 0.06, 0.0, 1.0)) - 10.0 * fract(r.z * 7.0), 0.0, 1.0);
+        if (some == 0.0) return 0.0;
+        vec2 s = fract(r.xy + (k - age) * vec2(0.618, 0.414));
+        vec2 q = (p - id - 0.5) * cell - (s - 0.5) * vec2(1.3, 0.7);
+        // seen from its end a crest is a short fat sliver: it lies across the way he looks, or it is not there
+        some *= 1.0 - smoothstep(0.6, 0.78, abs(dot(world - cameraPosition.xz, vec2(0.582, -0.813))) / dist);
+        if (some == 0.0) return 0.0;
+        float half_ = 0.5 + 0.3 * s.y, u = q.x / half_, body = 1.0 - u * u;
+        if (body < 0.0) return 0.0;
+        // the lean, the bow (tips to the front) and a slow slip forward
+        q.y += q.x * (r.x - 0.5) * 0.4 + half_ * (0.14 + 0.1 * r.y) * u * u + 0.85 * age - 0.25;
+        float life = 6.667 * age * (1.0 - 1.6667 * age);
+        float thick = 0.12 * body * (0.7 + 0.3 * life), aa = max(footprint * 0.5, 0.012), near = clamp(2.2 - 0.18 * dist, 0.0, 1.0);
+        // the front edge: broken by the ripples, more so close by, with a few bays bitten into it towards the tips
+        float front = (grain - 0.5) * (1.0 + 1.6 * near) - near * 0.75 * smoothstep(0.2, 0.5, abs(u)) * smoothstep(0.1, 0.9, sin(u * 15.0 + r.x * 40.0));
+        float foam = clamp(1.0 - q.y / aa, 0.0, 1.0) * smoothstep(-thick - aa, -0.25 * thick, q.y + front * thick);
+        // what is thinner than a pixel is fainter instead
+        return foam * life * some * clamp(2.0 * body - 0.1, 0.0, 1.0) * thick / (thick + 0.2 * aa + 1e-4) * (1.0 - smoothstep(0.22, 0.62, footprint));
       }
       void main() {
         // world-xz steps across this pixel, taken before any branch or early return (every fetch's gradients scale them)
@@ -997,10 +1014,10 @@ function waterMaterial(W, blank = false) {
         col *= mix(vec3(0.66, 0.83, 0.96), vec3(1.09, 1.16, 1.04), eddy.y);
         col = mix(col, uShallow, shoal * 0.38 * d01);
         float footprint = max(length(wdx), length(wdy));
-        if (footprint < 0.64 && depth > 0.4) {
-          float crest = whitecaps(vW.xz + 7.8 * eddy, footprint);
-          crest *= smoothstep(0.4, 1.8, depth) * smoothstep(0.24, 0.62, eddy.y);
-          col += vec3(0.53, 0.6, 0.64) * crest * (1.0 - uNight * 0.8);
+        float camDist = length(cameraPosition - vW);
+        if (footprint < 0.62 && depth > 0.4 && eddy.y > 0.36) {
+          float crest = whitecaps(vW.xz, footprint, camDist, t1.g, smoothstep(0.36, 0.6, eddy.y)) * smoothstep(0.4, 1.8, depth);
+          col = mix(col, vec3(1.0, 0.97, 0.89), crest * (0.8 - 0.35 * uNight));
         }
         float hl = max(lum - 0.6, 0.0) * 2.4;
         col += vec3(0.9, 1.0, 1.0) * (hl * hl) * (1.0 - d01 * 0.6);
@@ -1035,7 +1052,6 @@ function waterMaterial(W, blank = false) {
         body = linearToOutputTexel(vec4(body, 1.0)).rgb;
         // surface normal: the vertex swell + the water art as small ripples (smoothed out with distance, as the waves
         // average out: far water mirrors the sky right at the horizon instead of sparkling higher-up blue)
-        float camDist = length(cameraPosition - vW);
         float rk = 0.16 * (1.0 - smoothstep(25.0, 140.0, camDist));
         float ca = cos(vW.x * 0.21 + uTime * 1.1), cb = cos(vW.z * 0.17 - uTime * 0.9), cc = cos((vW.x + vW.z) * 0.5 + uTime * 2.0);
         vec3 N = normalize(vec3(-(0.0126 * ca + 0.0125 * cc) + (t1.g - t2.g) * rk, 1.0, -(0.0085 * cb + 0.0125 * cc) + (t2.b - t1.r) * rk));

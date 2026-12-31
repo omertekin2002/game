@@ -400,49 +400,68 @@ export function buildVillage(W) {
   return [market, details.build()];
 }
 
-// In still weather, little curls of steam escape from the chimney caps.
-// One translucent draw for the whole village. Each puff expands and
-// dissolves as it drifts, with a sunlit top edge and a soft violet base.
+// In still weather, soft puffs of smoke climb from the chimney caps, small and close at first, wide and thin at the end.
+// One translucent draw for the whole village: a card to a puff, turned to the eye, with five overlapping discs painted on it,
+// cream where the light comes from (upper left) and lilac away from it, as on the clouds.
+const PUFFS = 6;
 export function chimneySteam(W) {
-  const geo = new THREE.IcosahedronGeometry(1, 0);
+  const geo = new THREE.PlaneGeometry(2, 2);
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: U.uTime, uNight: U.uNight },
     transparent: true, depthWrite: false,
     vertexShader: `
       uniform float uTime;
       varying float vAlpha;
-      varying float vSun;
+      varying vec3 vP;
+      flat varying vec4 vTurn;
       void main() {
         vec3 centre = instanceMatrix[3].xyz;
-        float id = float(gl_InstanceID);
-        float seed = centre.x * .39 + centre.z * .11;
-        float age = fract(uTime * (.212 + .022 * cos(seed)) + id * .125 + seed);
-        float phase = uTime * 1.5 - age * 7.3 + seed;
-        float r = (.106 + age * .735) * (.85 + .21 * cos(id * 5.3));
-        vec3 drift = vec3(age * (1.74 + .39 * sin(phase)) + .21, age * 3.89, .44 * age * cos(phase));
-        vec4 p = viewMatrix * vec4(centre + drift + position * vec3(1.24,1.,1.) * r, 1.);
-        float edge = dot(normalize(-p.xyz), mat3(viewMatrix) * normal);
-        vAlpha = smoothstep(0.,.093,age) * (1. - smoothstep(.23,1.,age)) * smoothstep(-.22,.79,edge);
-        vAlpha *= 1. - smoothstep(52.,81.,-p.z);
-        vSun = normal.y * .5 + .5;
+        float id = float(gl_InstanceID), seed = centre.x * .39 + centre.z * .11;
+        float k = uTime * (.135 + .015 * cos(seed)) + (id + .12 * sin(id * 2.4)) / ${PUFFS}. + seed, age = fract(k);
+        // each climb of a puff has its own turn, size and way round
+        float own = fract(sin(floor(k) * 12.99 + id * 78.23) * 437.58), turn = (own - .5) * 1.7 + age * (own < .5 ? -.7 : .7);
+        float r = mix(.13, .43, age * (2. - age)) * (.78 + .5 * fract(own * 7.3)) * 1.32;
+        float sway = uTime * .6 - age * 4.2 + seed;
+        vec3 drift = vec3(.12 + age * (.85 + .3 * sin(sway)), .17 + r * .75 + age * (1.25 + 1.15 * age), .4 * age * cos(sway));   // (r: a new puff clears the cap's knob)
+        vec4 p = viewMatrix * vec4(centre + drift, 1.);
+        p.xy += position.xy * r;
+        vP = vec3(position.xy * 1.32, age);
+        vTurn = vec4(cos(turn), sin(turn), own < .5 ? -1. : 1., own);
+        vAlpha = smoothstep(.03, .13, age) * (1. - smoothstep(.34, .94, age));
+        vAlpha *= 1. - smoothstep(52., 81., -p.z);
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
       uniform float uNight;
       varying float vAlpha;
-      varying float vSun;
+      varying vec3 vP;
+      flat varying vec4 vTurn;
       void main() {
-        vec3 c = mix(vec3(.69,.61,.72), vec3(1.,.974,.864), smoothstep(.06,.62,vSun));
-        gl_FragColor = vec4(mix(c,vec3(.57,.58,.78),uNight), vAlpha * (.57 - .26 * uNight));
+        // x, y, radius of the discs, the back ones first
+        const vec3 D[5] = vec3[5](vec3(-.2, .38, .5), vec3(.4, .26, .46), vec3(-.5, -.14, .44), vec3(.46, -.24, .42), vec3(-.02, -.18, .56));
+        float a = 0., sun = 0.;
+        for (int i = 0; i < 5; i++) {
+          float h = fract(vTurn.w * 5.7 + float(i) * .618), fat = .7 + .62 * h * h;   // one or two of the discs are the large ones
+          vec2 c = D[i].xy * vec2(vTurn.z, 1.) * (1.08 - .2 * h);
+          c = vec2(vTurn.x * c.x - vTurn.y * c.y, vTurn.y * c.x + vTurn.x * c.y);
+          float r = D[i].z * fat;
+          vec2 q = (vP.xy - c) / r;
+          float d = dot(q, q), rim = 1. - smoothstep(.5 - .5 * vP.z, 1.1, d);
+          sun = mix(sun, dot(q, vec2(-.3, .36)) + dot(vP.xy, vec2(-.2, .24)), 1. - smoothstep(.7, 1., d));
+          a = max(a, rim);
+        }
+        float lit = smoothstep(-.34, .2, sun);
+        vec3 c = mix(vec3(.812, .769, .886), vec3(1., .965, .902), lit);
+        gl_FragColor = vec4(mix(c, vec3(.57, .58, .78) * mix(.8, 1.12, lit), uNight), a * vAlpha * (.6 - .24 * uNight));
       }`,
   });
-  const im = new THREE.InstancedMesh(geo, mat, W.houses.length * 8);
+  const im = new THREE.InstancedMesh(geo, mat, W.houses.length * PUFFS);
   const m = new THREE.Matrix4();
   for (const [k, h] of W.houses.entries()) {
     const [u, y, v] = h.type === 'house_a' ? [1.3, 4.93, -0.9] : [-1.02, 4.57, -0.98];
     const x = h.x + u * cos(h.rot) + v * sin(h.rot), z = h.z - u * sin(h.rot) + v * cos(h.rot);
     m.makeTranslation(x, h.y + y + 0.092, z);
-    for (let i = 0; i < 8; i++) im.setMatrixAt(k * 8 + i, m);
+    for (let i = 0; i < PUFFS; i++) im.setMatrixAt(k * PUFFS + i, m);
   }
   im.name = 'Chimney smoke';
   im.computeBoundingSphere();
