@@ -169,6 +169,7 @@ window.ASSET_MANIFEST = {
     kit_wickhaven: { src: 'assets/realms/duskwick/kit_wickhaven.glb', realm: 'duskwick' },
     kit_moths: { src: 'assets/realms/duskwick/kit_moths.glb', realm: 'duskwick' },
     kit_landmarks: { src: 'assets/realms/duskwick/kit_landmarks.glb', realm: 'duskwick' },
+    kit_dusk_creatures: { src: 'assets/realms/duskwick/kit_dusk_creatures.glb', realm: 'duskwick' },
     // npc_wick: { src: 'assets/models/npc_wick.glb', height: 1.1 },
     // npc_flick: { src: 'assets/models/npc_flick.glb', height: 0.55 },
     // npc_kinako: { src: 'assets/models/npc_kinako.glb', height: 1.1 },   // S-092: built in code until then (js/cat.js)

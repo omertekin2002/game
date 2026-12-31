@@ -34,6 +34,12 @@ export function buildRig(spec) {
   return { parts, byName };
 }
 
+/** a creature's rig out of its painted kit: the meshes <kit>_<node>, each in creature space; null unless all are there */
+function paintedRig(kit, spec) {
+  const made = spec.map((p) => paintedPart(kit + '_' + p.name));
+  return made.every(Boolean) ? buildRig(spec.map((p, i) => ({ ...p, made: made[i] }))) : null;
+}
+
 /** S-087b: buildRig(spec), a generator that lets go between its parts */
 function* rigSteps(spec) {
   for (const p of spec) { yield; p.made = yield* p.b.buildSteps(); }
@@ -329,6 +335,11 @@ export function enemyDef(type) {
       // S-089, creatures.md#enemy-sizzle-beetle: a dome shell with a gold rim and seam, a small round head with big eyes, six
       // stubby legs in two sets of three, a belly that glows by itself (js/ai/charger.js poses it, by its nodes); 0.55 m tall, 0.9 m long
       case 'enemy_sizzle_beetle': {
+        const painted = paintedRig('beetle', [
+          { name: 'body', pivot: [0, 0, 0] }, { name: 'belly', parent: 'body', pivot: [0, 0.205, 0], own: true, noShadow: true }, { name: 'head', parent: 'body', pivot: [0, 0.23, 0.25] },
+          { name: 'legsA', parent: 'body', pivot: [0, 0.16, 0], noShadow: true }, { name: 'legsB', parent: 'body', pivot: [0, 0.16, 0], noShadow: true },
+        ]);
+        if (painted) return painted;
         const shell = new GB(), belly = new GB(), head = new GB(), A = new GB(), B = new GB();
         const V = 0x2b2238, GOLD = 0xf2b45a, LEG = 0x4a3a50, R = 0.36, Y = 0.205, SZ = 1, H = 0.95;
         // the shell: black-violet, a sheen of dusk toward the top so its round reads against black sand
@@ -366,6 +377,12 @@ export function enemyDef(type) {
       // S-089, creatures.md#enemy-coco-clonk: a ball of a monkey, cream-faced, round-eared, under half a coconut with a teal
       // leaf tuft; 0.7 m (js/ai/lobber.js poses its arms and puts the coconut in them)
       case 'enemy_coco_clonk': {
+        const painted = paintedRig('coco', [
+          { name: 'body', pivot: [0, 0, 0] }, { name: 'hat', parent: 'body', pivot: [0, 0.441, 0] },
+          { name: 'armL', parent: 'body', pivot: [0.187, 0.319, 0.02] }, { name: 'armR', parent: 'body', pivot: [-0.187, 0.319, 0.02] },
+          { name: 'tail', parent: 'body', pivot: [0, 0.109, -0.173], noShadow: true },
+        ]);
+        if (painted) return painted;
         const body = new GB(), hat = new GB(), aL = new GB(), aR = new GB(), tail = new GB();
         const FUR = 0xb07a4a, FACE = 0xf3d7b0, EYE = 0x2a2440, SHELL = 0x6b4a2e, LEAF = 0x3fa79a;
         const dark = new THREE.Color(0x9a6638), light = new THREE.Color(0xc48c58), t = new THREE.Color();
@@ -1412,13 +1429,13 @@ export function dungeonItemBuilt(kind) {
 }
 export function projectileBuilt(kind) {
   return cached('proj_' + kind, () => {
-    const art = paintedPart('proj_' + kind);
+    const art = paintedPart('proj_' + kind) || (kind.startsWith('coconut') && paintedPart(kind));
     if (art) {
       // Inscribed radii in metres, allowing for the bubble's squash. Rollo's
       // harmless stone falls inside a separate damage decal.
       const drawRadius = { spore: 0.167, snowball: 0.178, bubble: 0.228 }[kind];
       // Expand the ink radially, to limit ink inside the grooves between lobes.
-      if (drawRadius && art.ol) {
+      if ((drawRadius || kind === 'coconut') && art.ol) {
         art.ol.scale(0.991, 0.991, 0.991);
         art.ol.setAttribute('normal', art.ol.attributes.position);
       }

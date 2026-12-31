@@ -196,6 +196,7 @@ export const FALLBACKS = {
   'models.kit_wickhaven': MESH,
   'models.kit_moths': MESH,
   'models.kit_landmarks': MESH,
+  'models.kit_dusk_creatures': MESH,              // Coco Clonk, his coconut, the Sizzle Beetle
   'models.npc_wick': MESH,                        // S-088 (js/moth.js)
   'models.npc_flick': MESH,
   'models.npc_wickling': MESH,

@@ -528,6 +528,7 @@ export class Projectile {
     this.poppable = o.poppable ?? true;    // snowballs too: at eye level they come straight at the face
     this.harmless = !!o.harmless;          // S-061a: only to be seen; whoever threw it says whom it hurts
     this.alive = true;
+    this.yaw = ang;
     this.t = 0; this.trailT = 0;
     this.scale = o.scale ?? 1;
     // root: the transform only (blob, render); the batch draws it (projBatch)
@@ -631,7 +632,8 @@ export class Projectile {
   }
   render(alpha, time) {
     this.root.position.lerpVectors(this.prev, this.pos, alpha);
-    this.root.rotation.y = time * 3;
+    // a coconut leaves the monkey's hands with its face to Pip and turns slowly, so that he sees it come
+    this.root.rotation.y = this.kind === 'coconut' ? this.yaw + (time - (this.t0 ??= time)) * 0.7 : time * 3;
     const w = this.kind === 'bubble' ? 1 + Math.sin(time * 9 + this.t) * (this.batch.drawRadius ? 0.035 : 0.08) : 1;
     this.root.scale.set(this.drawScale * w, this.drawScale / w, this.drawScale * w);
     if (this.alive) this.place();

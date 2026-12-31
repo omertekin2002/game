@@ -996,6 +996,7 @@ export function installLandModels(models, land) {
     const type = o.name.replace(/^prop_/, '').replace(/^bank_/, 'rock_bank_');
     if (o.isMesh && !kit.has(type) && !models[o.name]) { kit.set(type, o.geometry); delete cache[type]; }
   });
+  if (land === 'duskwick') models.kit_dusk_creatures?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   if (land === 'duskwick' && !kit.has('hibiscus')) installFoliage(models);
   if (land === 'duskwick') models.kit_moths?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   if (land === 'duskwick') models.kit_coral_shore?.scene?.traverse((o) => {
