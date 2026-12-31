@@ -1465,7 +1465,7 @@ export class Scenery {
       this.finds.set(id, { group: g });
     };
     for (const q of this.W.gates || []) {
-      if (!q.stand) put(q.id, q.type, () => gateModel(q.type), q, q.type === 'hookbloom' ? 260 : 110);
+      if (!q.stand) put(q.id, q.type, () => paintedPart('gate_' + q.type) || gateModel(q.type), q, q.type === 'hookbloom' ? 260 : 110);
       if (q.pole) put(q.id + ':pole', 'pole', () => propModel('leaf_flag'), q.pole, 160);
     }
     for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => propModel('rock_' + r.kind + '_' + r.tone) || rockModel(r.kind, r.tone), r, 200);
