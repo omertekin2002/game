@@ -195,6 +195,7 @@ export const FALLBACKS = {
   'models.kit_coral_shore': MESH,
   'models.kit_wickhaven': MESH,
   'models.kit_moths': MESH,
+  'models.kit_landmarks': MESH,
   'models.npc_wick': MESH,                        // S-088 (js/moth.js)
   'models.npc_flick': MESH,
   'models.npc_wickling': MESH,

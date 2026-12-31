@@ -980,6 +980,11 @@ export function installLandModels(models, land) {
     const type = o.name.replace(/^prop_/, '');
     if (!kit.has(type)) { kit.set(type, o.geometry); delete cache[type]; }
   });
+  // its landmarks: a door's bank goes by the rock's name (js/scatter.js buildFinds asks for rock_<kind>_<tone>), a slot of its own wins
+  if (land === 'duskwick') models.kit_landmarks?.scene?.traverse((o) => {
+    const type = o.name.replace(/^prop_/, '').replace(/^bank_/, 'rock_bank_');
+    if (o.isMesh && !kit.has(type) && !models[o.name]) { kit.set(type, o.geometry); delete cache[type]; }
+  });
   if (land === 'duskwick' && !kit.has('hibiscus')) installFoliage(models);
   if (land === 'duskwick') models.kit_moths?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   if (land === 'duskwick') models.kit_coral_shore?.scene?.traverse((o) => {
