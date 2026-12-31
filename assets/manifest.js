@@ -191,6 +191,7 @@ window.ASSET_MANIFEST = {
     kit_shells: { src: 'assets/models/kit_shells.glb' },
     kit_woods: { src: 'assets/models/kit_woods.glb' },
     kit_hidden: { src: 'assets/models/kit_hidden.glb' },
+    kit_item_gets: { src: 'assets/models/kit_item_gets.glb' },
     kit_hollow_prizes: { src: 'assets/models/kit_hollow_prizes.glb' },
     kit_peaks: { src: 'assets/models/kit_peaks.glb' },
     kit_gates: { src: 'assets/models/kit_gates.glb' },

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { GB } from './toon.js';
 import { spiralPoints } from './spiral.js';
 import { LOG_NICHE } from './props-kit.js';
+import { addPaintedPart } from './props.js';
 import { WALL_NICHE } from './world-const.js';
 
 const TAU = Math.PI * 2;
@@ -202,13 +203,26 @@ function keepHook() {
 export const KEEP_MODELS = { 'duskwick:k1': keepWick, 'duskwick:k2': keepLantern, 'duskwick:k3': keepPebble, 'duskwick:k4': keepHook };
 
 // ---------------------------------------------------------------- the prizes held up
+/** a painted part in white, its colours multiplied by `hex` */
+function tinted(b, name, hex) {
+  if (!addPaintedPart(b, name)) return false;
+  const c = b.parts.at(-1).attributes.color;
+  _a.setHex(hex);
+  for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * _a.r, c.getY(i) * _a.g, c.getZ(i) * _a.b);
+  return true;
+}
 /** kind 'trim': a roll of ribbon in its colour; 'sticker': a round paper sticker with a scalloped white edge, in its land's (hex) */
 export function prizeBuilt(kind, hex) {
   return once(`prize_${kind}_${hex}`, () => {
     const b = new GB(), pale = mix(hex, 0xffffff, 0.45);
     if (kind === 'trim') {
+      if (tinted(b, 'trim', hex) && addPaintedPart(b, 'trim_cream')) return b.build();
       b.torus(0.15, 0.062, 0, { y: 0.1, rs: 6, ts: 18, sz: 1.7, glow: 0.3, colorFn: (x, y) => (Math.sin(Math.atan2(y - 0.1, x) * 9) > 0.6 ? pale : hex) });
       b.box(0.34, 0.02, 0.16, hex, { x: 0.2, y: -0.09, rz: -0.28, glow: 0.3 });
+      return b.build();
+    }
+    if (addPaintedPart(b, 'sticker_edge') && addPaintedPart(b, 'sticker_spiral')) {
+      for (const z of [0.0125, -0.0125]) b.add(new THREE.CircleGeometry(0.205, 64), hex, { y: 0.1, z, ry: z < 0 ? Math.PI : 0, outline: false, glow: 0.3 });
       return b.build();
     }
     const s = new THREE.Shape(), n = 60;

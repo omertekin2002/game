@@ -1373,6 +1373,7 @@ export function logPageBuilt() {
 export function giftBoxBuilt() {
   return cached('giftbox', () => {
     const b = new GB();
+    if (addPaintedPart(b, 'gift_box')) return b.build();
     b.box(0.42, 0.34, 0.42, 0xfff1d6, { glow: 0.3 });
     b.box(0.1, 0.35, 0.43, 0x7cc35a, { outline: false });
     b.box(0.43, 0.35, 0.1, 0x7cc35a, { outline: false });
@@ -1408,6 +1409,7 @@ export function lanternBuilt(s = 1, glow = 1) {
 export function dungeonItemBuilt(kind) {
   return cached('dng_' + kind, () => {
     const b = new GB();
+    if (addPaintedPart(b, 'item_' + kind, kind === 'key' ? new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, -0.22, -2.35, 'ZYX')).scale(new THREE.Vector3(1.45, 1.45, 1.45)) : undefined)) return b.build();   // (the small key lies along its stump: held, it is tipped bow up, its teeth clear of the hands)
     if (kind === 'key' || kind === 'rootkey') {
       const big = kind === 'rootkey', k = big ? 1.4 : 1;
       if (big) b.torus(0.13, 0.045, 0x8a5a36, { ts: 16, x: -0.22, glow: 0.2 });   // the root bow

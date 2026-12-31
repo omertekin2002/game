@@ -605,6 +605,7 @@ export function switchParts(P, variant) {
 }
 export function key_smallParts() {
   const o = parts();
+  if (o.prop.painted('item_key')) return o;
   o.prop.ico(0.09, KIT.brass, { x: -0.13, sz: 0.3, glow: 0.2 });            // the leaf bow
   o.prop.box(0.26, 0.04, 0.04, KIT.brass, { x: 0.06, glow: 0.2 });
   o.prop.box(0.05, 0.09, 0.04, KIT.brass, { x: 0.16, y: -0.05, glow: 0.2 });
