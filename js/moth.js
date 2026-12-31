@@ -86,8 +86,10 @@ function feeler(b, sd, x, y, z, l, w, base, tip) {
 
 // The kit shares the cream head, collar and mittens across all eight looks. Only the
 // markings carry colour keys (solid RGB primaries and secondaries in build.py).
-function mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, extra, lamp, flame }) {
+// A generator, as mothParts: it lets go after each piece.
+function* mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, extra, lamp, flame }) {
   if (!addPaintedPart(head, 'moth_head')) return false;
+  yield;
   const wing = big ? 0xffd98a : P.wing, tip = P.tip ?? mix(wing, 0x6a4264, 0.12);
   const palette = new Map([
     [0xff0000, wing], [0x00ff00, mix(wing, 0x613454, big ? 0.28 : 0.39)],
@@ -117,7 +119,7 @@ function mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, e
     }
   };
   const scale = (x, y, z) => new THREE.Matrix4().makeScale(x, y, z);
-  paint(body, big ? 'flick_body' : 'moth_body', scale(G, 1, G));
+  paint(body, big ? 'flick_body' : 'moth_body', scale(G, 1, G)); yield;
   // Tuck the bottom of the collar up under the chin to clear the bow.
   // The bell under it stays in place. The petal vertices are the only
   // uninked ones, and the only ones this far out at shoulder height.
@@ -131,6 +133,7 @@ function mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, e
   for (const [b, sd] of [[armL, 1], [armR, -1]]) {
     if (cloak) paint(b, 'wick_cloak', scale(sd, 1, 1));
     else paint(b, sd > 0 ? 'moth_wingL' : 'moth_wingR', new THREE.Matrix4().makeTranslation(sd * 0.095 * (G - 1), 0, -0.113 * (G - 1)), true);
+    yield;
   }
   // The capped plume grows from the side of the hatband. Offset the two
   // roots independently to follow the slope of Flick's oversized cap.
@@ -147,11 +150,12 @@ function mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, e
     }
     paint(feel, cap ? 'flick_head' : 'moth_feelers', m, true);
   }
+  yield;
   if (cap) {
     const k = big ? 1.22 : 1;
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(big ? 0.065 : -0.14, 0, big ? 0.465 : 0.06));
     m.scale(new THREE.Vector3(k, k, k)).setPosition(big ? -0.012 : 0, HY + (big ? 0.077 : 0.1), 0);
-    paint(head, 'flick_cap', m, !big);
+    paint(head, 'flick_cap', m, !big); yield;
   }
   // Repose each bent arm from its shoulder to its grip. The shoulder stays
   // inside the collar when the paw follows Dimmity's turning head.
@@ -172,9 +176,9 @@ function mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, e
     mittens.push(b.parts.at(-1));
   }
   if (cloak) {
-    paint(body, 'wick_body');
-    paint(head, 'wick_head');
-    paint(extra, 'wick_pole');
+    paint(body, 'wick_body'); yield;
+    paint(head, 'wick_head'); yield;
+    paint(extra, 'wick_pole'); yield;
     mitten(extra, -1, -0.302, 0.34, 0.333);
     mitten(extra, 1, 0.137, 0.274, 0.354);
     const x = -0.508, z = 0.342;
@@ -208,6 +212,7 @@ function mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, e
     else if (wears('punt')) mitten(body, 1, 0.321, 0.317, 0.271);
     else mitten(body, 1, 0.101 * G, 0.247, 0.289 * G);
   }
+  yield;
   // Fur catches soft overhead light. Blend its smooth normals towards
   // the sky in pose space so the three-step light ramp crosses the
   // underside, away from the cheeks. The ink still uses the real hull.
@@ -231,7 +236,7 @@ export const mothParts = inSteps(function* (look) {   // (S-087b: in a few piece
   const SHADE = mix(P.fluff, 0xc07f78, 0.5), SOFT = mix(P.fluff, 0xffcf8c, 0.36), WARM = mix(P.fluff, 0xf0a060, 0.5), RUFF = P.ruff ?? SOFT;
   if (P.specs != null) P.specs = mix(P.specs, 0xb87818, 0.42);   // (rims this thin: as gold as the card says only against the light face)
   const cloak = look.wings === 'cloak', cap = wears('cap'), big = cap && look.capSize > 1.1, NECK = 0.5, F = 0.262 * G;
-  const painted = mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, extra, lamp, flame });
+  const painted = yield* mothKit(P, G, big, cloak, cap, wears, { body, head, feel, armL, armR, extra, lamp, flame });
   // ---- the bell of fluff, scalloped at each flounce, and two paws under it
   if (!painted) {
     const N = 12, g = new THREE.LatheGeometry((cloak ? BELL.slice(0, -1) : BELL).map(([r, y]) => new THREE.Vector2(r * G, y)), N), p = g.attributes.position;

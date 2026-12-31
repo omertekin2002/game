@@ -1,7 +1,7 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GB, outlineGeometry } from './toon.js';
+import { GB, outlineGeometry, weldIndexed } from './toon.js';
 import { treeRound, treePine, treePalm, bushCrown } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
 import { LOG_NICHE, gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
@@ -1019,7 +1019,10 @@ export function installLandModels(models, land) {
 
 export const hasPart = (name) => kit.has(name);
 
-export function paintedPart(name) {
+/** the painted piece `name` as { geo, ol }, or null without its kit */
+export function paintedPart(name) { const it = paintedSteps(name); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+/** S-087b: the same, letting go between the piece and its ink (propSteps) */
+function* paintedSteps(name) {
   const src = kit.get(name);
   if (!src?.index || !src.attributes.color || !src.attributes.normal || !src.attributes._glow || !src.attributes._ink) return null;
   // Match GB's non-indexed layout for LOD and welding. Make a fresh copy since
@@ -1035,6 +1038,7 @@ export function paintedPart(name) {
   const idx = [];
   for (let i = 0; i < position.count; i += 3) if (_ink.getX(i)) idx.push(i, i + 1, i + 2);
   if (!idx.length) return { geo, ol: null };
+  yield;
   const hull = new THREE.BufferGeometry().setAttribute('position', position).setIndex(idx);
   return { geo, ol: outlineGeometry([hull]) };
 }
@@ -1099,6 +1103,9 @@ export const HOME_CARDS = {
 };
 /** the painted cards a deco type is drawn with in land set `skin` (its CARDS row), or null */
 export const landCards = (type, skin) => (skin && LANDS[skin] && LANDS[skin].CARDS[type]) || null;
+const PAINTED_HOUSES = ['duskwick_stilt_house', 'duskwick_long_house'];
+/** a painted house, with the one its builder makes for far off */
+const paintedHouse = (painted, far) => ({ ...painted, lod: { geo: far.geo, hull: far.ol, band: [40, 55], together: true } });
 /** a prop type's model ({ geo, ol, lod? }), made once a session; `skin`: in the colours of that land's set (its outline is the shipped one) and with
  *  what it wears there (EXTRAS); `plain`: without that, for a proxy */
 export function propModel(type, skin = null) {
@@ -1124,10 +1131,7 @@ export function propModel(type, skin = null) {
   const f = PROP_BUILDERS[type];
   if (!f) return /^(rock|boulder|shell)_/.test(type) ? (cache[type] = paintedPart(type)) : null;
   const painted = paintedPart(type);
-  if (painted && (type === 'duskwick_stilt_house' || type === 'duskwick_long_house')) {
-    const far = f();
-    return (cache[type] = { ...painted, lod: { geo: far.geo, hull: far.ol, band: [40, 55], together: true } });
-  }
+  if (painted && PAINTED_HOUSES.includes(type)) return (cache[type] = paintedHouse(painted, f()));
   if (painted && type === 'duskwick_coral_shrub') {
     const far = paintedPart(type + '_far');
     if (far) painted.lod = { geo: far.geo, hull: far.ol, band: [38, 48], ink: [44, 55] };
@@ -1140,6 +1144,12 @@ export function propModel(type, skin = null) {
 export function* propSteps(type, skin = null) {
   const f = PROP_BUILDERS[type];
   if (!cache[type] && f && f.steps && !kit.has(type)) { const m = yield* f.steps(); if (!cache[type] && !kit.has(type)) cache[type] = m; }
+  if (!cache[type] && f && f.steps && kit.has(type) && PAINTED_HOUSES.includes(type)) {   // the far shape, the painted one, its ink, and both welded for drawing: each by itself
+    const far = yield* f.steps(); yield;
+    const painted = yield* paintedSteps(type);
+    if (painted && !cache[type]) { cache[type] = paintedHouse(painted, far); for (const g of [painted.geo, far.geo]) { yield; weldIndexed(g); } }
+  }
+  if (type === 'bush' && skin === 'duskwick') for (const look of ['bush', 'bush_b']) { weldIndexed(propModel(look, skin).geo); yield; }   // (its two looks: Scenery.buildInstanced)
   propModel(type, skin);
 }
 
