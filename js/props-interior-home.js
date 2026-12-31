@@ -163,6 +163,8 @@ function sprout(b, x, y, z, s) {
 }
 /** Pip's bed: the house bed in leaf greens and cream, a sprout on its headboard */
 function nookBed() {
+  const painted = parts();
+  if (painted.prop.painted('nook_bed')) return painted;
   const o = bed(null, null, N.quilt);
   sprout(o.prop, 0, 0.98, -1.04, 0.7);
   return o;
@@ -170,6 +172,7 @@ function nookBed() {
 /** the plushie cabinet: four shelves of four slots, empty until S-305 */
 function nookCabinet() {
   const o = parts(), b = o.prop, D = 0.4, W = 1.96;
+  if (b.painted('nook_cabinet')) return o;
   b.box(W, 2.2, 0.04, H.dark, { y: 1.14, z: 0.03 });
   for (const s of [-1, 1]) b.box(0.08, 2.24, D, H.wood, { x: s * (W / 2 - 0.04), y: 1.12, z: D / 2 });
   for (let i = 0; i < 5; i++) b.box(W - 0.12, 0.06, D - 0.02, H.light, { y: 0.09 + i * 0.53, z: D / 2, ...plain });
@@ -180,6 +183,7 @@ function nookCabinet() {
 }
 function nookDesk() {
   const o = parts(), b = o.prop;
+  if (b.painted('nook_desk')) return o;
   b.rbox(2.0, 0.09, 0.9, 0.04, H.wood, { y: 0.675 });
   b.box(0.5, 0.6, 0.72, H.light, { x: 0.68, y: 0.33 });
   for (const y of [0.2, 0.46]) b.box(0.42, 0.2, 0.03, H.wood, { x: 0.68, y, z: 0.37, ...plain }).ico(0.03, N.brass, { x: 0.68, y, z: 0.4, ...plain });
@@ -262,9 +266,11 @@ export function keepsakeShelf() {
 }
 /** a wall tile of the Nook: packed earth between roots standing at its corners (so on every seam of a wall), a low root
  *  along its foot */
-function nookWall() {
+function nookWall(P, variant) {
   const o = parts(), b = o.prop;
+  if (variant?.startsWith('rib_') && b.painted('nook_' + variant)) return o;
   o.wall.box(2, 3.2, 2, 0xffffff, { y: 1.6 });   // (the texture's own colour, no plaster tint)
+  if (variant === 'earth') return o;
   for (const x of [-1, 1]) for (const z of [-1, 1]) b.lathe([[0.27, 0], [0.17, 0.28], [0.12, 1.1], [0.13, 2.2], [0.24, HOME_CEIL]], N.root, { x, z, seg: 6, ry: 0.5, ...plain });
   b.box(2.09, 0.13, 2.09, N.rootDark, { y: 0.065, ...plain });
   return o;
@@ -273,6 +279,7 @@ function nookWall() {
 function nookCeiling() {
   const o = parts(), y = HOME_CEIL;
   o.wall.quad(2, 2, 0xffffff, { rx: Math.PI / 2, y, outline: false });
+  if (o.prop.painted('nook_ceiling')) return o;
   root(o.prop, [[-1, y - 0.02, 0], [-0.4, y - 0.07, 0.05], [0.3, y - 0.05, -0.04], [1, y - 0.02, 0]], 0.13, N.rootDark, { tseg: 5, ...plain });
   return o;
 }
@@ -287,6 +294,7 @@ function nookArch() {
 /** the way out: the inside of the root door, leaf green with its round window */
 function nookExit() {
   const o = parts(), b = o.prop, W = 1.9, HT = 2.5;
+  if (b.painted('nook_exit')) return o;
   b.box(W, HT, 0.16, N.leaf, { y: HT / 2 });
   for (const x of [-0.5, 0, 0.5]) b.box(0.03, HT, 0.02, 0x5f8a2c, { x, y: HT / 2, z: 0.085, ...plain });
   for (const y of [0.5, 2.05]) b.box(W, 0.16, 0.05, H.wood, { y, z: 0.1, ...plain });
@@ -361,4 +369,34 @@ export const HOME_PIECES = {
   nook_lid: { size: [1.9, 0.17, 2], tris: 200, occ: false, build: nookLid },
 };
 HOME_PIECES.home_fireplace.overlay = fire;
+// Work from the finished layout. Only exposed wall joints get a root, once even at
+// a corner, and never through a piece of furniture. Local +Z faces into the room.
+HOME_PIECES.nook_wall.ribs = (groups) => {
+  const walls = groups.get('nook_wall'), floor = groups.get('nook_ceiling') || [];
+  groups.delete('nook_wall');
+  groups.set('nook_wall:earth', walls);
+  const joints = new Map();
+  for (const w of walls) for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    if (!floor.some((f) => f.x === w.x + dx * 2 && f.z === w.z + dz * 2)) continue;
+    for (const side of [-1, 1]) {
+      const x = w.x + dx + side * dz, z = w.z + dz - side * dx, id = 'rib/' + x + '/' + z;
+      joints.set(id, { id, x, z, y: w.y, rot: Math.atan2(dx, dz) });
+    }
+  }
+  const wells = groups.get('nook_stairwell') || [];
+  const furniture = ['nook_bed', 'nook_desk', 'nook_cabinet', 'nook_shelf'].flatMap((k) => groups.get(k) || []);
+  let i = 0;
+  for (const p of joints.values()) {
+    // The stair owns its rim. There is no floor under a toe on the cut tile.
+    if (wells.some((w) => Math.abs(w.x - p.x) <= WELL.half && Math.abs(w.z - p.z) <= WELL.half)) continue;
+    if (furniture.some((f) => {
+      const [w, , d] = NOOK_FURNITURE[f.piece].size, u = f.x - p.x, v = f.z - p.z;
+      return Math.abs(u * Math.cos(f.rot) - v * Math.sin(f.rot)) < w / 2 + 0.27 &&
+        Math.abs(u * Math.sin(f.rot) + v * Math.cos(f.rot)) < d / 2 + 0.27;
+    })) continue;
+    const piece = i++ % 2 ? 'nook_wall:rib_b' : 'nook_wall:rib_a';
+    if (!groups.has(piece)) groups.set(piece, []);
+    groups.get(piece).push({ ...p, piece });
+  }
+};
 addPieces(HOME_PIECES);

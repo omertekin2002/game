@@ -1075,6 +1075,9 @@ export class InteriorKit {
       m.get(key).push(p);
       this.counts[p.piece] = (this.counts[p.piece] || 0) + 1;
     }
+    if (byPiece.has('nook_wall') && hasPart('nook_rib_a') && hasPart('nook_rib_b')) {
+      ADDED.nook_wall.ribs(byPiece);
+    }
     for (const [piece, list] of byPiece) {
       if (piece === 'ledge' && hasPart('int_ledge') && hasPart('int_ledge_corner')) {
         this.draw(piece, ledgeParts(this.P, list), [{ piece, x: 0, y: 0, z: 0, id: 'root:ledge' }], true);
@@ -1121,7 +1124,7 @@ export class InteriorKit {
       const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
       const im = this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
       // The dungeon spans many rooms. Keep one draw per material, with its visible lamps first.
-      const puzzle = /^(heartwood|spark_root|root_curtain|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
+      const puzzle = piece.startsWith('nook_wall:rib_') || /^(heartwood|spark_root|root_curtain|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
       if ((puzzle || (o.prop.paintedLamp && list.length > 1)) && list.every((p) => p.id)) {
         if (puzzle) { geo.computeBoundingBox(); im.frustumCulled = false; if (im.userData.hull) im.userData.hull.frustumCulled = false; }
         this.lampBatches.push({ im, puzzle, slots: list.map((p) => this.slots[p.id].at(-1)) });

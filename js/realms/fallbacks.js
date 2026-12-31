@@ -100,6 +100,7 @@ export const FALLBACKS = {
   'textures.wall_stone_hd': 'F-flat:#a8a0ac',  // S-051 (js/props-interior.js KIT_TEX)
   'textures.wall_brick_hd': 'F-flat:#b97a52',
   'textures.wall_moss_hd': 'F-flat:#7a9a5a',
+  'textures.floor_earth_hd': 'F-flat:#a8723e',
   'textures.wall_rootwood_hd': 'F-flat:#7a5038',   // S-062 (KIT_TEX)
   'textures.wall_glowroot_hd': 'F-flat:#8a5a3c',   // S-062: flat, and it does not glow
   'textures.stars': 'F-none',                  // the night dome without its star field (js/sky.js uHasStars)
@@ -215,6 +216,7 @@ export const FALLBACKS = {
   'models.kit_sled': MESH,
   'models.kit_stones': MESH,
   'models.kit_chests_doors': MESH,
+  'models.kit_nook': MESH,
   'models.kit_glowbud': MESH,
   'models.kit_puzzle_pieces': MESH,
   'models.kit_root_rooms': MESH,

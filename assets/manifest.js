@@ -81,6 +81,7 @@ window.ASSET_MANIFEST = {
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
     // S-062 Under the Roots' bundle (js/realms/index.js REALMS.nook uses it too): the kit's root walls; the second one's gold veins glow
+    floor_earth_hd: { src: 'assets/realms/under_roots/floor_earth_hd.webp', lo: 'assets/realms/under_roots/floor_earth_hd_lo.webp', realm: 'under_roots' },
     wall_rootwood_hd: { src: 'assets/realms/under_roots/wall_rootwood_hd.webp', lo: 'assets/realms/under_roots/wall_rootwood_hd_lo.webp', realm: 'under_roots' },
     wall_glowroot_hd: { src: 'assets/realms/under_roots/wall_glowroot_hd.webp', lo: 'assets/realms/under_roots/wall_glowroot_hd_lo.webp', realm: 'under_roots' },
     // S-085 Duskwick's ground: the seven splat layers in slot order and the cliff (fallback: home's layer of the slot, tinted: js/layer-tint.js)
@@ -189,6 +190,7 @@ window.ASSET_MANIFEST = {
     kit_sled: { src: 'assets/models/kit_sled.glb' },
     kit_stones: { src: 'assets/models/kit_stones.glb' },
     kit_chests_doors: { src: 'assets/models/kit_chests_doors.glb' },
+    kit_nook: { src: 'assets/models/kit_nook.glb' },
     kit_glowbud: { src: 'assets/models/kit_glowbud.glb' },
     kit_puzzle_pieces: { src: 'assets/models/kit_puzzle_pieces.glb' },
     kit_cloudbell_play: { src: 'assets/models/kit_cloudbell_play.glb' },

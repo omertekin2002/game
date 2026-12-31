@@ -252,7 +252,7 @@ describe('S-062 Under the Roots and Sir Rollo (art-audio.md #under-roots)', () =
     const files = new Set(SECTIONS.flatMap((s) => Object.values(M[s]).filter((e) => e && e.realm === 'under_roots').flatMap((e) => [e.src, e.lo].filter(Boolean))));
     const total = [...files].reduce((s, x) => s + size(x), 0);
     console.log('[assets] S-062 the under_roots bundle', (total / 1000).toFixed(1), 'KB in', files.size, 'files');
-    expect(files.size).toBe(10);   // (S-087: the Nook's two window paintings came in from core)
+    expect(files.size).toBe(12);   // (S-087: the Nook's two window paintings came in from core; the art redraw: its earth floor, in two sizes)
     expect(total).toBeLessThanOrEqual(800 * 1000);
   });
   test('core: Sir Rollo\'s portrait (512² ≤ 60 KB) and card (384²); the step\'s new core files ≤ 110 KB together; his turnaround sheet stays in the docs', () => {
