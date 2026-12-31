@@ -218,7 +218,7 @@ function variant(kind, o, usage = 'inst') {
  *  ink (S-082a): the proxy's own hull fades out over these metres instead. No band: the kind's own outline. One material per layer (type): its radial profile (eye in the crown) is its own
  *  uniform; materials with the same flags share one program */
 function olVariant(kind, band, side = 0, range = null, type = '', cut = null, ink = null) {
-  const ol = KIND[kind].ol, cfg = typeof ol === 'string' ? OLC[ol] : ol;
+  const ol = kind === 'deco' ? TP.outline.shell : KIND[kind].ol, cfg = typeof ol === 'string' ? OLC[ol] : ol;
   const key = kind + '|ol' + side + '|' + (band ? band.join(',') : '-') + '|' + range + '|' + type;
   if (!variants.has(key)) variants.set(key, outlineMat({ ...(band ? { ...cfg, far: side ? ink || [1e9, 2e9] : [band[1], band[1] + 1], lodBand: band, lod: side, ...(side && range ? { instFade: range } : {}) } : cfg), ...(cut ? { cut } : {}) }));
   return variants.get(key);
@@ -601,6 +601,12 @@ export class Scenery {
           region === REGION.PEAKS ? '_snow' : region === REGION.SHORES ? '_shore' : '';
         if (suffix && hasPart(look + suffix)) look += suffix;
       }
+      // Keep one layer on inland sand. Only the two coasts have room for three.
+      if (look === 'shell' && hasPart('shell') && (skin === 'duskwick' || this.W.regionAt?.(p.x, p.z) === REGION.SHORES)) {
+        const h = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 53);
+        const variant = h < 1 / 3 ? 'shell_b' : h < 2 / 3 ? 'shell_c' : 'shell';
+        if (hasPart(variant)) look = variant;
+      }
       let a = byType.get(look);
       if (!a) byType.set(look, (a = []));
       a.push(p);
@@ -710,7 +716,7 @@ export class Scenery {
         L.m0.onBeforeShadow = function () { this.userData.full = this.count; this.count = L.n0s; };
         L.m0.onAfterShadow = function () { this.count = this.userData.full; };
       }
-      if (base.ol && model.ol) {
+      if ((base.ol || type === 'shell') && model.ol) {
         // its own material: no hull while the eye is inside this model's radial profile (in a pine tier, a bush, a crown)
         const olm = olVariant(kind, band, 0, null, skin ? look + '@' + skin : look, cut);
         setHullProfile(olm, derived(model.ol, 'prof', () => radialProfile(model.ol)));
@@ -1322,20 +1328,20 @@ export class Scenery {
     if (rests) { const q = ch.part.still(ch.open), [m, ol] = ch.still.children; m.geometry = q.geo; if (ol) ol.geometry = q.ol; }
     ch.still.visible = rests; ch.body.visible = ch.lid.visible = !rests;
   }
-  /** one small group per rainbow shell, hidden (game.syncErrands shows the ones that are out). Model and procedural
-   *  only: rainbowShellModel is the decorative shell's shape in rainbow colours, so it needs no asset */
+  /** One small group per rainbow shell, hidden until game.syncErrands shows it. */
   buildShells() {
     const shells = this.W.shells || [];
     if (!shells.length) return;
-    const model = rainbowShellModel(), mat = this.own(toonMat({ glow: true, glowBase: 0.35, rim: 0.6 })), ol = mats().solid.ol;
+    const seated = hasPart('rainbow_shell');
+    const model = rainbowShellModel(), mat = this.own(toonMat({ glow: true, glowBase: seated ? 0.1 : 0.35, rim: 0.6 })), ol = mats().solid.ol;
     for (const sh of shells) {
       const g = new THREE.Group(), spin = meshWithOutline(model, mat, ol, { cast: false });
       spin.scale.setScalar(2.4);
       g.add(spin);
-      g.position.set(sh.x, sh.y + 0.1, sh.z);
+      g.position.set(sh.x, sh.y + (seated ? -0.025 : 0.1), sh.z);
       g.visible = false;
       this.root.add(g);
-      this.shells.set(sh.id, { group: g, spin, data: sh, shown: false, ph: hash2(Math.round(sh.x * 10), Math.round(sh.z * 10), 11) * Math.PI * 2 });
+      this.shells.set(sh.id, { group: g, spin, seated, data: sh, shown: false, ph: hash2(Math.round(sh.x * 10), Math.round(sh.z * 10), 11) * Math.PI * 2 });
     }
   }
   /** `shown` is the game's wish; group.visible also reads false while the distance culler (perf.js, C10) hides it */
@@ -1465,7 +1471,7 @@ export class Scenery {
     for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => propModel('rock_' + r.kind + '_' + r.tone) || rockModel(r.kind, r.tone), r, 200);
     // S-086b: what an acorn lies in, and the small things to look at that are no prop
     for (const a of this.W.acorns || []) if (a.bed) put(a.id + ':bed', 'bed ' + a.bed, () => bedModel(a.bed), a, 60);
-    for (const c of this.W.curios || []) if (c.look) put(c.id, 'look ' + c.look, () => lookModel(c.look), c, 70);
+    for (const c of this.W.curios || []) if (c.look) put(c.id, 'look ' + c.look, () => paintedPart(c.look) || lookModel(c.look), c, 70);
   }
   /** show / hide one of buildFinds' groups. (group.visible also reads false while the distance culler hides it) */
   setFind(id, on) { const f = this.finds.get(id); if (f) f.group.visible = !!on; }
@@ -1596,7 +1602,7 @@ export class Scenery {
     for (const s of this.shells.values()) {
       if (!s.group.visible) continue;
       s.spin.rotation.y = t * 0.9 + s.ph;
-      s.spin.position.y = 0.05 + Math.sin(t * 2.2 + s.ph) * 0.05;
+      if (!s.seated) s.spin.position.y = 0.05 + Math.sin(t * 2.2 + s.ph) * 0.05;
     }
     // Frostbun's scarf sways in the mountain air: its ends move 0.05 m at 0.4 Hz (held still with Motion comfort)
     for (const R of this.reasons.values()) if (R.sway) R.sway.rotation.x = this.calm ? 0 : Math.sin(t * TAU_ * 0.4 + R.ph) * 0.09;

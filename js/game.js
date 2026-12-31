@@ -780,6 +780,8 @@ export class Game {
     for (const id in this.bosses) if (this.bosses[id].blob(o)) B.add(o.x, o.y, o.z, o.r);
     for (const p of this.projectiles) if (p.blob(o)) B.add(o.x, o.y, o.z, o.r);
     for (const p of this.pickups) if (p.blob(o)) B.add(o.x, o.y, o.z, o.r);
+    // Seated Clover shells share the existing soft ground shadows.
+    for (const s of this.scenery.shells.values()) if (s.seated && s.group.visible) B.add(s.data.x, s.data.y, s.data.z, 0.36);
     B.end();
     this._call('beforeCamera', alpha, dt);
     // camera: eye / TP boom / shot blend, FOV, layers, occluder uniforms (the view owns all of it)

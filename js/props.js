@@ -177,6 +177,8 @@ function shell() {
 /** Clover's errand: the decorative shell's spiral and body (no starfish), striped in rainbow hues along its length and
  *  softly glowing, so it reads apart from the plain pink shells scattered on the sand. Model units, ≈ 0.2 m long */
 function rainbowShell() {
+  const prize = paintedPart('rainbow_shell');
+  if (prize) return prize;
   const b = new GB(), col = new THREE.Color();
   const hue = (x, y, z) => col.setHSL((((z + 0.2) * 3.2) % 1 + 1) % 1, 0.9, 0.6).getHex();
   b.cone(0.09, 0.2, 0, { y: 0.07, rx: Math.PI / 2 - 0.2, seg: 10, colorFn: hue, glow: 0.45 });
@@ -954,6 +956,8 @@ export function installPropModels(models) {
   models.kit_nook?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_peaks?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const name of ['crystal', 'scarfRock', 'snowCradle', 'healSpring']) delete cache[name];
+  models.kit_shells?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  for (const name of ['shell', 'shell_b', 'shell_c', 'rainbowShell']) delete cache[name];
   models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_hidden?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];
@@ -1103,7 +1107,7 @@ export function propModel(type, skin = null) {
   }
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
-  if (!f) return /^(rock|boulder)_/.test(type) ? (cache[type] = paintedPart(type)) : null;
+  if (!f) return /^(rock|boulder|shell)_/.test(type) ? (cache[type] = paintedPart(type)) : null;
   const painted = paintedPart(type);
   if (painted && (type === 'duskwick_stilt_house' || type === 'duskwick_long_house')) {
     const far = f();
@@ -1835,14 +1839,20 @@ export function landmarkParts(id, H) {
     const k = H / 16; H = 16;
     const b = new GB(), base = 0.8, tTop = H * 0.72;
     const brick = (x, y, z) => ((Math.floor(y * 4) + Math.floor(Math.atan2(x, z) * 4 + (Math.floor(y * 4) % 2) * 0.5)) % 2 ? 0xb8aca0 : 0xa49888);
-    b.cyl(2.0, 2.15, base, 0, { y: base / 2, seg: 16, colorFn: brick });
+    const foot = addPaintedPart(b, 'lighthouse_foot');
+    if (!foot) b.cyl(2.0, 2.15, base, 0, { y: base / 2, seg: 16, colorFn: brick });
     // cream and coral stripes 1.55 m tall: a lathe ring at every stripe edge (radius along the tower's profile) and one
     // colour per face, so the stripes are hard-edged (on the 5-point profile they blended into one soft coral band)
     const SW = 1.55, band = (x, y) => (Math.floor((y - base) / SW) % 2 ? 0xec4a35 : 0xfff6e2);
     const prof = [[1.55, base], [1.38, base + (tTop - base) * 0.5], [1.05, tTop]], ys = prof.map((q) => q[1]);
     for (let y = base + SW; y < tTop - 0.05; y += SW) if (!ys.some((v) => Math.abs(v - y) < 0.05)) ys.push(y);
     const rAt = (y) => { const i = y <= prof[1][1] ? 0 : 1, [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); };
-    b.lathe([[0, base], ...ys.sort((p, q) => p - q).map((y) => [rAt(y), y]), [0, tTop]], 0, { seg: 18 });
+    const courses = ys.sort((p, q) => p - q).map((y) => [rAt(y), y]);
+    if (foot) {
+      // The plinth and gallery close both ends. Ink needs the taper, but no stripe boundaries.
+      b.lathe(courses, 0, { seg: 32, outline: false });
+      b.ol.push(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32));
+    } else b.lathe([[0, base], ...courses, [0, tTop]], 0, { seg: 18 });
     faceColor(b, band);
     b.cyl(1.55, 1.45, 0.22, 0xf0e4d0, { y: tTop + 0.1, seg: 18 });
     b.torus(1.45, 0.04, 0x5a3a24, { y: tTop + 0.75, rx: Math.PI / 2, ts: 28, rs: 4 });
@@ -1854,12 +1864,13 @@ export function landmarkParts(id, H) {
     b.cyl(0.02, 0.02, 0.9, 0x5a3a24, { y: tTop + 3.6, seg: 3, outline: false });
     b.box(0.5, 0.3, 0.02, 0xff5a4a, { x: 0.26, y: tTop + 3.85, outline: false });
     // door, porthole windows, a life ring and a crab-shell sign by the door
-    b.rbox(0.85, 1.45, 0.16, 0x4a6aa8, { y: base + 0.72, z: 1.52, radius: 0.08 });
-    b.cyl(0.425, 0.425, 0.16, 0x4a6aa8, { y: base + 1.45, z: 1.52, rx: Math.PI / 2, seg: 14 });
+    const door = addPaintedPart(b, 'lighthouse_door');
+    if (!door) b.rbox(0.85, 1.45, 0.16, 0x4a6aa8, { y: base + 0.72, z: 1.52, radius: 0.08 });
+    if (!door) b.cyl(0.425, 0.425, 0.16, 0x4a6aa8, { y: base + 1.45, z: 1.52, rx: Math.PI / 2, seg: 14 });
     b.torus(0.32, 0.08, 0xff7a6a, { x: 1.05, y: base + 1.2, z: 1.2, ry: 0.7, ts: 16, rs: 6 });
-    b.sphere(0.3, 0xe05a40, { x: -0.95, y: base + 1.15, z: 1.3, sy: 0.6, sz: 0.4, ry: -0.6, ws: 10, hs: 6 });
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.4; b.sphere(0.3, i % 2 ? 0xffb8c0 : 0xf5e0c0, { x: Math.sin(a) * 2.25, y: 0.12, z: Math.cos(a) * 2.25, sy: 0.4, ws: 8, hs: 5 }); }
-    beaconTrim(b, rAt, tTop);
+    if (!door) b.sphere(0.3, 0xe05a40, { x: -0.95, y: base + 1.15, z: 1.3, sy: 0.6, sz: 0.4, ry: -0.6, ws: 10, hs: 6 });
+    if (!foot) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.4; b.sphere(0.3, i % 2 ? 0xffb8c0 : 0xf5e0c0, { x: Math.sin(a) * 2.25, y: 0.12, z: Math.cos(a) * 2.25, sy: 0.4, ws: 8, hs: 5 }); }
+    beaconTrim(b, rAt, tTop, door, addPaintedPart(b, 'lighthouse_rail'));
     return scaleParts({ main: b.build(), lamp: [0, tTop + 0.9, 0], beam: [0, tTop + 0.9, 0] }, k);
   }
   // meadow: the windmill: an octagonal cream tower with timber bands, a terracotta cap and four canvas sails (spin part).

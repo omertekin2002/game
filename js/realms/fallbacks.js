@@ -212,6 +212,7 @@ export const FALLBACKS = {
   'models.kit_village': MESH,   // js/props.js: pedestal, lamp, pot
   'models.kit_starters_meadow': MESH,
   'models.kit_starters_wild': MESH,
+  'models.kit_shells': MESH,
   'models.kit_woods': MESH,
   'models.kit_hidden': MESH,
   'models.kit_peaks': MESH,

@@ -505,7 +505,7 @@ export const perf = {
   // outlines: clip-space px at 1080p (scaled by the pass height), far fade band (m), and near the eye never thinner than
   // `w` metres projected (the foundation's near ink: 0.75 × its world widths), capped at outlineCap px at 1080p
   outline: {
-    char: { px: 3.0, w: 0.0165, far: [70, 85] }, tiny: { px: 1.5, w: 0.0022, far: [9, 14] }, prop: { px: 2.3, w: 0.024, far: [40, 55] }, propOcc: { px: 2.3, w: 0.0255, far: [40, 55] },
+    char: { px: 3.0, w: 0.0165, far: [70, 85] }, tiny: { px: 1.5, w: 0.0022, far: [9, 14] }, shell: { px: 1.0, w: 0.0018, far: [3, 6] }, prop: { px: 2.3, w: 0.024, far: [40, 55] }, propOcc: { px: 2.3, w: 0.0255, far: [40, 55] },
     big: { px: 2.8, w: 0.0375, far: [90, 130] }, tree: { px: 2.7, w: 0.034, far: [40, 55] }, bush: { px: 2.4, w: 0.0225, far: [40, 55] },
   },
   outlineCap: 8,              // px at 1080p: the near world width never draws a thicker line

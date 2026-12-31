@@ -91,7 +91,7 @@ export function iceSpire(b, u) {
   }
 }
 
-export function beaconTrim(b, rAt, deck) {
+export function beaconTrim(b, rAt, deck, door = false, rail = false) {
   // Cast-iron mullions and stepped brass rims on the gallery.
   for (const [r, y, h, c] of [[1.61, deck - 0.13, 0.21, navy], [1.48, deck - 0.32, 0.16, teal],
     [1.57, deck + 0.22, 0.073, gold], [1.19, deck + 1.56, 0.16, navy], [1.3, deck + 1.69, 0.096, red]]) {
@@ -100,15 +100,23 @@ export function beaconTrim(b, rAt, deck) {
   for (let i = 0; i < 10; i++) {
     const a = TAU * i / 10;
     b.box(0.115, 0.77, 0.14, navy, { ...around(a, 1.26, deck - 0.5), rx: 0.58, ...flat });
-    b.sphere(0.095, gold, { ...around(a, 1.45, deck + 0.76), ...small, glow: 0.29 });
+    if (!rail) b.sphere(0.095, gold, { ...around(a, 1.45, deck + 0.76), ...small, glow: 0.29 });
   }
   // Portholes spiral up the stairs on the inside of the tower.
   for (let i = 0; i < 9; i++) {
     const y = 3.11 + i * 0.946, a = (1 + i) * Math.PI * 0.5, r = rAt(y);
     const at = off => around(a, r + off, y);
-    b.torus(0.284, 0.07, navy, { ...at(0.012), ts: 12, rs: 5, outline: false });
-    b.torus(0.242, 0.023, gold, { ...at(0.085), ts: 12, rs: 4, outline: false });
-    b.sphere(1, 0xffb854, { ...at(0.04), sx: 0.243, sy: 0.243, sz: 0.063, glow: 0.46, ...small });
+    if (rail) {
+      // Same stepped rims, omitting the backs buried in the wall and under the glass.
+      const rim = (points, color, glow = 0) => b.lathe(points, color, { ...at(0), rx: Math.PI / 2, seg: 12, glow, outline: false });
+      rim([[0.354, -0.036], [0.35, 0.044], [0.292, 0.082], [0.258, 0.074]], navy);
+      rim([[0.265, 0.07], [0.246, 0.108], [0.215, 0.087]], gold);
+      rim([[0.222, 0.086], [0, 0.103]], 0xffb854, 0.46);
+    } else {
+      b.torus(0.284, 0.07, navy, { ...at(0.012), ts: 12, rs: 5, outline: false });
+      b.torus(0.242, 0.023, gold, { ...at(0.085), ts: 12, rs: 4, outline: false });
+      b.sphere(1, 0xffb854, { ...at(0.04), sx: 0.243, sy: 0.243, sz: 0.063, glow: 0.46, ...small });
+    }
     b.box(0.042, 0.46, 0.032, navy, { ...at(0.106), ...flat });
   }
   for (const h of [2.35, 6.42, 10.1]) b.torus(rAt(h) + 0.015, 0.061, 0x973f36, { ...hoop, y: h });
@@ -117,7 +125,7 @@ export function beaconTrim(b, rAt, deck) {
   // Keep the chalk tally in the middle of the original door unobstructed.
   b.torus(0.455, 0.079, navy, { y: 2.25, z: 1.54, arc: Math.PI, ts: 14, rs: 6 });
   for (const x of [-0.452, 0.452]) b.box(0.14, 1.48, 0.13, navy, { x, y: 1.54, z: 1.54 });
-  b.sphere(0.076, gold, { x: 0.31, y: 1.48, z: 1.652, ...small });
+  if (!door) b.sphere(0.076, gold, { x: 0.31, y: 1.48, z: 1.652, ...small });
   for (let i = 0; i < 4; i++) b.torus(0.32, 0.087, white, {
     x: 1.05, y: 2, z: 1.2, ry: 0.7, rz: i * Math.PI / 2, order: 'YXZ', ts: 4, rs: 6, arc: 0.42, ...flat });
   b.torus(1.14, 0.082, red, { ...hoop, y: deck + 1.78 });
