@@ -369,6 +369,8 @@ export function spyglassModel() { return cache.spyglass || (cache.spyglass = spy
 /** Frostbun's scarf: a knee-high round grey rock with a tiny knitted scarf (sky blue, white stripes) folded over it.
  *  Two parts so the scarf can sway: { rock, scarf, pivot } (pivot: the scarf's fold axis, model space). ≤ 220 tris */
 function scarfRock() {
+  const rock = paintedPart('scarf_rock'), scarf = paintedPart('scarf_sway');
+  if (rock && scarf) return { rock, scarf, pivot: [0, 0.2, 0] };
   const r = new GB(), cy = 0.2, R = 0.37;
   r.ico(0.35, 0, { y: cy, sy: 0.8, detail: 1, jitter: 0.12, seed: 7, colorFn: (x, y, z, nx, ny) => (ny > 0.6 ? 0xf2f6fa : 0xa8a096) });
   // the scarf: a box strip 1.1 m × 0.2 m bent over the rock's crown (arc radius R about the x axis through the rock)
@@ -389,11 +391,12 @@ export function scarfRockModel() { return cache.scarfRock || (cache.scarfRock = 
  *  hollowColor }. ≤ 200 tris */
 function snowCradle() {
   const b = new GB(), shade = (x, y, z, nx, ny) => (ny > 0.35 ? 0xf6faff : 0xdde6ee);
-  b.lathe([[0.71, 0.0], [0.68, 0.17], [0.6, 0.25], [0.5, 0.17], [0.42, 0.02]], 0, { seg: 14, sz: 0.9 / 1.4, colorFn: shade });
+  const nest = paintedPart('snow_cradle');
+  if (!nest) b.lathe([[0.71, 0.0], [0.68, 0.17], [0.6, 0.25], [0.5, 0.17], [0.42, 0.02]], 0, { seg: 14, sz: 0.9 / 1.4, colorFn: shade });
   // the hollow keeps its UVs for the decal (GB drops them): a plain disc, its colour from the material
   const hollow = new THREE.CircleGeometry(0.46, 14);
   hollow.rotateX(-Math.PI / 2); hollow.scale(1, 1, 0.9 / 1.4); hollow.translate(0, 0.05, 0);
-  return { nest: b.build(), hollow, hollowColor: 0xcfe8ff };
+  return { nest: nest || b.build(), hollow, hollowColor: 0xcfe8ff };
 }
 export function snowCradleModel() { return cache.snowCradle || (cache.snowCradle = snowCradle()); }
 /** the chalk tally's quad on the lighthouse door (m) */
@@ -580,6 +583,8 @@ export function healMossModel(H) { const k = 'healMoss' + H; return cache[k] || 
  *  r 1.4 m and six snow-melt crocuses (#c9a6ff, #fff3a0) just outside them. ≤ 400 tris */
 export const SPRING = { r: 1.2, y: 0.2, rim: 1.4, stones: 7, stone: 0x5a5a66, crocus: [0xc9a6ff, 0xfff3a0], shallow: 0x46dcd2, deep: 0x1b86c8, steam: 24, rise: 1.5 };
 function healSpring() {
+  const pool = paintedPart('heal_spring');
+  if (pool) return pool;
   const b = new GB(), S = SPRING, sh = new THREE.Color(S.shallow), dp = new THREE.Color(S.deep), c = new THREE.Color();
   // the disc (a flat cylinder, so its edge is a short wall down to the ground); the middle a third of the way to deep
   b.cyl(S.r, S.r, S.y, 0, { y: S.y / 2, seg: 16, outline: false, glow: 0.15, colorFn: (x, y, z) => c.copy(sh).lerp(dp, 0.35 * (1 - Math.min(1, Math.hypot(x, z) / S.r))).getHex() });
@@ -922,6 +927,8 @@ export function installPropModels(models) {
   }
   models.kit_projectiles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_nook?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_peaks?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  for (const name of ['crystal', 'scarfRock', 'snowCradle', 'healSpring']) delete cache[name];
   models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_cloudbell_isles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
@@ -1767,6 +1774,13 @@ export function landmarkParts(id, H) {
     // rings of blue and white diamond pennants wrapped round the stack (nothing anchored to the ground, so it sits on any
     // summit). Authored for H = 15; everything scales with u
     const b = new GB(), u = H / 15;
+    if (hasPart('cairn_stones') && hasPart('cairn_rope')) {
+      const scale = new THREE.Matrix4().makeScale(u, u, u);
+      addPaintedPart(b, 'cairn_stones', scale);
+      addPaintedPart(b, 'cairn_rope', scale);
+      iceSpire(b, u);
+      return { main: b.build(), lamp: [0, 10.2 * u, 0] };
+    }
     const stone = (x, y, z, nx, ny) => (ny > 0.55 ? 0xf6faff : ny > 0.3 ? 0xdde6ee : 0xa8a096);
     const stack = [[2.3, 1.0, 0, 0, 1, 0.6], [1.95, 2.9, 0.15, -0.1, 2, 0.6], [1.6, 4.55, -0.12, 0.1, 3, 0.62], [1.25, 5.95, 0.1, 0, 4, 0.62], [0.95, 7.15, -0.05, 0.08, 5, 0.65]];
     for (const [r, y, x, z, sd, sy] of stack) b.ico(r * u, 0, { x: x * u, y: y * u, z: z * u, sy, detail: 1, jitter: 0.18, seed: sd, colorFn: stone });

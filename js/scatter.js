@@ -391,7 +391,10 @@ export class Scenery {
     // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
     const ringIds = new Set(this.ringIds());
     const covered = decoCovered(W);   // (no tuft comes up through the paving, a bench, a beacon's plinth or anything else of the kit)
-    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !covered(d)));
+    // A scattered crystal can pierce the cradle. Leave the world's indices intact.
+    const nest = hasPart('snow_cradle') && (W.reasons || []).find((r) => r.kind === 'cradle');
+    const inNest = (d) => d.type === 'crystal' && nest && Math.hypot(d.x - nest.x, d.z - nest.z) < 0.95;
+    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !covered(d) && !inNest(d)));
     this.buildKit();
     this.buildBuildings();
     this.buildGreatTree();
@@ -474,7 +477,7 @@ export class Scenery {
     return v;
   }
   /** S-011: the warm spring (W.reasons home:heal-spring) and its steam, hidden until setSpring(true): one merged mesh
-   *  (props.js healSpringModel; disc, rim stones, crocuses) lying on the slope like the snow cradle, and 24 steam puffs in
+   *  (props.js healSpringModel; disc, rim stones, crocuses) level in its snow bank, and 24 steam puffs in
    *  one mesh (camera-facing quads moved in the vertex shader: they rise SPRING.rise m and fade, on U.uTime) */
   buildSpring() {
     const it = (this.W.reasons || []).find((r) => r.id === 'home:heal-spring');
@@ -489,8 +492,29 @@ export class Scenery {
     this.own(steam.geometry, steam.material);
     g.add(steam);
     g.position.set(it.x, it.y - 0.02, it.z);
-    const e = 0.6, n = _p.set(W.hAt(it.x - e, it.z) - W.hAt(it.x + e, it.z), 2 * e, W.hAt(it.x, it.z - e) - W.hAt(it.x, it.z + e)).normalize();
-    g.quaternion.setFromUnitVectors(_s.set(0, 1, 0), n).multiply(_q.setFromAxisAngle(_s.set(0, 1, 0), it.rot || 0));
+    g.rotation.y = it.rot || 0;
+    if (hasPart('heal_spring')) {
+      // Keep the surface just above the high shore. Only the foot of the bank follows
+      // the slope, on a disposable copy so returning to the island never stretches it twice.
+      let low = Infinity, downhill = 0;
+      for (let i = 0; i < 32; i++) {
+        const a = i * TAU_ / 32, h = W.hAt(it.x + SPRING.r * Math.sin(a), it.z + SPRING.r * Math.cos(a));
+        g.position.y = Math.max(g.position.y, h + 0.05 - SPRING.y);
+        if (h < low) { low = h; downhill = a; }
+      }
+      // The deep courses face local azimuth 5.6. Retain the original turn when
+      // they already face downhill, and align them on differently seeded slopes.
+      if (Math.cos(downhill - g.rotation.y - 5.6) < 0.94) g.rotation.y = downhill - 5.6;
+      const geo = this.own(body.geometry.clone()), p = geo.attributes.position;
+      body.geometry = geo;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < -1.79) {
+        _p.fromBufferAttribute(p, i).applyQuaternion(g.quaternion).add(g.position);
+        p.setY(i, Math.min(-1.8, W.hAt(_p.x, _p.z) - g.position.y - 0.16));
+      }
+      geo.computeBoundingBox(); geo.computeBoundingSphere();
+    } else {
+      g.quaternion.premultiply(layOn(W, it.x, it.z, 0.6, _q));
+    }
     g.userData.cull = { dist: HEAL_SC.springCull };
     g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
     g.visible = false;
