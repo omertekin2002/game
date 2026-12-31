@@ -5,9 +5,9 @@ import { makeModel } from '../assets.js';
 import { instRig, pipDef } from '../models.js';
 import { GB, toonMat, meshWithOutline, sharedOutline } from '../toon.js';
 import { mulberry32, TAU } from '../util.js';
-import { starShape } from '../props.js';
+import { addPaintedPart, starShape } from '../props.js';
 import { satchel } from '../satchel.js';
-import { rosette, styles, flowerSlot } from './flowers.js';
+import { boundFlowers, flipFaces, rosette, styles, flowerSlot } from './flowers.js';
 
 const { sin, cos, PI } = Math;
 const gold = 0xfeb43b, lemon = 0xffe694, ivory = 0xffedcc, rose = 0xea5258;
@@ -93,6 +93,8 @@ function arbor() {
       x: u, y: v, z: -0.39, sx: 0.055 + spread * 0.42, sy: 0.028 + spread * 0.18, sz: 0.023,
       rx: 0.54, rz: -a + 0.715 * flip, order: 'ZXY', detail: 1, outline: false });
     if (j % 3 === 0 && Math.abs(sin(a)) > 0.53) {
+      // Seat the new cushions on the arch leaves, including the outer row.
+      b.sphere(.033, green, { ...bead, x: u, y: v, z: -.359 });
       rosette(b, styles[1 + j / 3 % 3], 0.046 + 0.041 * rng(), u, v, -0.329, -x * 0.42, 0.39 * rng(), a);
     } else if (j % 2 === 1) b.sphere(0.016, j % 3 ? lemon : rose, { ...bead, x, y, z: -0.333, glow: 0.28 });
   }
@@ -105,15 +107,30 @@ function arbor() {
         x, y: y - l, z: -0.414, rz: a * 1.85, bevel: 0, glow: 0.62, outline: false });
     }
     // Clusters of leaves and flowers around the base continue the wreath.
+    const puff = addPaintedPart(b, 'arbor_clump', new THREE.Matrix4().makeScale(dir, 1, 1));
+    if (puff) {
+      if (dir < 0) {
+        // Mirroring reverses winding on both the painted skin and its hull.
+        flipFaces(b.parts.at(-1));
+        flipFaces(b.ol.at(-1));
+      }
+      rosette(b, styles[3], .093, dir * .606, -.092, .268, dir * .1, .31, dir * .28);
+      rosette(b, styles[1], .068, dir * .771, -.083, .173, dir * .18, .42, -.2);
+      rosette(b, styles[2], .053, dir * .539, -.012, .229, -dir * .35, .44, .05);
+    }
     for (let j = 0; j < 14; j++) {
       const a = rng() * 1.9, r = 0.46 + rng() * 0.34, v = rng();
       const x = dir * r, z = -0.36 + v * 0.58, y = -0.105 + 0.18 * rng();
+      if (puff) {
+        if (j % 2) rng(); // Preserve the next side’s seeded lengths.
+        continue;
+      }
       b.ico(1, j % 2 ? green : teal, { x, z, y: y - 0.108, sx: 0.13, sy: 0.14, sz: 0.115, detail: 1, outline: false });
       b.ico(1, j % 2 ? 0x9bc539 : 0x61b449, { x, z, y, sx: 0.071, sy: 0.172, sz: 0.051, rz: dir * (a - 1.32), detail: 1, outline: false });
       if (j % 2) rosette(b, styles[j % 3 + 1], 0.082 + rng() * 0.069, x, y + 0.028, z + 0.084, -dir * 0.47, 0.285, a);
     }
   }
-  return b.build();
+  return boundFlowers(b);
 }
 
 function glints() {
