@@ -912,7 +912,7 @@ const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: e
 export function installPropModels(models) {
   for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_cottages', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', 'kit_root_rooms', 'kit_cloudbell_play', 'kit_lighthouse_room', 'kit_lighthouse', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_cottages', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', 'kit_root_rooms', 'kit_dungeon_shell', 'kit_cloudbell_play', 'kit_lighthouse_room', 'kit_lighthouse', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
     // Save the chest body under its own key before the pickup named 'heart' loads.
     if (key === 'kit_chests' && kit.has('heart')) {

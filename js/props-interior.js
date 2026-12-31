@@ -268,8 +268,39 @@ export function kitColours(C = {}) {
 
 // ---------------------------------------------------------------- the pieces (the ART BRIEF's code fallbacks)
 const SQ2 = Math.SQRT2;
+const shellLook = (set) => /^(wall_rootwood|wall_glowroot)$/.test(texSet(set)) ? 'root' : 'stone';
+
+// The last rings fade into the room's own fog colour. Their silhouettes need no ink.
+function shadeTop(g, P) {
+  const { position, color, glow } = g.attributes;
+  _c.setHex(P.dark);
+  for (let i = 0; i < position.count; i++) {
+    const t = THREE.MathUtils.smoothstep(position.getY(i), 3.03, 3.21);
+    if (t) glow.setX(i, Math.max(glow.getX(i), 0.55 * t));
+    if (t) color.setXYZ(i, color.getX(i) * (1 - t) + _c.r * t, color.getY(i) * (1 - t) + _c.g * t, color.getZ(i) * (1 - t) + _c.b * t);
+  }
+}
+for (const look of ['root', 'stone']) for (const tile of ['a', 'b', 'c', 'corner']) {
+  const name = 'crown_' + look + '_' + tile;
+  addPieces({ [name]: { size: [2, 3.4, tile === 'corner' ? 2 : 0.5], tris: 260, occ: true, build() {
+    const o = parts();
+    if (o.prop.painted(name)) {
+      // Weld the small template once, before multiplying it over hundreds of walls.
+      const g = o.prop.parts[0];
+      o.prop.parts[0] = mergeVertices(g);
+      g.dispose();
+    }
+    return o;
+  } } });
+}
 export function wallParts(P) {
   const o = parts();
+  if (P.shell) {
+    // A bevel on all four sides opens a V at each internal tile boundary.
+    o.wall.cyl(SQ2, SQ2, WALL_H, P.body, { seg: 4, open: true, ry: Math.PI / 4, y: WALL_H / 2, flat: true });
+    o.wall.quad(2, 2, P.dark, { rx: -Math.PI / 2, y: WALL_H });
+    return o;
+  }
   // four sides (no bottom), the bevelled cap (a square frustum) and its flat top. (S-062: flat faces; shaded round, every tile of a
   // long wall had a bright side and a hard edge)
   o.wall.cyl(SQ2, SQ2, 3.0, P.body, { seg: 4, open: true, ry: Math.PI / 4, y: 1.5, flat: true });
@@ -281,7 +312,8 @@ export function wall_cornerParts(P, set = null) {   // (set: its walls' own text
   const o = parts(), s = new THREE.Shape();
   // a quarter-round post: the (+x, +z) corner rounded (shape y = −z after the turn upright)
   s.moveTo(-1, 1); s.lineTo(-1, -1); s.lineTo(0, -1); s.absarc(0, 0, 1, -Math.PI / 2, 0, false); s.lineTo(1, 1); s.lineTo(-1, 1);
-  o.wall.extrude(s, 3.4, P.body, { rx: -Math.PI / 2, y: 1.7, curve: 5, glow: set ? 1 : 0 });
+  const h = P.shell ? WALL_H : 3.4;
+  o.wall.extrude(s, h, P.body, { rx: -Math.PI / 2, y: h / 2, curve: 5, glow: set ? 1 : 0 });
   return o;
 }
 export function archParts(P) {
@@ -289,6 +321,7 @@ export function archParts(P) {
   // the infill over a 2 m opening: round-topped (2.6 m at the crown, 1.9 m at the jambs) up to the wall top
   s.moveTo(-1, WALL_H); s.lineTo(-1, 1.9); s.absellipse(0, 1.9, 1, 0.7, Math.PI, 0, true); s.lineTo(1, WALL_H); s.lineTo(-1, WALL_H);
   o.wall.extrude(s, 2, P.body, { curve: 7 });
+  if (P.shell && o.prop.painted('arch_' + P.shell)) { shadeTop(o.prop.parts[0], P); return o; }
   for (const z of [-1.04, 1.04]) {
     o.prop.box(0.42, 0.5, 0.1, P.carved, { y: 2.78, z, outline: false });   // the keystone (S-062: plain, or it is one more patch of a painted wall)
     o.prop.disc(0.13, P.accent, { y: 2.8, z: z * 1.03, ry: z < 0 ? Math.PI : 0, glow: 0.25, seg: 5, outline: false });   // its carved spiral
@@ -449,6 +482,10 @@ addPieces({
    *  own, a hair in front; +z into the room */
   wall_face: { size: [2, 3.2, 0.2], tris: 4, occ: true, build: (P) => {
     const o = parts();
+    if (P.shell) {
+      o.wall.quad(2, WALL_H, P.body, { y: WALL_H / 2, z: 1.008, glow: 1, outline: false });
+      return o;
+    }
     o.wall.quad(2, 3, P.body, { y: 1.5, z: 1.008, glow: 1, outline: false });
     o.wall.quad(1.88, 0.235, P.body, { y: 3.1, z: 0.952, rx: -Math.atan2(0.12, 0.2), glow: 1, outline: false });
     return o;
@@ -465,6 +502,7 @@ function budPlaces(p) {
 }
 export function pillarParts(P) {
   const o = parts();
+  if (P.shell && o.prop.painted('pillar_' + P.shell)) { shadeTop(o.prop.parts[0], P); return o; }
   o.wall.lathe([[0.55, 0], [0.45, 0.25], [0.45, 2.95], [0.55, 3.2], [0.001, 3.2]], 0, { seg: 8, colorFn: (x, y) => (y < 0.3 || y > 2.9 ? P.cap : P.body) });
   return o;
 }
@@ -778,12 +816,17 @@ export function layoutDungeon(W) {
   // Pinch's painted panels have one dressed face. The bare kit still uses its four-sided walls and house beams.
   const tower = shell.ceiling === 'lh_beams' && hasPart('lh_beams');
   if (!tower && shell.ceiling === 'lh_beams') shell.ceiling = 'home_ceiling';
+  const crowns = !home && hasPart('crown_root_a');
+  const faces = [[TW, 0, 1], [1, 1, 0], [-TW, 0, -1], [-1, -1, 0]];
+  const lookAt = (u) => shellLook(dress.walls[c.rooms[T.room[u]]?.id] || W.data?.palette?.wall || W.data?.wall);
   // walls: one per wall tile; a quarter-round post where two open sides meet at a convex corner
   for (let t = 0; t < T.cls.length; t++) {
     if (!isWall(t)) continue;
     const x = cx(t), z = cz(t), k = W.cellAt(x, z), y = c.cells.H[k] - WALL_H;
     const N = open(t - TW), S = open(t + TW), E = open(t + 1), Wt = open(t - 1);
-    const corner = [[E, S, t + TW + 1, 0], [E, N, t - TW + 1, Math.PI / 2], [Wt, N, t - TW - 1, Math.PI], [Wt, S, t + TW - 1, -Math.PI / 2]]
+    // A jamb needs the full wall face behind it, even where an exit has floor on only one side.
+    const jamb = crowns && [t - TW, t + TW, t - 1, t + 1].some((u) => T.cls[u] === DOOR);
+    const corner = !jamb && [[E, S, t + TW + 1, 0], [E, N, t - TW + 1, Math.PI / 2], [Wt, N, t - TW - 1, Math.PI], [Wt, S, t + TW - 1, -Math.PI / 2]]
       .find(([a, b, d]) => a && b && open(d) && !(N && S) && !(E && Wt));
     if (tower) {
       const rot = S ? 0 : N ? Math.PI : E ? Math.PI / 2 : -Math.PI / 2;
@@ -797,6 +840,17 @@ export function layoutDungeon(W) {
     }
     if (home) { out.push({ piece: shell.wall, x, y, z, rot: 0 }); continue; }
     if (c.low?.has(t)) { posts.add(t); out.push({ piece: lowPiece(c.low, t, TW), x, y, z }); continue; }   // S-093
+    if (crowns) {
+      // A free-standing wall can face two rooms. Omit buried faces and the sides inside a door jamb.
+      for (const [d, dx, dz] of faces) {
+        const u = t + d;
+        if (!open(u) || T.cls[u] === DOOR) continue;
+        const tile = corner ? 'corner' : 'abc'[Math.floor(hash(t * 17 + d) * 3)];
+        out.push({ piece: 'crown_' + lookAt(u) + '_' + tile, dress: true, y,
+          x: corner ? x : x + dx, z: corner ? z : z + dz, rot: corner ? corner[3] : Math.atan2(dx, dz) });
+        if (corner) break;
+      }
+    }
     if (corner) posts.add(t);
     out.push(corner ? { piece: 'wall_corner', x, y, z, rot: corner[3] } : { piece: 'wall', x, y, z, rot: 0 });
   }
@@ -847,6 +901,13 @@ export function layoutDungeon(W) {
     for (const p of list) {
       let [piece, dy] = Array.isArray(p) ? p : [p, 0];
       if (home && piece === 'arch') piece = shell.arch;
+      if (crowns && piece === 'arch') {
+        for (const side of [rot, rot + Math.PI]) {
+          const dx = Math.round(Math.sin(side)), dz = Math.round(Math.cos(side)), u = t + dx + dz * TW;
+          if (T.cls[u] === DOOR || !open(u)) continue;
+          out.push({ piece: 'crown_' + lookAt(u) + '_c', keystone: true, x: x + dx, y, z: z + dz, rot: side, dress: true });
+        }
+      }
       out.push({ piece, x, y: y + dy, z, rot, id: e.id });
       if (Assets.gltf.kit_chests_doors && (piece === 'chest_big' || piece === 'chest_small' || piece.startsWith('chest_small:'))) {
         const big = piece === 'chest_big', back = big ? 0.45 : 0.35;
@@ -1067,6 +1128,7 @@ export class InteriorKit {
   /** the instanced meshes for `layout` (layoutDungeon) under this.root → this.root */
   build(layout) {
     const byPiece = new Map(), dress = new Map();
+    if (layout.some((p) => p.piece.startsWith('crown_'))) this.P.shell = shellLook(this.wallKey);
     for (const p of layout) {
       const m = p.dress ? dress : byPiece;
       // Only the painted lids differ. The three bodies can share an instance batch.
@@ -1124,7 +1186,8 @@ export class InteriorKit {
       const { geo, ol } = o[k].build(k === 'prop' || k === 'lamp');
       const im = this.mesh(piece + (k === 'prop' || k === 'wall' ? '' : '_' + k), geo, mat, list, ol, occ ? this.mats.olOcc : this.mats.ol);
       // The dungeon spans many rooms. Keep one draw per material, with its visible lamps first.
-      const puzzle = piece.startsWith('nook_wall:rib_') || /^(heartwood|spark_root|root_curtain|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
+      const structure = this.P.shell && /^(arch|pillar|root_stair|root_lift|stair_up)$/.test(piece);
+      const puzzle = structure || piece.startsWith('nook_wall:rib_') || /^(heartwood|spark_root|root_curtain|ledge|block|lever|lever_arm|plate|switch|chest_(small|big)(_lid)?|door_(locked|leaf|boss))(:|$)/.test(piece);
       if ((puzzle || (o.prop.paintedLamp && list.length > 1)) && list.every((p) => p.id)) {
         if (puzzle) { geo.computeBoundingBox(); im.frustumCulled = false; if (im.userData.hull) im.userData.hull.frustumCulled = false; }
         this.lampBatches.push({ im, puzzle, slots: list.map((p) => this.slots[p.id].at(-1)) });
@@ -1168,6 +1231,8 @@ export class InteriorKit {
    *  (the instanced materials and programs; no extra program for a plain mesh) */
   merged(dress) {
     const acc = { prop: [], crack: [], wall: [] }, ol = [];
+    const crowns = [], spans = [];
+    let first = 0;
     // Keep static roots last so a wall can hide them with a shorter draw range.
     const roots = (piece) => (piece === 'spiral_root' && hasPart(piece)) || (piece === 'floor_roots' && hasPart('int_floor_roots'));
     let cut;
@@ -1181,8 +1246,27 @@ export class InteriorKit {
         if (o[k].empty) continue;
         for (const p of list) for (const g0 of o[k].parts) {
           const g = g0.clone();
+          const crown = piece.startsWith('crown_');
+          if (p.keystone) {
+            // The crown curves up and back around the raised spiral. Keep the end rings fixed.
+            const a = g.attributes.position;
+            for (let i = 0; i < a.count; i++) {
+              const t = 1 - THREE.MathUtils.smoothstep(Math.abs(a.getX(i)), 0.21, 0.73);
+              a.setY(i, a.getY(i) + 0.065 * t);
+              a.setZ(i, a.getZ(i) - 0.143 * t);
+            }
+          }
+          if (crown) shadeTop(g, this.P);
           _q.setFromAxisAngle(_n.set(0, 1, 0), p.rot || 0);
           g.applyMatrix4(_m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(1, 1, 1)));
+          if (crown) {
+            g.computeBoundingBox();
+            const count = g.index.count;
+            spans.push({ first, count, bounds: g.boundingBox, p, dx: Math.sin(p.rot), dz: Math.cos(p.rot) });
+            crowns.push(g);
+            first += count;
+            continue;
+          }
           acc[k].push(g);
           if (k === 'prop' && o.prop.ol.includes(g0)) ol.push(g);
           if (cut && k === 'prop') {
@@ -1196,6 +1280,17 @@ export class InteriorKit {
       }
     }
     const one = [{ x: 0, y: 0, z: 0, rot: 0 }];
+    if (crowns.length) {
+      // One static vertex buffer. Only the index list changes when the visible set changes.
+      const geo = mergeGeometries(crowns, false);
+      for (const g of crowns) g.dispose();
+      const indices = geo.index.array.slice();
+      geo.index.setUsage(THREE.DynamicDrawUsage);
+      for (const s of spans) s.indices = indices.subarray(s.first, s.first + s.count);
+      geo.setDrawRange(0, 0);
+      this.crowns = { geo, spans };
+      this.mesh('crowns', geo, this.mats.propOcc, one, null);
+    }
     for (const [k, list] of Object.entries(acc)) {
       if (!list.length || !this.mats[k]) { for (const g of list) g.dispose(); continue; }
       const geo = mergeGeometries(list, false);
@@ -1293,6 +1388,26 @@ export class InteriorKit {
   }
   /** Compact the lamp instances in place. Keep the hidden slots addressable for Kindle and the Wick Wheel. */
   cullLamps(frustum, eye, walls) {
+    if (this.crowns) {
+      const { geo, spans } = this.crowns;
+      let n = 0, changed = false;
+      for (const s of spans) {
+        if (!s.p.piece.endsWith('_corner') && (eye.x - s.p.x) * s.dx + (eye.z - s.p.z) * s.dz < -0.05 && eye.y < s.p.y + WALL_H) continue;
+        puzzleBox.copy(s.bounds);
+        if (!boxInView(frustum, eye, walls)) continue;
+        if (geo.index.array[n] !== s.indices[0] || n >= geo.drawRange.count) {
+          geo.index.array.set(s.indices, n);
+          changed = true;
+        }
+        n += s.count;
+      }
+      if (changed) {
+        geo.index.clearUpdateRanges();
+        geo.index.addUpdateRange(0, n);
+        geo.index.needsUpdate = true;
+      }
+      geo.setDrawRange(0, n);
+    }
     if (this.rootDress) {
       const { cut, geo, hull } = this.rootDress;
       puzzleBox.copy(cut.bounds);
@@ -1329,7 +1444,8 @@ export class InteriorKit {
     let tris = 0, calls = 0;
     for (const im of this.meshes) {
       const g = im.geometry, n = g.index ? g.index.count : g.attributes.position.count;
-      tris += (n / 3) * im.count; calls++;
+      // The crown index buffer is capacity. Only its populated prefix contains triangles for this frame.
+      tris += ((g === this.crowns?.geo ? g.drawRange.count : n) / 3) * im.count; calls++;
     }
     return { pieces: { ...this.counts }, meshes: this.meshes.length, calls, tris, models: this.models.slice(), wall: this.wallKey, floor: this.floorKey,
       flame: !this.flameTex.userData.fallback, bud: !!this.mats.bud, decal: !!this.mats.decal, crack: !!this.mats.crack };

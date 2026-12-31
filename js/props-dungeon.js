@@ -92,7 +92,9 @@ export function heartwoodParts() {
   return o;
 }
 function rootLift() {
-  const o = parts(), b = o.prop, lit = (y) => Math.max(0, Math.min(1, (y - 0.6) / 2.4));
+  const o = parts(), b = o.prop;
+  if (b.painted('int_root_lift')) { b.painted('int_root_lift_light'); return o; }
+  const lit = (y) => Math.max(0, Math.min(1, (y - 0.6) / 2.4));
   b.quad(2, 3.2, 0, { y: 1.6, z: -0.94, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.6), glowFn: (x, y) => 0.55 * lit(y), ...plain });   // the shaft's back, its light from above
   b.cyl(0.86, 0.8, 0.12, R.light, { seg: 12, y: 0.06, z: -0.1 });
   b.torus(0.6, 0.05, R.bark, { rs: 3, ts: 12, rx: Math.PI / 2, y: 0.12, z: -0.1, ...plain });
@@ -103,7 +105,9 @@ function rootLift() {
   return o;
 }
 function rootStair() {
-  const o = parts(), b = o.prop, n = 4, lit = (y) => Math.max(0, Math.min(1, (y - 0.5) / 2.3));
+  const o = parts(), b = o.prop;
+  if (b.painted('int_root_stair')) { b.painted('int_root_stair_light'); return o; }
+  const n = 4, lit = (y) => Math.max(0, Math.min(1, (y - 0.5) / 2.3));
   for (let i = 0; i < n; i++) b.box(1.9, 0.27 * (i + 1), 0.24, mix(i % 2 ? R.light : mix(R.light, R.bark, 0.4), R.day, 0.12 + i * 0.12), { y: 0.135 * (i + 1), z: -0.12 - i * 0.24, glow: 0.05 * i });
   b.quad(2, 3.2, 0, { y: 1.6, z: -0.97, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.75), glowFn: (x, y) => 0.6 * lit(y), ...plain });   // the shaft, its light from above
   limb(b, [[-0.94, 0, 0.02], [-0.9, 1.05, -0.3], [-0.86, 1.9, -0.86]], 0.1, 0.07, R.bark, { tseg: 4, rs: 4 });   // a root for a rail, each side
@@ -120,7 +124,9 @@ function sealedHatch() {
   return o;
 }
 function stairUp() {
-  const o = parts(), b = o.prop, n = 6, run = 1.9 / n, lit = (y) => Math.max(0, Math.min(1, (y - 1.3) / 1.9));
+  const o = parts(), b = o.prop;
+  if (b.painted('int_stair_up')) { b.painted('int_stair_up_light'); return o; }
+  const n = 6, run = 1.9 / n, lit = (y) => Math.max(0, Math.min(1, (y - 1.3) / 1.9));
   for (let i = 0; i < n; i++) b.box(1.62, 0.26 * (i + 1), run, mix(i % 2 ? R.light : mix(R.light, R.bark, 0.4), R.day, i * 0.035), { y: 0.13 * (i + 1), z: 0.95 - run * (i + 0.5) });
   b.quad(1.7, 1.7, 0, { y: 2.35, z: -0.96, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.7), glowFn: (x, y) => 0.6 * lit(y), ...plain });   // the shaft it climbs into
   for (const s of [-1, 1]) limb(b, [[s * 0.92, 0, 0.9], [s * 0.94, 0.9, 0.1], [s * 0.9, 1.9, -0.7], [s * 0.6, 3.1, -0.86]], 0.1, 0.08, R.bark, { tseg: 5, rs: 4 });

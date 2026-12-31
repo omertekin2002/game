@@ -194,6 +194,7 @@ window.ASSET_MANIFEST = {
     kit_glowbud: { src: 'assets/models/kit_glowbud.glb' },
     kit_puzzle_pieces: { src: 'assets/models/kit_puzzle_pieces.glb' },
     kit_cloudbell_play: { src: 'assets/models/kit_cloudbell_play.glb' },
+    kit_dungeon_shell: { src: 'assets/models/kit_dungeon_shell.glb' },
     kit_root_rooms: { src: 'assets/models/kit_root_rooms.glb' },
     kit_treasures: { src: 'assets/models/kit_treasures.glb' },
     kit_cloudbell_isles: { src: 'assets/models/kit_cloudbell_isles.glb' },

@@ -219,6 +219,7 @@ export const FALLBACKS = {
   'models.kit_nook': MESH,
   'models.kit_glowbud': MESH,
   'models.kit_puzzle_pieces': MESH,
+  'models.kit_dungeon_shell': MESH,
   'models.kit_root_rooms': MESH,
   'models.kit_treasures': MESH,
   'models.kit_cloudbell_isles': MESH,
