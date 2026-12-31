@@ -1412,6 +1412,18 @@ export function dungeonItemBuilt(kind) {
 }
 export function projectileBuilt(kind) {
   return cached('proj_' + kind, () => {
+    const art = paintedPart('proj_' + kind);
+    if (art) {
+      // Inscribed radii in metres, allowing for the bubble's squash. Rollo's
+      // harmless stone falls inside a separate damage decal.
+      const drawRadius = { spore: 0.167, snowball: 0.178, bubble: 0.228 }[kind];
+      // Expand the ink radially, to limit ink inside the grooves between lobes.
+      if (drawRadius && art.ol) {
+        art.ol.scale(0.991, 0.991, 0.991);
+        art.ol.setAttribute('normal', art.ol.attributes.position);
+      }
+      return { ...art, drawRadius };
+    }
     const b = new GB();
     if (kind === 'spore') {
       b.sphere(0.18, 0xc07ad8, { glow: 0.5, ws: 12, hs: 8 });

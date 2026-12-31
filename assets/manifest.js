@@ -151,6 +151,7 @@ window.ASSET_MANIFEST = {
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
+    kit_projectiles: { src: 'assets/models/kit_projectiles.glb' },
     kit_rollo: { src: 'assets/models/kit_rollo.glb' },
     kit_pip: { src: 'assets/models/kit_pip.glb' },   // fitted embroidery, bracers and both sword tiers in each camera
     kit_wardrobe: { src: 'assets/models/kit_wardrobe.glb' },

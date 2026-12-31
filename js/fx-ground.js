@@ -21,7 +21,9 @@
 // - disc / line: the old flat decals (kept for compatibility)
 import * as THREE from 'three';
 import { G } from './core.js';
-import { U } from './toon.js';
+import { U, toonMat } from './toon.js';
+import { paintedPart } from './props.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Assets } from './assets.js';
 import { actors as TA } from './tune.js';
 
@@ -616,10 +618,28 @@ export class GroundFX {
    *  moved it drops a dirt decal (one instanced batch for all trails) that fades over o.trail (2) s */
   mound(target, o = {}) {
     if (!this.moundGeo) {
+      const art = paintedPart('mound');
+      if (art?.ol) {
+        // Bake the inverted hull into this one ground draw. For a fixed-size hump the
+        // near ink width can be in metres. Keep both layers under the same tint.
+        const { geo, ol } = art;
+        ol.scale(1.04, 1.045, 1.04);
+        ol.index.array.reverse();
+        const hull = ol.toNonIndexed(), { position } = hull.attributes;
+        const ink = new THREE.Uint8BufferAttribute(new Uint8Array(position.count * 3), 3, true);
+        for (let i = 0; i < position.count; i++) ink.setXYZ(i, 0.15, 0.17, 0.25);
+        hull.setAttribute('color', ink);
+        geo.deleteAttribute('glow');
+        this.moundGeo = mergeGeometries([geo, hull]);
+        this.moundArt = true;
+      }
+    }
+    if (!this.moundGeo) {
       this.moundGeo = new THREE.SphereGeometry(0.4, 18, 8, 0, TAU, 0, Math.PI / 2);
       this.moundGeo.scale(1, (o.h ?? 0.3) / 0.4, 1);
     }
-    const m = this.take('mound', () => new THREE.Mesh(this.moundGeo, new THREE.MeshLambertMaterial({ color: 0x8a6440, fog: true })));
+    const m = this.take('mound', () => new THREE.Mesh(this.moundGeo, this.moundArt ? toonMat() : new THREE.MeshLambertMaterial({ color: 0x8a6440, fog: true })));
+    if (this.moundArt) m.scale.y = (o.h ?? 0.3) / 0.3;
     m.material.color.set(o.color ?? 0x8a6440);
     m.renderOrder = 2;
     const it = { kind: 'mound', m, target, until: o.until || null, every: o.every ?? 0.12, trail: o.trail ?? 2, trailT: 0, lx: null, lz: null, decal: o.decal ?? 0x6a4a2a };

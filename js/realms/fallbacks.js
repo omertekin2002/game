@@ -177,6 +177,7 @@ export const FALLBACKS = {
   // ---------------------------------------------------------------- models (all code-built without their GLB)
   'models.hero': MESH,
   'models.kit_foliage': MESH,   // the bush in Duskwick colours with coral stars
+  'models.kit_projectiles': MESH,
   'models.kit_rollo': MESH,
   'models.kit_pip': MESH,   // original hood, code-built swords and sleeves
   'models.kit_wardrobe': MESH,
