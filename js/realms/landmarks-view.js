@@ -15,7 +15,9 @@ import { GB, toonMat, U } from '../toon.js';
 import { G } from '../core.js';
 import { hash2 } from '../util.js';
 import { landCard } from './air-cards.js';
+import { railRopeY } from './decks-view.js';
 import { onCord, poleTip } from './lamp-strings.js';
+import { limb } from './props/duskwick.js';
 import { FAN_CARDS, mothLantern, vaultDoor } from './props/duskwick-landmarks.js';
 import { TOWER, towerR } from './props/duskwick-tower.js';
 
@@ -23,7 +25,7 @@ import { TOWER, towerR } from './props/duskwick-tower.js';
 export const LIGHT_DOWN = 4;
 /** a lantern's sway (rad, ±) and the glow round it (m across at scale 1) */
 export const SWAY = 0.105, GLOW = 2.5;
-const WOODC = { pole: 0x8d6f4e, dark: 0x5e4a34, cord: 0x8a6a52, brass: 0x6e5530 };
+const WOODC = { pole: 0x8d6f4e, dark: 0x5e4a34, cord: 0x8a6a52, brass: 0x6e5530, rope: 0xbfa97d, ropeHi: 0xd0bc92, crease: 0x66523a };
 
 // ------------------------------------------------------------------ the lanterns
 /** paper lit from inside: the toon paper by day, and by night the lantern's own light if it burns (aLamp: its phase, burns while the land is dim, when it comes on) */
@@ -123,6 +125,73 @@ function lanterns(L) {
   halo.name = 'lantern-glow'; halo.renderOrder = 4; halo.raycast = () => {};
   return [{ mesh, own: [geo, mat, mesh] }, { mesh: halo, own: [hg, hm] }];
 }
+// ------------------------------------------------------------------ the poles
+/** how far along its bent line each ring of a pole lies (sevenths), and its radius there: stout on the deck, round at its tip. Every ring of the arm turns by about 25 degrees */
+const BENT = [[0, 0.054], [2.6, 0.043], [3.6, 0.041], [4, 0.04], [4.35, 0.039], [5.2, 0.037], [5.85, 0.035], [6.15, 0.033], [6.86, 0.029], [7, 0]];
+const WEATHER = Array.from({ length: 8 }, (_, i) => new THREE.Color(WOODC.pole).multiplyScalar(0.91 + 0.02 * i).getHex());
+function pole(b, p) {
+  const [tx, ty, tz] = poleTip(p), at = (k, y) => [p.x + (tx - p.x) * k, y, p.z + (tz - p.z) * k];
+  const line = new THREE.CatmullRomCurve3([[0, -0.35], [0.02, p.h * 0.5], [0, p.h * 0.72], [0.09, p.h * 0.9], [0.3, p.h + 0.02], [0.58, p.h + 0.08], [0.84, p.h + 0.03], [1, ty - p.y]].map(([k, y]) => new THREE.Vector3(...at(k, p.y + y))));
+  const seed = hash2(p.x, p.z, 88) * 6;
+  b.add(limb(BENT.map(([t]) => line.getPoint(t / 7).toArray()), BENT.map(([, r]) => r), 8, { ref: [Math.cos(p.yaw), 0, -Math.sin(p.yaw)], open: true }), 0, {
+    colorFn: (x, y, z, nx, ny, nz) => WEATHER[Math.round(3.5 + 3.5 * Math.sin(Math.atan2(nx, nz) * 3 + seed))],   // (a darker and a paler side to it)
+  });
+}
+/** the ropes that tie the poles to the rails, one part of builder b. list: [pole, how high the rail's rope runs there, how much it rises for each metre to the pole's right].
+ *  TURNS snug turns, the middle two parting to let the rail's rope through, a collar round that rope on either side, one turn aslant over them all, a knot and its loose end on the deck's side */
+const TURNS = 4, STRAND = 0.0205, ROUND = [0, 42, 74, 106, 138, 180, 222, 254, 286, 318].map((a) => (a * Math.PI) / 180), LASH = (TURNS * (10 * 6 - 4) + 10 * 4 + 2 * 3 * 4 + 28 + 10) * 3;
+const ROPE = [WOODC.crease, WOODC.rope, WOODC.ropeHi].map((h) => new THREE.Color(h).toArray());
+function lashings(b, list) {
+  const pos = new Float32Array(list.length * LASH * 3), nor = new Float32Array(pos.length), col = new Float32Array(pos.length);
+  let at = 0;
+  for (const [p, y, lean] of list) at = lashing(p, y, lean, pos, nor, col, at);
+  const g = new THREE.BufferGeometry();
+  for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new THREE.BufferAttribute(v, 3));
+  g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1));
+  b.parts.push(g);   // (no ink, like the ropes of the rail and the wraps on its posts)
+}
+function lashing(p, y, lean, pos, nor, col, o) {
+  const cs = Math.cos(p.yaw), sn = Math.sin(p.yaw), seed = hash2(p.z, p.x, 89) * 6, S = STRAND, in0 = 0.047;
+  // a corner: a round the pole (0 on the deck's side), r out, h up; its normal as (out, up, along the round); its colour
+  const put = (q) => {
+    const a = q[0], r = q[1], h = q[2], out = q[3], up = q[4], along = q[6] || 0, u = Math.sin(a), v = Math.cos(a), x = u * cs + v * sn, z = v * cs - u * sn, l = Math.sqrt(out * out + up * up + along * along), c = ROPE[q[5]];
+    pos[o] = p.x + x * r; pos[o + 1] = y + h + lean * u * r; pos[o + 2] = p.z + z * r;
+    nor[o] = (x * out + z * along) / l; nor[o + 1] = up / l; nor[o + 2] = (z * out - x * along) / l;
+    col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2]; o += 3;
+  };
+  const quad = (a, b, c, d) => { put(a); put(b); put(c); put(a); put(c); put(d); };
+  // a strand all round: row(a) → its section from below to above, [r, h, out, up, tone]. On the sea's side, seen by few, its back comes together in one edge
+  const ring = (row) => {
+    const rows = ROUND.map((a, i) => { const R = row(a).map((q) => [a, ...q]); if (R.length > 3 && i > 3 && i < 7) { const m = R[1].map((v, k) => (v + R[2][k]) / 2); m[5] = 2; R[1] = R[2] = m; } return R; });
+    rows.forEach((A, i) => { const D = rows[(i + 1) % rows.length]; for (let k = 0; k < A.length - 1; k++) if (A[k] !== A[k + 1] || D[k] !== D[k + 1]) quad(A[k], D[k], D[k + 1], A[k + 1]); });
+  };
+  for (let j = 0; j < TURNS; j++) ring((a) => {
+    const m = j - (TURNS - 1) / 2, by = Math.sin(a) ** 4, h = m * S * 1.94 + by * (0.027 - 0.004 * Math.abs(m)) * Math.sign(m) + 0.004 * Math.sin(a + seed + j * 2.3);
+    const out = in0 + S * (1.5 + 0.2 * Math.sin(seed * 3 + j * 2.1)) + 0.06 * S * Math.sin(2 * a + j) - 0.006 * by;
+    return [[in0, h - S, 0.5, -1, 0], [out, h - 0.5 * S, 1, -0.45, 1], [out, h + 0.5 * S, 1, 0.5, 2], [in0, h + S, 0.5, 1, 0]];
+  });
+  const way = hash2(p.x, p.z, 90) < 0.5 ? -1 : 1, over = in0 + 1.5 * S, aslant = (a) => way * 0.064 * Math.sin(a);
+  ring((a) => [[over - 0.3 * S, aslant(a) - 1.05 * S, 0.4, -1, 0], [over + 1.05 * S - 0.006 * Math.sin(a) ** 4, aslant(a), 1, 0.05, 2], [over - 0.3 * S, aslant(a) + 1.05 * S, 0.4, 1, 0]]);
+  // the collars: a strand over the rail's rope where it goes into the turns, from above it round the deck's side to below
+  for (const s of [-1, 1]) {
+    const at = (i) => { const q = 1.9 - i * 1.27, c = Math.sin(q), d = Math.cos(q); return [[0.066, 0.02, -0.7, 0], [0.082, 0.043, 0.15, 2], [0.096, 0.021, 0.8, 0]].map(([r, w, out, t]) => [s * (Math.PI / 2 - (d * w) / r), r, c * w, out, c, t, -s * d]); };
+    for (let i = 0; i < 3; i++) { const A = at(i), D = at(i + 1); for (let k = 0; k < 2; k++) { const q = [A[k], D[k], D[k + 1], A[k + 1]]; quad(...(s > 0 ? q : q.reverse())); } }
+  }
+  // the knot: two flat lumps side by side with a crease between them, on the slanting turn; and its end, curved and thin at the tip
+  const ka = way * 0.5, kh = aslant(ka), kr = over + 0.75 * S, side = (q) => ka + (q * S) / kr;
+  for (const s of [-1, 1]) {
+    const c = s * 0.62, rim = (i) => { const q = ((i + 0.5) * Math.PI) / 3, u = Math.cos(q), v = Math.sin(q); return [side(c + u * 1.05), kr - 0.5 * S, kh + (v * 1.1 - s * way * 0.3) * S, 0.3, v, 0, u]; }, top = (i) => { const [, , , , v, , u] = rim(i); return [side(c + u * 0.62), kr + 0.7 * S, kh + (v * 0.66 - s * way * 0.3) * S, 1, v * 0.6, 2, u * 0.6]; };
+    for (let i = 0; i < 5; i++) { const k = i + (s > 0 ? 3 : 0); quad(rim(k), rim(k + 1), top(k + 1), top(k)); }   // (open where the other one lies against it)
+    for (let i = 1; i < 5; i++) { put(top(0)); put(top(i)); put(top(i + 1)); }
+  }
+  const end = [[0.5, -0.9, 0.3, 0.6], [1.15, -2.5, 0.75, 0.52], [1.05, -4.1, 0.5, 0.42], [0.45, -5.5, 0.15, 0]];   // [along, up, out, half its breadth], in strands
+  for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
+    const [u, h, w, r] = end[k], [u2, h2, w2, r2] = end[k + 1], mid = (q, v, e) => [side(q * way), kr + (e + 0.3) * S, kh + v * S, 1, 0.1, 2], edge = (q, v, e, b) => [side(q * way + s * b), kr + (e - 0.45) * S, kh + v * S, 0.5, 0, 0, s];
+    const T = [edge(u, h, w, r), edge(u2, h2, w2, r2), mid(u2, h2, w2), mid(u, h, w)];
+    if (r2) { if (s > 0) quad(T[3], T[2], T[1], T[0]); else quad(...T); } else for (const q of s > 0 ? [T[3], T[2], T[0]] : [T[0], T[2], T[3]]) put(q);
+  }
+  return o;
+}
 /** the cords, the poles with their arms, and the mooring poles, one mesh */
 function cords(W, L) {
   const b = new GB();
@@ -130,11 +199,13 @@ function cords(W, L) {
     const n = Math.max(4, Math.round(Math.hypot(c.b[0] - c.a[0], c.b[2] - c.a[2]) / 1.6)), P = Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(...onCord(c, i / n)));
     b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), n, 0.022, 3, false), WOODC.cord, { outline: false });
   }
+  const tied = [];
   for (const p of L ? L.poles : []) {
-    const [tx, ty, tz] = poleTip(p), at = (k, y) => [p.x + (tx - p.x) * k, y, p.z + (tz - p.z) * k];
-    b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.35], [0.02, p.h * 0.5], [0, p.h * 0.72], [0.09, p.h * 0.9], [0.3, p.h + 0.02], [0.58, p.h + 0.08], [0.84, p.h + 0.03], [1, ty - p.y]].map(([k, y]) => new THREE.Vector3(...at(k, p.y + y)))), 14, 0.042, 5, false), WOODC.pole, {});
-    b.cyl(0.1, 0.1, 0.14, 0xe0cfa8, { x: p.x, y: p.y + 0.86, z: p.z, seg: 6, open: true, outline: false });   // lashed to the rail
+    pole(b, p);
+    const rope = (d) => railRopeY(W, p.x + Math.cos(p.yaw) * d, p.z - Math.sin(p.yaw) * d) ?? p.y + 0.8;
+    tied.push([p, rope(0), (rope(0.08) - rope(-0.08)) / 0.16]);
   }
+  if (tied.length) lashings(b, tied);
   (W.moorings || []).forEach((m, k) => {
     if (addPaintedPart(b, 'mooring_pole', new THREE.Matrix4().makeRotationY(0.6 + k * 2.4).setPosition(m.x, m.y, m.z))) return;   // (each leans its own way)
     for (let i = 0; i < 7; i++) b.cyl(0.13, 0.13, 0.62, i % 2 ? 0xe8c46a : 0xb55d4c, { x: m.x, y: m.y + i * 0.62, z: m.z, seg: 8, open: i < 6 });

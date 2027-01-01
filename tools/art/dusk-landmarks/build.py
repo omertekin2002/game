@@ -2,6 +2,7 @@
 the star alcove, the coral beside the Cupboard and the broken arch. Everything is drawn from numbers here."""
 
 import json
+import os
 import subprocess
 import sys
 from math import cos, hypot, pi, radians, sin, tau
@@ -11,7 +12,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-WORK = Path.home() / 'starseed-art/work/dusk-landmarks/build'
+WORK = Path(os.environ.get('LANDMARKS_WORK') or Path.home() / 'starseed-art/work/dusk-landmarks/build')
 KIT = {}
 V = np.array
 
@@ -81,7 +82,7 @@ def thin(p, f, target, error=0.4):
     """a closed surface with about `target` triangles left"""
     WORK.mkdir(parents=True, exist_ok=True)
     a, b = WORK / 'thin-in.json', WORK / 'thin-out.json'
-    a.write_text(json.dumps([{'points': p.tolist(), 'faces': f.tolist(), 'target': int(target), 'error': error}]))
+    a.write_text(json.dumps([{'points': p[:, :3].tolist(), 'faces': f.tolist(), 'target': int(target), 'error': error}]))
     subprocess.run(['node', HERE / 'pack.mjs', 'simplify', a, b], check=True, cwd=ROOT)
     g = V(json.loads(b.read_text())[0]['faces']).reshape(-1, 3)
     used, inv = np.unique(g, return_inverse=True)
@@ -274,11 +275,11 @@ def upright(p, f):
 
 
 # ------------------------------------------------------------------ smooth unions
-def surface(fn, lo, hi, h, target, error=0.5):
-    """the surface fn = 0 (below 0 inside) as a thinned mesh with fn's own normals (naive surface nets)"""
-    lo, hi = V(lo, float), V(hi, float)
+def surface(fn, lo, hi, h, target, error=0.5, snug=False, near=None):
+    """the surface fn = 0 (below 0 inside) as a thinned mesh with fn's own normals (naive surface nets). h: the grid's pitch (or one each way); snug: laid back on the surface after the thinning; near(points): how much larger than it is a place counts in the thinning"""
+    lo, hi, h = V(lo, float), V(hi, float), np.broadcast_to(V(h, float), 3)
     n = np.ceil((hi - lo) / h).astype(int) + 1
-    g = np.stack(np.meshgrid(*[lo[i] + h * np.arange(n[i]) for i in range(3)], indexing='ij'), -1)
+    g = np.stack(np.meshgrid(*[lo[i] + h[i] * np.arange(n[i]) for i in range(3)], indexing='ij'), -1)
     d = fn(g.reshape(-1, 3)).reshape(n)
     inside = d < 0
     cells = n - 1
@@ -332,8 +333,22 @@ def surface(fn, lo, hi, h, target, error=0.5):
     assert (F >= 0).all(), 'the surface leaves its box'
     for _ in range(3):
         P = P - grad(fn, P) * fn(P)[:, None] * 0.9
-    P, F = thin(P, F, target, error)
-    return P, F, norm(grad(fn, P, h * 0.6))
+    if near is None:
+        P, F = thin(P, F, target, error)
+    else:
+        k = near(P)[:, None]
+        P, F = thin(np.concatenate([P * k, P], 1), F, target, error)
+        P = P[:, 3:]
+    if snug:
+        face = lambda q: np.cross(q[F[:, 1]] - q[F[:, 0]], q[F[:, 2]] - q[F[:, 0]])
+        for _ in range(4):   # back onto it, but where that would fold a triangle over
+            Q = P - grad(fn, P) * fn(P)[:, None] * 0.6
+            old, new = face(P), face(Q)
+            l = np.linalg.norm(old, axis=1) * np.linalg.norm(new, axis=1)
+            fold = np.unique(F[(old * new).sum(1) < 0.7 * l])
+            Q[fold] = P[fold]
+            P = Q
+    return P, F, norm(grad(fn, P, h.min() * 0.6))
 
 
 def grad(fn, p, e=0.01):
@@ -723,90 +738,112 @@ def on_card(i, px, py):
     return V([x + a * cos(turn) - b * sin(turn), y + a * sin(turn) + b * cos(turn), z + bow])
 
 
+FRAME = 1470   # triangles of the trunk and its limbs, of the 2,493 the kit has room for
+# the card's painting: the middle of its stem and how broad it is there on either side (px, py, half), from the cut foot up to where its boughs part
+STEM = [(424, 878, 57), (422, 855, 47), (418, 828, 43), (414, 793, 47), (407, 758, 50), (414, 690, 28)]
+
+
 def fan():
-    m = Mesh('prop_duskwick_old_fan', 2780)
-    P = on_card
+    m = Mesh('prop_duskwick_old_fan', 2493)
 
-    def tie(i, dz, *way, k=1.0):
-        """a limb up behind the cut foot of card i's painted stem (dz: how far behind it its middle runs), as broad as that there and soon gone after it: the painting takes over"""
-        r, q = k * FAN_CARDS[i][2] / 900, V([0, 0, dz])
-        return [*way, (P(i, 419, 930) + q, 50 * r), (P(i, 418, 885) + q, 56 * r), (P(i, 416, 845) + q, 42 * r), (P(i, 414, 800) + q, 24 * r), (P(i, 414, 770) + q, 8 * r)]
+    def stem(i, side=0):
+        """a limb's end, round the cut foot of card i and up its painted stem, as broad as the painting times k. side 1 or -1: the side the card is seen from. There the limb
+        has the foot inside it, then passes back through the card and ends behind the stem; 0: seen from both, it narrows to a round end in the card's own plane"""
+        s = FAN_CARDS[i][2] / 900
+        rows = [(1.05, -0.12, 0.5), (1.14, -0.13, 0.5), (1.12, -0.15, 0.5), (0.98, -0.18, 0.46), (0.8, -0.22, 0.42), (0, -0.2, 0.4)] if side else [(1.1, 0, 0.5), (1.15, 0, 0.5), (1.1, 0, 0.45), (0.98, 0, 0.36), (0.78, 0, 0.28), (0, 0, 0.28)]
+        pts = STEM if side else [*STEM[:4], (411, 775, 47), (409, 760, 47)]
+        return [(on_card(i, x, y) + V([0, 0, dz * side]), h * s * k, flat, k) for (x, y, h), (k, dz, flat) in zip(pts, rows)]
 
-    # the long limbs run up between the cards that face the path (4, 0) and those that face the sea (3, 5): neither side sees more of them than shows through the lattice
+    def way(flat, *q):
+        return [(V(c, float), r, flat, 2) for c, r in q]
+
+    # card 5 before the trunk and card 0 behind it: the trunk narrows back through their stems, and the painting goes on alone. (From the front, +Z, the sea's side, cards 5 and 3 are seen; from the path 0 and 4)
     limbs = [
-        tie(1, 0.05, ((-0.22, 1.5, 0.05), 0.62), ((-0.62, 2.5, 0.10), 0.54)),
-        tie(2, 0.05, ((0.22, 1.5, 0.05), 0.62), ((0.66, 2.45, 0.10), 0.54)),
-        tie(3, -0.17, ((-0.02, 2.4, 0.1), 0.62), ((-0.14, 3.9, 0.26), 0.40), ((-0.34, 5.5, 0.27), 0.30), k=0.56),
-        tie(4, 0.50, ((0.05, 2.4, 0.05), 0.60), ((0.26, 4.0, 0.22), 0.40), ((0.52, 5.8, 0.26), 0.31), k=0.9),
-        # the shoulders the lowest painted stems grow out of
-        [((-0.12, 1.9, -0.16), 0.62), (P(0, 398, 790) + V([0, 0, 0.05]), 0.50), (P(0, 376, 735) + V([0, 0, 0.16]), 0.40), (P(0, 345, 690) + V([0, 0, 0.3]), 0.26)],
-        [((0.12, 1.9, -0.16), 0.62), (P(0, 440, 785) + V([0, 0, 0.05]), 0.50), (P(0, 462, 725) + V([0, 0, 0.16]), 0.38), (P(0, 496, 670) + V([0, 0, 0.3]), 0.24)],
+        [*way(0.88, ((-0.14, 1.5, -0.12), 0.74), ((-0.34, 2.6, -0.16), 0.72), ((-0.47, 3.7, -0.24), 0.64), ((-0.40, 4.8, -0.28), 0.57)), *way(0.6, ((-0.14, 5.8, -0.30), 0.55), ((0.20, 6.7, -0.31), 0.555), ((0.42, 7.3, -0.30), 0.56)), *stem(4, -1)],
+        [*way(0.8, ((0.0, 2.4, 0.06), 0.70)), *way(0.66, ((-0.10, 3.8, 0.12), 0.60)), *way(0.58, ((-0.34, 5.1, 0.20), 0.54), ((-0.62, 6.3, 0.18), 0.55)), *stem(3, 1)],
+        [*way(0.72, ((-0.22, 1.5, 0.04), 0.60)), *way(0.62, ((-0.70, 2.65, 0.12), 0.58)), *stem(1)],
+        [*way(0.72, ((0.22, 1.5, 0.04), 0.60)), *way(0.62, ((0.62, 2.70, 0.11), 0.58)), *stem(2)],
     ]
+    limbs = [tuple(V(q) for q in zip(*l)) for l in limbs]
 
-    def flute(p, x, z):
-        """the flutes run on up the limbs"""
-        return np.cos(5 * np.arctan2(p[:, 0] - x, p[:, 2] - z) + 0.5 * np.sin(p[:, 1] * 0.8) + 0.5)
+    def into(p):
+        """1 on the front where the trunk goes back through card 5"""
+        return smooth(1.7, 2.5, p[:, 1]) * smooth(4.0, 3.3, p[:, 1]) * smooth(0.1, 0.4, p[:, 2])
 
     def trunk(p):
         y = p[:, 1]
-        r = np.interp(y, [-0.6, -0.1, 0.3, 0.8, 1.5, 2.3, 3.0, 3.6, 4.2], [1.62, 1.44, 1.2, 1.02, 0.92, 0.9, 0.86, 0.6, 0.0])
-        q = np.stack([p[:, 0], p[:, 2] / 0.88], 1)
+        r = np.interp(y, [-0.6, -0.1, 0.3, 0.8, 1.5, 2.3, 3.0, 3.5, 3.9], [1.62, 1.44, 1.2, 1.02, 0.92, 0.87, 0.66, 0.36, 0.0])
+        q = np.stack([p[:, 0] + 0.22 * smooth(1.5, 3.0, y), p[:, 2] / 0.88], 1)
         a = np.arctan2(q[:, 0], q[:, 1])
         fl = np.cos(7 * a + 0.35 * np.sin(y * 0.9) + 0.5)
-        k = smooth(4.2, 3.0, y) * (0.095 + 0.05 * smooth(1.4, -0.2, y))
+        k = smooth(4.2, 3.0, y) * (0.095 + 0.05 * smooth(1.4, -0.2, y)) * (1 - 0.8 * into(p))
         return (np.hypot(q[:, 0], q[:, 1]) - r * (1 + k * (0.35 + fl - 0.35 * fl * fl))) * 0.8
 
     def nearest(p):
-        """the distance to each limb, and the flutes round it"""
-        E, W = [], []
-        for l in limbs:
-            e, x, z = np.full(len(p), 9.0), np.zeros(len(p)), np.zeros(len(p))
-            for (a, ra), (b, rb) in zip(l, l[1:]):
-                a, b = V(a, float), V(b, float)
-                t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
-                c = a + t[:, None] * (b - a)
-                r = ra + (rb - ra) * t
-                g = flute(p, c[:, 0], c[:, 2])
-                d = np.linalg.norm(p - c, axis=1) - r * (1 + 0.07 * g * smooth(0.2, 0.45, r))
-                near = d < e
-                e, x, z = np.where(near, d, e), np.where(near, c[:, 0], x), np.where(near, c[:, 2], z)
-            E.append(e), W.append(flute(p, x, z))
-        return E, W
+        """the distance to each limb, the flutes that run on up it, how thick it is there and its k"""
+        E, W, R, K = [], [], [], []
+        for c0, r0, f0, k0 in limbs:
+            e, w, rr, kk = np.full(len(p), 9.0), np.zeros(len(p)), np.zeros(len(p)), np.ones(len(p))
+            for a, b, ra, rb, fa, fb, ka, kb in zip(c0, c0[1:], r0, r0[1:], f0, f0[1:], k0, k0[1:]):
+                far = max(ra, rb) * 1.1 + 0.45   # (further off it is no matter)
+                i = np.flatnonzero(((p > np.minimum(a, b) - far) & (p < np.maximum(a, b) + far)).all(1))
+                ab, u = b - a, p[i] - a
+                t = np.clip((u @ ab) / (ab @ ab), 0, 1)
+                r, flat = ra + (rb - ra) * t, fa + (fb - fa) * t
+                q = u - t[:, None] * ab
+                q[:, 2] /= flat
+                g = np.cos(5 * np.arctan2(q[:, 0], q[:, 2]) + 0.5 * np.sin(p[i, 1] * 0.8) + 0.5)
+                d = (np.linalg.norm(q, axis=1) - r * (1 + 0.08 * g * smooth(0.25, 0.5, r))) * (0.5 + 0.5 * flat)
+                near = d < e[i]
+                i = i[near]
+                e[i], w[i], rr[i], kk[i] = d[near], g[near], r[near], (ka + (kb - ka) * t)[near]
+            E.append(e), W.append(w), R.append(rr), K.append(kk)
+        return E, W, R, K
 
     def frame(p):
-        d = join(0.34, np.maximum(trunk(p), p[:, 1] - 4.2), *nearest(p)[0])
-        return np.maximum(d, -0.6 - p[:, 1])
+        d = join(0.20, *nearest(p)[0])
+        return np.maximum(join(0.34, trunk(p), d), -0.6 - p[:, 1])
 
-    p, f, n = surface(frame, (-5.2, -0.75, -2.0), (5.2, 13.0, 2.0), 0.1, 1440, 0.045)
-    y, r = p[:, 1], np.hypot(p[:, 0], p[:, 2] / 0.88)
+    p, f, n = surface(frame, (-3.2, -0.75, -1.75), (2.6, 10.2, 1.75), (0.07, 0.07, 0.04), FRAME, 0.05, True, lambda p: 1 + 0.9 * into(p))
+    # slivers in the crotches that look the wrong way, by themselves or once the ink has pushed them out: they would show as black dashes
+    fold = np.zeros(len(f), bool)
+    for _ in range(4):
+        hull = corner_normals(p, f[~fold])
+        for d in (0, 0.02, 0.05):
+            a, b, c = (p[f[:, i]] + d * hull[f[:, i]] for i in range(3))
+            x = np.cross(b - a, c - a)
+            fold |= ((x[:, None] * n[f]).sum(2) < 0.12 * np.linalg.norm(x, axis=1)[:, None]).any(1)
+    y = p[:, 1]
     a = np.arctan2(p[:, 0], p[:, 2] / 0.88)
     fl = np.cos(7 * a + 0.35 * np.sin(y * 0.9) + 0.5)
-    body = mix('d96a56', 'f47c64', smooth(0.2, 3.2, y))
-    body = mix(body, 'fb927a', smooth(2.6, 5.0, y))
-    E, W = nearest(p)
-    E, W = np.stack(E, 1), np.stack(W, 1)
-    on = smooth(-0.02, 0.10, trunk(p))   # 0 on the trunk, 1 out on a limb
-    fl = fl * (1 - on) + W[np.arange(len(p)), E.argmin(1)] * on
-    c = body + (rgb('b9543f') - body) * (smooth(0.0, -0.85, fl) * (0.95 - 0.25 * on))[:, None]
-    c = c + (rgb('f0a08c') - c) * (smooth(0.35, 0.95, fl) * 0.75)[:, None]
+    E, W, R, K = (np.stack(q, 1) for q in nearest(p))
+    at = (np.arange(len(p)), E.argmin(1))
+    on = smooth(-0.02, 0.12, trunk(p))   # 0 on the trunk, 1 out on a limb
+    fl = fl * (1 - on) + W[at] * on * smooth(0.16, 0.4, R[at])
+    # up the trunk into the painting's own coral: its stems (251, 154, 127) and boughs (252, 168, 142) under the cards' tint
+    bough = mix(rgb('fb9a7f') * rgb('fac4b8'), rgb('fca88e') * rgb('fac4b8'), smooth(0.5, 0.2, R[at])) * V([1, 0.94, 1])
+    body = mix(mix('d96a56', 'f47c64', smooth(0.2, 2.6, y)), bough, np.maximum(on, smooth(1.8, 3.2, y)))
+    there = into(p)   # (its flutes end before the painting begins)
+    fl = fl * (1 - 0.9 * there)
+    body = body + (bough * V([1, 1.05, 1.14]) - body) * there[:, None]
+    c = body + (rgb('b9543f') - body) * (smooth(0.0, -0.85, fl) * (0.95 - 0.3 * on))[:, None]
+    c = c + (rgb('f0a08c') - c) * (smooth(0.35, 0.95, fl) * 0.75 * (1 - 0.7 * smooth(1.6, 3.2, y)) * (1 - there))[:, None]
     c = c + (rgb('8f4a3e') - c) * (0.5 * smooth(0.55, -0.1, y))[:, None]
+    # a limb is deeper in colour round its sides, as the painted ones are
+    c = c * (1 - 0.34 * (on * (1 - there) * smooth(0.75, 0.2, np.abs(n[:, 2])))[:, None] * V([0.55, 1.0, 1.0]))
     # streaks along the growth, as the cards are painted
     grain = wave(p * V([1, 0.35, 1]), 3, 6.5) * 0.6 + wave(p * V([1, 0.4, 1]), 8, 3.1) * 0.6
-    c = c * (1 + 0.16 * grain)[:, None] * mix('ffffff', 'f2ccca', 0.5 + 0.5 * wave(p, 5, 1.7))
-    m.add(p, f, c, n=n)
-    q = m.parts[-1]
-    # the thin ends lie on the painting: no ink round them
-    thinend = np.full(len(p), 1.0)
-    for l in limbs:
-        for (a0, ra), (b0, rb) in zip(l, l[1:]):
-            if rb < 0.36 and ra < 0.5:
-                t = np.clip(((p - V(a0)) @ (V(b0) - V(a0))) / ((V(b0) - V(a0)) @ (V(b0) - V(a0))), -1, 1)
-                near = np.linalg.norm(p - V(a0) - t[:, None] * (V(b0) - V(a0)), axis=1) < ra + 0.12
-                thinend[near & (ra + (rb - ra) * t < 0.42)] = 0
-    ink = thinend[q['f']].min(1) > 0
-    split = dict(q, f=q['f'][~ink], k=np.zeros(len(p)))
-    q['f'] = q['f'][ink]
-    m.parts.append(split)
+    c = c * (1 + 0.17 * grain)[:, None] * mix('ffffff', 'f2ccca', (0.5 + 0.5 * wave(p, 5, 1.7)) * (1 - 0.6 * on))
+    # its end takes the light as the cards do, more and more
+    lies = np.maximum(smooth(1.12, 0.8, K[at]) * on, 0.85 * smooth(2.0, 2.9, y) * smooth(0.42, 0.6, p[:, 2]) * there)
+    # the toon light steps from tone to tone: on the trunk its edge is to run up a flute, not across where a limb leans out
+    out = norm(np.stack([p[:, 0] + 0.22 * smooth(1.5, 3.0, y), 0 * y, p[:, 2] / 0.88], 1))
+    n = norm(n + (out - n) * (0.8 * smooth(0.9, 1.9, y) * smooth(4.0, 3.2, y))[:, None])
+    n = norm(n + (V([0, 0.25, 0.9]) * np.where(n[:, 2:] < 0, -1, 1) - n) * (lies * smooth(0.1, 0.5, np.abs(n[:, 2])))[:, None])
+    # (and no ink, for the painting has a line of its own; nor has a sliver, where it would be a black dash)
+    ink = (K[at][f] > 0.95).all(1) & ~fold
+    for on in (True, False):
+        m.add(p, f[ink == on], c, int(on), n=n)
     # stones it stands among, half sunk, with moss
     for i, (a, d, s, h) in enumerate([(0.55, 1.42, 0.62, 0.42), (1.55, 1.38, 0.5, 0.33), (2.45, 1.5, 0.66, 0.44), (3.7, 1.36, 0.52, 0.36), (4.75, 1.48, 0.62, 0.4)]):
         x, z = sin(a) * d, cos(a) * d * 0.9
@@ -817,10 +854,21 @@ def fan():
             m.add(p, f, mix('5f7f3c', '93b457', smooth(-0.2, 0.8, h1)), 0)
     # soft strokes along the growth, up out of the foot and on through the fork
     skin = Skin(frame, *m.parts[:2])
-    for i in range(14):
-        a, y0, l = tau * (i + 0.6 * rand(i, 2)) / 14, 0.35 + 1.5 * rand(i, 3), 1.5 + 1.1 * rand(i, 4)
+    dark, pale = ('bd5a48', 'bd5a48'), ('dd7c66', 'dd7c66')
+    pink, light = ('e36a5a', 'e36a5a'), ('f98e74', 'f98e74')
+    thinly = lambda t: 0.06 * np.sin(pi * np.clip(t, 0.02, 0.98)) ** 0.7
+    for i in range(7):
+        a, y0, l = tau * (i + 0.6 * rand(i, 2)) / 7, 0.35 + 0.9 * rand(i, 3), 1.5 + 0.8 * rand(i, 4)
         line = [q for t in np.linspace(0, 1, 7) for q in around(frame, 0, 0, a + 0.07 * sin(t * 4 + i), 0, lambda _: y0 + l * t, 1)]
-        band(m, skin, line, lambda t: 0.06 * np.sin(pi * np.clip(t, 0.02, 0.98)) ** 0.7, ('e8937d', 'e8937d') if i % 2 else ('bd5a48', 'bd5a48'), 0.03, 0, 0.6)
+        band(m, skin, line, thinly, pale if i % 3 == 1 else dark, 0.03, 0, 0.6)
+    for l, a, y0, y1, tone in (0, pi + 0.35, 2.3, 4.9, dark), (0, pi - 0.45, 3.6, 6.3, dark), (0, pi + 0.1, 4.3, 6.9, pale), (0, pi + 0.6, 5.3, 7.2, dark), (1, -0.5, 3.6, 5.8, dark), (1, 0.35, 4.7, 6.7, dark), (3, 0.3, 1.9, 3.4, dark), (3, pi - 0.3, 2.0, 3.6, dark), (2, pi + 0.3, 2.2, 3.6, dark):
+        c, r = limbs[l][:2]   # up a limb, at bearing a round it
+        h = np.linspace(y0, y1, 7)
+        line = np.stack([np.interp(h, c[:, 1], c[:, j]) for j in range(3)], 1)
+        w = a + 0.14 * np.sin(h * 1.7 + l)
+        band(m, skin, line + np.stack([np.sin(w), 0 * w, 0.6 * np.cos(w)], 1) * np.interp(h, c[:, 1], r)[:, None], thinly, tone, 0.03, 0, 0.6)
+    for x, y0, y1, tone in (-0.44, 1.9, 2.75, pink), (-0.14, 2.0, 3.1, light), (0.06, 1.7, 2.75, pink), (-0.30, 1.5, 2.5, light):   # and on the front, where the painting takes over, some of the painting's own
+        band(m, skin, [(x - 0.05 * t + 0.02 * sin(t * 6 + y0), y0 + (y1 - y0) * t, 0.75 - 0.2 * t) for t in np.linspace(0, 1, 7)], thinly, tone, 0.02, 0, 0.6)
     # barnacle cups, a small crust of them low by a stone on either side
     for a, y0, cups in [(0.86, 0.30, [(0, 0, 0.105), (0.17, 0.03, 0.075), (-0.13, 0.06, 0.06), (0.07, 0.15, 0.08), (0.21, 0.15, 0.05), (-0.04, 0.22, 0.045)]), (3.36, 0.28, [(0, 0, 0.095), (0.15, 0.05, 0.07), (-0.13, 0.02, 0.055), (0.04, 0.15, 0.065), (0.16, 0.17, 0.045)])]:
         for dx, dy, r in cups:

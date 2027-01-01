@@ -55,6 +55,8 @@ function frame(b, D, stilts) {
   }
   for (const s of stilts) if (s.deck === D) b.cyl(0.12, 0.15, s.top - s.foot + 0.6, C.stilt, { x: s.x, y: (s.top + s.foot - 0.6) / 2, z: s.z, seg: 7 });
 }
+/** a rail's two ropes: how high over the deck each is tied to the posts, and how far it sags between them */
+const ROPES = [[0.86, 0.1], [0.46, 0.08]];
 /** posts and two sagging ropes along each of a deck's rails */
 function rails(b, D, posts) {
   for (const r of D.deck.rails) {
@@ -65,11 +67,22 @@ function rails(b, D, posts) {
       posts.push([p[0], p[2], p[1]]);
       b.cyl(0.06, 0.075, 1.12, C.post, { x: p[0], y: p[1] + 0.42, z: p[2], seg: 6 });
     }
-    for (let i = 0; i < n; i++) for (const [y, sag] of [[0.86, 0.1], [0.46, 0.08]]) {
+    for (let i = 0; i < n; i++) for (const [y, sag] of ROPES) {
       let a = at(i / n); a[1] += y;
       for (let k = 1; k <= 3; k++) { const q = at((i + k / 3) / n); q[1] += y - (k < 3 ? sag : 0); bar(b, a, q, 0.026, C.rope, { outline: false }); a = q; }
     }
   }
+}
+
+/** the upper rope of the rail that runs by (x, z), as rails() hangs it → its height there; null where no rail is */
+export function railRopeY(W, x, z) {
+  for (const D of W.bridges) for (const r of D.deck ? D.deck.rails : []) {
+    const L = len2(r.bx - r.ax, r.bz - r.az), ux = (r.bx - r.ax) / L, uz = (r.bz - r.az) / L, t = (x - r.ax) * ux + (z - r.az) * uz;
+    if (t < 0 || t > L || Math.abs((x - r.ax) * uz - (z - r.az) * ux) > 0.2) continue;
+    const q = (t / L) * Math.max(1, Math.round(L / 2)) % 1, [y, sag] = ROPES[0];   // (from post to post by thirds: down, level, up)
+    return r.y0 + ((r.y1 - r.y0) * t) / L + y - sag * Math.min(1, 3 * q, 3 * (1 - q));
+  }
+  return null;
 }
 
 /** the merged meshes of W's decks: [{ group, built: { geo, ol } }] */

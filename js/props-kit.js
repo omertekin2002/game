@@ -50,6 +50,8 @@ function chamfer(w, h, d, k) {
 /** limestone: paler where the light falls, its undersides and feet in the shadow tone */
 const _a = new THREE.Color(), _b = new THREE.Color();
 const stone = (x, y, z, nx, ny) => _a.setHex(KIT.stoneDark).lerp(_b.setHex(KIT.stone), Math.min(1, Math.max(0, 0.35 + 0.45 * ny + 0.55 * Math.min(1, Math.max(0, y) / 0.7)))).getHex();
+/** the bench's: warmer, as its painted model is (the proxy stands in for that one far off) */
+const sandstone = (x, y, z, nx, ny) => _a.setHex(0xa47f5c).lerp(_b.setHex(0xe3c698), Math.min(1, Math.max(0, 0.35 + 0.45 * ny + 0.55 * Math.min(1, Math.max(0, y) / 0.7)))).getHex();
 
 /** the back slab: shoulders the bench's length and a half-disc over them, pierced where the Spiral goes. seg: steps of its arc;
  *  round: its shoulders are */
@@ -73,7 +75,7 @@ function wing(t) {
 /** the bench (≤ 420 triangles with its inlay) and its proxy (≤ 120), which takes over between band[0] and band[1] m; past
  *  ink[1] m it has no ink line: a bench far off is one draw call */
 export function kitBench() {
-  const B = BENCH, b = new GB(), p = new GB(), o = { colorFn: stone };
+  const B = BENCH, b = new GB(), p = new GB(), o = { colorFn: sandstone };
   b.add(chamfer(B.w, 0.13, B.d, 0.03), 0, { ...o, y: B.seat - 0.065 });
   for (const x of [-0.6, 0.6]) b.box(0.26, 0.62, 0.42, 0, { ...o, x, y: 0.03, z: -0.02 });   // (their feet go 0.28 m into a slope)
   b.add(backSlab(8), 0, o);
