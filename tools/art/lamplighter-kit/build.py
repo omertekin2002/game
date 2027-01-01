@@ -16,7 +16,7 @@ from shapes import (
 ROOT = Path(__file__).resolve().parents[3]
 STONE, SIDE, RECESS, JOINT = "dfc9ab", "c9b192", "aa957d", "857468"   # (the limestone of the brief, #d9cdb4 #c4b698 #a89a80 #8f8078, a shade warmer: the sky greys it)
 BRASS, BRIGHT, OLD = "c9a24a", "f0d27a", "8a6428"
-NEG = mul(Z, -1)
+NEG, NEG_X = mul(Z, -1), mul(X, -1)
 
 
 def lime(lo=0.0, hi=0.5, tone=0.0, foot=0.45):
@@ -43,25 +43,61 @@ def brass(lo=None, hi=None):
 
 
 # ---------------------------------------------------------------- the bench
+TEAL, TEAL_DARK, MORTAR = "3f9c92", "2b6f6d", "6f5645"
+
+
+def sandstone(lo=0.0, hi=0.5, tone=0.0, foot=0.45):
+    """the bench's own stone, warmer than the doors': it stands between painted houses, and has to look painted too"""
+
+    def f(p, n):
+        worn = 0.16 * sin(7.1 * p[0] + 2.3 * sin(5.3 * p[1] + 1.1)) * sin(8.3 * p[1] + 3.1 * p[2] + 0.7)   # (clouded, as weathered stone is)
+        c = mix("bb946a", "ecd0a0", 0.66 + 0.5 * n[1] + 0.12 * n[2] - tone + worn)
+        if n[1] < 0:
+            c = mix(c, "855e42", -n[1] * 0.8)
+        return mix("8c6246", c, 1 - foot * (1 - smooth(lo, hi, p[1])))
+
+    return f
+
+
+def halved(faces):
+    """four-sided faces cut along the diagonal that bends less (the shorter one of two alike), so that left and right match"""
+    out = []
+    for f in faces:
+        g = [p for i, p in enumerate(f) if hypot(*sub(p, f[i - 1])) > 1e-6]
+        if len(g) != 4:
+            out.append(g)
+            continue
+        a, b, c, d = g
+        cuts = []
+        for pair in (((a, b, c), (a, c, d)), ((b, c, d), (b, d, a))):
+            n, m = (shapes.cross(sub(q, o), sub(r, o)) for o, q, r in pair)
+            cuts.append((round(-shapes.dot(norm(n), norm(m)), 2), round(hypot(*sub(pair[0][0], pair[1][1])) if pair[0][0] == a else hypot(*sub(b, d)), 5), pair))
+        out.extend(min(cuts, key=lambda q: q[:2])[2])
+    return out
+
+
 def bench():
     start("kit_bench")
     seat_top, back, half, eye, hole = 0.45, -0.21, 0.06, 0.85, 0.33
-    stone = lime(-0.05, 0.55)
-    # the back slab: a half round over soft shoulders, pierced
-    out = [(0.6 * cos(a), 0.75 + 0.6 * sin(a)) for a in (pi * i / 20 for i in range(21))]
-    right = [(0.612, 0.7), (0.665, 0.67), (0.775, 0.65), (0.86, 0.59), (0.88, 0.42)]
-    low = [(x, 0.4) for x in (0.45, 0.21, 0.07, -0.07, -0.21, -0.45)]
-    P = out + [(-x, y) for x, y in right] + [(-x, y) for x, y in low] + right[::-1]
-    N, front, rear = shapes.outline_normals(P), back + half, back - half
+    stone = sandstone(0.3, 0.9)
+    front, rear = back + half, back - half
+    # the back: a half round that runs out into low shoulders, pierced. The Spiral lies on a flat disc; round it the stone comes
+    # forward, a little at the top and far down at the shoulders, so that from its end the back leans and stands on a broad foot
+    arc = [(0.6 * cos(a), 0.75 + 0.6 * sin(a)) for a in (lerp(0.2, pi - 0.2, i / 20) for i in range(21))]
+    right = [(0.604, 0.812), (0.646, 0.772), (0.72, 0.754), (0.81, 0.748), (0.862, 0.727), (0.882, 0.672), (0.882, 0.42)]
+    low = [(x, 0.35) for x in (0.5, 0.33, 0.19, 0.06, -0.06, -0.19, -0.33, -0.5)]
+    P = arc + [(-x, y) for x, y in right] + [(-x, y) for x, y in low] + right[::-1]
+    N = shapes.outline_normals(P)
     H = [atan2(y - eye, x) for x, y in P]
     a0, a1, m = H[0], atan2(low[0][1] - eye, low[0][0]), len(right) + 1
     for i in range(1, m):   # (from the shoulders the hole is gone round evenly, or the stone would fold over itself)
         a = lerp(a0, a1, i / m)
         H[-i], H[20 + i] = a, pi - a
     ring = lambda r, z: [(cos(a) * r, eye + sin(a) * r, z) for a in H]
-    rim = lambda i, z: [(x - n[0] * i, y - n[1] * i, z) for (x, y), n in zip(P, N)]
+    swell = lambda y: 0.0 if y < 0.4 else 0.014 + 0.122 * (1 - smooth(0.66, 1.34, y))
+    rim = lambda i, z: [(x - n[0] * i, y - n[1] * i, z if z < back else z + swell(y)) for (x, y), n in zip(P, N)]
     rows = [
-        ring(hole, front - 0.026), ring(hole + 0.022, front), rim(0.021, front), rim(0, front - 0.026),
+        ring(hole, front - 0.026), ring(hole + 0.022, front), ring(0.436, front), rim(0.036, front), rim(0, front - 0.034),
         rim(0, rear + 0.028), rim(0.024, rear), ring(hole + 0.022, rear), ring(hole, rear + 0.026),
     ]  # fmt: skip
     rows.append(rows[0])
@@ -70,62 +106,84 @@ def bench():
         c = stone(p, n)
         r = hypot(p[0], p[1] - eye)
         if r < hole + 0.004:
-            return mix(c, "a08f86", 0.55)
-        # soft shade where the seat meets the back
-        return mix(c, "a3937f", 0.5 * (1 - smooth(seat_top, seat_top + 0.2, p[1]))) if p[2] > back else c
+            return mix(c, "8a6a5a", 0.6)
+        if p[2] > back:
+            if r < 0.44:   # (the disc lies deeper: shade gathers along its edge)
+                c = mix(c, "a07c60", 0.62 if r > 0.4 else 0.18)
+            c = mix(c, "8f6c55", 0.55 * (1 - smooth(seat_top, seat_top + 0.2, p[1])))
+        return c
 
-    shell(rows_of(rows), slab, crease=62)
-    # one raised ring round the Spiral, in a groove of its own
-    A = [-1.10 + (pi + 2.20) * i / 28 for i in range(29)]
-    R = [[(cos(a) * r, eye + sin(a) * r, front + z) for a in A] for r, z in ((0.434, 0.001), (0.444, 0.015), (0.462, 0.016), (0.475, -0.004))]
-    shell(rows_of(R, False), lambda p, n: mix("9c8d7c", STONE, smooth(0.0, 0.0115, p[2] - front) * 0.95 + 0.05 * n[1]), ink=0, facing=Z)
+    shell(halved(rows_of(rows)), slab, crease=62)
+    strip([(cos(a) * 0.543, 0.75 + sin(a) * 0.543, rear) for a in (lerp(0.1, pi - 0.1, i / 20) for i in range(21))], 0.014, NEG, "a67f5b", 0.0015)
+    # a slip of teal set in the edge of the back on either side: what one sees of it from its ends
+    for s in (-1, 1):
+        for grow, c, h in ((0.007, BRASS, 0.0015), (0, TEAL, 0.003)):
+            E = [[], []]
+            for (x, y), n, k in zip(P[:6], N[:6], (0.002, 0.021, 0.027, 0.025, 0.017, 0.002)):
+                z = (front + swell(y) + rear - 0.006) / 2
+                for row, v in zip(E, (-1, 1)):
+                    row.append((s * (x + n[0] * h), y + n[1] * h, z + v * (k + grow)))
+            shell(rows_of(E, False), c, ink=0, facing=(s, 0.3, 0))
     # the seat: edges worn round, a slight dip where people sit
     S, w, d, r = [], 0.9, 0.275, 0.032
-    for x, k in ((-w, 0.024), (-w + 0.026, 0), (-0.5, 0), (-0.22, 0), (0, 0), (0.22, 0), (0.5, 0), (w - 0.026, 0), (w, 0.024)):
+    for x, k in ((-w, 0.024), (-w + 0.026, 0), (-0.38, 0), (0, 0), (0.38, 0), (w - 0.026, 0), (w, 0.024)):
         dip = 0.014 * (1 - smooth(0.1, 0.72, abs(x)))
         a, t, b = d - k, seat_top - k, 0.318 + k
         S.append([(x, y, z) for z, y in ((-a, b + r), (-a, t), (-0.02, t - dip * 0.7), (0.13, t - dip), (a - r, t - dip * 0.4), (a, t - r), (a, b + r), (a - r, b))] + [(x, b, -a + r)])
-    shell(rows_of(S, True, (True, True)), lambda p, n: mix(stone(p, n), "efe5cf", 0.55 * clamp(n[1]) * (1 - smooth(0.2, 0.7, abs(p[0])))) if p[2] > back + half - 0.01 else stone(p, n), crease=62)
-    # two stout flared feet
+
+    def top(p, n):
+        c = sandstone(0.3, 0.46, 0.02, 0.5)(p, n)
+        if n[1] > 0.5:
+            c = mix(mix(c, "f4d497", 0.75 * (1 - smooth(0.25, 0.85, abs(p[0])))), "a07c60", 0.5 * (1 - smooth(front, 0.1, p[2])))
+        return c
+
+    shell(rows_of(S, True, (True, True)), top, crease=62)
+    # a teal band in brass lines round its edge: the plaza's own colours
+    for A, B_, n in (((-0.868, 0), (0.868, 0), Z), ((0, 0.243), (0, -0.243), X), ((0, -0.243), (0, 0.243), NEG_X), ((0.868, 0), (-0.868, 0), NEG)):
+        at = [(q[0], 0.384, d * n[2]) if n[2] else (n[0] * w, 0.384, q[1]) for q in (A, B_)]
+        strip(at, 0.062, n, BRASS, 0.0015)
+        strip(at, 0.043, n, TEAL, 0.003)
+    # two trestles, each cut out to a fore foot and a hind one
+    half_leg = [(0.252, -0.28), (0.252, 0.035), (0.212, 0.085), (0.19, 0.19), (0.222, 0.335)]
+    arch = [(0.088, -0.28), (0.088, 0.068), (0.068, 0.13), (0.027, 0.165)]
+    L = [(-z, y) for z, y in half_leg] + half_leg[::-1] + arch + [(-z, y) for z, y in arch][::-1]
+    LN = shapes.outline_normals(L)
     for s in (-1, 1):
-        F = []
-        for y, hw, hd in ((-0.28, 0.155, 0.225), (0.01, 0.15, 0.22), (0.1, 0.116, 0.19), (0.24, 0.114, 0.188), (0.335, 0.15, 0.222)):
-            c = 0.045
-            F.append([(s * 0.6 + u, y, -0.02 + v) for u, v in ((-hw, -hd + c), (-hw, hd - c), (-hw + c, hd), (hw - c, hd), (hw, hd - c), (hw, -hd + c), (hw - c, -hd), (-hw + c, -hd))])
-        shell(rows_of(F, True, (False, True)), lambda p, n: mix(lime(-0.1, 0.3, foot=0.7)(p, n), "8d7d72", 0.65 * smooth(0.2, 0.33, p[1])), crease=62)
-    # the arms: a moth's folded wings, one large drop over a smaller one
-    loop = lambda pts, n: [q for q in spline([*pts, pts[0]], n)][:-1]
-    eye_at = (0.186, 0.641)
-    fore = [(-0.19, 0.47), (-0.165, 0.56), (-0.09, 0.645), (0.01, 0.708), (0.1, 0.742), (0.185, 0.748), (0.252, 0.716), (0.289, 0.655), (0.285, 0.59), (0.238, 0.546), (0.14, 0.523), (0.02, 0.495), (-0.09, 0.455)]
-    hind = [(-0.1, 0.44), (0.04, 0.505), (0.15, 0.537), (0.232, 0.535), (0.28, 0.5), (0.287, 0.452), (0.25, 0.418), (0.06, 0.41)]
+        R = []
+        for inset, u in ((0.02, -1), (0, -0.86), (0, 0.86), (0.02, 1)):
+            R.append([(s * 0.66 + u * (0.118 + 0.03 * (1 - smooth(0.02, 0.12, y)) + 0.022 * smooth(0.2, 0.33, y)), y - n[1] * inset, z - n[0] * inset) for (z, y), n in zip(L, LN)])
+        F = rows_of(R)
+        for row, flip in ((R[0], True), (R[-1], False)):
+            F.extend([row[i] for i in (t[::-1] if flip else t)] for t in shapes.ears(L))
+        shell(F, lambda p, n: mix(mix(sandstone(-0.1, 0.3, 0.25, 0.6)(p, n), MORTAR, 0.7 * smooth(0.2, 0.33, p[1])), MORTAR, 0.35 * (1 - smooth(0.03, 0.1, p[1]))), crease=50)
+    # the arms: a moth's folded wing, swept from the shoulder down to the seat's front edge, with air under it
+    wing = [
+        (-0.16, 0.745), (-0.05, 0.747), (0.05, 0.738), (0.14, 0.724), (0.215, 0.7), (0.26, 0.665), (0.281, 0.62), (0.28, 0.57), (0.266, 0.52), (0.262, 0.43),
+        (0.156, 0.43), (0.153, 0.5), (0.122, 0.553), (0.068, 0.582), (0.005, 0.586), (-0.05, 0.566), (-0.082, 0.52), (-0.09, 0.43), (-0.16, 0.43),
+    ]  # fmt: skip
     for s in (-1, 1):
-        axes, base = (Z, Y, (s, 0, 0)), (s * 0.838, 0, 0)
-
-        def wing(edge):
-            def f(p, n):
-                c = lime(0.3, 0.62, foot=0.3)(p, n)
-                return mix(c, "8f8078", edge * (1 - smooth(0.0, 0.05, hypot(p[2] - 0.2, p[1] - 0.52) - 0.07)))
-
-            return f
-
-        t = 0.036
-        cushion(hind, [(0.02, -t), (0, -t + 0.02), (0, t - 0.02), (0.02, t)], axes, lambda p, n: mix(lime(0.3, 0.6, 0.12)(p, n), "a08f80", 0.45 * smooth(0.55, 0.44, p[1])), base, bottom=True, crease=62)
-        t = 0.047
-        cushion(fore, [(0.024, -t), (0, -t + 0.024), (0, t - 0.024), (0.024, t)], axes, lime(0.3, 0.6), base, bottom=True, crease=62)
-        for q in (-1, 1):   # what is carved on either face: the eye, two veins
-            face = add(base, (q * t, 0, 0))
-            out_ = (q, 0, 0)
-            lathe([(0.052, 0.0015), (0.037, 0.0015)], 12, "927f72", add(face, (0, eye_at[1], eye_at[0])), (Z, out_, Y), ink=0, facing=out_)
-            lathe([(0.024, 0.0), (0.018, 0.008), (0, 0.0105)], 8, lambda p, n: mix(BRASS, BRIGHT, 0.6 * n[1] + 0.25), add(face, (0, eye_at[1], eye_at[0])), (Z, out_, Y), ink=0, facing=out_)
-            for V, W in (
-                ([(-0.15, 0.51), (-0.07, 0.6), (0.02, 0.662), (0.105, 0.694)], [0.004, 0.012, 0.012, 0.004]),
-                ([(-0.14, 0.495), (-0.05, 0.558), (0.04, 0.6), (0.115, 0.622)], [0.004, 0.012, 0.012, 0.004]),
-                ([(-0.12, 0.485), (-0.02, 0.523), (0.07, 0.549), (0.14, 0.563)], [0.004, 0.011, 0.011, 0.004]),
-                ([(0.13, 0.717), (0.183, 0.72), (0.234, 0.697), (0.262, 0.65), (0.259, 0.602), (0.225, 0.57), (0.17, 0.555)], [0.003, 0.01, 0.012, 0.012, 0.012, 0.01, 0.003]),
-            ):  # fmt: skip
-                strip([add(face, (0, y, z)) for z, y in V], W, out_, "a08f7f", 0.0015)
-    moss((-0.76, 0.447, 0.12), 0.1, stretch=(1.15, 0.9))
-    moss((0.6, 0.448, -0.1), 0.085, stretch=(1.5, 0.75), tone=2)
+        t, base = 0.048, (s * 0.83, 0, 0)
+        cushion(wing, [(0.022, -t), (0, -t + 0.022), (0, t - 0.022), (0.022, t)], (Z, Y, (s, 0, 0)), sandstone(0.42, 0.7, 0, 0.5), base, bottom=True, crease=62)
+        for q in (-1, 1):   # what is set in it: a line along the wing's edge, three drops that fan out from its root
+            n, on = (q, 0, 0), lambda z, y, h: add(base, (q * (t + h), y, z))
+            if q * s > 0:
+                strip([on(z, y, 0) for z, y in ((-0.06, 0.723), (0.05, 0.714), (0.14, 0.7), (0.205, 0.678), (0.243, 0.645), (0.255, 0.605), (0.243, 0.565))], [0.004, 0.01, 0.011, 0.011, 0.011, 0.01, 0.004], n, "9a6f48", 0.0015)
+            for z, y, a, k in ((0.03, 0.655, -0.08, 0.82), (0.122, 0.64, -0.32, 1.0), (0.196, 0.598, -0.8, 1.0)):
+                for size, c, h in ((1.34, BRASS, 0.0015), (1.0, TEAL, 0.003))[q * s < 0 :]:
+                    D = [(u * k * (size if u < 0 else 1.1 * size - 0.1), v * k * size) for u, v in ((-0.044, 0), (-0.002, 0.0155), (0.021, 0.0145), (0.033, 0), (0.021, -0.0145), (-0.002, -0.0155))]
+                    shell([[on(z + u * cos(a) - v * sin(a), y + u * sin(a) + v * cos(a), h) for u, v in D]], c, ink=0, facing=n)
+    # what the years did: cracks and chips
+    for V, W, n in (
+        ([(-0.44, 1.158, rear), (-0.455, 1.06, rear), (-0.415, 1.0, rear), (-0.43, 0.94, rear)], [0.016, 0.01, 0.009, 0.002], NEG),
+        ([(0.885, 0.42, rear), (0.78, 0.5, rear), (0.74, 0.585, rear), (0.66, 0.61, rear)], [0.014, 0.011, 0.009, 0.002], NEG),
+        ([(0.882, 0.66, -0.262), (0.882, 0.6, -0.2), (0.882, 0.535, -0.19), (0.882, 0.5, -0.155)], [0.012, 0.011, 0.008, 0.002], X),
+        ([(-0.882, 0.5, -0.262), (-0.882, 0.555, -0.215), (-0.882, 0.57, -0.165), (-0.882, 0.64, -0.14)], [0.012, 0.011, 0.008, 0.002], NEG_X),
+    ):  # fmt: skip
+        strip(V, W, n, "8a6446", 0.0015)
+    moss((-0.72, 0.447, 0.14), 0.1, stretch=(1.15, 0.9))
+    moss((0.6, 0.448, -0.06), 0.085, stretch=(1.5, 0.75), tone=2)
+    moss((0.775, 0.0, 0.175), 0.075, h=0.5, stretch=(0.62, 1.1), tone=1)
+    moss((-0.775, 0.0, -0.15), 0.078, h=0.5, stretch=(0.62, 1.3), tone=3)
 
 
 # ---------------------------------------------------------------- stones along a line (an arch, a ring)
