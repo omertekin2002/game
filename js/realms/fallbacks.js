@@ -218,6 +218,7 @@ export const FALLBACKS = {
   'models.kit_shells': MESH,
   'models.kit_woods': MESH,
   'models.kit_hidden': MESH,
+  'models.kit_dusk_keepsakes': MESH,
   'models.kit_item_gets': MESH,
   'models.kit_hollow_prizes': MESH,
   'models.kit_peaks': MESH,

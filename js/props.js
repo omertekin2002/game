@@ -275,11 +275,15 @@ function secretPouch() {
   return { main: b.build() };
 }
 const SECRET_MODELS = { acorn: secretAcorn, stone: secretStone, bottle: secretBottle, pouch: secretPouch, ...KEEP_MODELS };
+/** the painted pieces of Duskwick's four (kit_dusk_keepsakes); js/props-finds.js KEEP_MODELS has the code-built ones */
+const KEEP_PARTS = { 'duskwick:k1': 'keep_wick', 'duskwick:k2': 'keep_lantern', 'duskwick:k3': 'keep_pebble', 'duskwick:k4': 'keep_hook' };
 /** a keepsake's model parts ({ main, lid? }), cached; null for an unknown id. Another land's (S-082b, js/content/keepsakes.js) has a
  *  builder of its own here under its id, or its row's `model` names one of these */
 export function secretModel(id) {
   if (!SECRET_MODELS[id]) { const k = landKeepsake(id); if (!k || !SECRET_MODELS[k.model]) return null; id = k.model; }
-  return cache['secret_' + id] || (cache['secret_' + id] = SECRET_MODELS[id]());
+  const key = 'secret_' + id;
+  if (!cache[key]) { const part = KEEP_PARTS[id] && paintedPart(KEEP_PARTS[id]); cache[key] = part ? { main: part } : SECRET_MODELS[id](); }
+  return cache[key];
 }
 /** a Bottle Chain bottle (col_bottle, S-075a): the keepsake's own model, corked; `afloat` without its drift of sand */
 export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cache.bottleAfloat = secretBottle(false)) : secretModel('bottle'));
@@ -977,6 +981,8 @@ export function installPropModels(models) {
   models.kit_boat?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); }); delete cache.leaf_flag;   // the Dandelion and her rudder, a mooring pole, the leaf flag
   models.kit_sky_riders?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // Nori's tack and crown, the koi airship
   models.kit_hidden?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_dusk_keepsakes?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // Duskwick's four, on the shelf at home too
+  for (const id of Object.keys(KEEP_PARTS)) delete cache['secret_' + id];
   models.kit_item_gets?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the finds held up, and the small key on its stump
   for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];
   models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
