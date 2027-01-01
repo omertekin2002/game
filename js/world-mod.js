@@ -24,9 +24,10 @@ import { Assets, makeModel } from './assets.js';
 import { treeFestival } from './festival.js';
 import { buildVillage, chimneySteam } from './village.js';
 import { canopy } from './canopy.js';
+import { shadowOnlyNear } from './scatter.js';
 import { Halos } from './fx.js';
 import { SIGNS, SEED_ORDER } from './data.js';
-import { HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS, rootDoorBuilt, ROOT_DOOR_SIZE } from './props.js';
+import { paintedPart, HOUSE_WINDOWS, SIGN_BOARD, WAYMARK_PLAQUE, ALTAR, WELL, starShape, landmarkParts, waymarkerModel, propModel, PROP_KIND, healMossModel, MOSS, rootDoorBuilt, ROOT_DOOR_SIZE } from './props.js';
 import { portalState } from './portals.js';
 import { len2, TAU, angDiff, yawOf, lerp } from './util.js';
 
@@ -147,6 +148,12 @@ function healMask(mat, lo) {
   mat.userData.heal = H;
   return mat;
 }
+/** one instanced batch of path stones, with the full list of its places (WP9 sortKerbs draws a part of it) */
+function kerbRow(im, om, row) {
+  im.userData.warm = om.userData.warm = true;   // whichever is hidden at boot is compiled all the same
+  return { im, om, P: Float32Array.from(row.flatMap((s) => [s.x, s.z])), M: im.instanceMatrix.array.slice(), C: im.instanceColor ? im.instanceColor.array.slice() : null };
+}
+const KERB_NEAR = 26, RING_NEAR = 36;   // m from the camera to a path stone, and to the middle of an arena
 /** C10 tag for an object that stands at its own origin (a group placed where it stands: arena rings, the frog). WP7's
  *  culler measures from the object's origin, so only `o` carries the distance: its children ride on its visibility and
  *  fade and are tagged { dist: Infinity } (never tracked on their own), and an instanced mesh is never put in the generic
@@ -191,7 +198,7 @@ function drawIconFallback(x, id, cx, cy, r) {
 
 /** what one build of the world is (S-021: kept whole for a resident parent realm, stashBuild) */
 const BUILD_KEYS = ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards',
-  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor', 'anim', 'spans', 'keep', 'stats'];
+  'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'kerbs', 'ringLods', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor', 'anim', 'spans', 'keep', 'stats'];
 
 /** mesh m's triangles that reach into a box ([half width, y0, y1, z0, z1] in the space `M` takes m's to), cut at its faces → { mesh, geo, all (its
  *  index, or null), cut (the index without them), patch (a Mesh of the parts outside the box, in m's place) } or null. The Great Tree has 54,000
@@ -246,7 +253,7 @@ const mod = {
     this.fogCap = { value: TW.landmarkFogCap };
     const lmOpts = { glow: true, nightGlow: true, glowBase: TW_LM.glowBase, nightGlowAmt: 2.2, occ: true, nearFade: true };
     this.mats = {
-      solid: toonMat({ glow: true }), ring: toonMat(lmOpts),
+      solid: toonMat({ glow: true }), ring: toonMat(lmOpts), market: toonMat({ ...lmOpts, leafPrint: 'orchard' }),
       door: toonMat({ glow: true, nightGlow: true, glowBase: 1, nightGlowAmt: 0.7, occ: true }),   // S-056a: the root door stands in the Tree's own shade
       lm: capFog(toonMat(lmOpts), this.fogCap), olLm: capFog(outlineMat({ width: 0.05, occ: true }), this.fogCap),
       // S-011: the lighthouse and the Cairn have their own copy of the landmark material (same program) for their heal part
@@ -367,7 +374,7 @@ const mod = {
     for (const g of geos) if (!keep.has(g)) g.dispose();
     for (const o of objs) if (o.isInstancedMesh) o.dispose();   // its instance buffers
     for (const t of texs) if (t && t.userData && t.userData.wp9) t.dispose();
-    for (const k of ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards', 'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor']) this[k] = null;
+    for (const k of ['root', 'crown', 'lanternHalos', 'landmarkObjs', 'moss', 'beam', 'beamDay', 'signTex', 'iconTex', 'signCanvas', 'iconCanvas', 'redrawSigns', 'signBoards', 'waymarkIcons', 'windows', 'bunting', 'buntingStrings', 'pools', 'edgeStones', 'kerbs', 'ringLods', 'lampMesh', 'waymarkPosts', 'gates', 'sockets', 'frog', 'rootDoor']) this[k] = null;
     this.anim = []; this.spans = [];
   },
   /** old saves: a saved position inside a prop that did not exist when it was saved goes to the nearest free spot */
@@ -648,13 +655,27 @@ const mod = {
     g.name = 'healMoss';
     g.visible = false;
     g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
-    const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true }), this.fogCap);
+    const M = healMossModel(H), mat = capFog(toonMat({ nearFade: true, glow: M.beads, glowBase: MOSS.day, nightGlow: true, nightGlowAmt: MOSS.night - MOSS.day }), this.fogCap);
     this.keep.add(M.built.geo);
-    mat.emissive.setHex(MOSS.glow);
+    mat.emissive.setHex(MOSS.glow).multiplyScalar(M.beads ? 0.12 : 1);   // kit crowns supply the rest via vertex glow
     const moss = new THREE.Mesh(M.built.geo, mat);
     moss.castShadow = false; moss.receiveShadow = true;
     moss.name = 'healMossPatches';
     g.add(moss);
+    const cards = M.beads ? null : this.mossCards(M);
+    if (cards) g.add(cards);
+    g.userData.cull = { dist: HEAL.mossCull, fade: 0 };
+    g.traverse((o) => { if (!o.userData.cull) o.userData.cull = { dist: Infinity, fade: 0 }; });
+    this.moss = { group: g, shown: false, mesh: moss, mat, cards, cardMat: cards?.material, patches: M.patches, tris: M.built.geo.attributes.position.count / 3 };
+    this.anim.push(() => {
+      if (!g.visible) return;
+      mat.emissiveIntensity = MOSS.day + (MOSS.night - MOSS.day) * U.uNight.value;
+      if (cards) cards.material.emissiveIntensity = mat.emissiveIntensity;
+    });
+    return g;
+  },
+  // Only the fallback needs spore cards. The kit has beads on the pillows.
+  mossCards(M) {
     let tex = Assets.billboards.card_fx_glowmoss ? Assets.tex('card_fx_glowmoss') : null;
     if (!tex) {   // F-canvas: a #7be0c8 ellipse on transparency
       const cv = canvas(256, 128);
@@ -682,14 +703,7 @@ const mod = {
     });
     cards.computeBoundingSphere();
     cards.castShadow = false; cards.receiveShadow = false;
-    g.add(cards);
-    // C10: the moss group is culled on its own (HEAL.mossCull m, by its nearest point: it spans the stem and the cap rim);
-    // its two meshes ride on it
-    g.userData.cull = { dist: HEAL.mossCull, fade: 0 };
-    g.traverse((o) => { if (!o.userData.cull) o.userData.cull = { dist: Infinity, fade: 0 }; });
-    this.moss = { group: g, shown: false, mesh: moss, mat, cards, cardMat: cm, patches: M.patches, tris: M.built.geo.attributes.position.count / 3 };
-    this.anim.push(() => { if (!g.visible) return; mat.emissiveIntensity = cm.emissiveIntensity = MOSS.day + (MOSS.night - MOSS.day) * U.uNight.value; });
-    return g;
+    return cards;
   },
   /** S-011 controls (module act1 calls them): moss(on) shows the glow-moss; lamp(k) the lighthouse lamp's extra day glow
    *  and day beam (0 = shipped, 1 = HEAL.lampDay by day and the beam at HEAL.beamDay of its night opacity); crystal(k)
@@ -856,8 +870,9 @@ const mod = {
     const batches = buildVillage(W);
     for (const [i, { geo, ol }] of batches.entries()) {
       if (!geo) continue;
-      const g = meshPair({ geo: weldIndexed(geo), ol }, this.mats.ring, this.mats.olProp, { receive: true, cast: !i });
+      const g = meshPair({ geo: weldIndexed(geo), ol }, i ? this.mats.ring : this.mats.market, this.mats.olProp, { receive: true, cast: !i });
       g.name = i ? 'Garden walks' : 'Sprout market';
+      if (!i) shadowOnlyNear(g, [...W.village.props.map((p) => [p.x, p.y + 1.5, p.z, 4]), ...W.houses.map((h) => [h.x, h.y + 0.5, h.z, 7])]);
       this.root.add(this.spanCull(g, pts, i ? 49 : 87));
     }
   },
@@ -1017,6 +1032,28 @@ const mod = {
     // Keep short uneven runs, with gaps long enough for a trail to break off.
     const st = (game.world.edgeStones || []).filter(s => s.k > 0.19 && Math.sin(s.x * 0.54 + s.z * 0.79) > -0.76);
     if (!st.length) return;
+    const kerb = paintedPart('kerb_a');
+    const g = new THREE.Group(), near = kerb?.ol ? [] : null;
+    if (near) {
+      const mat = toonMat({ glow: true }), W = game.world;
+      const row = st, part = kerb;   // one shape, turned end for end and stretched: a shape more is two more draw calls
+      {
+        const im = new THREE.InstancedMesh(weldIndexed(part.geo), mat, row.length);
+        const om = new THREE.InstancedMesh(part.ol, this.mats.olPropInst, row.length);
+        row.forEach(({ x, y, z, s, k, rot }, i) => {
+          // Path distance increases across the path. Local +X follows the tangent.
+          const dx = W.pathDAt(x + 1, z) - W.pathDAt(x - 1, z), dz = W.pathDAt(x, z + 1) - W.pathDAt(x, z - 1);
+          _q.setFromAxisAngle(_v.set(0, 1, 0), Math.atan2(dx, dz) + (k - 0.5) * 0.32 + (rot > Math.PI ? Math.PI : 0));
+          const r = s * (0.58 + k * 0.51), f = Math.sin(rot * 5);
+          im.setMatrixAt(i, _m.compose(_v.set(x, y, z), _q, _s.set(r * (1 + 0.2 * f), r * (1 - 0.14 * f), r * (1 + 0.12 * Math.sin(rot * 11)))));
+        });
+        im.receiveShadow = true; om.raycast = () => {}; om.instanceMatrix = im.instanceMatrix;
+        im.computeBoundingSphere(); om.computeBoundingSphere();   // before warm-up temporarily draws just the first instance
+        g.add(im, om);
+        near.push(kerbRow(im, om, row));
+      }
+    }
+    // the code-built stones: all of them without the kit, and with it the ones too far off to tell apart (sortKerbs)
     const b = new GB();
     b.ico(0.2, 0xb8ab98, { y: 0.06, sy: 0.55, sx: 1.2, detail: 0, jitter: 0.22, seed: 7, colorFn: (x, y, z, nx, ny) => (ny > 0.75 ? 0xc8bca8 : 0xb0a390) });
     const built = b.build();
@@ -1032,10 +1069,33 @@ const mod = {
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.computeBoundingSphere(); om.computeBoundingSphere();
     im.castShadow = false; im.receiveShadow = true; om.raycast = () => {};
-    const g = new THREE.Group(); g.add(im, om);
+    g.add(im); if (!near) g.add(om);   // (as the far stones they are a few pixels high: no ink)
+    if (near) this.kerbs = { near, far: kerbRow(im, om, st), x: Infinity, z: Infinity, all: false };
     this.root.add(this.spanCull(g, st.flatMap((s) => [s.x, s.z]), 70));   // world-space instances: no scale fade (it would scale them about the origin)
     this.edgeStones = g;
     this.stats.edgeStones = st.length;
+  },
+
+  /** a kerb of the kit is 280 triangles with its ink, seven times the code-built stone: only those within KERB_NEAR of the
+   *  camera are drawn, the others as the code-built stone. Sorted again once the camera has moved a stride */
+  sortKerbs(c, all) {
+    const K = this.kerbs;
+    if (all === K.all && Math.abs(c.x - K.x) + Math.abs(c.z - K.z) < 2) return;
+    K.x = c.x; K.z = c.z; K.all = all;
+    const pick = ({ im, om, P, M, C }, close) => {
+      let n = 0;
+      for (let i = 0; i < P.length / 2; i++) {
+        const dx = P[2 * i] - c.x, dz = P[2 * i + 1] - c.z;
+        if ((all || dx * dx + dz * dz < KERB_NEAR * KERB_NEAR) !== close) continue;
+        im.instanceMatrix.array.set(M.subarray(16 * i, 16 * i + 16), 16 * n);
+        if (C) im.instanceColor.array.set(C.subarray(3 * i, 3 * i + 3), 3 * n);
+        n++;
+      }
+      im.count = om.count = n; im.visible = om.visible = n > 0;
+      im.instanceMatrix.needsUpdate = true; if (C) im.instanceColor.needsUpdate = true;
+    };
+    for (const row of K.near) pick(row, true);
+    pick(K.far, false);
   },
 
   /** every lamp (plaza ring, paths, bridge ends) as one instanced mesh + outline: 2 draw calls island-wide instead of 2 per
@@ -1078,10 +1138,12 @@ const mod = {
    *  fight so the clamp is never an invisible wall */
   buildArenaEdges(game) {
     const W = game.world;
-    this.gates = {};
+    this.gates = {}; this.ringLods = [];
     for (const id in W.arenas || {}) {
       if (W.arenas[id].shape === 'rect') continue;   // a dungeon's hall has its walls (S-061a)
       const a = W.arenas[id], R = a.ring ? a.ring.R : a.r + 0.02, half = a.ring ? a.ring.gap : 0.36, ring = new GB(), gate = new GB();   // world.js a.ring: the stones' colliders
+      const pieces = ['a', 'b', 'c'].map((k) => paintedPart('ring_' + id + '_' + k));
+      const rows = pieces.every(Boolean) ? pieces.map(() => [[], []]) : null;
       const tone = id === 'peaks' ? [0x9aa4ae, 0xf6faff] : id === 'shores' ? [0xe8d2a8, 0xf5e6c8] : [0x9aa070, 0x8ab048];   // peaks: grey stone, snow caps (reads on snow)
       const n = a.ring ? a.ring.n : Math.round((TAU * R) / 0.62);
       for (let k = 0; k < n; k++) {
@@ -1089,6 +1151,16 @@ const mod = {
         if (a.ring && a.ring.open.some((b) => Math.abs(angDiff(ang, b)) < 0.3)) continue;   // opened toward a nook (world.js openRings)
         const x = Math.sin(ang) * R, z = Math.cos(ang) * R, y = W.hAt(a.x + x, a.z + z) - a.h;
         const B = inGap ? gate : ring, s = 0.85 + 0.3 * frac(k * 0.618);
+        if (rows) {
+          const wood = id === 'woods';
+          const j = k % (wood ? 6 : 5) === 0 ? 2 : frac(k * 0.381 + Math.sin(k) * 0.24) < 0.5 ? 0 : 1;
+          _q.setFromAxisAngle(_v.set(0, 1, 0), ang + (j === 2 && wood ? 0.82 : (wood ? 0.32 : 0.18) * Math.sin(k * 2.1)));
+          const offset = wood ? 0.067 * Math.sin(k * 2.36) : 0;
+          const girth = wood ? s * (1 + 0.073 * Math.cos(k * 1.51)) : s;
+          _v.set(x + offset * Math.sin(ang), y, z + offset * Math.cos(ang));
+          rows[j][+inGap].push(_m.compose(_v, _q, _s.set(s, girth, girth)).clone());
+          if (inGap) continue;   // the others are code-built as well, for the ring seen from afar
+        }
         B.ico(0.3 * s, 0, { x, y: y + 0.12 * s, z, sy: 0.75, sx: 1.25, ry: ang, detail: 0, jitter: 0.18, seed: k, colorFn: (px, py, pz, nx, ny) => (ny > 0.6 ? tone[1] : tone[0]), glow: inGap ? 0.25 : 0 });
         if (!inGap && k % 3 === 0) {
           if (id === 'shores') B.cone(0.1, 0.14, 0xffb8c0, { x: x * 0.985, y: y + 0.31 * s, z: z * 0.985, rx: -0.4, seg: 7, outline: false });
@@ -1098,8 +1170,21 @@ const mod = {
       }
       const g = new THREE.Group();
       g.position.set(a.x, a.h, a.z);
-      g.add(meshPair(geoOnly(ring), this.mats.ring, null, { receive: true }));   // no outline: no hull to build
-      const gm = meshPair(geoOnly(gate), this.mats.ring, null, { receive: true });
+      const gm = rows ? new THREE.Group() : meshPair(geoOnly(gate), this.mats.ring, null, { receive: true });
+      const far = meshPair(geoOnly(ring), this.mats.ring, null, { receive: true }), near = new THREE.Group();
+      g.add(far);
+      if (rows) { near.userData.warm = far.userData.warm = true; g.add(near); this.ringLods.push({ x: a.x, z: a.z, near, far }); }
+      if (rows) rows.forEach((pair, j) => pair.forEach((batch, entrance) => {
+        if (!batch.length) return;
+        const geo = weldIndexed(pieces[j].geo);
+        const draw = entrance ? geo.clone() : geo;
+        if (entrance) draw.attributes.glow.array.fill(0.25);
+        const im = new THREE.InstancedMesh(draw, this.mats.ring, batch.length);
+        batch.forEach((matrix, i) => im.setMatrixAt(i, matrix));
+        im.computeBoundingSphere();
+        im.castShadow = true; im.receiveShadow = true;
+        im.userData.warm = !entrance; (entrance ? gm : near).add(im);
+      }));
       gm.position.y = -0.55; gm.visible = false;   // sunk out of sight (and not drawn) until a fight
       g.add(gm);
       this.moving.add(gm);
@@ -1344,6 +1429,8 @@ const mod = {
       s.near = near;
       s.o.visible = near && (!s.gate || s.gate());
     }
+    if (this.kerbs) this.sortKerbs(c, !!off);
+    for (const L of this.ringLods || []) L.far.visible = !(L.near.visible = !!off || (L.x - c.x) ** 2 + (L.z - c.z) ** 2 < RING_NEAR * RING_NEAR);
   },
 
   // ---------------------------------------------------------------- per frame

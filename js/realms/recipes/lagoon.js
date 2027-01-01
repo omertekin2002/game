@@ -636,7 +636,7 @@ export class LagoonWorld extends RealmWorld {
     T.strings.forEach(([wx, wz], i) => {
       const [x, z] = posts.reduce((a, p) => (len2(p[0] - wx, p[1] - wz) < len2(a[0] - wx, a[1] - wz) ? p : a)), a = Math.atan2(x - M.x, z - M.z);
       const c = { a: [M.x + Math.sin(a) * MAST.tie.r, top, M.z + Math.cos(a) * MAST.tie.r], b: [x, DECK_H + 0.98, z], sag: 0.9 };
-      S.cords.push(c); S.lamps.push(...lampsOn(c, 1.9, i));
+      S.cords.push(c); S.lamps.push(...lampsOn(c, 1.9, i).map((l) => ({ ...l, cord: true })));
     });
     const taken = [[T.lamp.x, T.lamp.z, 1.2], ...this.pilings().map((p) => [p.x, p.z, 0.45])];
     Object.entries(T.walks).forEach(([id, first], w) => {

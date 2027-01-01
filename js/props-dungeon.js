@@ -50,6 +50,7 @@ function limb(b, pts, r0, r1, color, o = {}) {
 
 function bridgeRoot() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_bridge_root')) { b.painted('int_bridge_root_vein'); return o; }
   for (let i = 0; i < 4; i++) b.box(1.56 - (i % 2) * 0.1, 0.1, 0.44, i % 2 ? R.light : mix(R.light, R.bark, 0.45), { y: -0.03, z: -0.75 + i * 0.5, ry: (i % 2 ? 1 : -1) * 0.03 });
   for (const s of [-1, 1]) {
     limb(b, [[s * 0.82, 0.02, -1], [s * 0.88, 0.05, -0.35], [s * 0.78, 0.04, 0.35], [s * 0.82, 0.02, 1]], 0.12, 0.12, R.bark, { tseg: 5 });
@@ -59,6 +60,7 @@ function bridgeRoot() {
 }
 function bridgeStub() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_bridge_stub')) return o;
   for (const s of [-1, 1]) {
     limb(b, [[s * 0.95, -0.08, -0.7], [s * 0.86, 0.08, -0.25], [s * 0.82, 0.06, 0.12], [s * 0.74, 0.26, 0.42], [s * 0.6, 0.3, 0.3]], 0.13, 0.05, R.bark, { tseg: 6 });
     b.ico(0.09, KIT.lit, { x: s * 0.6, y: 0.32, z: 0.28, glow: 0.4, ...plain });   // a bud at its curled end
@@ -69,6 +71,7 @@ function bridgeStub() {
 export const PIT_R = 1.2;
 function pitplate(P) {
   const o = parts(), b = o.prop;
+  if (b.painted('int_pitplate')) return o;
   b.disc(PIT_R - 0.06, R.pit, { seg: 16, rx: -Math.PI / 2, y: 0.014, ...plain });
   for (let i = -2; i <= 2; i++) { const x = i * 0.42, l = 2 * Math.sqrt((PIT_R - 0.1) ** 2 - x * x); b.box(0.09, 0.03, l, KIT.iron, { x, y: 0.03, ...plain }); }
   b.torus(PIT_R - 0.09, 0.1, P.rock, { rs: 4, ts: 16, rx: Math.PI / 2, y: 0.012, sz: 0.45, ...plain });
@@ -78,6 +81,7 @@ function pitplate(P) {
  *  half of the heart and curls over the top, down into the spiral */
 export function heartwoodParts() {
   const o = parts(), b = o.prop, bark = (x, y, z) => mix(R.bark, R.light, Math.max(0, Math.min(1, 0.15 + y * 0.28 + Math.max(0, z) * 0.7)));
+  if (b.painted('int_heartwood')) { o.pulse.painted('int_heartwood_veins'); return o; }
   for (const s of [-1, 1]) {
     limb(b, [[s * 0.1, 0.12, 0.04 * s], [s * 0.34, 0.5, 0], [s * 0.64, 1.14, -0.02], [s * 0.62, 1.76, -0.02], [s * 0.28, 2.03, 0.08], [s * 0.1, 1.62, 0.3], [s * 0.1, 1.28, 0.34]], 0.3, 0.15, 0, { colorFn: bark });
     limb(o.pulse, [[s * 0.22, 0.3, 0.29], [s * 0.6, 1.04, 0.25], [s * 0.68, 1.68, 0.2], [s * 0.4, 2.05, 0.2]], 0.03, 0.022, R.vein, { tseg: 4, rs: 3, glow: 1 });
@@ -91,7 +95,9 @@ export function heartwoodParts() {
   return o;
 }
 function rootLift() {
-  const o = parts(), b = o.prop, lit = (y) => Math.max(0, Math.min(1, (y - 0.6) / 2.4));
+  const o = parts(), b = o.prop;
+  if (b.painted('int_root_lift')) { b.painted('int_root_lift_light'); return o; }
+  const lit = (y) => Math.max(0, Math.min(1, (y - 0.6) / 2.4));
   b.quad(2, 3.2, 0, { y: 1.6, z: -0.94, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.6), glowFn: (x, y) => 0.55 * lit(y), ...plain });   // the shaft's back, its light from above
   b.cyl(0.86, 0.8, 0.12, R.light, { seg: 12, y: 0.06, z: -0.1 });
   b.torus(0.6, 0.05, R.bark, { rs: 3, ts: 12, rx: Math.PI / 2, y: 0.12, z: -0.1, ...plain });
@@ -102,7 +108,9 @@ function rootLift() {
   return o;
 }
 function rootStair() {
-  const o = parts(), b = o.prop, n = 4, lit = (y) => Math.max(0, Math.min(1, (y - 0.5) / 2.3));
+  const o = parts(), b = o.prop;
+  if (b.painted('int_root_stair')) { b.painted('int_root_stair_light'); return o; }
+  const n = 4, lit = (y) => Math.max(0, Math.min(1, (y - 0.5) / 2.3));
   for (let i = 0; i < n; i++) b.box(1.9, 0.27 * (i + 1), 0.24, mix(i % 2 ? R.light : mix(R.light, R.bark, 0.4), R.day, 0.12 + i * 0.12), { y: 0.135 * (i + 1), z: -0.12 - i * 0.24, glow: 0.05 * i });
   b.quad(2, 3.2, 0, { y: 1.6, z: -0.97, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.75), glowFn: (x, y) => 0.6 * lit(y), ...plain });   // the shaft, its light from above
   limb(b, [[-0.94, 0, 0.02], [-0.9, 1.05, -0.3], [-0.86, 1.9, -0.86]], 0.1, 0.07, R.bark, { tseg: 4, rs: 4 });   // a root for a rail, each side
@@ -114,32 +122,39 @@ function rootStair() {
 export const LID_TIP = -1.45, HUB_Y = 0.7;
 function sealedHatch() {
   const o = parts(), b = o.prop, C = 0x6f5a44;
+  if (b.painted('int_sealed_hatch')) return o;
   for (let i = 0; i < 3; i++) b.box(0.62, 0.1, 1.96, i % 2 ? C : mix(C, R.bark, 0.35), { x: (i - 1) * 0.65, y: 0.07, z: 1 });
   limb(b, [[-0.98, 0.1, 0.5], [-0.2, 0.17, 0.85], [0.35, 0.16, 1.15], [0.98, 0.1, 1.5]], 0.09, 0.07, R.light, { tseg: 4, rs: 3, ...plain });   // the root that holds it shut
   return o;
 }
 function stairUp() {
-  const o = parts(), b = o.prop, n = 6, run = 1.9 / n, lit = (y) => Math.max(0, Math.min(1, (y - 1.3) / 1.9));
+  const o = parts(), b = o.prop;
+  if (b.painted('int_stair_up')) { b.painted('int_stair_up_light'); return o; }
+  const n = 6, run = 1.9 / n, lit = (y) => Math.max(0, Math.min(1, (y - 1.3) / 1.9));
   for (let i = 0; i < n; i++) b.box(1.62, 0.26 * (i + 1), run, mix(i % 2 ? R.light : mix(R.light, R.bark, 0.4), R.day, i * 0.035), { y: 0.13 * (i + 1), z: 0.95 - run * (i + 0.5) });
   b.quad(1.7, 1.7, 0, { y: 2.35, z: -0.96, colorFn: (x, y) => mix(R.pit, R.day, lit(y) * 0.7), glowFn: (x, y) => 0.6 * lit(y), ...plain });   // the shaft it climbs into
   for (const s of [-1, 1]) limb(b, [[s * 0.92, 0, 0.9], [s * 0.94, 0.9, 0.1], [s * 0.9, 1.9, -0.7], [s * 0.6, 3.1, -0.86]], 0.1, 0.08, R.bark, { tseg: 5, rs: 4 });
   limb(b, [[-0.6, 3.05, -0.86], [0, 3.2, -0.82], [0.6, 3.05, -0.86]], 0.09, 0.09, R.bark, { tseg: 3, rs: 4 });
   return o;
 }
-function oilPipe() {
+/** v: 'elbow' round a corner (from its +z arm to its +x one), 'riser' out of the wall at -x and down it (painted only) */
+function oilPipe(P, v) {
   const o = parts(), b = o.prop;
+  if (b.painted('int_oil_pipe' + (v ? '_' + v : ''))) return o;
   b.box(0.11, 0.035, 1, KIT.brass, { y: 0.018, ...plain });
   b.box(0.17, 0.05, 0.08, mix(KIT.brass, R.bark, 0.5), { y: 0.025, z: -0.46, ...plain });
   return o;
 }
 function wickWheel() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_wick_wheel')) return o;
   b.cyl(0.08, 0.13, HUB_Y - 0.04, R.bark, { seg: 4, open: true, y: (HUB_Y - 0.04) / 2, z: -0.1 });
   for (const s of [-1, 1]) limb(b, [[s * 0.06, HUB_Y - 0.06, -0.12], [s * 0.42, 0.5, -0.3], [s * 0.72, 0.62, -0.62], [s * 0.62, 1.15, -0.98]], 0.075, 0.075, KIT.brass, { tseg: 4, rs: 3 });   // two oil pipes, curling away into the wall
   return o;
 }
 function wickRim() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_wick_rim')) return o;
   b.torus(0.45, 0.055, KIT.brass, { rs: 3, ts: 10 });
   for (const a of [0, Math.PI / 2]) b.box(0.86, 0.07, 0.05, R.light, { rz: a + 0.4 });
   b.octa(0.11, R.day, { z: 0.05, glow: 0.35, ...plain });
@@ -155,12 +170,14 @@ export const ROOTS = {
 function sparkRoot(P) {
   // (its upper end is the void's own colour, and no ink: nothing closes a room above its walls, and the cut would show; as the hanging roots', props-interior.js)
   const o = parts(), Q = ROOTS.spark_root, up = (y) => Math.max(0, Math.min(1, (y - 2.2) / 1.5)), look = { colorFn: (x, y) => mix(R.light, P.dark, up(y)), glowFn: (x, y) => 0.6 * up(y), ...plain };
+  if (o.prop.painted('spark_root')) return o;
   limb(o.prop, Q.pts, Q.r[0], Q.r[1], 0, { tseg: 12, ...look });
   limb(o.prop, [[1.02, 4, 1.5], [0.86, 3, 1.4], [0.75, 1.9, 1.22], [0.5, 1.45, 1.0], [0.56, 1.2, 0.86]], 0.08, 0.02, 0, { tseg: 7, rs: 4, ...look });
   return o;
 }
 function spiralRoot() {
   const o = parts(), b = o.prop, Q = ROOTS.spiral_root, [ex, , ez] = Q.pts.at(-1), wall = ex - 0.13;
+  if (b.painted('spiral_root')) return o;
   limb(b, Q.pts, Q.r[0], Q.r[1], R.light, { tseg: 14 });
   b.disc(0.5, R.pit, { seg: 14, ry: -Math.PI / 2, x: wall, y: 0.22, z: ez, ...plain });   // out into the dark
   b.torus(0.5, 0.1, R.bark, { rs: 4, ts: 14, ry: Math.PI / 2, x: wall, y: 0.22, z: ez });
@@ -210,6 +227,7 @@ function wallLow(P, more = '') {
 }
 function lanternPost() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_lantern_post')) return o;
   limb(b, [[0.02, -0.05, 0.02], [-0.04, 0.7, 0.03], [0.03, 1.5, -0.03], [0, 2.36, 0]], 0.12, 0.07, R.bark, { tseg: 5 });
   b.ico(0.1, R.light, { y: 2.38, sy: 0.7 });
   for (let i = 0; i < 3; i++) { const a = 0.5 + (i * Math.PI * 2) / 3, s = Math.sin(a), c = Math.cos(a); limb(b, [[s * 0.04, 0.3, c * 0.04], [s * 0.16, 0.1, c * 0.16], [s * 0.36, -0.03, c * 0.36]], 0.08, 0.04, R.bark, { tseg: 2, rs: 4 }); }
@@ -218,6 +236,7 @@ function lanternPost() {
 }
 function floorRoots() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_floor_roots')) return o;
   limb(b, [[-1, -0.14, -0.62], [-0.55, 0.07, -0.38], [0.2, 0.1, -0.5], [1, -0.14, -0.18]], 0.1, 0.07, R.bark, { tseg: 6 });
   limb(b, [[-1, -0.14, 0.3], [-0.4, 0.09, 0.02], [0.45, 0.09, 0.3], [1, -0.14, 0.1]], 0.11, 0.08, R.light, { tseg: 6 });
   limb(b, [[-0.62, -0.12, 1], [-0.4, 0.07, 0.6], [0.3, 0.09, 0.7], [0.8, -0.12, 1]], 0.09, 0.06, R.bark, { tseg: 5 });
@@ -225,15 +244,17 @@ function floorRoots() {
   return o;
 }
 /** S-093b: how far a root of the reliquary folds back (rad), and what is left of its size then (where they stand: js/realms/recipes/dungeon.js CAGE_AT) */
-export const CAGE = { tip: 2.25, open: 0.6 };
+export const CAGE = { tip: 2.25, open: 0.6, sink: -0.28 };   // (sink: m the painted roots slide down the stump, to lie near the floor)
 function reliquaryRoot() {
   const o = parts(), b = o.prop, C = 0x6f5a44, E = 0x8a5a3c;
+  if (b.painted('int_reliquary')) return o;
   limb(b, [[0, 0, -0.02], [0, 0.34, 0.2], [0, 0.72, 0.1], [0, 0.97, -0.19]], 0.085, 0.05, 0, { tseg: 3, rs: 3, colorFn: (x, y) => mix(E, C, Math.min(1, y)), glowFn: () => 0.14 });
   b.octa(0.085, 0x5c4210, { y: 0.95, z: -0.2, sy: 1.3, glow: 2.4, ...plain });   // (a dark colour that glows: gold in any light. 0xffe9a8 itself comes out white beside the prize's light and the Lantern)
   return o;
 }
 function pageStone(P) {
   const o = parts(), b = o.prop, C = mix(P.rock, R.bark, 0.4), dark = mix(P.rock, R.bark, 0.65);
+  if (b.painted('int_page_stone')) return o;
   b.box(1.04, 1.36, 0.32, C, { y: 0.68 }).box(0.8, 0.18, 0.3, C, { x: 0.04, y: 1.42, rz: -0.05 });
   b.ico(0.3, dark, { x: -0.58, y: 0.1, z: 0.1, sy: 0.6 }).ico(0.24, dark, { x: 0.6, y: 0.08, z: -0.05, sy: 0.7 });
   b.ico(0.22, R.moss, { x: 0.24, y: 1.5, sy: 0.32, ...plain }).ico(0.13, R.moss, { x: -0.45, y: 1.36, z: 0.04, sy: 0.4, ...plain });
@@ -241,6 +262,7 @@ function pageStone(P) {
 }
 function jarStone(P) {
   const o = parts(), b = o.prop, C = mix(P.rock, R.bark, 0.4), dark = mix(P.rock, R.bark, 0.65);
+  if (b.painted('int_jar_stone')) return o;
   b.cyl(0.46, 0.6, JAR_Y, C, { seg: 7, y: JAR_Y / 2, flat: true });
   b.ico(0.2, dark, { x: 0.58, y: 0.07, z: 0.24, sy: 0.7 }).ico(0.15, dark, { x: -0.55, y: 0.05, z: 0.3, sy: 0.7 });
   b.ico(0.16, R.moss, { x: -0.26, y: JAR_Y - 0.01, z: -0.16, sy: 0.3, ...plain });

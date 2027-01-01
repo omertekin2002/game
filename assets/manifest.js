@@ -81,6 +81,7 @@ window.ASSET_MANIFEST = {
     // realm bundles (S-029)
     sandbox_lilac_hd: { src: 'assets/realms/sandbox/sandbox_lilac_hd.ktx2', avg: [0.5475, 0.45133, 0.8402], realm: 'sandbox' },   // debug only: the sandbox's slot-0 ground (procedural, docs/art/prompts.md); fallback home's grass_hd
     // S-062 Under the Roots' bundle (js/realms/index.js REALMS.nook uses it too): the kit's root walls; the second one's gold veins glow
+    floor_earth_hd: { src: 'assets/realms/under_roots/floor_earth_hd.webp', lo: 'assets/realms/under_roots/floor_earth_hd_lo.webp', realm: 'under_roots' },
     wall_rootwood_hd: { src: 'assets/realms/under_roots/wall_rootwood_hd.webp', lo: 'assets/realms/under_roots/wall_rootwood_hd_lo.webp', realm: 'under_roots' },
     wall_glowroot_hd: { src: 'assets/realms/under_roots/wall_glowroot_hd.webp', lo: 'assets/realms/under_roots/wall_glowroot_hd_lo.webp', realm: 'under_roots' },
     // S-085 Duskwick's ground: the seven splat layers in slot order and the cliff (fallback: home's layer of the slot, tinted: js/layer-tint.js)
@@ -115,6 +116,7 @@ window.ASSET_MANIFEST = {
     moon: { src: 'assets/sprites/moon.webp', deferred: true },
     sky_isle: { src: 'assets/sprites/sky_isle.webp', deferred: true },
     grass_cards: { src: 'assets/sprites/grass_cards.webp', atlas: 'assets/sprites/grass_cards.json' },     // cells: short, airy, clover, seed_heads (bottom-aligned)
+    deco_cards: { src: 'assets/sprites/deco_cards.webp', atlas: 'assets/sprites/deco_cards.json' },
     flower_cards: { src: 'assets/sprites/flower_cards.webp', atlas: 'assets/sprites/flower_cards.json' },  // cells: daisies, cosmos, forget_me_nots, buttercups
     gt_foliage_card: { src: 'assets/sprites/gt_foliage_card.webp' },
     gt_foliage_card_b: { src: 'assets/sprites/gt_foliage_card_b.webp' },
@@ -128,6 +130,8 @@ window.ASSET_MANIFEST = {
     card_fx_torchflame: { src: 'assets/sprites/card_fx_torchflame.webp', frames: 6, fps: 10 },   // S-051: the torch flame, six 128 × 256 frames in a row
     card_fx_zpuff: { src: 'assets/sprites/card_fx_zpuff.webp' },   // S-086b: the puff over a Sleeping Acorn as it snores (js/acorns-mod.js), 128²; core: every land has them
     decal_plate: { src: 'assets/sprites/decal_plate.webp' },   // S-051: the pressure plate's top (seen from above)
+    lh_window: { src: 'assets/sprites/lh_window.webp' },
+    lh_window_night: { src: 'assets/sprites/lh_window_night.webp' },
     nook_window: { src: 'assets/realms/under_roots/nook_window.webp', realm: 'under_roots' },   // S-056b: the Woods path through the Nook's knot-hole windows (a round card); with the walls the Nook wears (S-087)
     nook_window_night: { src: 'assets/realms/under_roots/nook_window_night.webp', realm: 'under_roots' },   // ... by night; with the walls the Nook wears (S-087)
     decal_glowbud_door: { src: 'assets/realms/under_roots/decal_glowbud_door.webp', realm: 'under_roots' },   // S-062: the glowbud door's painted face (fallback: the code bud)
@@ -147,7 +151,11 @@ window.ASSET_MANIFEST = {
   },
   models: {
     hero: { src: 'assets/models/hero.glb', height: 1.0 },
+    kit_projectiles: { src: 'assets/models/kit_projectiles.glb' },
+    kit_rollo: { src: 'assets/models/kit_rollo.glb' },
     kit_pip: { src: 'assets/models/kit_pip.glb' },   // fitted embroidery, bracers and both sword tiers in each camera
+    kit_wardrobe: { src: 'assets/models/kit_wardrobe.glb' },
+    kit_mote: { src: 'assets/models/kit_mote.glb' },
     boss_shroom: { src: 'assets/models/boss_shroom.glb', height: 3.2, deferred: true },
     boss_crab: { src: 'assets/models/boss_crab.glb', height: 2.6, deferred: true },
     boss_frost: { src: 'assets/models/boss_frost.glb', height: 3.4, deferred: true },
@@ -159,16 +167,54 @@ window.ASSET_MANIFEST = {
     // npc_puddle: { src: 'assets/models/npc_puddle.glb', height: 0.12 },   // S-077: built in code until then (js/models.js frogDef)
     // npc_duck: { src: 'assets/models/npc_duck.glb', height: 0.5 },   // S-068b: the five of the Mayor's speech, built in code until then (js/models.js birdDef)
     // S-088, Wickhaven's moths: built in code until then (js/moth.js). One slot for every Wickling (js/content/folk.js `model`)
+    kit_wickhaven: { src: 'assets/realms/duskwick/kit_wickhaven.glb', realm: 'duskwick' },
+    kit_moths: { src: 'assets/realms/duskwick/kit_moths.glb', realm: 'duskwick' },
+    kit_landmarks: { src: 'assets/realms/duskwick/kit_landmarks.glb', realm: 'duskwick' },
+    kit_dusk_creatures: { src: 'assets/realms/duskwick/kit_dusk_creatures.glb', realm: 'duskwick' },
     // npc_wick: { src: 'assets/models/npc_wick.glb', height: 1.1 },
     // npc_flick: { src: 'assets/models/npc_flick.glb', height: 0.55 },
     // npc_kinako: { src: 'assets/models/npc_kinako.glb', height: 1.1 },   // S-092: built in code until then (js/cat.js)
     // npc_wickling: { src: 'assets/models/npc_wickling.glb', height: 0.75 },
+    kit_npc_nell: { src: 'assets/models/kit_npc_nell.glb' },
+    kit_npc_duck: { src: 'assets/models/kit_npc_duck.glb' },
+    kit_npc_puddle: { src: 'assets/models/kit_npc_puddle.glb' },
     kit_npc_frog: { src: 'assets/models/kit_npc_frog.glb' },
     kit_npc_bunny: { src: 'assets/models/kit_npc_bunny.glb' },
     kit_npc_owl: { src: 'assets/models/kit_npc_owl.glb' },
     kit_npc_mole: { src: 'assets/models/kit_npc_mole.glb' },
     // Named prop meshes in local metres. The chest lids pivot at their back hinges.
+    kit_plaza: { src: 'assets/models/kit_plaza.glb' },
+    kit_village_planting: { src: 'assets/models/kit_village_planting.glb' },
+    kit_cottages: { src: 'assets/models/kit_cottages.glb' },
     kit_village: { src: 'assets/models/kit_village.glb' },
+    kit_starters_meadow: { src: 'assets/models/kit_starters_meadow.glb' },
+    kit_starters_wild: { src: 'assets/models/kit_starters_wild.glb' },
+    kit_shells: { src: 'assets/models/kit_shells.glb' },
+    kit_woods: { src: 'assets/models/kit_woods.glb' },
+    kit_hidden: { src: 'assets/models/kit_hidden.glb' },
+    kit_dusk_keepsakes: { src: 'assets/models/kit_dusk_keepsakes.glb' },
+    kit_item_gets: { src: 'assets/models/kit_item_gets.glb' },
+    kit_hollow_prizes: { src: 'assets/models/kit_hollow_prizes.glb' },
+    kit_peaks: { src: 'assets/models/kit_peaks.glb' },
+    kit_gates: { src: 'assets/models/kit_gates.glb' },
+    kit_boat: { src: 'assets/models/kit_boat.glb' },
+    kit_sky_riders: { src: 'assets/models/kit_sky_riders.glb' },
+    kit_lamplighter: { src: 'assets/models/kit_lamplighter.glb' },
+    kit_lighthouse_room: { src: 'assets/models/kit_lighthouse_room.glb' },
+    kit_lighthouse: { src: 'assets/models/kit_lighthouse.glb' },
+    kit_sled: { src: 'assets/models/kit_sled.glb' },
+    kit_cellar: { src: 'assets/models/kit_cellar.glb' },
+    kit_grotto: { src: 'assets/models/kit_grotto.glb' },
+    kit_stones: { src: 'assets/models/kit_stones.glb' },
+    kit_chests_doors: { src: 'assets/models/kit_chests_doors.glb' },
+    kit_nook: { src: 'assets/models/kit_nook.glb' },
+    kit_glowbud: { src: 'assets/models/kit_glowbud.glb' },
+    kit_puzzle_pieces: { src: 'assets/models/kit_puzzle_pieces.glb' },
+    kit_cloudbell_play: { src: 'assets/models/kit_cloudbell_play.glb' },
+    kit_dungeon_shell: { src: 'assets/models/kit_dungeon_shell.glb' },
+    kit_root_rooms: { src: 'assets/models/kit_root_rooms.glb' },
+    kit_treasures: { src: 'assets/models/kit_treasures.glb' },
+    kit_cloudbell_isles: { src: 'assets/models/kit_cloudbell_isles.glb' },
     kit_chests: { src: 'assets/models/kit_chests.glb' },
     prop_home_well: { src: 'assets/models/prop_home_well.glb' },
     // S-004 reason props (code-built in js/props.js until a GLB from the ART BRIEF lands here):
@@ -317,6 +363,8 @@ window.ASSET_MANIFEST = {
     // gate_star_door: { src: 'assets/models/gate_star_door.glb', height: 2.8 },
     // S-084a Duskwick's own props (code-built in js/realms/props/duskwick.js; ART BRIEFs: atlas-isles.md#brief-duskwick-coral, #brief-duskwick-small). One mesh, named after
     // its slot, in local metres with kit_village's vertex data, origin at its foot. The coral is painted in its first colour, #ff8f7a: an instance's tint makes peach and rose of it:
+    kit_foliage: { src: 'assets/realms/duskwick/kit_foliage.glb', realm: 'duskwick' },
+    kit_coral_shore: { src: 'assets/realms/duskwick/kit_coral_shore.glb', realm: 'duskwick' },
     // duskwick_coral_shrub: { src: 'assets/realms/duskwick/duskwick_coral_shrub.glb', height: 1.0, realm: 'duskwick' },
     // duskwick_coconut_pile: { src: 'assets/realms/duskwick/duskwick_coconut_pile.glb', height: 0.75, realm: 'duskwick' },
     // S-084b its landmarks and houses (js/realms/props/duskwick-tower.js, duskwick-landmarks.js; ART BRIEFs: atlas-isles.md#brief-duskwick-tower, -wick-mast, -old-fan, -stilt-house,
@@ -395,6 +443,9 @@ window.ASSET_MANIFEST = {
     act_lock: { src: 'assets/ui/act_lock.webp' },
     act_map: { src: 'assets/ui/act_map.webp' },
     act_settings: { src: 'assets/ui/act_settings.webp' },
+    act_tool: { src: 'assets/ui/act_tool.webp' },
+    act_journal: { src: 'assets/ui/act_journal.webp' },
+    sword_steel: { src: 'assets/ui/sword_steel.webp' },   // Pip's first sword (js/hud/journal-items.js); sprites.sword_shiny is the shop's
     pic_mouse: { src: 'assets/ui/pic_mouse.webp' },
     pic_keycap: { src: 'assets/ui/pic_keycap.webp' },
     pic_controller: { src: 'assets/ui/pic_controller.webp' },
@@ -444,9 +495,14 @@ window.ASSET_MANIFEST = {
     card_boss_rollo: { src: 'assets/ui/cards/card_boss_rollo.webp' },   // S-062 (fallback: a drawn slate disc with two dots)
     // S-062 the painted faces of the dialogue box (512², core; js/ui.js say; fallback: a drawn disc with the initial)
     portrait_rollo: { src: 'assets/ui/portraits/portrait_rollo.webp' },
+    // what stands for a portrait of Wenna's: her gold leaf (256²; js/hud/icons.js leafHtml). Fallback: the
+    // drawing in that module (tools/art/ui-pictures)
+    portrait_wenna: { src: 'assets/ui/portrait_wenna.webp' },
     // S-062 loading cards (js/ui.js showRealmCard; fallback: loading_bg)
     load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', at: '70%', realm: 'under_roots' },
     load_sailing: { src: 'assets/ui/load_sailing.webp', lo: 'assets/ui/load_sailing_lo.webp', tall: 'assets/ui/load_sailing_tall.webp', at: '8%' },   // S-081: every crossing on the Dandelion (js/realms/manager.js)
+    map_home: { src: 'assets/ui/map_home.webp' },
+    minimap_home: { src: 'assets/ui/minimap_home.webp' },
     // S-085 Duskwick: its loading card (js/ui.js showRealmCard) and the painting under the markers of its map card (js/hud/nav.js; laid out on the
     // land by tools/maps/duskwick.py: run it again when the ground, a path or a deck moves)
     load_duskwick: { src: 'assets/realms/duskwick/load_duskwick.webp', lo: 'assets/realms/duskwick/load_duskwick_lo.webp', at: '83%', realm: 'duskwick' },

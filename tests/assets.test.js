@@ -202,14 +202,15 @@ describe('S-051 the interior kit\'s art (art-audio.md #dungeon-kit)', () => {
     expect(imageSize(join(ROOT, d.src))).toEqual([256, 256]);
     expect(statSync(join(ROOT, d.src)).size).toBeLessThanOrEqual(20 * KB1);
   });
-  test('the step grows core by ≤ 520 KB: its new files (the art and the kit module) ≤ 500 KB, 20 KB left for its edits', () => {
+  test('the step grows core by ≤ 545 KB: its new files (the art and the kit module) ≤ 525 KB, 20 KB left for its edits', () => {
     // core growth is the whole precache delta (decimal KB, as build-pages prints sizes). The step's new runtime files are
     // counted here; its edits to files that already shipped (the manifest, the fallbacks, the dungeon modules, the
     // in-page tests) measured 12 KB against its base and get the other 20 KB
+    // (500 KB until the art redraw: the module also takes the painted meshes of js/props.js' kits and skips what no one can see, 25 KB for that)
     const files = [...SETS.flatMap((k) => [M.textures[k].src, M.textures[k].lo]), M.billboards.card_fx_torchflame.src, M.billboards.decal_plate.src, 'js/props-interior.js'];
     const bytes = files.reduce((s, f) => s + statSync(join(ROOT, f)).size, 0);
     console.log('[assets] S-051 new core files', (bytes / 1000).toFixed(1), 'KB');
-    expect(bytes).toBeLessThanOrEqual(500 * 1000);
+    expect(bytes).toBeLessThanOrEqual(525 * 1000);
   });
 });
 
@@ -251,7 +252,7 @@ describe('S-062 Under the Roots and Sir Rollo (art-audio.md #under-roots)', () =
     const files = new Set(SECTIONS.flatMap((s) => Object.values(M[s]).filter((e) => e && e.realm === 'under_roots').flatMap((e) => [e.src, e.lo].filter(Boolean))));
     const total = [...files].reduce((s, x) => s + size(x), 0);
     console.log('[assets] S-062 the under_roots bundle', (total / 1000).toFixed(1), 'KB in', files.size, 'files');
-    expect(files.size).toBe(10);   // (S-087: the Nook's two window paintings came in from core)
+    expect(files.size).toBe(12);   // (S-087: the Nook's two window paintings came in from core; the art redraw: its earth floor, in two sizes)
     expect(total).toBeLessThanOrEqual(800 * 1000);
   });
   test('core: Sir Rollo\'s portrait (512² ≤ 60 KB) and card (384²); the step\'s new core files ≤ 110 KB together; his turnaround sheet stays in the docs', () => {
@@ -470,12 +471,10 @@ function limitsOf(sec, key, field, file) {
  *  [w, h] } the 1024² rule, each only up to the recorded value (they may not grow); a row covers only what it records.
  *  S-309 re-encodes them and empties the list; a row whose file is back within every limit must go. */
 const LEGACY = {
-  // the WP8 water and planks: jpgs (the bible's limits assume webp, art-audio.md #bundles §4.1); the splat layers, the
+  // the WP8 water: jpgs (the bible's limits assume webp, art-audio.md #bundles §4.1); the splat layers, the
   // cliff and the cobble are .ktx2 now (their own limits above)
   'assets/textures/water_hd.jpg': { bytes: 170909 },
   'assets/textures/water_hd_lo.jpg': { bytes: 57700 },
-  'assets/textures/planks_hd.jpg': { bytes: 182042 },
-  'assets/textures/planks_hd_lo.jpg': { bytes: 53167 },
 };
 
 /** every limit check over the manifest → { over: ['file: rule (have)'], grew: [...], stale: [...] } */

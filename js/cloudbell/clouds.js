@@ -1,6 +1,7 @@
 // The horizon below the quay. A two-tone sea of vapour down low, several
 // banks of round cumulus with parallax, and suspended rocks past the garden.
 import * as THREE from 'three';
+import { addPaintedPart } from '../props.js';
 import { ATMO, ATMO_GLSL } from '../sky.js';
 import { GB } from '../toon.js';
 import { getNoiseTex } from '../terrain.js';
@@ -54,6 +55,12 @@ function bank(art, rnd, k) {
     const a = (i + rnd() * 0.65) * TAU / 15 + k * 2.49;
     const r = (k === 0 ? 29 : k === 1 ? 53 : 90) + 19 * (rnd() - 0.5);
     const x = sin(a) * r, z = cos(a) * r, y = -8 + k * 3 + rnd() * (k === 2 ? 21 : 5), s = 4 + 3.7 * rnd() + k * 1.7;
+    const transform = new THREE.Matrix4().makeScale(s, s, s).setPosition(x, y, z);
+    if (addPaintedPart(b, ['cloud_a', 'cloud_b', 'cloud_c'][(i + k + Math.floor(i / 4)) % 3], transform)) {
+      // The old bank drew seven secondary puffs, with two samples apiece.
+      for (let j = 0; j < 14; j++) rnd();
+      continue;
+    }
     puff(x, y, z, 1.92 * s, 0.52 * s, 1.24 * s);
     for (let j = -3; j <= 3; j++) {
       const f = (1 - Math.abs(j) * 0.16) * s, h = f * (0.62 + rnd() * 0.55);
@@ -87,6 +94,12 @@ function skerries(art, rnd) {
   for (let i = 0; i < 17; i++) {
     const a = TAU * i / 17 + 0.35, r = 62 + rnd() * 52, s = 2.3 + rnd() * 5.2;
     const x = sin(a) * r, y = 5 + rnd() * 39, z = cos(a) * r;
+    const type = i === 14 ? 'fall' : i % 3 === 0 ? 'tower' : i % 2 ? 'ring' : 'trees';
+    const transform = new THREE.Matrix4().makeRotationY(a).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z);
+    if (addPaintedPart(b, 'skerry_' + type, transform)) {
+      for (let j = 0; j < 5; j++) rnd();   // five old crown heights
+      continue;
+    }
     const rock = new GB();
     rock.lathe([[0, -1.71], [0.26, -0.93], [0.63, -0.54], [0.91, -0.22], [1.03, 0], [0.91, 0.09], [0, 0.12]], 0, {
       seg: 9, flat: true, outline: false, colorFn: (x, y, z, nx) => y > 0 ? 0x94ca76 : nx > 0.25 ? 0x825681 : 0x4e4478 });

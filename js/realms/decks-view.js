@@ -4,6 +4,7 @@
 // pilings (js/props-kit.js kitJettyPost, S-068b) stand on the jetty and the pier; the boards, the thin posts and the rope are drawn here.
 import * as THREE from 'three';
 import { GB } from '../toon.js';
+import { paintedPart } from '../props.js';
 import { hash2, len2, TAU } from '../util.js';
 import { deckSides, deckStilts, deckTop } from './decks.js';
 
@@ -105,11 +106,57 @@ export function latticeGate(g) {
   return b.build();
 }
 
+/** Water, cobbles, reflected light and weeds share the original tide draw. Warp each
+ * unit rim and the water below it by the same polar function, following the reef. */
+function tideGeo(W, list, rims) {
+  const pos = [], col = [], normal = [], N = 56;
+  const stops = [[0, 0x1f8f95], [0.49, 0x289699], [0.78, 0x3fa79a], [0.93, 0x72c4b3], [1, 0xf6d6c8]];
+  const colors = stops.map(([, c]) => new THREE.Color(c));
+  list.forEach((p, i) => {
+    const phase = i * 2.4, c = Math.cos(phase), s = Math.sin(phase);
+    const edge = (a) => 1 + 0.134 * Math.sin(2 * a + i) + 0.087 * Math.sin(3 * a + 1.8 * i) - 0.053 * Math.cos(4 * a + i);
+    const point = (u, v, h) => {
+      const x = p.x + p.r * (c * u + s * v), z = p.z + p.r * (c * v - s * u);
+      return [x, W.hAt(x, z) + 0.03 + h, z];
+    };
+    let last;
+    stops.forEach(([r], j) => {
+      const row = Array.from({ length: N }, (_, k) => {
+        const a = k * TAU / N, d = r * edge(a);
+        return point(d * Math.sin(a) + 0.24 * (1 - r), d * Math.cos(a) - 0.15 * (1 - r), 0);
+      });
+      const vertex = (p, l) => { pos.push(...p); colors[l].toArray(col, col.length); normal.push(0, 1, 0); };
+      if (j) for (let k = 0; k < N; k++) {
+        const n = (k + 1) % N;
+        vertex(last[k], j - 1); vertex(row[k], j); vertex(row[n], j);
+        if (j > 1) { vertex(last[k], j - 1); vertex(row[n], j); vertex(last[n], j - 1); }
+      }
+      last = row;
+    });
+    const { position: P, color: C, normal: B } = rims[i % rims.length].geo.attributes;
+    for (let k = 0; k < P.count; k++) {
+      const x = P.getX(k), z = P.getZ(k), d = edge(Math.atan2(x, z));
+      pos.push(...point(x * d, z * d, P.getY(k)));
+      col.push(C.getX(k), C.getY(k), C.getZ(k));
+      normal.push(c * B.getX(k) + s * B.getZ(k), B.getY(k), c * B.getZ(k) - s * B.getX(k));
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  for (const [name, data] of [['position', pos], ['color', col], ['normal', normal]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, 3));
+  g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
 /** the still pools (W.tidePools) as one flat mesh: teal in the middle, pale at the edge. A tide pool lies on the reef and follows it,
  *  a hot pool is level */
 export function poolsGeo(W, kind) {
   const pos = [], col = [], c = new THREE.Color(), RINGS = [[0, '#2f938f'], [0.62, '#46b3a8'], [0.86, '#8fd6c4'], [1, '#f2ecd8']], N = 22;
   const list = (W.tidePools || []).filter((p) => p.kind === kind);
+  if (kind === 'tide' && list.length) {
+    const rims = ['pool_rim_a', 'pool_rim_b', 'pool_rim_c'].map(paintedPart);
+    if (rims.every(Boolean)) return tideGeo(W, list, rims);
+  }
   list.forEach((p, q) => {
     const at = (ring, k) => {
       const a = (k / N) * TAU, wob = kind === 'tide' ? 1 + 0.16 * Math.sin(a * 2 + q * 2.1) + 0.09 * Math.sin(a * 3 + q) : 1, r = p.r * RINGS[ring][0] * wob, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;

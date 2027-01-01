@@ -1,6 +1,8 @@
 // The islands have proper undersides, with fluted skirts, a brass string
 // course and pendants. Floors, paths and cast shadows are painted in metres.
 import * as THREE from 'three';
+import { addPaintedPart } from '../props.js';
+import { Assets } from '../assets.js';
 import { GB, toonMat } from '../toon.js';
 import { mulberry32, TAU } from '../util.js';
 import { DOCK, HARP, ISLANDS, plazaRadius } from './gardens.js';
@@ -10,7 +12,8 @@ const { sin, cos, PI } = Math;
 const hex = n => '#' + n.toString(16).padStart(6, '0');
 
 function terraceFloor(art, I, props, rnd) {
-  const canvas = document.createElement('canvas'), n = I === HARP ? 1536 : 768;
+  const canvas = document.createElement('canvas'), base = I === HARP ? 1536 : 768;
+  const n = Assets.lowRes ? base : Math.ceil((I.r + 0.32) * 100) * 2;
   canvas.width = canvas.height = n;
   const g = canvas.getContext('2d'), r = I.r, radius = r + 0.32, mid = I === HARP, plaza = plazaRadius(I);
   g.translate(n / 2, n / 2); g.scale(n / (2 * radius), n / (2 * radius));
@@ -22,6 +25,16 @@ function terraceFloor(art, I, props, rnd) {
   }
   function disc(x, z, d, hue) {
     g.fillStyle = hue; g.beginPath(); g.arc(x, z, d, 0, TAU); g.fill();
+  }
+  // Wash across the stone, with a hairline of light just inside the high edge.
+  function glaze(hue, x, z, path) {
+    g.fillStyle = hue; g.fill(path);
+    const wash = g.createLinearGradient(x - 0.31, z - 0.31, x + 0.31, z + 0.31);
+    wash.addColorStop(0, '#fff6c936'); wash.addColorStop(1, '#bd5e521a');
+    g.fillStyle = wash; g.fill(path);
+    g.save(); g.clip(path); g.translate(0.019, 0.019);
+    g.lineWidth = 0.022; g.strokeStyle = '#fff6d895'; g.stroke(path);
+    g.restore();
   }
   // The lush fringe of turf breaks up into little brush marks at the edge.
   disc(0, 0, radius * 1.05, '#71bd70');
@@ -38,8 +51,9 @@ function terraceFloor(art, I, props, rnd) {
     g.fillStyle = '#986458'; g.fillRect(-1.99, 0, 3.98, radius);
     for (let l = 0; l <= radius; l += 0.61) for (let j = 0; j < 6; j++) {
       const edge = j < 1 || j === 5;
-      g.fillStyle = edge ? '#327d80' : stone[Math.floor(rnd() * stone.length)];
-      g.fillRect(-1.95 + 0.655 * j, l, 0.625, 0.58);
+      const x = -1.95 + 0.655 * j, path = new Path2D();
+      path.roundRect(x, l, 0.625, 0.58, 0.047);
+      glaze(edge ? '#327d80' : stone[Math.floor(rnd() * stone.length)], x + 0.31, l + 0.29, path);
     }
     for (const x of [-1.32, 1.32]) {
       g.fillStyle = '#ffdb80'; g.fillRect(x - 0.04, 0, 0.08, radius);
@@ -51,10 +65,21 @@ function terraceFloor(art, I, props, rnd) {
   disc(0, 0, plaza, '#a76946');
   for (let i = 0, d = 0.28; d < plaza - 0.25; i++, d += 0.61) {
     const count = Math.max(5, Math.round(d * 6)), step = TAU / count;
-    g.lineWidth = Math.min(0.58, (plaza - d) * 2);
+    const half = Math.min(0.29, plaza - d), lo = Math.max(0.02, d - half), hi = d + half;
     for (let j = 0; j < count; j++) {
-      g.beginPath(); g.arc(0, 0, d, (j + i * 0.33) * step, (j + 1 + i * 0.33) * step - 0.034 / d);
-      g.strokeStyle = stone[Math.floor(rnd() * stone.length)]; g.stroke();
+      const a = (j + i * 0.33) * step, b = a + step - 0.034 / d, m = (a + b) / 2;
+      const p = new Path2D(), corner = Math.min(0.047, lo * (b - a) / 4);
+      // Round the radial ends, preserving the true arcs of both long edges.
+      p.arc(0, 0, hi, a + corner / hi, b - corner / hi);
+      p.quadraticCurveTo(hi * cos(b), hi * sin(b), (hi - corner) * cos(b), (hi - corner) * sin(b));
+      p.lineTo((lo + corner) * cos(b), (lo + corner) * sin(b));
+      p.quadraticCurveTo(lo * cos(b), lo * sin(b), lo * cos(b - corner / lo), lo * sin(b - corner / lo));
+      p.arc(0, 0, lo, b - corner / lo, a + corner / lo, true);
+      p.quadraticCurveTo(lo * cos(a), lo * sin(a), (lo + corner) * cos(a), (lo + corner) * sin(a));
+      p.lineTo((hi - corner) * cos(a), (hi - corner) * sin(a));
+      p.quadraticCurveTo(hi * cos(a), hi * sin(a), hi * cos(a + corner / hi), hi * sin(a + corner / hi));
+      p.closePath();
+      glaze(stone[Math.floor(rnd() * stone.length)], d * cos(m), d * sin(m), p);
     }
   }
   ring(plaza - 0.17, 0.4, '#784442'); ring(plaza - 0.17, 0.31, '#22858f');
@@ -76,7 +101,10 @@ function terraceFloor(art, I, props, rnd) {
   // Small tonal variations in the ceramic glaze and baked occlusion.
   for (let i = 0; i < 5200; i++) {
     const x = (rnd() * 2 - 1) * r, z = (rnd() * 2 - 1) * r;
-    disc(x, z, 0.009 + rnd() * 0.042, i % 2 ? '#fff9ce65' : '#6f323325');
+    const w = 0.08 + rnd() * 0.19;   // retain the old fleck stream
+    if (i % 37 || Math.hypot(x, z) > plaza - 0.42) continue;
+    g.fillStyle = i % 2 ? '#fff9ce30' : '#bc646323';
+    g.beginPath(); g.ellipse(x, z, w, 0.031, -0.38 + 0.19 * sin(i), 0, TAU); g.fill();
   }
   for (const p of props) {
     const x = p.x - I.x, z = p.z - I.z;
@@ -85,26 +113,45 @@ function terraceFloor(art, I, props, rnd) {
     shade.addColorStop(0, '#47213cbe'); shade.addColorStop(0.43, '#64283e75'); shade.addColorStop(1, '#44245200');
     disc(x, z, d, shade);
   }
-  const map = art.own(new THREE.CanvasTexture(canvas));
-  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  // After rotating XY onto XZ, the north edge is +V.
-  map.flipY = true;
-  const mat = art.own(toonMat({ map, vc: false, grad: 'terrain', rim: 0 }));
-  const mesh = new THREE.Mesh(art.own(new THREE.CircleGeometry(radius, 72).rotateX(-PI / 2)), mat);
-  mesh.position.set(I.x, I.y, I.z); mesh.receiveShadow = true;
-  art.root.add(mesh);
+  function lay(surface, geometry) {
+    const map = art.own(new THREE.CanvasTexture(surface));
+    map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    const mat = art.own(toonMat({ map, vc: false, grad: 'terrain', rim: 0 }));
+    const mesh = new THREE.Mesh(art.own(geometry.rotateX(-PI / 2)), mat);
+    mesh.position.set(I.x, I.y, I.z); mesh.receiveShadow = true;
+    art.root.add(mesh);
+  }
+  if (n === base) return lay(canvas, new THREE.CircleGeometry(radius, 72));
+  // Keep only the mosaic at 100 px/m. A matched pair of 72-sided edges
+  // meets on the turf, with a small margin beyond the joint for filtering.
+  const split = plaza + 0.14, half = Math.ceil((split + 0.09) * n / (2 * radius));
+  const inset = document.createElement('canvas'), outer = document.createElement('canvas');
+  inset.width = inset.height = 2 * half; outer.width = outer.height = base;
+  inset.getContext('2d').drawImage(canvas, half - n / 2, half - n / 2);
+  outer.getContext('2d').drawImage(canvas, 0, 0, base, base);
+  const center = new THREE.CircleGeometry(split, 72), uv = center.attributes.uv;
+  const factor = split * n / (2 * radius * half);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * factor + 0.5, (uv.getY(i) - 0.5) * factor + 0.5);
+  lay(inset, center);
+  lay(outer, new THREE.RingGeometry(split, radius, 72));
 }
 
-function skirt(b, I, rnd) {
+function skirt(b, I, rnd, ground) {
   const r = I.r, h = r * 0.86;
   const side = (k, y, height, col) => b.cyl(r + k, r + k - 0.07, height, col, { y, seg: 48, outline: false, open: true });
+  // GB.merge only forwards outlines that share the body geometry.
+  // Place the painted pieces in world space to keep their separate hulls.
+  const turn = ISLANDS.indexOf(I) * 5 * TAU / 14;
+  const m = new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(r, r, r)).setPosition(I.x, I.y, I.z);
+  const painted = addPaintedPart(ground, 'isle_skirt', m);
+  const vines = painted && addPaintedPart(ground, 'isle_vines', m);
   // Side profile doubles back at the keel. Keep the belly visible from
   // below when looking up through the skirts of the higher islands.
-  b.lathe([[0, -h], [r * 0.32, -0.68 * h], [r * 0.8, -0.38 * h], [r * 0.98, -1.41], [r + 0.02, -0.37]],
+  if (!painted) b.lathe([[0, -h], [r * 0.32, -0.68 * h], [r * 0.8, -0.38 * h], [r * 0.98, -1.41], [r + 0.02, -0.37]],
     0, { seg: 24, flat: true, outline: false, colorFn: (x, y, z, nx) => y < -h * 0.6 ? 0x3f3d69 : nx > 0 ? 0x95778b : 0x70587d });
   for (let i = 0; i < 24; i++) {
     const a = i * TAU / 24, h0 = (0.18 + 0.36 * rnd()) * h;
-    b.ico(1, [0x967179, 0x715379, 0x795781, 0xb98279][i % 4], {
+    if (!painted) b.ico(1, [0x967179, 0x715379, 0x795781, 0xb98279][i % 4], {
       ...around(a, r * 0.81, -h0 * 0.6 - 0.82), sx: r * 0.175, sy: h0 * 0.76, sz: r * 0.17, rx: 0.35, detail: 0, outline: false });
     if (i % 3 === 0) gem(b, 0.61, I.color, { ...around(a, r * 0.86, -2.52), sy: 3.45 });
   }
@@ -115,13 +162,13 @@ function skirt(b, I, rnd) {
   side(0.32, -0.19, 0.4, 0x579659);
   for (let i = 0; i < 56; i++) {
     const a = i * TAU / 56, s = 0.33 + 0.4 * rnd();
-    b.ico(1, [0x7dc454, 0x91ce58, 0x49ab75, 0x88bd55][i % 4],
+    if (!painted) b.ico(1, [0x7dc454, 0x91ce58, 0x49ab75, 0x88bd55][i % 4],
       { ...around(a, r + 0.09, -0.18), sx: 0.073 * r + 0.26, sy: s * 0.47, sz: s, detail: 0, outline: false });
     if (i % 4 === 0) {
       const h = 1.5 + rnd() * 2.6;
       b.cyl(0.033, 0.022, h, C.brass, { ...around(a, r + 0.25, -0.3 - h / 2), ...trim, seg: 4 });
       gem(b, 0.187, C.honey, { ...around(a, r + 0.25, -0.29 - h), sy: 2.6 });
-    } else if (i % 3 === 0) {
+    } else if (!vines && i % 3 === 0) {
       for (let j = 0; j < 6; j++) {
         b.ico(0.27, j % 2 ? 0x245a58 : 0x63ac58, { ...around(a + cos(j * 3.25) * 0.012, r + 0.43, -0.34 - j * 0.29),
           sx: 0.71, sy: 1.36 - j * 0.09, detail: 0, outline: false });
@@ -132,7 +179,12 @@ function skirt(b, I, rnd) {
 
 // A pair of wind-shaped trees on each terrace. Instead of leaves, these
 // carry little grape-like strings of papery, light-catching blossoms.
-function wisteria(b, col, rnd) {
+function wisteria(b, col, rnd, plants, id, transform) {
+  if (addPaintedPart(plants, 'wisteria_' + id, transform)) {
+    // Six limbs, each with two dimensions, five heights and three bunch sizes.
+    for (let i = 0; i < 60; i++) rnd();
+    return;
+  }
   b.lathe([[0, -0.1], [0.75, -0.09], [0.47, 0.26], [0.32, 0.9], [0.27, 2.17], [0.19, 3.28], [0, 3.92]], 0x743c4c, { seg: 10 });
   const low = new THREE.Color(col), high = new THREE.Color(0xfff6cd), c = new THREE.Color();
   const tint = (x, y, z, nx, ny) => c.copy(low).lerp(high, 0.09 + 0.6 * Math.max(ny, 0)).multiplyScalar(0.7 + 0.32 * ny);
@@ -195,13 +247,15 @@ export function terraces(art, W) {
   for (const I of ISLANDS) {
     const b = new GB();
     terraceFloor(art, I, W.props, rnd);
-    skirt(b, I, rnd);
+    skirt(b, I, rnd, ground);
     ground.merge(b, I);
     if (I === HARP) continue;
     for (const d of [-1, 1]) {
       const tree = new GB(), a = Math.atan2(-I.x, -I.z) + d * 1.98;
-      wisteria(tree, I === DOCK ? 0xf86380 : I.color, rnd);
-      plants.merge(tree, { x: I.x + sin(a) * (I.r - 2), y: I.y, z: I.z + cos(a) * (I.r - 2), ry: a, s: d > 0 ? 1 : 0.84 });
+      const x = I.x + sin(a) * (I.r - 2), z = I.z + cos(a) * (I.r - 2), s = d > 0 ? 1 : 0.84;
+      const m = new THREE.Matrix4().makeRotationY(a).scale(new THREE.Vector3(s, s, s)).setPosition(x, I.y, z);
+      wisteria(tree, I === DOCK ? 0xf86380 : I.color, rnd, plants, I === DOCK ? 'pink' : I.id, m);
+      plants.merge(tree, { x, y: I.y, z, ry: a, s });
     }
   }
   for (const br of W.bridges) dressBridge(plants, br);

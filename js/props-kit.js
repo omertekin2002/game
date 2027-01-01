@@ -155,9 +155,12 @@ export function kitJettyPost(short = false) {
   b.add(lid(P.r + 0.025, 7), 0xd6c39c, { y: P.rope + 0.05, rx: -Math.PI / 2, outline: false });
   return b;
 }
+/** the painted jetty lamp's glass (tools/art/lamplighter-kit): six tall bowed panes between its ribs, [distance from the axis, height over its middle] from the foot up */
+const LAMP_GLASS = [[0.17, -0.176], [0.189, -0.07], [0.187, 0.06], [0.162, 0.15]];
 /** a beacon's glass: eight round panes and, inside, the light itself. `pane`: 0..7 clockwise from the front, 8 the light;
- *  `disc`: 0 at a pane's middle, 1 at its edge. small: the jetty lamp's */
-export function panesGeo(small = false) {
+ *  `disc`: 0 at a pane's middle, 1 at its edge. small: the jetty lamp's; painted: its painted one's, whose own glass is milky: these are to be seen only while they
+ *  shine (`milk` 1) */
+export function panesGeo(small = false, painted = false) {
   const B = BEACON, s = small ? JETTY_LAMP.s : 1, y = small ? JETTY_LAMP.glass : B.glass, pos = [], nor = [], pane = [], disc = [];
   const push = (g, id, m, d) => {
     const q = g.index ? g.toNonIndexed() : g;
@@ -167,19 +170,24 @@ export function panesGeo(small = false) {
     if (q !== g) q.dispose();
     g.dispose();
   };
-  const m = new THREE.Matrix4(), size = small ? 0.17 : B.pane, seg = small ? 6 : 10;
-  for (let i = 0; i < 8; i++) {
+  const m = new THREE.Matrix4(), size = small ? 0.17 : B.pane, seg = small ? 6 : 10, milky = small && painted;
+  if (milky) for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) for (const k of [-1, 0]) {
+    const at = (c, r) => { const a = -(i / 6) * TAU + c * 0.47, [q, h] = LAMP_GLASS[r]; return [Math.sin(a) * q, y + h, Math.cos(a) * q, c, r]; }, A = at(k, j), C = at(k + 1, j), D = at(k + 1, j + 1), E = at(k, j + 1);
+    for (const p of [A, C, D, A, D, E]) { pos.push(p[0], p[1], p[2]); nor.push(p[0] / 0.19, 0, p[2] / 0.19); pane.push((i * 8) / 6); disc.push(p[3] || p[4] % 3 === 0 ? 1 : 0.1); }
+  }
+  else for (let i = 0; i < 8; i++) {
     const a = paneYaw(i);
     m.makeRotationY(a).setPosition(Math.sin(a) * B.ring * s, y, Math.cos(a) * B.ring * s);
     // (CircleGeometry's triangles are rim, rim, middle)
     push(new THREE.CircleGeometry(size * s, seg), i, m, (k) => (k % 3 === 2 ? 0 : 1));
   }
-  push(new THREE.IcosahedronGeometry(0.17 * s, small ? 0 : 1), 8, m.makeTranslation(0, y, 0), () => 0);
+  if (!milky) push(new THREE.IcosahedronGeometry(0.17 * s, small ? 0 : 1), 8, m.makeTranslation(0, y, 0), () => 0);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('pane', new THREE.Float32BufferAttribute(pane, 1));
   g.setAttribute('disc', new THREE.Float32BufferAttribute(disc, 1));
+  g.setAttribute('milk', new THREE.Float32BufferAttribute(disc.map(() => +milky), 1));
   g.computeBoundingSphere();
   return g;
 }
@@ -407,6 +415,25 @@ function skyMarks(z) {
   });
   return out;
 }
+/** the same on the painted door (tools/art/lamplighter-kit): the moon and the stars stand out of its boards, their tips round; a hair over the painted ones */
+function plumpMarks() {
+  const out = [], z = 0.087, push = (P, h, mid, k, phase) => {   // from its outline up to a shoulder, k of the way in, and over it
+    const T = [], S = P.map((p, i) => { const m = mid(i, p); return [p[0] + (m[0] - p[0]) * k, p[1] + (m[1] - p[1]) * k]; });
+    P.forEach((p, i) => { const j = (i + 1) % P.length, [a, b, c, d] = [[...p, z], [...P[j], z], [...S[j], z + h * 0.75], [...S[i], z + h * 0.75]], e = [...mid(i, p), z + h], f = [...mid(j, P[j]), z + h]; T.push(...a, ...b, ...c, ...a, ...c, ...d, ...d, ...c, ...f, ...d, ...f, ...e); });
+    out.push([soup(T), phase]);
+  };
+  const n = 12, P = [], C = [], turn = ([x, y]) => [-0.05 + x * Math.cos(0.5) - y * Math.sin(0.5), 1.93 + x * Math.sin(0.5) + y * Math.cos(0.5)], a0 = 0.98, lo = -Math.atan2(Math.sin(a0) * 0.3096, Math.cos(a0) * 0.3348 - 0.185);
+  const outer = (k) => { const a = a0 + (TAU - 2 * a0) * k; return turn([Math.cos(a) * 0.36, Math.sin(a) * 0.36]); }, inner = (k) => { const a = -lo + (TAU + 2 * lo) * k; return turn([0.185 + Math.cos(a) * 0.27, Math.sin(a) * 0.27]); };
+  for (let i = 0; i <= n; i++) P.push(outer(i / n));
+  for (let i = n; i >= 0; i--) P.push(inner(i / n));
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[P.length - 1 - i]; C.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); }
+  push(P, 0.052, (i) => C[i], 0.6, 0);
+  [[0.42, 2.27, 0.118], [-0.42, 2.29, 0.1], [0.6, 1.62, 0.11], [-0.6, 1.42, 0.12], [0.2, 1.16, 0.1], [-0.3, 0.82, 0.13], [0.52, 0.62, 0.1]].forEach(([x, y, r], i) => {
+    const S = Array.from({ length: 20 }, (_, k) => { const [a, q] = [[-0.225, 0.9], [0, 1], [0.225, 0.9], [Math.PI / 5, 0.56]][k % 4], b = (Math.floor(k / 4) / 5) * TAU + a + 0.12 * Math.sin(i * 2.1); return [x + Math.sin(b) * q * r, y + Math.cos(b) * q * r]; });
+    push(S.reverse(), 0.04, () => [x, y], 0.17, (i + 1) / 8);
+  });
+  return out;
+}
 /** the star door, shut (S-208 opens it): dark stone, a crescent moon and seven stars, dull until night (≤ 400, a proxy ≤ 180) */
 export function gateStarDoor() {
   const b = new GB(), q = new GB(), S = STAR_DOOR, dull = mix(KIT.night, KIT.stars, 0.6);
@@ -423,8 +450,8 @@ export function gateStarDoor() {
 
 /** what shines on a piece while it is lit, over the piece itself: kit_hollow_door its lamp's glass, kit_rootgate the light through
  *  the seams of its door and along the root's underside, gate_star_door its moon and stars. Attributes `color` (rgb, strength), and
- *  `phase` (> 0: twinkles) */
-export function litGeo(kind) {
+ *  `phase` (> 0: twinkles). painted: over its painted model */
+export function litGeo(kind, painted = false) {
   const pos = [], col = [], ph = [];
   const push = (g, colorAt, phase = 0, alpha = () => 1) => {
     const q = g.index ? g.toNonIndexed() : g, p = q.attributes.position;
@@ -432,8 +459,8 @@ export function litGeo(kind) {
     if (q !== g) q.dispose();
     g.dispose();
   };
-  if (kind === 'kit_hollow_door') push(new THREE.IcosahedronGeometry(0.094, 0).translate(...HOLLOW_DOOR.lamp), (x, y) => mix(KIT.lamp, KIT.core, 0.5 + (y - HOLLOW_DOOR.lamp[1]) * 6));
-  else if (kind === 'gate_star_door') for (const [g, phase] of skyMarks(STAR_DOOR.d / 2 + 0.022)) push(g, () => KIT.stars, phase);
+  if (kind === 'kit_hollow_door') push((painted ? new THREE.SphereGeometry(0.1165, 12, 6) : new THREE.IcosahedronGeometry(0.094, 0)).translate(...HOLLOW_DOOR.lamp), (x, y) => mix(KIT.lamp, KIT.core, 0.5 + (y - HOLLOW_DOOR.lamp[1]) * 6));
+  else if (kind === 'gate_star_door') for (const [g, phase] of painted ? plumpMarks() : skyMarks(STAR_DOOR.d / 2 + 0.022)) push(g, painted ? (x, y, z) => mix(0xf0d890, KIT.stars, (z - 0.087) / 0.03) : () => KIT.stars, phase);
   else if (kind === 'kit_rootgate') {
     const D = ROOT_DOOR, under = [], P = [];
     const amber = () => KIT.rootGlow, z = D.face + 0.028, hy = (x) => 2 * D.hy * Math.sqrt(1 - (x / D.hx) ** 2);

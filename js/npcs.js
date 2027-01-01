@@ -106,7 +106,7 @@ export class NPC {
         this.root.add(this.still);
       } else {
         this.parts = r.root;
-        this.afar = stillOf(r.root, 'npc:' + def.id);   // S-087: what he is from afar, in one piece (or null)
+        this.afar = stillOf(r.root, 'npc:' + def.id, r.stillPaint);   // S-087: what he is from afar, in one piece (or null)
       }
     }
     if (!glb && !look) this.root.scale.setScalar(def.id === 'shellby' ? 1.1 : 1.05);   // (a look record's rig has its height built in)

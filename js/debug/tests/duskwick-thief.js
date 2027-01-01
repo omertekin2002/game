@@ -4,6 +4,7 @@
 // (places on the top's floor within 2 m of it where the scene may find him, under the ledge too), door (the Tower door's W.interact record),
 // flat: his way up is no stair, at: [x, z, yaw] where he stands before the door, open: [x, z, yaw] (open ground, 3 m clear ahead), away: [x, z] (elsewhere in the land), off() }.
 // The `story` suite runs them in the sandbox round a stand-in (littleTower); the land's own suite can run the same list at the real Tower.
+import { hasPart } from '../../props.js';
 import * as THREE from 'three';
 import { SAVE_KEY } from '../../data.js';
 import { store } from '../../core.js';
@@ -364,7 +365,8 @@ export function thiefTests(arrive) {
       const m = put(state), shown = ['glints', 'hood', 'skull', 'eyes', 'brows', 'mouth', 'cowl', 'brooch', 'pendant'].filter((k) => m.nodes[k].visible);
       t.eq(shown.sort().join(), [...K.show].sort().join(), state + ': what shows');
       let tris = 0; m.root.traverseVisible((o) => { if (o.isMesh && o.material !== m.nodes.cloak.children[1].material && !o.material.isShaderMaterial) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; t.ok(!o.castShadow, state + ': no shadow'); });
-      t.ok(tris > 800 && tris <= 1500, state + ': at most 1,500 triangles', tris);
+      const most = hasPart('mote_hood') ? 8000 : 1500;   // (his painted kit, tools/art/mote; the code's own shapes)
+      t.ok(tris > 800 && tris <= most, `${state}: at most ${most} triangles`, tris);
       t.frames(120);
       t.eq(lights(game.scene), L0, state + ': no light of the scene');
       let lo = 9, hi = -9; for (let i = 0; i < 120; i++) { t.frames(1); const h = m.root.position.y - y; lo = Math.min(lo, h); hi = Math.max(hi, h); }

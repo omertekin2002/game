@@ -374,7 +374,7 @@ export function vaultDoor() {
 
 /** the Long House's round door, open (S-091b, js/lamps-mod.js), in the house's own frame: `room`, what is seen through it, laid over the painted door, warm from inside; `leaf`, the door itself about
  *  `hinge`, its left edge as one looks at it from within */
-export function longHouseDoor() {
+export function longHouseDoor(paintedRoom = null) {
   const r = 1.0, y = 1.26, z0 = LONG.round + 4.62, room = new GB(), leaf = new GB(), wall = (x, py) => { const d = Math.hypot(x, (py - y) - 0.1) / r; return mix(mix(0xf0a850, 0xb4602c, clamp(d * 1.5, 0, 1)), 0x3a2028, clamp((d - 0.55) * 2.4, 0, 1)); };
   room.cyl(r + 0.02, r + 0.02, 0.17, 0x3a2740, { y, z: z0 + 0.105, rx: Math.PI / 2, seg: 24, open: true, outline: false });   // (its jamb)
   room.add(new THREE.CircleGeometry(r + 0.02, 28), 0, { y, z: z0 + 0.19, outline: false, glow: 0.85, colorFn: wall });
@@ -393,7 +393,7 @@ export function longHouseDoor() {
   for (const f of [1, -1]) { for (let i = -2; i <= 2; i++) card(leaf, 0.03, 2 * Math.sqrt(X * X - (i * X * 0.36) ** 2) - 0.12, 0x2f7f78, { x: X + i * X * 0.36, z: f * 0.054, ry: f > 0 ? 0 : Math.PI }); leaf.sphere(0.07, DUSK.brass, { x: X * 1.72, y: -0.08, z: f * 0.09, ws: 6, hs: 4, outline: false }); }
   for (const e of [-1, 1]) card(leaf, 0.32, 0.42, e > 0 ? 0xf6ecd4 : 0xe6d6b6, { x: X + e * 0.16, y: 0.24, z: 0.075, ry: -e * 0.2 });
   for (const py of [0.42, -0.42]) leaf.box(0.52, 0.09, 0.125, DUSK.brassDark, { x: 0.26, y: py, outline: false });
-  return { room: room.build(), leaf: leaf.build(), hinge: [-X, y, z0 + 0.25] };
+  return { room: paintedRoom || room.build(), leaf: leaf.build(), hinge: [-X, y, z0 + 0.25] };
 }
 
 /** what stands in the way, at scale 1 (addProp's `collider`). The Tower's wall is laid a storey at a time by the recipe, a chimney's columns by chimneySolid */

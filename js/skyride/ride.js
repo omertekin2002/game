@@ -2,10 +2,10 @@
 // plaza. The grounded player remains the source of truth for every save.
 import * as THREE from 'three';
 import { sfx } from '../core.js';
-import { TAU, angDiff, clamp, lerp, smoothstep } from '../util.js';
+import { angDiff, clamp, lerp, smoothstep } from '../util.js';
 import { createNori } from './nori.js';
 import { createBell, createGates } from './bells.js';
-import { BEST, COUNT, LAUNCH, RADIUS, advance, installBell, makeCourse, newFlight } from './course.js';
+import { BEST, COUNT, LAUNCH, advance, installBell, makeCourse, newFlight } from './course.js';
 import { createRideHud } from './hud.js';
 import { createWake } from './wake.js';
 import { createAirship } from './airship.js';
@@ -44,17 +44,6 @@ function camera(game, course, f, p, calm, arrival) {
   eye.set(cx - Math.sin(yaw) * back, cy + height, cz - Math.cos(yaw) * back);
   look.set(cx, cy + lerp(0.47, 1.48 + narrow * 0.84, 1 - portrait), cz);
   return fov;
-}
-
-// Throw sparks from the circumference. Even a dead-centre catch leaves
-// Pip and the next gate readable through the open middle.
-function scatter(game, gate) {
-  const N = game.ui.reduced ? 6 : 29, c = Math.cos(gate.yaw), s = Math.sin(gate.yaw);
-  for (let i = 0; i < N; i++) {
-    const a = TAU * i / N, r = RADIUS * (0.85 + 0.18 * Math.cos(a * 5));
-    const x = r * Math.cos(a), y = r * Math.sin(a);
-    game.fx.sparkle(gate.x + x * c, gate.y + y, gate.z - x * s, i % 3 ? 0xffef91 : 0x88ffe1, 1, 0.23);
-  }
 }
 
 // Interpolate just the continuous channels. Ring hits, score and the
@@ -203,7 +192,7 @@ export default {
     if (this.previous.time < LAUNCH && f.time >= LAUNCH) sfx('skyLift');
     if (event?.hit) {
       chime(event.gate.i);
-      scatter(g, event.gate);
+      this.wake.burst(f.time, event.gate, this.course.sample(f.distance, f.side, f.up, at), this.course.gates[event.gate.i + 1]);
     }
     // Once the last ring has been judged, the final glide is optional.
     // Landing or quitting during it must preserve the score and unlocks.
@@ -267,7 +256,7 @@ export default {
     if (!this.shot) this.shot = g.view.setShot({ pos: eye, look, fov, cut: true, priority: 3 });
     else g.view.shots.move(this.shot, eye, look, null, fov);
     this.gates.update(frame, this.course, g.view.px);
-    this.wake.update(frame.time, frame.boost * g.view.feel.comfort.speed * cruise, n, eye);
+    this.wake.update(frame.time, frame.boost * g.view.feel.comfort.speed * cruise, n, eye, p.yaw, calm);
   },
   afterCamera() {
     if (this.flight) this.hud.update(this.flight);

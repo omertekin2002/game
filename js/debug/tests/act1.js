@@ -622,7 +622,7 @@ export default function register(suite) {
       t.eq(glowL.n + rings.length, game.world.deco.filter((d) => d.type === 'glowshroom').length, 'every glowshroom drawn once');
       const wm = wp9Mod(game);
       t.ok(wm.moss.group.userData.warm && sc.spring.group.userData.warm, 'the hidden parts are compiled by the boot warm-up (userData.warm)');
-      t.ok(wm.moss.tris <= 600, 'glow-moss ≤ 600 tris (ART BRIEF)', wm.moss.tris);
+      t.ok(wm.moss.tris <= (wm.moss.cards ? 600 : 3000), 'glow-moss ≤ 3000 tris (12 × 250), ≤ 600 on fallback', wm.moss.tris);
       const want = {
         'act1-fresh': { woods: { ringGlow: HEAL_SC.ring, moss: false }, shores: { dayLamp: false }, peaks: { spring: false } },
         'act1-1seed': { woods: { ringGlow: HEAL_SC.ringHealed, moss: true }, shores: { dayLamp: false }, peaks: { spring: false } },

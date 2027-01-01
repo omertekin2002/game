@@ -149,7 +149,9 @@ export default {
       }
       const s = e.state === 'windup' ? Ease.outBack(Math.min(1, k.wind * 1.6)) : 0;
       e.heldBall.visible = s > 0.01;
-      e.heldBall.scale.setScalar(Math.max(0.001, s));
+      const size = Math.max(0.001, s);
+      if (e.p.keep) { e.heldBall.position.set(0, e.p.hold, 0).applyQuaternion(k.n.body.quaternion); e.heldBall.quaternion.copy(k.n.body.quaternion); }   // it sways with the arms that hold it
+      e.heldBall.scale.set(size / k.sx, size / k.sy, size / k.sx);
     }
   },
   hooks: {

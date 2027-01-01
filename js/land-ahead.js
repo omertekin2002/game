@@ -50,7 +50,7 @@ export function landSteps(game, L) {
   out.push((put, own) => put(new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1)), own(glowMat()))));
   // (as many of each as there are: whether a prop has a far shape, and so which program draws it, goes by their number)
   for (const { type, s, n } of L.types) {
-    const all = view({}, (q) => q.buildInstanced(Array.from({ length: n }, () => ({ type, s, x: 0, y: 0, z: 0 }))));
+    const all = view({}, (q) => q.buildInstanced(Array.from({ length: n }, (_, i) => ({ type, s, x: (i % 16) / 10, y: 0, z: 0 }))));   // (spread out: scatter.js picks the look of a bush or a stone by its place)
     if (PROP_KIND[type] === 'grass') { out.push(() => propSteps(type, skin)); late.push(all); } else out.push(function* (put, own) { yield* propSteps(type, skin); yield; all(put, own); });
   }
   if (L.rootGates.length) for (const t of ['kit_rootgate', 'kit_rootgate_plug']) out.push(() => propSteps(t, skin));   // (two models for one row: each in its turn)

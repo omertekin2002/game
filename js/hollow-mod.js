@@ -157,7 +157,7 @@ export default {
       parent.add(q);
       return (x, k) => { mat.userData.glowK.value.x = x; mat.color.lerpColors(WHITE, GOLD, k); };
     };
-    const front = card(H.spiral, panel), back = card(H.back, g);
+    const front = card(H.spiral, panel), back = card(m.back || H.back, g);
     const bands = new Set(), others = [];
     g.traverse((o) => {
       o.userData.warm = true; o.userData.cull = { dist: DOOR.far };

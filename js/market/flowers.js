@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GB, meshWithOutline } from '../toon.js';
 import { TAU } from '../util.js';
-import { starShape } from '../props.js';
+import { addPaintedPart, starShape } from '../props.js';
 import { SONG } from '../cloudbell/gardens.js';
 
 export const GARLAND = 'market.garland';
@@ -20,9 +20,94 @@ export const worn = S => canWear(S, S?.flags?.[GARLAND]) ? S.flags[GARLAND] : 0;
 const { sin, cos, PI } = Math;
 const small = { ws: 8, hs: 5, outline: false };
 
+const blooms = ['', 'bloom_peach', 'bloom_daisy', 'bloom_iris', 'bloom_star'];
+function place(x, y, z, a, tilt, turn, r = 1) {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-tilt, a, turn, 'YXZ'));
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(r, r, r));
+}
+
+// GB stores separate corners on the skin and shared vertices on the hull.
+export function flipFaces(g) {
+  if (g.index) {
+    const idx = g.index.array;
+    for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
+  } else {
+    for (const attr of Object.values(g.attributes)) {
+      const v = attr.array, n = attr.itemSize;
+      for (let i = 0; i < v.length; i += 3 * n) {
+        for (let j = i; j < i + n; j++) [v[j], v[j + n]] = [v[j + n], v[j]];
+      }
+    }
+  }
+}
+
+// Fold the inverted hull into the same draw as the flowers. The small
+// world-space offset keeps the line fine when the whole wreath fits in 150px.
+export function boundFlowers(b) {
+  for (const hull of b.ol) {
+    const { position, normal } = hull.attributes;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(normal, i).multiplyScalar(.0021);
+      position.setXYZ(i, position.getX(i) + v.x, position.getY(i) + v.y, position.getZ(i) + v.z);
+    }
+    flipFaces(hull);
+    b.add(hull, 0x3a2a20, { outline: false });
+  }
+  b.ol.length = 0;
+  return b.build();
+}
+
+// Only the face of the wrist flower is visible. Keep its forward-facing
+// triangles in local space, before tilting the pad onto the bracelet.
+function frontSkin(g) {
+  const p = g.attributes.position;
+  const attrs = Object.values(g.attributes);
+  let end = 0;
+  for (let i = 0; i < p.count; i += 3) {
+    const x = p.getX(i), y = p.getY(i);
+    if ((p.getX(i + 1) - x) * (p.getY(i + 2) - y) <= (p.getY(i + 1) - y) * (p.getX(i + 2) - x)) continue;
+    for (const a of attrs) {
+      for (let j = 0; j < 3; j++) a.copyAt(end + j, a, i + j);
+    }
+    end += 3;
+  }
+  for (const [name, a] of Object.entries(g.attributes)) {
+    g.setAttribute(name, new THREE.BufferAttribute(a.array.subarray(0, end * a.itemSize), a.itemSize));
+  }
+}
+
 // Each flower sits in its own plane. The tips turn up, with a deeper
 // colour at the base. A lip underneath keeps it solid when seen edge-on.
 export function rosette(b, paint, r, x, y, z, a, tilt = 0.33, turn = 0, accent = false) {
+  const name = accent ? 'bloom_small' : blooms[styles.indexOf(paint)];
+  const wrist = r < .02;
+  const transform = place(x, y, z, a, tilt, turn, r);
+  if (addPaintedPart(b, name, wrist ? null : transform)) {
+    if (wrist) {
+      b.ol.pop();
+      const g = b.parts.at(-1);
+      frontSkin(g);
+      // The vertical sides of the daisy button are edge-on in this LOD.
+      // Lower its lid onto the cushion and sink the pad into the band.
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        if (name === 'bloom_daisy' && p.getZ(i) > .25) p.setZ(i, p.getZ(i) - .125);
+      }
+      g.translate(0, 0, -.106).applyMatrix4(transform);
+    }
+    if (accent) {
+      // Keep the pollen gold while tinting the cream felt per style.
+      const { color, glow } = b.parts.at(-1).attributes, dye = new THREE.Color(paint.small);
+      const ivory = new THREE.Color(styles[1].small);
+      for (let i = 0; i < color.count; i++) {
+        if (color.getZ(i) < .24) continue;
+        color.setXYZ(i, color.getX(i) * dye.r, color.getY(i) * dye.g / ivory.g, color.getZ(i) * dye.b / ivory.b);
+        if (paint.star) glow.setX(i, .22);
+      }
+    }
+    return;
+  }
   const n = accent ? 5 : paint.petals, v = [], colors = [];
   const ink = new THREE.Color(accent ? paint.small : paint.ink);
   const tip = new THREE.Color(accent ? paint.small : paint.light);
@@ -58,24 +143,48 @@ function garland(style, glb) {
   const rx = glb ? 0.244 : 0.184, rz = glb ? 0.204 : 0.17;
   const vine = style.star ? 0x314886 : 0x247555;
   const leaf = style.star ? 0x2ec0bb : 0x84cc3a;
-  for (let j = 0; j < 2; j++) {
-    const ring = [];
-    for (let i = 0; i <= 36; i++) {
-      const a = i * TAU / 36;
-      ring.push([sin(a) * rx, y + 0.012 * sin(a * 6 + PI * j) - 0.015 * cos(a), z + cos(a) * rz]);
+  // Half-ring stations in the hood frame, mirrored at the centre seams.
+  // Drop below the ears and sweep forward round their broad bases.
+  const stations = [
+    [0, y + .006, z + rz], [.094, .811, .138], [.169, .785, .111], [.218, .757, .096], [.256, .753, .091],
+    [rx + .028, .75, .051], [.257, .754, -.012], [.232, .754, -.051], [.214, .765, -.092],
+    [.163, .791, -.152], [.096, .813, -.21], [.05, .834, -.236], [0, .843, z - rz - .006],
+  ];
+  const route = stations.concat(stations.slice(1, -1).reverse().map(([x, h, v]) => [-x, h, v]));
+  const path = new THREE.CatmullRomCurve3(route.map(p => new THREE.Vector3(...p)), true);
+  const at = t => {
+    const a = TAU * t;
+    return glb ? path.getPointAt(t) : new THREE.Vector3(sin(a) * rx, y - .015 * cos(a), z + cos(a) * rz);
+  };
+  const ring = Array.from({ length: 73 }, (_, i) => at(i / 72).toArray());
+  b.tube(ring, .013, vine, { rs: 7, tseg: 84, outline: false });
+  const positions = [0, .07, .143, .237, .31, .374, .436, .5];
+  const angles = [0, .44, .46, 1.69, 2.12, 2.47, 2.75, PI];
+  for (let j = 0; j < 14; j++) {
+    const index = Math.min(j, 14 - j), side = j <= 7 ? 1 : -1;
+    const t = side > 0 ? positions[index] : 1 - positions[index], accent = !!(j % 2);
+    const a = glb ? side * angles[index] : TAU * t;
+    const p = at(t), h = p.y + (accent ? .029 : .002);
+    const leafOffset = index === 3 ? .004 : accent ? -.004 : .006;
+    const m = place(p.x + sin(a) * leafOffset, h, p.z + cos(a) * leafOffset,
+      index === 2 ? a * .55 : a, index === 3 ? .2 : .59, side * (accent ? .84 : -1.32), accent ? .99 : .88);
+    if (addPaintedPart(b, 'garland_leaf', m)) {
+      if (style.star) {
+        const c = b.parts.at(-1).attributes.color;
+        for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * .15, c.getY(i), c.getY(i) * .95);
+      }
+    } else {
+      b.ico(1, j % 3 ? leaf : vine, { x: p.x, y: h, z: p.z, ry: a, rz: (accent ? 1 : -1) * .49,
+        order: 'YXZ', sx: .088, sy: .028, sz: .021, detail: 0, outline: false });
     }
-    b.tube(ring, j ? 0.009 : 0.014, j ? leaf : vine, { rs: 5, tseg: 60, outline: false });
+    // A short calyx seats even the backward-tilted heads into the braid.
+    const seat = accent ? .016 : .009, reach = accent ? .03 : .016;
+    b.sphere(accent ? .021 : .018, vine, { ...small, ws: 7, hs: 4, x: p.x + sin(a) * seat,
+      y: p.y + seat, z: p.z + cos(a) * seat });
+    rosette(b, style, (accent ? .039 : .082) * (glb ? 1 : .84),
+      p.x + sin(a) * reach, p.y + (accent ? .024 : .013), p.z + cos(a) * reach, a, index === 2 ? .44 : .57, side * .13, accent);
   }
-  for (let j = 0; j < 12; j++) {
-    const a = TAU * j / 12, accent = j % 2;
-    const x = sin(a) * (rx + 0.011), v = z + cos(a) * (rz + 0.011), h = y - 0.015 * cos(a);
-    b.ico(1, j % 3 ? leaf : vine, { x, y: h + (accent ? 0.021 : -0.013), z: v, ry: a, rz: (accent ? 1 : -1) * 0.49,
-      order: 'YXZ', sx: 0.088, sy: 0.028, sz: 0.021, detail: 0, outline: false });
-    rosette(b, style, (accent ? 0.042 : 0.072) * (glb ? 1 : 0.84),
-      x + sin(a) * 0.014, h + 0.004, v + cos(a) * 0.014, a, 0.44, a * 2.6, !!accent);
-    if (accent) b.sphere(0.015, 0xffe6a0, { ...small, x: x + sin(a) * 0.013, y: h - 0.052, z: v + cos(a) * 0.013, glow: 0.48 });
-  }
-  return b.build();
+  return boundFlowers(b);
 }
 
 function corsage(style) {

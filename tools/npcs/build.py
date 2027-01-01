@@ -41,12 +41,12 @@ def oval(p, radii, c, n=10, m=6, outline=False, light=0, rot=origin):
              [tint(c, .93+.26*sin(t)) for t in ts], n, outline=outline, light=light)
 
 
-def part(name, joint='body', pivot=origin):
+def part(name, joint='body', pivot=origin, parent=origin, window=(360, 720)):
     # Only skin loops receive front-projected paint. Back loops sample the fur swatch.
     key = name + '_' + joint
     px, py, pz = pivot
     geo.verts[:] = [((x-px)/1000, (y+pz)/1000, (z-py)/1000) for x,y,z in geo.verts]
-    geo.finish(key, tuple(k/1000 for k in pivot))
+    geo.finish(key, tuple((k-p)/1000 for k,p in zip(pivot,parent)))
     obj = bpy.data.objects[key]
     if joint == 'head':
         mesh = obj.data
@@ -57,7 +57,10 @@ def part(name, joint='body', pivot=origin):
                 x, y, z = mesh.vertices[mesh.loops[i].vertex_index].co
                 coord = (.055, .945)
                 if is_skin:
-                    coord = (.5+x/.72, (z*1000+py-360)/720) if f.center.y < 0 else (.96, .12)
+                    bottom, size = window
+                    coord = (.5+x*1000/size, (z*1000+py-bottom)/size) if f.center.y < 0 else (.96, .12)
+                    if name == 'ribbit' and f.center.y >= 0:
+                        coord = (.5+x, (.012+.124*(z*1000+py-450)/540))
                 uv.data[i].uv = coord
         image = bpy.data.images.load(str(out / (name + '.png')))
         image.pack()
@@ -249,7 +252,7 @@ def ribbit():
     def brows(x,y,z,a,j):
         ridge = exp(-((abs(x)-157)/106)**2)
         weight = max(0,(y-691)/175)
-        return (x*(1+.03*exp(-((y-811)/54)**2)), y+weight*ridge*74,
+        return (x*(1+.03*exp(-((y-811)/54)**2)), y+weight*ridge*74 + min(1,weight**2)*exp(-(x/115)**2)*92 - weight**2*ridge*17,
                 z+max(0,cos(a))*weight*ridge*58)
     face([(463,76,76),(482,173,146),(515,251,194),(546,310,225),(578,342,244),
           (616,355,256),(650,353,258),(680,342,256),(719,319,249),(762,309,239),(802,301,221),
@@ -265,12 +268,19 @@ def ribbit():
     for a,b in zip(chain,chain[1:]):
         for i in range(3):
             bead(Vector(a).lerp(Vector(b),i/3),10,gold,7,light=.13)
-    with at((-14,940,-10),(0,0,.105)):
-        turn(origin,[(-52,113),(-9,171),(3,178),(14,174),(21,121),(40,116),
-                     (136,146),(152,147),(162,138),(163,119)],
-             [ink,chestnut,0x7d4734,bark,ink,bark,0x63352b,0x834933,0x5c3029,0x51272b],26)
-        turn(origin,[(25,123),(30,128),(63,136),(68,132)],[honey,gold,gold,bright],24,outline=False)
-        prism((0,47,133), star(22),8,bright,outline=False)
+    # Soft contact shade at the saddle. The brim rolls up clear of both brows.
+    for i,(x,z,y) in enumerate(geo.verts[:skin_end]):
+        k = exp(-((x+12)/191)**4-(z/170)**4)*max(0,min(1,(y-885)/67))
+        r,g,b = geo.colors[i]
+        geo.colors[i] = (r*(1-.26*k),g*(1-.17*k),b*(1-.18*k))
+    with at((-12,1000,-10),(0,0,pi/36)):
+        loft([(-36,76,77),(-19,114,116),(-4,167,164),(2,190,189),(10,197,192),
+              (18,195,189),(23,184,182),(21,170,165),(14,149,135),(13,116,109),
+              (34,115,111),(136,146,141),(152,147,142),(162,138,135),(163,119,116)],
+             [ink,bark,chestnut,0x7d4734,0x96553a,0x884733,0x70342a,bark,ink,ink,
+              bark,0x63352b,0x834933,0x5c3029,0x51272b],40)
+        turn(origin,[(37,123),(42,130),(74,139),(80,134)],[honey,gold,gold,bright],32,outline=False)
+        prism((0,58,135), star(22),8,bright,outline=False)
     part(name,'head',(0,490,0))
     for s in sides:
         arm(name,s,(231,376,82),merlot,gold,lime)
@@ -421,6 +431,7 @@ def hoot():
         part(name,'armL' if s>0 else 'armR',(s*237,396,75))
 
 
-for build in (digby, ribbit, clover, hoot):
-    build()
-bpy.ops.wm.save_as_mainfile(filepath=str(out / 'npcs.blend'), compress=True)
+if __name__ == '__main__':
+    for build in (digby, ribbit, clover, hoot):
+        build()
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / 'npcs.blend'), compress=True)

@@ -24,15 +24,17 @@
 // objects compose their matrix once (matrixAutoUpdate off); the moving parts (a chest lid, a shell, a lantern's paper,
 // the scarf, the spring, a thornvine ring) keep theirs.
 import * as THREE from 'three';
+import { REGION } from './data.js';
 import { CHUNK } from './world-const.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, sharedOutline, outlineMat, meshWithOutline, outlineGeometry, radialProfile, setHullProfile, weldIndexed, GB, U } from './toon.js';
 import { makeModel, Assets } from './assets.js';
 import { bedModel, gateModel, lookModel, rockModel } from './props-finds.js';
-import { propModel, skinGeo, landCards, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
+import { hasPart, propModel, skinGeo, landCards, HOME_CARDS, PROP_KIND, houseA, houseB, shopModel, greatTreeParts, bridgeGeo, CHEST, chestParts, lamplighterChestParts, rainbowShellModel, paradeLanternModels, secretModel, SHOP_COUNTER, PLUSHIE_SPOTS, PLUSHIE_SIZE, nightLightModel, spyglassModel, scarfRockModel, snowCradleModel, tallyCanvas, TALLY_SIZE, healSpringModel, SPRING, thornRingModel, gemPouchModel } from './props.js';
 import { hash2, Ease } from './util.js';
 import { G } from './core.js';
 import { GATES } from './gates.js';
+import { paintedPart } from './props.js';
 import { decoCovered } from './world-post.js';
 import { PILLAR_H, layOn } from './props-kit.js';
 import { perf as TP, world as TW } from './tune.js';
@@ -44,6 +46,27 @@ import { landmarkParts } from './realms/landmarks-view.js';
 
 /** how far a chest's lid opens (rad) */
 const CHEST_LID = 1.9;
+/** a mesh of many things merged in world coordinates casts only the shadows that can fall into the sun's shadow box: `balls` ([x, y, z, radius, start,
+ *  count]) are the things in it, start and count their part of the index (left out: the whole mesh). three only tests the ball round them all, so the
+ *  whole village was drawn into the shadow map for one house at the box's edge */
+export function shadowOnlyNear(root, balls) {
+  const v = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    let start = 0, count = Infinity;
+    o.onBeforeShadow = function (r, ob, cam, sun) {
+      const E = Math.max(sun.right, -sun.left, sun.top, -sun.bottom), G = this.geometry;
+      ({ start, count } = G.drawRange);
+      let a = Infinity, b = 0;
+      for (const [x, y, z, d, s = 0, n = Infinity] of balls) {
+        v.set(x, y, z).applyMatrix4(sun.matrixWorldInverse);
+        if (Math.abs(v.x) < E + d && Math.abs(v.y) < E + d) { a = Math.min(a, s); b = Math.max(b, s + n); }
+      }
+      G.setDrawRange(b ? a : 0, b ? b - a : 0);
+    };
+    o.onAfterShadow = function () { this.geometry.setDrawRange(start, count); };
+  });
+}
 export const LAYER_SHADOW = 4;   // WP7: shadow-only casters (enabled on the sun's shadow camera by the perf module)
 const TAU_ = Math.PI * 2;
 const THORN_GLB = { ring: 'thornvine_ring', pouch: 'home_gem_pouch' };   // S-013 model slots
@@ -195,7 +218,7 @@ function variant(kind, o, usage = 'inst') {
  *  ink (S-082a): the proxy's own hull fades out over these metres instead. No band: the kind's own outline. One material per layer (type): its radial profile (eye in the crown) is its own
  *  uniform; materials with the same flags share one program */
 function olVariant(kind, band, side = 0, range = null, type = '', cut = null, ink = null) {
-  const ol = KIND[kind].ol, cfg = typeof ol === 'string' ? OLC[ol] : ol;
+  const ol = kind === 'deco' ? TP.outline.shell : KIND[kind].ol, cfg = typeof ol === 'string' ? OLC[ol] : ol;
   const key = kind + '|ol' + side + '|' + (band ? band.join(',') : '-') + '|' + range + '|' + type;
   if (!variants.has(key)) variants.set(key, outlineMat({ ...(band ? { ...cfg, far: side ? ink || [1e9, 2e9] : [band[1], band[1] + 1], lodBand: band, lod: side, ...(side && range ? { instFade: range } : {}) } : cfg), ...(cut ? { cut } : {}) }));
   return variants.get(key);
@@ -210,7 +233,7 @@ function canopyCut(geo) {
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); top = Math.max(top, y); if (c.getX(i) > c.getY(i) * 1.2) continue; base = Math.min(base, y); R = Math.max(R, Math.hypot(p.getX(i), p.getZ(i))); }
   let keep = 0;
   for (let i = 0; i < p.count; i++) if (c.getX(i) > c.getY(i) * 1.2 && p.getY(i) >= base) keep = Math.max(keep, Math.hypot(p.getX(i), p.getZ(i)));
-  return R > 0 && base < top ? [base, R, Math.min(keep + 0.05, 0.45), top] : null;
+  return R > 0 && base < top ? [base, R, geo.userData.trunkRadius ?? Math.min(keep + 0.05, 0.45), top] : null;
 }
 const triCount = (g) => (g.index ? g.index.count / 3 : g.attributes.position.count / 3);
 
@@ -235,13 +258,24 @@ function proxyOf(geo, tris, type, skin = null) {
  *  both sides, lit like the ground (normals up), darker at the foot. */
 function cardTuft(spec, atlas) {
   const pos = [], nor = [], col = [], uv = [], [W, H] = atlas.size;
-  for (const [cell, h, x, z, yaw] of spec.quads) {
-    const c = atlas.cells[cell], hw = (h * c.w) / c.h / 2, dx = Math.cos(yaw) * hw, dz = -Math.sin(yaw) * hw;
-    const at = (s, v) => [x + dx * s, v * h - 0.02, z + dz * s, c.x + ((s + 1) / 2) * c.w, c.y + (1 - v) * c.h, v];
-    const a = at(-1, 0), b = at(1, 0), d = at(1, 1), e = at(-1, 1);
-    for (const q of [a, b, d, a, d, e, b, a, d, a, e, d]) {
-      const k = 0.5 + 0.5 * q[5];
-      pos.push(q[0], q[1], q[2]); nor.push(0, 1, 0); uv.push(q[3] / W, 1 - q[4] / H); col.push(spec.tint[0] * k, spec.tint[1] * k, spec.tint[2] * k);
+  for (const [cell, h, x, z, yaw, curve = [[0, 0], [0, 1]], scale = 1, fold = 0] of spec.quads) {
+    const c = atlas.cells[cell], [u, v, w, ht] = spec.crop?.[cell] || [0, 0, c.w, c.h];
+    const ca = Math.cos(yaw), sa = Math.sin(yaw), last = curve.length - 1;
+    // One more vertex on the midrib cups the lower frond. Its edges stay visible even edge-on.
+    const sink = spec.crop ? 0.06 : 0;
+    for (let j = 0; j < last; j++) {
+      // 0/1 are the lower corners, 2/3 the upper, 4 the shared midpoint of row 1.
+      const face = fold && j === 0 ? [0, 1, 4, 1, 3, 4, 0, 4, 2]
+        : fold && j === 1 ? [0, 4, 2, 4, 3, 2, 4, 1, 3] : [0, 1, 3, 0, 3, 2];
+      for (const i of [...face, ...face.slice().reverse()]) {
+        const row = i === 4 ? 1 : j + (i >> 1), side = i === 4 ? 0.5 : i & 1;
+        const [reach, rise] = curve[row], t = row / last;
+        const width = (side - 0.5) * h * w / ht * scale;
+        const k = 0.5 + 0.5 * t, out = reach - (i === 4 ? fold : 0);
+        pos.push(x + ca * width + sa * out * h, rise * h - 0.02 - sink * (1 - t), z - sa * width + ca * out * h);
+        nor.push(0, 1, 0); uv.push((c.x + u + side * w) / W, 1 - (c.y + v + (1 - t) * ht) / H);
+        col.push(spec.tint[0] * k, spec.tint[1] * k, spec.tint[2] * k);
+      }
     }
   }
   const g = new THREE.BufferGeometry(), n = pos.length / 3;
@@ -357,7 +391,10 @@ export class Scenery {
     // S-011: the fairy rings' glowshrooms (W.reasons home:reason-rings) have their own mesh (buildRings); W.deco is unchanged
     const ringIds = new Set(this.ringIds());
     const covered = decoCovered(W);   // (no tuft comes up through the paving, a bench, a beacon's plinth or anything else of the kit)
-    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !covered(d)));
+    // A scattered crystal can pierce the cradle. Leave the world's indices intact.
+    const nest = hasPart('snow_cradle') && (W.reasons || []).find((r) => r.kind === 'cradle');
+    const inNest = (d) => d.type === 'crystal' && nest && Math.hypot(d.x - nest.x, d.z - nest.z) < 0.95;
+    this.buildInstanced(W.deco.filter((d, i) => !ringIds.has(i) && !covered(d) && !inNest(d)));
     this.buildKit();
     this.buildBuildings();
     this.buildGreatTree();
@@ -440,7 +477,7 @@ export class Scenery {
     return v;
   }
   /** S-011: the warm spring (W.reasons home:heal-spring) and its steam, hidden until setSpring(true): one merged mesh
-   *  (props.js healSpringModel; disc, rim stones, crocuses) lying on the slope like the snow cradle, and 24 steam puffs in
+   *  (props.js healSpringModel; disc, rim stones, crocuses) level in its snow bank, and 24 steam puffs in
    *  one mesh (camera-facing quads moved in the vertex shader: they rise SPRING.rise m and fade, on U.uTime) */
   buildSpring() {
     const it = (this.W.reasons || []).find((r) => r.id === 'home:heal-spring');
@@ -455,8 +492,29 @@ export class Scenery {
     this.own(steam.geometry, steam.material);
     g.add(steam);
     g.position.set(it.x, it.y - 0.02, it.z);
-    const e = 0.6, n = _p.set(W.hAt(it.x - e, it.z) - W.hAt(it.x + e, it.z), 2 * e, W.hAt(it.x, it.z - e) - W.hAt(it.x, it.z + e)).normalize();
-    g.quaternion.setFromUnitVectors(_s.set(0, 1, 0), n).multiply(_q.setFromAxisAngle(_s.set(0, 1, 0), it.rot || 0));
+    g.rotation.y = it.rot || 0;
+    if (hasPart('heal_spring')) {
+      // Keep the surface just above the high shore. Only the foot of the bank follows
+      // the slope, on a disposable copy so returning to the island never stretches it twice.
+      let low = Infinity, downhill = 0;
+      for (let i = 0; i < 32; i++) {
+        const a = i * TAU_ / 32, h = W.hAt(it.x + SPRING.r * Math.sin(a), it.z + SPRING.r * Math.cos(a));
+        g.position.y = Math.max(g.position.y, h + 0.05 - SPRING.y);
+        if (h < low) { low = h; downhill = a; }
+      }
+      // The deep courses face local azimuth 5.6. Retain the original turn when
+      // they already face downhill, and align them on differently seeded slopes.
+      if (Math.cos(downhill - g.rotation.y - 5.6) < 0.94) g.rotation.y = downhill - 5.6;
+      const geo = this.own(body.geometry.clone()), p = geo.attributes.position;
+      body.geometry = geo;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < -1.79) {
+        _p.fromBufferAttribute(p, i).applyQuaternion(g.quaternion).add(g.position);
+        p.setY(i, Math.min(-1.8, W.hAt(_p.x, _p.z) - g.position.y - 0.16));
+      }
+      geo.computeBoundingBox(); geo.computeBoundingSphere();
+    } else {
+      g.quaternion.premultiply(layOn(W, it.x, it.z, 0.6, _q));
+    }
     g.userData.cull = { dist: HEAL_SC.springCull };
     g.userData.warm = true;   // hidden until healed: WP7's boot warm-up still compiles its programs
     g.visible = false;
@@ -531,11 +589,32 @@ export class Scenery {
   }
   buildInstanced(list) {
     const byType = new Map();
-    for (const p of list) { let a = byType.get(p.type); if (!a) byType.set(p.type, (a = [])); a.push(p); }
     const skin = (this.W.palette && this.W.palette.props) || null;   // S-084a: a land's own colours for the shipped props (js/realms/props/<land>.js)
-    for (const [type, items] of byType) {
-      const cards = landCards(type, skin), atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null, tufts = !!(atlas && atlas.cells);   // its painted tufts, once their picture is here
-      const model = tufts ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(type, skin);
+    for (const p of list) {
+      let look = p.type;
+      // (a second look is two to four more draw calls: Duskwick has room for them, home's village has not, and a turned bush or stone looks another one)
+      if (skin === 'duskwick' && look === 'bush' && hash2(Math.round(p.x * 10), Math.round(p.z * 10), 37) < 0.5) look = 'bush_b';
+      if ((look === 'rock' || look === 'boulder') && hasPart(look)) {
+        const alt = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 53) < 0.5;
+        const region = this.W.regionAt?.(p.x, p.z);
+        const suffix = skin === 'duskwick' ? (alt ? '_dusk_b' : '') :
+          region === REGION.PEAKS ? '_snow' : region === REGION.SHORES ? '_shore' : '';
+        if (suffix && hasPart(look + suffix)) look += suffix;
+      }
+      // Keep one layer on inland sand. Only the two coasts have room for three.
+      if (look === 'shell' && hasPart('shell') && (skin === 'duskwick' || this.W.regionAt?.(p.x, p.z) === REGION.SHORES)) {
+        const h = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 53);
+        const variant = h < 1 / 3 ? 'shell_b' : h < 2 / 3 ? 'shell_c' : 'shell';
+        if (hasPart(variant)) look = variant;
+      }
+      let a = byType.get(look);
+      if (!a) byType.set(look, (a = []));
+      a.push(p);
+    }
+    for (const [look, items] of byType) {
+      const type = items[0].type;
+      const cards = skin ? landCards(type, skin) : HOME_CARDS[type], atlas = cards && Assets.billboards[cards.key] ? Assets.atlas[cards.key] : null, tufts = !!(atlas && atlas.cells);   // its painted tufts, once their picture is here
+      const model = tufts ? cached('cards|' + type + '|' + skin, () => ({ geo: cardTuft(cards, atlas), ol: null })) : propModel(look, skin);
       if (!model || !model.geo) continue;
       const kind = KIND[PROP_KIND[type]] ? PROP_KIND[type] : 'solid';
       const base = mats()[kind];
@@ -544,24 +623,27 @@ export class Scenery {
       let smax = 0;
       for (const p of items) smax = Math.max(smax, p.s || 1);
       const cls = classOf(kind, bs.radius * smax);
-      const own = model.lod || null;   // S-082a: a model that brings its proxy ({ geo, hull, band, ink })
+      const together = model.lod?.together ? model.lod : null;
+      const own = together ? null : model.lod || null;   // S-082a: a model that brings its proxy ({ geo, hull, band, ink })
       const range = classRange(cls);
       // LOD: trees always; other classes when the model is heavy ([band start, band end, proxy triangles])
       // (a layer of a few instances, such as the 12 lamps or the one well, keeps its full model: the saving is nil)
-      const lodCfg = own ? own.band : cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
+      const lodCfg = together ? null : own ? own.band : cls === 'tree' ? [TP.lodBand[0], TP.lodBand[1], TP.lodTris] : TP.lod[cls] && triCount(model.geo) > TP.lodMin && n * triCount(model.geo) > TP.lodMinTotal ? TP.lod[cls] : null;
       // the welded draw copy of the model and its LOD proxy (+ the proxy's hull): cached with the model (derived())
       const geo = weldIndexed(model.geo), px = own ? { pg: weldIndexed(own.geo), hull: own.hull } : lodCfg ? proxyOf(model.plain || model.geo, lodCfg[2], type, skin) : null, pg = px ? px.pg : null;
       const band = pg ? [lodCfg[0], lodCfg[1]] : null;
       const cut = cls === 'tree' ? derived(model.geo, 'cut', () => canopyCut(model.geo)) : null;   // r3: canopy cutaway beside the TP camera (full model only)
       const L = {
-        type, kind, cls, n, items, cast: base.cast, rad: bs.radius, cy: bs.center.y, cut,
+        type, look, kind, cls, n, items, cast: base.cast, rad: bs.radius, cy: bs.center.y, cut,
         x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), r: new Float32Array(n),
         M: new Float32Array(n * 16), C: VARIATION[type] ? new Float32Array(n * 3) : null, hidden: new Uint8Array(n),
         slot0: new Int32Array(n).fill(-1), slot1: new Int32Array(n).fill(-1), slotS: new Int32Array(n).fill(-1), slotO: new Int32Array(n).fill(-1),
         range, band, far0: band ? band[1] : range ? range[1] : Infinity, far1: range ? range[1] : Infinity, olR: Infinity,
         m0: null, ol0: null, m1: null, olP: null, ms: null, msProxy: false, chunks: [], n0: 0, n0s: 0, nOl: 0, n1: 0, n1s: 0, ns: 0,
         // cone margin (deg): cheap short-range deco packs a much wider cone, so turning rarely re-packs it
-        margin: (cls === 'deco' || cls === 'glow' ? TP.coneMarginDeco : TP.coneMargin) * Math.PI / 180, v: null, dirty: true,
+        // Repack the two dense woods layers after 2° of yaw. Keep the full
+        // view, fade range, sphere padding and shadow-only slots.
+        margin: ((type === 'glowshroom' || type === 'stump') && hasPart(type) ? 4 : cls === 'deco' || cls === 'glow' ? TP.coneMarginDeco : TP.coneMargin) * Math.PI / 180, v: null, dirty: true,
       };
       items.forEach((p, k) => {
         this.composeFor(p);
@@ -613,8 +695,19 @@ export class Scenery {
         return m;
       };
       const fo = range ? { instFade: range } : {}, use = L.C ? 'instCol' : 'inst';
-      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...fo, ...(cut ? { cut } : {}) }, use) : variant(kind, fo, use);
+      const near = kind === 'bush' && (!skin || skin === 'duskwick') ? { ...fo, leafPrint: 'bush' } : fo;
+      // A forked pine keeps only its central bole. All other trees
+      // keep the old full bark mask, including bent palms and coconuts.
+      const bodyCut = cut && !model.geo.userData.trunkRadius ? [cut[0], cut[1], cut[1], cut[3]] : cut;
+      const mat0 = tufts ? this.own(toonMat({ ...KIND[kind].mat, ...fo, ...(!skin && { grad: 'terrain', rim: 0 }), map: Assets.billboards[cards.key], alphaTest: TP.grass.alphaTest })) : band ? variant(kind, { lod: 0, lodBand: band, ...near, ...(bodyCut ? { cut: bodyCut } : {}) }, use) : variant(kind, near, use);
       L.m0 = inst(geo, mat0, base.cast);
+      // Swap the whole house layer with hysteresis. A mixed view keeps the detailed
+      // cabins in one draw and one hull, without a second pair for distant cabins.
+      if (together) L.swap = { band: together.band, near: geo, ink: model.ol, far: weldIndexed(together.geo), hull: together.hull };
+      if (tufts && !skin) {
+        // Low quality switches the existing layer back to the code tuft. Keep its slots and cut state.
+        L.cards = { geo, mat: mat0, mesh: weldIndexed(propModel(type).geo), plain: variant(kind, fo, use), colors: L.C };
+      }
       // draw order (three sorts opaque meshes by renderOrder, then material id, then depth): the trees' full models first
       // (the big near occluders), every outline hull after the terrain (renderOrder 1), so hull and ground fragments
       // behind a body fail the early depth test. Same picture; 0.5-0.7 ms less GPU in the woods at 1080p
@@ -623,9 +716,9 @@ export class Scenery {
         L.m0.onBeforeShadow = function () { this.userData.full = this.count; this.count = L.n0s; };
         L.m0.onAfterShadow = function () { this.count = this.userData.full; };
       }
-      if (base.ol && model.ol) {
+      if ((base.ol || type === 'shell') && model.ol) {
         // its own material: no hull while the eye is inside this model's radial profile (in a pine tier, a bush, a crown)
-        const olm = olVariant(kind, band, 0, null, type, cut);
+        const olm = olVariant(kind, band, 0, null, skin ? look + '@' + skin : look, cut);
         setHullProfile(olm, derived(model.ol, 'prof', () => radialProfile(model.ol)));
         const om = this.own(new THREE.InstancedMesh(model.ol, olm, n));   // own instance buffer: only the items inside the hull's fade end
         om.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -654,6 +747,29 @@ export class Scenery {
       // (no instance colours, its own instanced material: drawn by the depth pass only)
       if (base.cast) { L.ms = inst(pg || geo, variant(kind, {}, 'inst'), true, false); L.ms.layers.set(LAYER_SHADOW); L.ms.receiveShadow = false; L.msProxy = !!pg; }
       this.layers.push(L);
+    }
+  }
+  /** Match NearGrass's splat tint once per build, and share its quality setting. */
+  setGroundCards(tint) {
+    for (const L of this.layers) {
+      const c = L.cards;
+      if (!c) continue;
+      if (tint && !c.tinted) {
+        c.tinted = c.colors.slice();
+        const W = this.W, A = W.splatK && W.splatA;
+        for (let i = 0; i < L.n; i++) {
+          const k = A ? W.splatK(L.x[i], L.z[i]) * 4 : 0;
+          const f = A?.[k + 1] || 0, m = A?.[k + 2] || 0, g = A?.[k] || (f + m ? 0 : 1);
+          for (let j = 0; j < 3; j++) {
+            const t = (g * tint.grass[j] + f * tint.forest[j] + m * tint.meadow[j]) / (g + f + m);
+            c.tinted[i * 3 + j] *= L.type === 'flowers' ? 0.75 + 0.25 * t : t;
+          }
+        }
+      }
+      L.m0.geometry = tint ? c.geo : c.mesh;
+      L.m0.material = tint ? c.mat : c.plain;
+      L.C = tint ? c.tinted : c.colors;
+      L.dirty = true;
     }
   }
   composeFor(p) {
@@ -755,6 +871,13 @@ export class Scenery {
         if (!cone && L.ms && !off && d < 120 && inBox(k)) tmp.e[ne++] = k;
       }
     }
+    if (L.swap) {
+      const s = L.swap, limit = s.band[L.m0.geometry === s.far ? 0 : 1];
+      const far = !off && !L.items.some((_, k) => Math.hypot(L.x[k] - v.x, L.z[k] - v.z) < limit);
+      L.m0.geometry = far ? s.far : s.near;
+      if (L.ol0) L.ol0.geometry = far ? s.hull : s.ink;
+      if (L.ms) L.ms.geometry = s.far;
+    }
     L.n0 = na + nb; L.n0s = na; L.nOl = no; L.n1 = nc + nd; L.n1s = nc; L.ns = ne;
     writeMesh(L, L.m0, L.slot0, tmp.a, na, tmp.b, nb);
     if (L.ol0) writeMesh(L, L.ol0, L.slotO, tmp.o, no, null, 0);
@@ -768,8 +891,10 @@ export class Scenery {
     this.cullOff = !!on; this.dirty = true;
     const BIG = [1e9, 2e9], keep = this._base || (this._base = new Map());
     for (const L of this.layers) {
-      for (const m of [L.m0, L.ol0, L.m1, L.olP, L.ms]) {
-        const u = m && m.material.userData;
+      const mats = [L.m0, L.ol0, L.m1, L.olP, L.ms].map((m) => m && m.material);
+      if (L.cards) mats.push(L.cards.mat, L.cards.plain);   // the quality level swaps the two: both follow
+      for (const m of mats) {
+        const u = m && m.userData;
         if (!u) continue;
         for (const k of ['lodBand', 'instFade', 'far']) {
           const un = u[k];
@@ -786,7 +911,7 @@ export class Scenery {
     let tris = 0;
     for (const L of this.layers) {
       const t0 = L.m0.geometry.index ? L.m0.geometry.index.count / 3 : L.m0.geometry.attributes.position.count / 3;
-      out.layers[L.type] = { cls: L.cls, n: L.n, full: L.n0, outlined: L.nOl, proxy: L.n1, proxyHull: !!L.olP, proxyShadow: L.n1s, shadowOnly: L.ns, lodTris: L.lodTris || null };
+      out.layers[L.look] = { cls: L.cls, n: L.n, full: L.n0, outlined: L.nOl, proxy: L.n1, proxyHull: !!L.olP, proxyShadow: L.n1s, shadowOnly: L.ns, lodTris: L.lodTris || null };
       tris += L.n0 * t0;
     }
     out.fullTris = tris;
@@ -803,6 +928,8 @@ export class Scenery {
     const put = (k) => mergeGeometries(all.map(([m, at]) => m[k].clone().rotateY(at.rot).translate(at.x, at.y - 0.05, at.z)), false);
     const g = meshWithOutline(this.ownBuilt({ geo: put('geo'), ol: put('ol') }), big.m, big.ol, { receive: true });
     g.name = 'buildings';
+    let start = 0;
+    shadowOnlyNear(g, all.map(([m, at]) => { const n = m.geo.index ? m.geo.index.count : m.geo.attributes.position.count; start += n; return [at.x, at.y + 2.4, at.z, 5, start - n, n]; }));
     g.userData.cull = { dist: Infinity };   // built in world coordinates (origin at 0, 0): never by distance
     this.root.add(g);
   }
@@ -857,6 +984,7 @@ export class Scenery {
     const g = new THREE.Group();
     g.name = 'boughs';
     g.userData.cull = { dist: BOUGH.cull, fade: 0 };
+    if (hasPart('bough_bloom')) return this.paintedBoughs(T, g, H);
     const gb = new GB();
     const list = BOUGHS.map((b, bi) => {
       const az = boughAz(b), sx = Math.sin(az), sz = Math.cos(az), R = B.r * H + b.steps * B.step, r0 = R - B.len * H;
@@ -922,15 +1050,119 @@ export class Scenery {
     this.boughs = { group: g, branch, leaf, bloom, list, cards, H, tris: triCount(built.geo) };
     for (const b of list) this.poseBough(b);
   }
+  /** Share the four existing bough draws. The cloud and its ink grow in
+   *  the branch buffers, the two instanced meshes carry leaves and flowers. */
+  paintedBoughs(T, g, H) {
+    const B = BOUGH, wood = weldBuilt(paintedPart('bough_branch')), puff = weldBuilt(paintedPart('bough_bloom'));
+    const colours = [
+      [0xffc2d6, 0xf58bb0, 0xcf5f8c], [0xeaf7ff, 0xa9d4f7, 0x6fa3dc],
+      [0xffd0c0, 0xff9280, 0xd9604f], [0xfff0c0, 0xffd36b, 0xdc9a3a],
+    ];
+    // The south fork sits higher to clear Wenna, the west just under the hanging leaves.
+    const steps = [5, 8, 1, 8], height = [0.586, 0.586, 0.635, 0.566];
+    const list = BOUGHS.map((b, i) => {
+      const az = boughAz(b), R = B.r * H + steps[i] * B.step;
+      const c = new THREE.Vector3(0, H * height[i], R).applyAxisAngle(THREE.Object3D.DEFAULT_UP, az);
+      return { ...b, steps: steps[i], i, az, R, c, on: false, t: B.grow };
+    });
+    const clouds = [], built = {};
+    for (const key of ['geo', 'ol']) {
+      const base = wood[key], shape = puff[key], count = shape.attributes.position.count;
+      // Seat the cut ends inside both canopy states while keeping each tip at c.
+      const stems = list.map(({ az, c, i }) => {
+        const rootLift = [0.92, 0.38, 0, 0.46][i];
+        const stem = base.clone().translate(0, -0.88, -3.6);
+        stem.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0, 0, -rootLift / 3.6));
+        return stem.rotateY(az).translate(c.x, c.y, c.z);
+      });
+      const caps = list.map(({ az, c, i }) => {
+        const cap = shape.clone().rotateY(az).translate(c.x, c.y, c.z);
+        if (key === 'geo') {
+          // Only the puff has one of the three north key colours. Leave the
+          // little flowers between lobes cream and gold.
+          const a = cap.attributes.color, palette = colours[i].map(v => new THREE.Color(v));
+          for (let j = 0; j < a.count; j++) {
+            const k = colours[0].indexOf(_c.fromBufferAttribute(a, j).getHex());
+            if (k >= 0) { const v = palette[k]; a.setXYZ(j, v.r, v.g, v.b); }
+          }
+        }
+        return cap;
+      });
+      const geo = built[key] = this.own(mergeGeometries([...stems, ...caps]));
+      geo.computeBoundingSphere();
+      const pos = geo.attributes.position, rest = pos.array.slice(), first = base.attributes.position.count * list.length;
+      // Keep the initial bounds through the animation, including the outBack overshoot.
+      geo.boundingSphere.radius += 0.25;
+      const stemIndices = base.index.count * list.length, block = shape.index.count;
+      const capIndices = geo.index.array.slice(stemIndices);
+      let mask = -1;
+      clouds.push((b, e) => {
+        const start = first + count * b.i, c = b.c;
+        for (let j = start; j < start + count; j++) {
+          const k = j * 3;
+          pos.setXYZ(j, c.x + (rest[k] - c.x) * e, c.y + (rest[k + 1] - c.y) * e, c.z + (rest[k + 2] - c.z) * e);
+        }
+        pos.needsUpdate = true;
+        // Pack only active crowns, even if the player places the seeds out of order.
+        const active = list.reduce((bits, x) => (x.on || x.t < B.grow) ? bits | (1 << x.i) : bits, 0);
+        if (mask === active) return;
+        mask = active;
+        let end = stemIndices;
+        for (const x of list) if (active & (1 << x.i)) {
+          geo.index.array.set(capIndices.subarray(block * x.i, block * (x.i + 1)), end);
+          end += block;
+        }
+        geo.index.needsUpdate = true;
+        geo.setDrawRange(0, end);
+      });
+    }
+    const big = mats().big, branch = meshWithOutline(built, big.m, big.ol, { cast: false });
+    const inst = (name) => {
+      const geo = this.own(weldIndexed(paintedPart(name).geo)), mat = variant('big', {}, name === 'bough_leaf' ? 'inst' : 'instCol');
+      return this.own(new THREE.InstancedMesh(geo, mat, list.length * B.cards));
+    };
+    const leaf = inst('bough_leaf'), bloom = inst('bough_flower'), cards = [];
+    // Fourteen exposed flower seats, in local space relative to the fork.
+    const seats = [
+      [-1.29,-.068,-.058,.759, -.55,-.67,.47], [-1.29,-.068,-.058,.759, -.45,.33,.81],
+      [-1.29,-.068,-.058,.759, -.57,-.25,-.78], [-.618,.416,-.248,.861, -.23,.91,.32],
+      [-.618,.416,-.248,.861, -.04,.05,-.98], [.44,.454,-.16,.911, .49,.46,.74],
+      [.44,.454,-.16,.911, .41,.18,-.91], [1.292,-.09,.057,.741, .43,-.79,.44],
+      [1.292,-.09,.057,.741, .23,.14,.97], [1.292,-.09,.057,.741, .5,-.18,-.84],
+      [-.568,-.246,.39,.863, -.25,.18,.94], [-.568,-.246,.39,.863, .18,-.97,.22],
+      [.54,-.258,.44,.83, .21,-.91,.35], [.54,-.258,.44,.83, .65,.18,.74],
+    ];
+    const up = THREE.Object3D.DEFAULT_UP, forward = new THREE.Vector3(0, 0, 1), white = new THREE.Color(1, 1, 1);
+    for (const b of list) {
+      for (let k = 0; k < B.cards; k++) {
+        const [x, y, z, r, nx, ny, nz] = seats[k], slot = cards.length;
+        const n = new THREE.Vector3(nx, ny, nz).normalize(), s = 0.89 + 0.14 * hash2(b.i, k, 7);
+        const p = new THREE.Vector3(x, y, z).addScaledVector(n, r * 0.975).applyAxisAngle(up, b.az).add(b.c);
+        const q = new THREE.Quaternion().setFromUnitVectors(forward, n.applyAxisAngle(up, b.az));
+        const leafQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.48 * Math.sin(1.6 * k) - 0.3, b.az + 2.4 * k, 0, 'YXZ'));
+        cards.push({ b, slot, p, q, s, root: b.c, leafQ });
+        bloom.setMatrixAt(slot, _m.compose(p, q, _s.setScalar(s)));
+        leaf.setMatrixAt(slot, _m.compose(b.c, leafQ, _s));
+        bloom.setColorAt(slot, _c.setHex(b.tint).lerp(white, 0.52));
+      }
+    }
+    leaf.computeBoundingSphere(); bloom.computeBoundingSphere();
+    bloom.boundingSphere.radius += 0.25;
+    g.add(branch, leaf, bloom); T.group.add(g);
+    this.boughs = { group: g, branch, leaf, bloom, list, cards, H, tris: triCount(built.geo), cloud: (b, e) => clouds.forEach(f => f(b, e)) };
+    for (const b of list) this.poseBough(b);
+  }
   /** write one bough's cards for its state: leaf scale 1 − e and blossom scale e (e eased by Ease.outBack while
    *  blossoming); a mesh with nothing to show is hidden (no draw call) */
   poseBough(b) {
     const Bo = this.boughs, B = BOUGH;
     const k = Math.min(1, b.t / B.grow), e = b.on ? Ease.outBack(k) : 1 - k, l = b.on ? 1 - k : k;
+    if (Bo.cloud) Bo.cloud(b, e);
     for (const c of Bo.cards) {
       if (c.b !== b) continue;
-      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, e) * c.s)); Bo.bloom.setMatrixAt(c.slot, _m);
-      _m.compose(c.p, c.q, _s.setScalar(Math.max(0, l) * c.s)); Bo.leaf.setMatrixAt(c.slot, _m);
+      const p = Bo.cloud ? _p.lerpVectors(b.c, c.p, e) : c.p;
+      _m.compose(p, c.q, _s.setScalar(Math.max(0, e) * c.s)); Bo.bloom.setMatrixAt(c.slot, _m);
+      _m.compose(c.root || c.p, c.leafQ || c.q, _s.setScalar(Math.max(0, l) * c.s)); Bo.leaf.setMatrixAt(c.slot, _m);
     }
     Bo.bloom.instanceMatrix.needsUpdate = true; Bo.leaf.instanceMatrix.needsUpdate = true;
     const busy = (x) => x.t < B.grow;
@@ -1096,20 +1328,20 @@ export class Scenery {
     if (rests) { const q = ch.part.still(ch.open), [m, ol] = ch.still.children; m.geometry = q.geo; if (ol) ol.geometry = q.ol; }
     ch.still.visible = rests; ch.body.visible = ch.lid.visible = !rests;
   }
-  /** one small group per rainbow shell, hidden (game.syncErrands shows the ones that are out). Model and procedural
-   *  only: rainbowShellModel is the decorative shell's shape in rainbow colours, so it needs no asset */
+  /** One small group per rainbow shell, hidden until game.syncErrands shows it. */
   buildShells() {
     const shells = this.W.shells || [];
     if (!shells.length) return;
-    const model = rainbowShellModel(), mat = this.own(toonMat({ glow: true, glowBase: 0.35, rim: 0.6 })), ol = mats().solid.ol;
+    const seated = hasPart('rainbow_shell');
+    const model = rainbowShellModel(), mat = this.own(toonMat({ glow: true, glowBase: seated ? 0.1 : 0.35, rim: 0.6 })), ol = mats().solid.ol;
     for (const sh of shells) {
       const g = new THREE.Group(), spin = meshWithOutline(model, mat, ol, { cast: false });
       spin.scale.setScalar(2.4);
       g.add(spin);
-      g.position.set(sh.x, sh.y + 0.1, sh.z);
+      g.position.set(sh.x, sh.y + (seated ? -0.025 : 0.1), sh.z);
       g.visible = false;
       this.root.add(g);
-      this.shells.set(sh.id, { group: g, spin, data: sh, shown: false, ph: hash2(Math.round(sh.x * 10), Math.round(sh.z * 10), 11) * Math.PI * 2 });
+      this.shells.set(sh.id, { group: g, spin, seated, data: sh, shown: false, ph: hash2(Math.round(sh.x * 10), Math.round(sh.z * 10), 11) * Math.PI * 2 });
     }
   }
   /** `shown` is the game's wish; group.visible also reads false while the distance culler (perf.js, C10) hides it */
@@ -1137,7 +1369,7 @@ export class Scenery {
       this.tintLantern(L);
     }
   }
-  /** Miso's guardian plushies: one small copy of each guardian's model (one mesh + its outline, no shadow) on the counter,
+  /** Miso's guardian plushies: a soft toy or a small copy of each guardian (one mesh + its outline, no shadow) on the counter,
    *  in a group that shares the shop's transform, at fixed offsets (props.js PLUSHIE_SPOTS: no world RNG, no colliders).
    *  All hidden; game.syncPlushies / a purchase shows the bought ones. Without a guardian model, a small toon blob */
   buildPlushies() {
@@ -1151,9 +1383,12 @@ export class Scenery {
     const keys = { woods: 'boss_shroom', shores: 'boss_crab', peaks: 'boss_frost' }, tint = { woods: 0xb07ad8, shores: 0xff7a5a, peaks: 0xc8ecff };
     const box = new THREE.Box3(), size = new THREE.Vector3();
     const make = (id) => {
-      const m = this.ownModel(makeModel(keys[id], { outline: 'prop', cast: false, height: 1 }));
+      const toy = this.ownBuilt(paintedPart('plush_' + id));
+      const m = !toy && this.ownModel(makeModel(keys[id], { outline: 'prop', cast: false, height: 1 }));
       let o;
-      if (m) {
+      if (toy) {
+        o = meshWithOutline(toy, mats().solid.m, mats().solid.ol, { cast: false });
+      } else if (m) {
         o = m.group;
         box.setFromObject(o); box.getSize(size);   // fit the 1 m model inside the plushie's box, feet on the counter
         o.scale.setScalar(Math.min(PLUSHIE_SIZE.h / Math.max(size.y, 1e-3), PLUSHIE_SIZE.w / Math.max(size.x, size.z, 1e-3)));
@@ -1167,7 +1402,7 @@ export class Scenery {
       const [x, z, ry] = PLUSHIE_SPOTS[id];
       o.position.set(x, SHOP_COUNTER.top, z);
       o.rotation.y = ry;
-      return { o, glb: !!m };
+      return { o, glb: !!toy || !!m };
     };
     for (const id of Object.keys(PLUSHIE_SPOTS)) {
       const { o, glb } = make(id);
@@ -1205,14 +1440,15 @@ export class Scenery {
       if (!m) continue;
       const g = new THREE.Group();
       g.name = 'secret_' + it.id;
-      g.add(meshWithOutline(m.main, mat, ol, { cast: false }));
+      const body = meshWithOutline(m.main, mat, ol, { cast: false });
+      g.add(body);
       const lid = m.lid ? meshWithOutline(m.lid, mat, ol, { cast: false }) : null;
       if (lid) g.add(lid);
       g.position.set(it.x, it.y - 0.02, it.z);
       g.rotation.y = it.rot;
       g.scale.setScalar(1.4);
       this.root.add(g);
-      this.secrets.set(it.id, { group: g, lid, data: it, found: false, shown: true });
+      this.secrets.set(it.id, { group: g, lid, body: body.userData.mesh, model: m, data: it, found: false, shown: true });
     }
   }
   /** S-086a: what stands for the gates of tools to come (js/props-finds.js), the leaf-flag at the far side of a leap (`pole`) and the rock of W.rocks, a group
@@ -1228,14 +1464,14 @@ export class Scenery {
       this.root.add(g);
       this.finds.set(id, { group: g });
     };
-    for (const q of this.W.gates || []) {
-      if (!q.stand) put(q.id, q.type, () => gateModel(q.type), q, q.type === 'hookbloom' ? 260 : 110);
+    for (const q of this.W.gates || []) {   // (a gate with no code shape here is drawn with the scenery kit: the star door, above)
+      if (!q.stand) put(q.id, q.type, () => { const code = gateModel(q.type); return code && (paintedPart('gate_' + q.type) || code); }, q, q.type === 'hookbloom' ? 260 : 110);
       if (q.pole) put(q.id + ':pole', 'pole', () => propModel('leaf_flag'), q.pole, 160);
     }
-    for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => rockModel(r.kind, r.tone), r, 200);
+    for (const r of this.W.rocks || []) put(r.id, r.kind + ' ' + r.tone, () => propModel('rock_' + r.kind + '_' + r.tone) || rockModel(r.kind, r.tone), r, 200);
     // S-086b: what an acorn lies in, and the small things to look at that are no prop
     for (const a of this.W.acorns || []) if (a.bed) put(a.id + ':bed', 'bed ' + a.bed, () => bedModel(a.bed), a, 60);
-    for (const c of this.W.curios || []) if (c.look) put(c.id, 'look ' + c.look, () => lookModel(c.look), c, 70);
+    for (const c of this.W.curios || []) if (c.look) put(c.id, 'look ' + c.look, () => paintedPart(c.look) || lookModel(c.look), c, 70);
   }
   /** show / hide one of buildFinds' groups. (group.visible also reads false while the distance culler hides it) */
   setFind(id, on) { const f = this.finds.get(id); if (f) f.group.visible = !!on; }
@@ -1310,6 +1546,7 @@ export class Scenery {
     s.shown = !found || !!keep;
     s.group.visible = s.shown;
     if (s.lid) s.lid.visible = !found;
+    if (s.model.opened) s.body.geometry = found ? s.model.opened : s.model.main.geo;
   }
   /** show / hide a bought guardian plushie on Miso's counter (guardian id, data.js PLUSHIES `boss`) */
   setPlushie(id, on) {
@@ -1365,7 +1602,7 @@ export class Scenery {
     for (const s of this.shells.values()) {
       if (!s.group.visible) continue;
       s.spin.rotation.y = t * 0.9 + s.ph;
-      s.spin.position.y = 0.05 + Math.sin(t * 2.2 + s.ph) * 0.05;
+      if (!s.seated) s.spin.position.y = 0.05 + Math.sin(t * 2.2 + s.ph) * 0.05;
     }
     // Frostbun's scarf sways in the mountain air: its ends move 0.05 m at 0.4 Hz (held still with Motion comfort)
     for (const R of this.reasons.values()) if (R.sway) R.sway.rotation.x = this.calm ? 0 : Math.sin(t * TAU_ * 0.4 + R.ph) * 0.09;

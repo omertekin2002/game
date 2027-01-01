@@ -713,15 +713,15 @@ export default function register(suite) {
         t.ok(same(M.rooms.map((r) => r.id), ['r1']), 'no map: the visited room only', M.rooms.map((r) => r.id));
         t.ok(M.doors.length === 3 && M.doors.every((d) => d.colour === '#8a6a4a'), 'its doors plain', M.doors);
         t.ok(same([M.stars.length, M.gold.length, M.spiral], [0, 0, null]), 'no Chime Stone: no marks');
-        // a pixel in the middle of r2 (not visited): the dark ground, not a room
+        // a pixel in the middle of r2 (not visited): the bare parchment, not a room
         const px = (wx, wz) => {
           const c = ui.mapCard, x = c.x, s = c.sc, d = c.d;
           const q = x.getImageData(Math.round((wx * s + c.cw / 2) * d), Math.round((wz * s + c.cw / 2) * d), 1, 1).data;
           return [q[0], q[1], q[2]];
         };
         const r2 = W.dungeon.rooms.find((r) => r.id === 'r2'), c2 = [r2.centre.x - 3, r2.centre.z];
-        const dark = px(...c2);
-        t.ok(dark[0] < 110 && dark[1] < 100, 'r2 unvisited: not drawn', dark);
+        const bare = px(...c2);
+        t.ok(bare[2] < 195, 'r2 unvisited: not drawn', bare);
         ui.closeMenu(true); t.frames(1);
         S.dungeons[ID].map = true;
         M = open();
@@ -729,7 +729,7 @@ export default function register(suite) {
         const col = Object.fromEntries(M.doors.map((d) => [d.id, d.colour]));
         t.ok(col['r1:L1'] === '#c9a24a' && col['r3:B1'] === '#c2563f' && col['r1:D1'] === '#8a6a4a', 'doors coloured: locked gold, boss red, plain brown', col);
         const cream = px(...c2);
-        t.ok(cream[0] > 220 && cream[1] > 200 && cream[2] > 170, 'r2 now drawn as a cream room', cream);
+        t.ok(cream[0] > 220 && cream[1] > 200 && cream[2] > bare[2] + 25, 'r2 now drawn as a cream room, lighter than the parchment', [cream, bare]);
         t.ok(same([M.stars.length, M.spiral], [0, null]), 'the map alone: no stars');
         ui.closeMenu(true); t.frames(1);
         S.dungeons[ID].compass = true;
@@ -1355,7 +1355,7 @@ export default function register(suite) {
         D.teleport(out.x, out.z, 0, 0);
         t.frames(3, { draw: true });
         t.ok(d.g.visible && d.col.active, 'the door is drawn, and solid');
-        t.ok(d.weeds.geo.index === d.weeds.cut && d.weeds.cut.count < d.weeds.all.count && d.weeds.cut.count > d.weeds.all.count * 0.8, 'the leaves where it stands are gone, the rest stay', [d.weeds.cut.count, d.weeds.all.count]);
+        t.ok(d.weeds.geo.index === d.weeds.cut && d.weeds.cut.count <= d.weeds.all.count && d.weeds.cut.count > d.weeds.all.count * 0.8, 'any leaves where it stands are gone, the rest stay (kit_village_planting has none there)', [d.weeds.cut.count, d.weeds.all.count]);
         t.eq(game.target && game.target.label, 'Enter · Pip\'s Nook', 'the prompt on its apron');
         D.move(0, 1); t.frames(60); D.move(0, 0); t.frames(2);
         const z = game.player.pos.z;

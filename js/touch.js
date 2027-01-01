@@ -18,7 +18,7 @@ const BTN = [
   // [action, class, icon key, label]
   ['attack', 'atk', 'act_swing', 'Swing'], ['dash', 'roll', 'act_roll', 'Roll'], ['jump', 'jump', 'act_hop', 'Hop'], ['interact', 'use', 'act_use', 'Use'],
   ['pause', 'pause sm', '', 'Pause'], ['map', 'map sm', 'act_map', 'Map'], ['view', 'view sm', 'act_view', 'View'], ['potion', 'pot sm', 'potion', 'Potion'], ['lockOn', 'lock sm', 'act_lock', 'Lock'],
-  ['tool', 'tool sm', '', 'Tool'], ['journal', 'jnl sm', '', 'Notes'],
+  ['tool', 'tool sm', 'act_tool', 'Tool'], ['journal', 'jnl sm', 'act_journal', 'Notes'],
 ];
 const VERB_ICON = { npc: 'icon_talk', shop: 'icon_shop', chest: 'icon_chest', sign: 'act_use', pedestal: 'icon_tree' };
 const SKIP = { kind: 'harp', verb: 'Skip' };

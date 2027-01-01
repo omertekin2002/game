@@ -1,7 +1,7 @@
-// WP2 viewmodel rig (art §1.2): fitted sleeves and procedural hands. Each arm is ONE skinned mesh + ONE outline with
+// WP2 viewmodel rig (art §1.2): fitted sleeves and hands. Each arm is ONE skinned mesh + ONE outline with
 // two rigid bones (forearm, hand), so a whole arm costs 2 draw calls however it bends. The hand bone carries two hand
 // shapes in the same buffer, a fist (holding the sword) and an open paw (item-get, chest, seed); the geometry is
-// ordered [paw | forearm | fist] so one contiguous draw range picks the variant at no cost.
+// ordered [prop | paw | forearm | fist] so one contiguous draw range picks the variant at no cost.
 // Frames (metres, view space at arm's length):
 //   forearm: origin at the wrist, +Y toward the elbow (bone quaternion = setFromUnitVectors(+Y, A))
 //   hand:    origin at the grip centre, +Y = grip / finger axis (B), +Z = the forearm side ⊥ B, X = Y × Z (= B × A)
@@ -19,7 +19,7 @@ export const VM_COL = {
 };
 
 // low-segment primitives: the viewmodel is big on screen but small in triangles (item-get draws both arms + the item
-// inside the ≤ 6 k budget); flat-ish toon shading hides the facets
+// inside the ≤ 12 k budget); flat-ish toon shading hides the facets
 const cap = (b, r, l, color, o) => b.add(new THREE.CapsuleGeometry(r, l, o.cs ?? 2, o.seg ?? 8), color, o);
 const rbox = (b, w, h, d, r, color, o) => b.add(roundedBox3(w, h, d, r), color, o);
 /** a rounded box with 3 segments per side (toon.roundedBox uses 4) */
@@ -60,9 +60,29 @@ function knuckle(x, y, z, nx, ny, nz) {
 function palm(x, y, z, nx, ny, nz) {
   return ny < -0.48 ? 0xce754d : ny > 0.5 || nz < -0.6 ? 0xffb47f : VM_COL.skin;
 }
+// Both hands use the right-hand painting. Mirroring positions and normals
+// also reverses the winding, on the triangle soup and the indexed ink hull.
+function paintedHand(b, name, sd) {
+  if (!addPaintedPart(b, name, sd < 0 ? new THREE.Matrix4().makeScale(-1, 1, 1) : null)) return false;
+  if (sd < 0) {
+    for (const attr of Object.values(b.parts.at(-1).attributes)) {
+      for (let i = 0; i < attr.count; i += 3) {
+        for (let j = 0; j < attr.itemSize; j++) {
+          const a = i * attr.itemSize + j, next = a + attr.itemSize, tmp = attr.array[a];
+          attr.array[a] = attr.array[next];
+          attr.array[next] = tmp;
+        }
+      }
+    }
+    const idx = b.ol.at(-1).index.array;
+    for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
+  }
+  return true;
+}
 /** the fist around the grip (sd = +1 right hand, −1 left, mirrored in X): a soft mitten-like fist, the curled fingers'
  *  ridge on the far side from the forearm (−Z), the thumb wrapped over the index finger near the guard */
 function fist(b, sd) {
+  if (paintedHand(b, 'fist', sd)) return;
   const C = VM_COL;
   rbox(b, 0.074, 0.068, 0.07, 0.03, C.skin, { y: 0.002, colorFn: palm });
   for (let i = 0; i < 4; i++) cap(b, 0.012, 0.029, C.skin, { colorFn: knuckle, x: sd * 0.004, y: 0.024 - i * 0.016, z: -0.032, rz: Math.PI / 2, seg: 6, outline: false });
@@ -70,6 +90,7 @@ function fist(b, sd) {
 }
 /** the open paw (fingers along +Y, palm pad on −X·sd): holds the item, pushes the lid */
 function paw(b, sd) {
+  if (paintedHand(b, 'paw', sd)) return;
   const C = VM_COL;
   rbox(b, 0.032, 0.066, 0.072, 0.015, C.skin, { y: 0.01, colorFn: palm });                                          // palm
   for (let i = 0; i < 4; i++) {
@@ -100,7 +121,7 @@ function armGeometry(sd, prop = null) {
   const P = new GB(), F = new GB(), H = new GB();
   paw(P, sd); forearm(F); fist(H, sd);
   const list = (prop ? [[prop, 1]] : []).concat([[P, 1], [F, 0], [H, 1]]);
-  const parts = list.map(([b, bone]) => { const { geo, ol } = b.build(); return { geo: skin(geo, bone), ol: skin(ol, bone) }; });
+  const parts = list.map(([b, bone]) => { const { geo, ol } = b.buildHeld?.() ?? b.build(); return { geo: skin(geo, bone), ol: skin(ol, bone) }; });
   const geo = mergeGeometries(parts.map((p) => p.geo), false), ol = mergeGeometries(parts.map((p) => p.ol), false);
   for (const g of [geo, ol]) { g.computeBoundingSphere(); g.boundingSphere.radius = 2; }
   const vc = parts.map((p) => p.geo.attributes.position.count), ic = parts.map((p) => p.ol.index.count);
@@ -227,6 +248,21 @@ export function buildArm(sd, mat, olMat, parent, prop = null) {
  *  (the left palm faces +X) with its neck along the fingers; returns the GB so it joins the arm's buffer */
 export function potionGB(T) {
   const b = new GB(), o = T.potionAt, s = T.potionS;
+  if (addPaintedPart(b, 'potion', new THREE.Matrix4().makeScale(s, s, s).setPosition(...o))) {
+    // Keep the rolled lip outlined when presented side-on. Looking down the
+    // neck, only the flask body needs ink. Cut the hull once at arm assembly.
+    b.buildHeld = () => {
+      const { geo, ol } = b.build(), idx = ol.index.array, p = ol.attributes.position;
+      const neck = o[1] + 0.05 * s, body = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i], c = idx[i + 1], d = idx[i + 2];
+        if (Math.max(p.getY(a), p.getY(c), p.getY(d)) < neck) body.push(a, c, d);
+      }
+      ol.setIndex(body);
+      return { geo, ol };
+    };
+    return b;
+  }
   const at = (x, y, z) => ({ x: o[0] + x * s, y: o[1] + y * s, z: o[2] + z * s });
   b.sphere(0.052 * s, 0xff5a7a, { ...at(0, 0, 0), glow: 0.35, ws: 14, hs: 10 });
   b.cyl(0.018 * s, 0.022 * s, 0.036 * s, 0xf6efe0, { ...at(0, 0.06, 0), seg: 10, glow: 0.1 });

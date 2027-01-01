@@ -24,7 +24,8 @@ export function dripAt(t, h) {
     const frame = Math.min(DRIP.up.length - 1, Math.floor((t / T) * DRIP.up.length));
     return { frame, y: Math.max(0, h - (DRIP.g * t * t) / 2 - DRIP.up[frame] * DRIP.drop) };
   }
-  const frame = DRIP.up.length + Math.floor((t - T) * DRIP.fps);
+  // the splash's three frames in three frames' time, the last ring the shortest
+  const k = (t - T) * DRIP.fps, frame = DRIP.up.length + (k < 1.2 ? 0 : k < 2.4 ? 1 : k < 3 ? 2 : 3);
   return frame < DRIP.frames ? { frame, y: 0 } : null;
 }
 

@@ -81,7 +81,8 @@ function linear(c) {
   return v;
 }
 const ATTRS = ['position', 'pcolor', 'psize', 'pshape', 'prot'];
-const PETALS = [0xffc2d9, 0xffd9e6, 0xff9fc2, 0xffffff], POOF_STARS = [0xfff4a0, 0xffffff, 0xffc8e0];
+const PETALS = [0xffc2d9, 0xffd9e6, 0xff9fc2, 0xffffff], POOF_STARS = [0xffd460, 0xffe9a8, 0xffc8e0];
+const PUFF_TURN = 0.44;   // how far a puff may lie over: its shade stays at the lower right
 const SPLASH = [0xe8fbff, 0xb8ecff], SNOW = [0xffffff, 0xe8f4ff, 0xd8ecff];
 const LEAVES = [0x8bd65d, 0xa6e07a, 0x6cc04a], CLIPS = [0x8cc63a, 0xb9f07a, 0x9ad04e], SHARDS = [0xc87848, 0xa85a30, 0xe8a878];
 
@@ -158,7 +159,12 @@ class Particles {
           }
           float a = t.a * vC.a;
           if (a < 0.01) discard;
-          gl_FragColor = vec4(vC.rgb * t.rgb, a);
+          vec3 c = vC.rgb * t.rgb;
+          if (abs(vShape - 6.0) < 0.5) {   // the star: its white middle is the tint, its dark rim the tint grown deep (cream to honey)
+            vec3 u = vC.rgb / max(1e-3, max(vC.r, max(vC.g, vC.b)));
+            c = vC.rgb * mix(0.1 + 0.9 * u * u, vec3(1.0), t.r);
+          }
+          gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
@@ -251,6 +257,8 @@ class Particles {
       a.addUpdateRange(0, n * a.itemSize);
     }
   }
+  /** spawn, k times as bright: the tone mapping shows a plain white at 90% */
+  bright(o, k) { const p = this.spawn(o); if (p) { p.r *= k; p.g *= k; p.b *= k; } return p; }
   /** live particles carrying tag: O(1) (per-tag counters) */
   count(tag) {
     if (this.list.length === 0) return 0;
@@ -288,7 +296,7 @@ export class FX {
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU), s = rand(0.4, 1.4), c = Math.cos(a), sn = Math.sin(a), o = particleOpt();
       o.x = x + c * 0.15; o.y = y + 0.08; o.z = z + sn * 0.15; o.vx = c * s; o.vy = rand(0.4, 1.1); o.vz = sn * s; o.drag = 4;
-      o.life = rand(0.35, 0.6); o.size = rand(0.16, 0.26); o.size1 = rand(0.34, 0.5); o.color = color; o.alpha = 0.75; o.shape = SHAPE.PUFF; o.vr = rand(-1.5, 1.5);
+      o.life = rand(0.35, 0.6); o.size = rand(0.16, 0.26); o.size1 = rand(0.34, 0.5); o.color = color; o.alpha = 0.75; o.shape = SHAPE.PUFF; o.rot = rand(-PUFF_TURN, PUFF_TURN); o.vr = rand(-0.4, 0.4);
       this.norm.spawn(o);
     }
   }
@@ -310,14 +318,14 @@ export class FX {
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU), s = rand(1, 3) * scale, o = particleOpt();
       o.x = x; o.y = y + rand(-0.1, 0.3) * scale; o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(0.5, 2.2) * scale; o.vz = Math.sin(a) * s; o.drag = 4.5;
-      o.life = rand(0.45, 0.8); o.size = rand(0.26, 0.42) * scale; o.size1 = rand(0.5, 0.72) * scale; o.color = color; o.alpha = 0.88; o.shape = SHAPE.PUFF; o.vr = rand(-2, 2);
-      this.norm.spawn(o);
+      o.life = rand(0.45, 0.8); o.size = rand(0.26, 0.42) * scale; o.size1 = rand(0.5, 0.72) * scale; o.color = color; o.alpha = 0.88; o.shape = SHAPE.PUFF; o.rot = rand(-PUFF_TURN, PUFF_TURN); o.vr = rand(-0.4, 0.4);
+      this.norm.bright(o, 1.3 + 0.08 * (i * 3 % 5));   // (each its own tone, so that one shows before the other)
     }
     for (let i = 0; i < Math.ceil(n / 2); i++) {
       const a = rand(0, TAU), s = rand(2, 5) * scale, o = particleOpt();
       o.x = x; o.y = y + 0.3; o.z = z; o.vx = Math.cos(a) * s; o.vy = rand(1, 4); o.vz = Math.sin(a) * s; o.drag = 3; o.grav = 4;
       o.life = rand(0.5, 0.8); o.size = rand(0.2, 0.32); o.size1 = 0.05; o.color = pick(POOF_STARS); o.shape = SHAPE.STAR5; o.vr = rand(-6, 6);
-      this.add.spawn(o);
+      this.norm.bright(o, 1.5);
     }
   }
   leaves(x, y, z, n = 6, colors = LEAVES) {
@@ -376,15 +384,19 @@ export class FX {
     o.x = x; o.y = y; o.z = z; o.life = life; o.size = size; o.size1 = 0.05; o.color = color; o.shape = SHAPE.SPARKLE; o.vr = 1.5; o.fadeIn = 0.25;
     return this.add.spawn(o);
   }
+  /** stars thrown out in a ring: few and small enough that each is seen, laid over what is behind them (not added to it), so
+   *  that they keep their colour before a bright sky */
   burst(x, y, z, color = 0xfff4a0, n = 24, speed = 6) {
+    n = Math.ceil(n * 0.55);
+    if (color === 0xfff4a0) color = 0xffd460;   // (the pale yellow is for light that adds up; laid over, gold is honey)
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rand(-0.1, 0.1), e = rand(-0.2, 0.9), ce = Math.cos(e), o = particleOpt();
-      o.x = x; o.y = y; o.z = z; o.vx = Math.cos(a) * ce * speed; o.vy = Math.sin(e) * speed; o.vz = Math.sin(a) * ce * speed; o.drag = 2.5;
-      o.life = rand(0.6, 1.1); o.size = rand(0.3, 0.48); o.size1 = 0.05; o.color = color; o.shape = SHAPE.STAR5; o.vr = rand(-5, 5);
-      this.add.spawn(o);
+      const a = (i / n) * TAU + rand(-0.1, 0.1), e = rand(-0.2, 0.9), ce = Math.cos(e), s = speed * rand(0.8, 1.15), o = particleOpt();
+      o.x = x; o.y = y; o.z = z; o.vx = Math.cos(a) * ce * s; o.vy = Math.sin(e) * s; o.vz = Math.sin(a) * ce * s; o.drag = 2.5;
+      o.life = rand(0.6, 1.1); o.size = rand(0.24, 0.38); o.size1 = 0.08; o.color = color; o.shape = SHAPE.STAR5; o.vr = rand(-3, 3);
+      this.norm.bright(o, 1.5);
     }
     const o = particleOpt();
-    o.x = x; o.y = y; o.z = z; o.life = 0.3; o.size = 4; o.size1 = 1; o.color = 0xffffff; o.alpha = 0.7; o.shape = SHAPE.SOFT;
+    o.x = x; o.y = y; o.z = z; o.life = 0.25; o.size = 1.8; o.size1 = 0.8; o.color = color; o.alpha = 0.28; o.shape = SHAPE.SOFT;
     this.add.spawn(o);
   }
   petals(x, y, z, n = 1, spread = 8) {

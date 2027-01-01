@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 95 144">
+  <defs>
+    <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#eaf6fc"/><stop offset="1" stop-color="#cfe9f6"/></linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9daf0"/><stop offset=".5" stop-color="#8cc8e6"/><stop offset="1" stop-color="#6aaed4"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe070"/><stop offset=".5" stop-color="#f5bf3c"/><stop offset="1" stop-color="#dd942c"/></linearGradient>
+    <linearGradient id="collar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe49a"/><stop offset=".5" stop-color="#f0c868"/><stop offset="1" stop-color="#cf9636"/></linearGradient>
+    <linearGradient id="grip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c07a42"/><stop offset=".5" stop-color="#b06c3c"/><stop offset="1" stop-color="#8f5630"/></linearGradient>
+    <radialGradient id="gem" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#ff9fc4"/><stop offset=".5" stop-color="#f06a98"/><stop offset="1" stop-color="#dd5284"/></radialGradient>
+    <clipPath id="b"><path d="M47.500 4C61 16.500 70 34 68 53 67 66 64 78 61 92H34C31 78 28 66 27 53 25 34 34 16.500 47.500 4Z"/></clipPath>
+    <g id="wing">
+      <path d="M56 88.500C69 88 80.500 82.500 92 72 93 80 91.500 88 88 95L78 105.500C72 109.500 64 111 56 110.500Z" fill="url(#gold)" stroke="#7d4c2a" stroke-width="2.800"/>
+      <path d="M63 106C70 106 75.500 104.500 79.500 100.500L86 92.500" fill="none" stroke="#c98a2c" stroke-width="3.400" stroke-linecap="round"/>
+      <path d="M62 92.300C71.500 91.500 80.500 87 88.800 79.500 88 85.500 85 90.500 79.500 94 74.500 97 68 98.500 62 98.300Z" fill="#1f8f86" stroke="#9a6420" stroke-width="1.300"/>
+      <path d="M77.500 87L81.300 91 77.500 95 73.700 91Z" fill="#fffdf0"/>
+    </g>
+  </defs>
+  <g stroke="#7d4c2a" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.800">
+    <circle cx="47.500" cy="134" r="7.800" fill="url(#gold)"/>
+    <path d="M39 102H56V128.500H39Z" fill="url(#grip)"/>
+    <path d="M42.500 116.500L52.500 113.500M42.500 123L52.500 120" stroke="#8a5430" stroke-width="2.200"/>
+    <!-- the leaf blade, in two tones -->
+    <path d="M47.500 4C61 16.500 70 34 68 53 67 66 64 78 61 92H34C31 78 28 66 27 53 25 34 34 16.500 47.500 4Z" fill="url(#light)"/>
+    <g clip-path="url(#b)" stroke="none">
+      <path d="M47.500 0V96H74V0Z" fill="url(#dark)"/>
+      <path d="M47.500 10L53.500 60 47.500 96Z" fill="#8fc4e2" opacity=".55"/>
+      <path d="M35 30C31.800 39 31.500 51 33 61" fill="none" stroke="#ffffff" stroke-width="3.200" stroke-linecap="round"/>
+    </g>
+    <path d="M47.500 4C61 16.500 70 34 68 53 67 66 64 78 61 92H34C31 78 28 66 27 53 25 34 34 16.500 47.500 4Z" fill="none"/>
+    <path d="M47.500 50.500L54 62.500 47.500 74.500 41 62.500Z" fill="#fff3d2" stroke="#b57a40" stroke-width="2.800"/>
+    <path d="M47.500 37.500L50.800 43 47.500 48.500 44.200 43Z" fill="#fff3d2" stroke="#b57a40" stroke-width="2.200"/>
+  </g>
+  <g stroke-linejoin="round">
+    <use href="#wing"/><use href="#wing" transform="matrix(-1 0 0 1 95 0)"/>
+  </g>
+  <g stroke="#7d4c2a" stroke-linejoin="round" stroke-width="2.800">
+    <path d="M47.500 75.500L65.500 93.500 47.500 111.500 29.500 93.500Z" fill="url(#collar)"/>
+    <circle cx="47.500" cy="93.500" r="9.800" fill="url(#gem)" stroke="#b0486e" stroke-width="2.200"/>
+    <circle cx="44.600" cy="90.300" r="2.500" fill="#fff" stroke="none"/>
+  </g>
+</svg>

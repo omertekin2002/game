@@ -1,15 +1,18 @@
 // The sled run's models (S-158a): the tea tray, the flag gates, the start and finish posts, the strip and the
-// Sledding Times board. Code-built, in metres. ART BRIEFs: docs/roadmap/bible/side-content.md #art (prop_tea_tray, prop_sled_flag, prop_sled_board).
+// Sledding Times board. Optional painted kit with code fallbacks, in metres. ART BRIEFs: docs/roadmap/bible/side-content.md #art (prop_tea_tray, prop_sled_flag, prop_sled_board).
 import * as THREE from 'three';
-import { GB, toonMat } from '../toon.js';
+import { addPaintedPart, paintedPart } from '../props.js';
+import { GB, toonMat, sharedOutline } from '../toon.js';
 import { placeAt, clock, SLED } from './ride.js';
 import { t } from '../text/index.js';
 
 const FROST = 0x9fdcff, SNOW = 0xf7f7f0, BLUE = 0x3d6fb5, WOOD = 0x8a6a4a;
 const FONT = "'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif";
 
-/** the tea tray, 0.8 m across: a frosty disc with a snow-white rim (≤ 32 tris) */
+/** the tea tray, 0.8 m across. Fallback disc (≤ 32 tris) */
 export function trayGeo() {
+  const part = paintedPart('tray');
+  if (part) return part.geo;
   const b = new GB();
   b.add(new THREE.CircleGeometry(0.33, 10), FROST, { y: 0.02, rx: -Math.PI / 2, outline: false });
   b.lathe([[0.33, 0.02], [0.4, 0.09]], SNOW, { seg: 10, outline: false });
@@ -17,6 +20,8 @@ export function trayGeo() {
 }
 /** the tray as Pip holds it up, tipped toward whoever looks */
 export function trayBuilt() {
+  const part = paintedPart('tray_item');
+  if (part) return part;
   const b = new GB();
   b.cyl(0.21, 0.17, 0.05, SNOW, { rx: 1.15, seg: 14 });
   b.cyl(0.165, 0.165, 0.054, FROST, { rx: 1.15, y: 0.004, z: 0.003, seg: 14, outline: false });
@@ -24,6 +29,8 @@ export function trayBuilt() {
 }
 /** the Sled Plaque: a wooden plaque with a little sled on it */
 export function plaqueBuilt() {
+  const part = paintedPart('sled_plaque');
+  if (part) return part;
   const b = new GB();
   b.rbox(0.46, 0.34, 0.05, WOOD, { radius: 0.04 });
   b.rbox(0.38, 0.26, 0.05, 0xc9a274, { z: 0.022, radius: 0.03, outline: false });
@@ -33,8 +40,10 @@ export function plaqueBuilt() {
   b.box(0.06, 0.018, 0.03, SNOW, { x: 0.145, y: -0.028, z: 0.055, rz: 0.9, outline: false });
   return b.build();
 }
-/** one flag of a gate (≤ 16 tris): a pole and a blue pennant flying out along +X, seen from both sides */
+/** one flag of a gate (fallback ≤ 16 tris): a pole and a blue pennant flying out along +X, seen from both sides */
 export function flagGeo() {
+  const part = paintedPart('sled_flag');
+  if (part) return part.geo;
   const b = new GB(), s = new THREE.BufferGeometry();
   b.cyl(0.035, 0.045, 1.85, SNOW, { y: 0.9, seg: 6, open: true, outline: false });
   s.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.75, 0, 0, 1.33, 0, 0.62, 1.54, 0, 0, 1.75, 0, 0.62, 1.54, 0, 0, 1.33, 0], 3));
@@ -46,6 +55,13 @@ export function flagGeo() {
  *  arrows down and a rack of trays, or 'finish', a pole with a little chequered flag */
 export function postBuilt(kind, p, o) {
   const b = new GB(), g = new GB();
+  const part = paintedPart(kind === 'start' ? 'sled_start' : 'sled_finish');
+  if (part) {
+    const m = new THREE.Matrix4().makeRotationY(p.rot + Math.PI).setPosition(p.x - o.x, p.y - o.y, p.z - o.z);
+    part.geo.applyMatrix4(m);
+    part.ol?.applyMatrix4(m);
+    return part;
+  }
   if (kind === 'start') {
     g.cyl(0.07, 0.09, 1.5, WOOD, { y: 0.72, seg: 7 });
     g.rbox(0.86, 0.36, 0.07, SNOW, { y: 1.32, z: 0.07, radius: 0.03 });
@@ -110,20 +126,39 @@ export function stripMat() {
 
 // ---------------------------------------------------------------- the Sledding Times board
 const BW = 1.2, BH = 0.92, BY = 0.42;
-/** the board (≤ 12 tris): a slate with the chalk canvas on its face, a wooden back and two flat legs */
+/** the board (fallback ≤ 12 tris): a slate with the chalk canvas on its face, a wooden back and two flat legs */
 export function boardModel(url = null) {
   const g = new THREE.Group(), w = new GB();
-  const quad = (wd, h, x, y, z, color, back) => { const q = new THREE.PlaneGeometry(wd, h); if (back) q.rotateY(Math.PI); w.add(q, color, { x, y, z, outline: false }); };
-  quad(BW, BH, 0, BY + BH / 2, -0.03, WOOD, true);
-  for (const s of [-1, 1]) for (const back of [false, true]) quad(0.12, BY + 0.1, s * 0.44, BY / 2, back ? -0.03 : -0.01, WOOD, back);
-  g.add(new THREE.Mesh(w.build().geo, toonMat({ glow: true })));
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = Math.round((512 * BH) / BW);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), toonMat({ vc: false, map, rim: 0 }));
-  face.position.set(0, BY + BH / 2, 0.0);
-  g.add(face);
+  // Keep the original two draws. The slate shares the wood's draw, leaving one for the ink hull.
+  if (addPaintedPart(w, 'sled_board')) {
+    const body = w.parts[0];
+    body.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(body.attributes.position.count * 2).fill(-1), 2));
+    const plane = new THREE.PlaneGeometry(BW, BH).toNonIndexed(), uv = plane.attributes.uv;
+    w.add(plane, 0xffffff, { y: BY + BH / 2, outline: false });
+    plane.setAttribute('uv', uv);
+    const mat = toonMat({ map, rim: 0 }), compile = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = () => key() + '|sled';
+    mat.onBeforeCompile = (sh) => {
+      compile(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+        vec4 wood = diffuseColor;
+        #include <map_fragment>
+        if (vMapUv.x < 0.0) diffuseColor = wood;`);
+    };
+    g.add(new THREE.Mesh(w.body(), mat), new THREE.Mesh(w.ol[0], sharedOutline('prop')));
+  } else {
+    const quad = (wd, h, x, y, z, color, back) => { const q = new THREE.PlaneGeometry(wd, h); if (back) q.rotateY(Math.PI); w.add(q, color, { x, y, z, outline: false }); };
+    quad(BW, BH, 0, BY + BH / 2, -0.03, WOOD, true);
+    for (const s of [-1, 1]) for (const back of [false, true]) quad(0.12, BY + 0.1, s * 0.44, BY / 2, back ? -0.03 : -0.01, WOOD, back);
+    g.add(new THREE.Mesh(w.build().geo, toonMat({ glow: true })));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), toonMat({ vc: false, map, rim: 0 }));
+    face.position.set(0, BY + BH / 2, 0.0);
+    g.add(face);
+  }
   let img = null, last = [0, null];
   /** chalk the times up: his par, and Pip's best once it has earned its place (else null) */
   const draw = (par, best) => {

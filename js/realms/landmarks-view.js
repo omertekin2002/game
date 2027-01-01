@@ -9,6 +9,7 @@
 // The lanterns follow game.landDim by themselves (the mesh's userData.uLit: 0 the dim land … 1 every one lit): when the beacon is kindled the strings light down
 // from the mast's top over LIGHT_DOWN s.
 import * as THREE from 'three';
+import { addPaintedPart, paintedPart } from '../props.js';
 import { Assets } from '../assets.js';
 import { GB, toonMat, U } from '../toon.js';
 import { G } from '../core.js';
@@ -26,19 +27,25 @@ const WOODC = { pole: 0x8d6f4e, dark: 0x5e4a34, cord: 0x8a6a52, brass: 0x6e5530 
 
 // ------------------------------------------------------------------ the lanterns
 /** paper lit from inside: the toon paper by day, and by night the lantern's own light if it burns (aLamp: its phase, burns while the land is dim, when it comes on) */
-function lanternMat(uLit) {
+function lanternMat(uLit, split) {
   const m = toonMat({ glow: true, glowBase: 0.12, nightGlow: true, nightGlowAmt: 1.0, side: THREE.DoubleSide, rim: 0.5 }), prev = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) {
     prev.call(this, sh, r);
     sh.uniforms.uLit = uLit;
+    if (split) {
+      sh.vertexShader = 'attribute float aCord, farGlow; attribute vec3 farPosition, farNormal, farColor;\n' + sh.vertexShader
+        .replace('void main() {', 'void main() {\n bool smallLamp = aCord > 0.5 || distance(cameraPosition.xz, instanceMatrix[3].xz) > 12.0 * length(instanceMatrix[0].xyz);')
+        .replace('#include <color_vertex>', '#include <color_vertex>\n if (smallLamp) vColor.rgb = farColor;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n if (smallLamp) objectNormal = farNormal;')
+        .replace('#include <begin_vertex>', 'vec3 transformed = smallLamp ? farPosition : position;');
+    }
     sh.vertexShader = 'attribute vec3 aLamp; uniform float uLit;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+      .replace('vGlow = uGlowOn > 0.5 ? glow : 0.0;', /* glsl */`vGlow = ${split ? '(smallLamp ? farGlow : glow)' : 'glow'} * max(aLamp.y, smoothstep(aLamp.z, aLamp.z + 0.12, uLit * 1.12));
         { float t = uTime * 1.5 + aLamp.x * 6.2832, a = ${SWAY.toFixed(3)} * (0.75 * sin(t) + 0.25 * sin(t * 2.3 + 1.0)), b = ${SWAY.toFixed(3)} * 0.7 * sin(t * 0.83 + 2.0);
           transformed.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * transformed.xy;
-          transformed.zy = mat2(cos(b), sin(b), -sin(b), cos(b)) * transformed.zy; }`)
-      .replace('vGlow = uGlowOn > 0.5 ? glow : 0.0;', 'vGlow = glow * max(aLamp.y, smoothstep(aLamp.z, aLamp.z + 0.12, uLit * 1.12));');
+          transformed.zy = mat2(cos(b), sin(b), -sin(b), cos(b)) * transformed.zy; }`);
   };
-  m.customProgramCacheKey = function () { return key.call(this) + '|lantern'; };
+  m.customProgramCacheKey = function () { return key.call(this) + (split ? '|paper' : '|lantern'); };
   return m;
 }
 /** the light round each lantern by night: soft discs that face the eye, added to what is behind them */
@@ -69,7 +76,19 @@ function haloMat(uLit) {
 }
 function lanterns(L) {
   const n = L.lamps.length, uLit = { value: 0 }, attr = new Float32Array(n * 3), ball = new THREE.Sphere();
-  const geo = mothLantern(), mat = lanternMat(uLit), mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const near = paintedPart('moth_lantern')?.geo, far = paintedPart('moth_lantern_far')?.geo;
+  const split = !!(near && far), geo = split ? near : mothLantern();
+  // Two non-indexed shapes in the same draw. The short stream ends with
+  // zero-area triangles at the pivot when a nearby lamp needs the long one.
+  if (split) {
+    for (const k of ['position', 'normal', 'color', 'glow']) {
+      const a = far.attributes[k], data = new a.array.constructor(geo.attributes.position.count * a.itemSize);
+      data.set(a.array);
+      geo.setAttribute('far' + k[0].toUpperCase() + k.slice(1), new THREE.BufferAttribute(data, a.itemSize, a.normalized));
+    }
+    geo.setAttribute('aCord', new THREE.InstancedBufferAttribute(Float32Array.from(L.lamps, (l) => l.cord ? 1 : 0), 1));
+  }
+  const mat = lanternMat(uLit, split), mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   const box = new THREE.Box3();
   L.lamps.forEach((l, i) => {
     mesh.setMatrixAt(i, M.compose(p.set(l.x, l.y, l.z), q.setFromAxisAngle(up, l.yaw), s.setScalar(l.s)));
@@ -83,7 +102,12 @@ function lanterns(L) {
   mesh.userData.uLit = uLit;
   // it follows the land: set at first sight, eased from then on
   let was = -1;
-  mesh.onBeforeRender = () => {
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    if (split) {
+      const eye = camera.position;
+      const detail = L.lamps.some((l) => !l.cord && (eye.x - l.x) ** 2 + (eye.z - l.z) ** 2 <= 145 * l.s * l.s);
+      geo.setDrawRange(0, (detail ? near : far).attributes.position.count);
+    }
     const to = G.game && G.game.landDim ? 0 : 1, now = U.uTime.value;
     uLit.value = was < 0 || now < was ? to : uLit.value + Math.sign(to - uLit.value) * Math.min(Math.abs(to - uLit.value), (now - was) / LIGHT_DOWN);
     was = now;
@@ -111,7 +135,10 @@ function cords(W, L) {
     b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.35], [0.02, p.h * 0.5], [0, p.h * 0.72], [0.09, p.h * 0.9], [0.3, p.h + 0.02], [0.58, p.h + 0.08], [0.84, p.h + 0.03], [1, ty - p.y]].map(([k, y]) => new THREE.Vector3(...at(k, p.y + y)))), 14, 0.042, 5, false), WOODC.pole, {});
     b.cyl(0.1, 0.1, 0.14, 0xe0cfa8, { x: p.x, y: p.y + 0.86, z: p.z, seg: 6, open: true, outline: false });   // lashed to the rail
   }
-  for (const m of W.moorings || []) for (let i = 0; i < 7; i++) b.cyl(0.13, 0.13, 0.62, i % 2 ? 0xe8c46a : 0xb55d4c, { x: m.x, y: m.y + i * 0.62, z: m.z, seg: 8, open: i < 6 });
+  (W.moorings || []).forEach((m, k) => {
+    if (addPaintedPart(b, 'mooring_pole', new THREE.Matrix4().makeRotationY(0.6 + k * 2.4).setPosition(m.x, m.y, m.z))) return;   // (each leans its own way)
+    for (let i = 0; i < 7; i++) b.cyl(0.13, 0.13, 0.62, i % 2 ? 0xe8c46a : 0xb55d4c, { x: m.x, y: m.y + i * 0.62, z: m.z, seg: 8, open: i < 6 });
+  });
   return b.empty ? null : b.build();
 }
 
@@ -151,40 +178,91 @@ function towerGlass(T) {
 
 // ------------------------------------------------------------------ rock roofs
 /** a lid of rock over a way cut into the ground (a row of W.rockRoofs): over a lane `half` m to either side of the line a → b, and a round room of radius `room` at its
- *  end if it has one. It laps `lap` m on to the rock on either side, which stands `top` high, is `rise` m higher in its middle and leaves the way open from the floor to
- *  `under`. In the land's own cliff painting, laid as the terrain lays it (CLIFF: m a tile), so a cave is one rock with its hill */
-const CLIFF = [10.1, 13];
+ *  end if it has one. A brow: a round nose at the mouth, THICK m through and sagging a little to its ends, a shallow arch under it, and a soft hump `rise` m over `top` that
+ *  sinks into the hill all round, its edges down in the rock on either side (BROW: how wide it is there, where it begins and how low it lands, left and right of the way in).
+ *  Open from the floor to `under`. In the land's own cliff painting, one piece from the back over the nose and in under the arch, at the terrain's scale (CLIFF: m a tile) */
+const CLIFF = [10.1, 13], THICK = 0.62;
+const ease = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const along = (rows, s) => { let i = 1; while (i < rows.length - 1 && s > rows[i][0]) i++; const [a, b] = [rows[i - 1], rows[i]], k = Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0]))); return [1, 2].map((q) => a[q] + (b[q] - a[q]) * k); };
+/** by its foot on either side: rows of [m in from the mouth, how wide, how high its edge lies]; nose: where that side of it begins */
+const BROW = {
+  lane: [{ nose: 0.1, edge: [[0, 3.95, 4.75], [1.5, 4.25, 5.1], [3, 4.3, 5.2]] }, { nose: 0.1, edge: [[0, 3.95, 4.75], [1.5, 4.25, 5.1], [3, 4.3, 5.2]] }],
+  nook: [{ nose: 0.5, edge: [[0.4, 3.35, 1.95], [1, 3.5, 2.5], [1.8, 3.55, 2.8], [3, 3.6, 2.8]] }, { nose: 1.5, edge: [[0.9, 3.25, 1.85], [1.5, 3.4, 2.0], [2.2, 3.55, 2.2], [3, 3.75, 2.6], [4, 3.75, 2.8]] }],
+};
 function lid(R, out) {
-  const L = Math.hypot(R.bx - R.ax, R.bz - R.az), ux = (R.bx - R.ax) / L, uz = (R.bz - R.az) / L, room = R.room || 0, wide = Math.max(R.half, room) + R.lap, S = 1.25;
-  const nS = Math.ceil((L + room + R.lap) / S), nT = 2 * Math.ceil(wide / S), h = (i, j, k) => hash2(i + 40, j + 40, R.seed + k) - 0.5;
-  const inside = (s, t) => Math.min(s <= L ? Math.abs(t) - R.half : Math.hypot(s - L, t) - R.half, room ? Math.hypot(s - L, t) - room : Infinity);   // m outside the way itself (< 0: over it)
-  const P = [];
-  for (let j = 0; j <= nT; j++) for (let i = 0; i <= nS; i++) {
-    const s = i * S + (i ? 0.5 * h(i, j, 1) : 0.5 * h(0, j, 1) - 0.1), t = (j - nT / 2) * S + 0.5 * h(i, j, 2), d = inside(s, t), k = Math.min(1, Math.max(0, (R.lap - d) / (R.lap + R.half))), x = R.ax + ux * s + uz * t, z = R.az + uz * s - ux * t;
-    const e = k * k * (3 - 2 * k);
-    P.push({ d, x, z, s, t, y: R.top - 0.45 + (R.rise + 0.45) * e + (i ? 0.7 : 0.35) * h(i, j, 3) * (0.35 + k) + (i === 0 ? 0.25 : 0), u: R.under + 0.35 * k + 0.3 * h(i, j, 4) });
-  }
-  const at = (i, j) => P[j * (nS + 1) + i], on = (i, j) => i >= 0 && j >= 0 && i < nS && j < nT && Math.min(at(i, j).d, at(i + 1, j).d, at(i, j + 1).d, at(i + 1, j + 1).d) < R.lap - (i ? 0.5 : 1.3);
-  const v = new THREE.Vector3(), w = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
-  const tri = (a, b, d, lit) => {
-    n.crossVectors(v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]), w.set(d[0] - a[0], d[1] - a[1], d[2] - a[2])).normalize();
-    const flat = Math.abs(n.y) > 0.72, side = Math.abs(n.x) > Math.abs(n.z);
-    for (const p of [a, b, d]) {
-      out.pos.push(...p); out.nor.push(n.x, n.y, n.z); out.uv.push((flat ? p[0] : side ? p[2] : p[0]) / CLIFF[0], (flat ? p[2] : p[1]) / CLIFF[1]);
-      c.setRGB(lit, lit, lit); out.col.push(c.r, c.g, c.b);
-    }
+  const L = Math.hypot(R.bx - R.ax, R.bz - R.az), ux = (R.bx - R.ax) / L, uz = (R.bz - R.az) / L, room = R.room || 0, side = BROW[room ? 'lane' : 'nook'];
+  const back = L + (room ? room + 2.3 : 2.4), nT = room ? 16 : 18, S = [0, 0.07, 0.2, 0.4, 0.75, 1.3, 2, 2.9];
+  while (S.at(-1) < back - 1.7) S.push(S.at(-1) + (room ? Math.min(1.7, (back - S.at(-1)) / Math.ceil((back - S.at(-1)) / 1.7)) : 1.0));
+  S[S.length - 1] = back;
+  const lump = (s, t) => 0.5 * Math.sin(s * 0.9 + R.seed) * Math.cos(t * 0.8 + R.seed * 2) + 0.5 * Math.sin(s * 0.37 + t * 1.1 + R.seed);
+  // one point of it: k -1 … 1 from its left edge to its right one, s m in → where across, the roof over it and the arch under it
+  const at = (k, i) => {
+    const e = side[k < 0 ? 0 : 1], a = Math.abs(k), nose = -0.28 + (e.nose + 0.28) * ease(0.25, 0.9, a) + 0.1 * Math.sin(k * 5 + R.seed), s = nose + (back - nose) * (S[i] / back), [w0, y0] = along(e.edge, s);
+    const w = room ? Math.max(w0, Math.sqrt(Math.max(0, (room + 2.3) ** 2 - (s - L) ** 2))) : s > 3.4 ? w0 * Math.sqrt(Math.max(0.02, 1 - ((s - 3.4) / (back - 3.3)) ** 2)) : w0, t = k * w;
+    const low = room ? y0 : y0 + (R.top - 0.25 - y0) * ease(2, 5, s), flat = room ? Math.max(0, w - 4.3) : 0, r = Math.abs(t) / w, arch = R.under + 0.3 * (1 - Math.min(1, t * t / (R.half + 0.3 + flat) ** 2));
+    const under = arch + (low - 0.25 - arch) * Math.max(ease(0.62, 1, r) ** 1.5, ease(back - 2.7, back - (room ? 0 : 1.2), s)), end = room ? 1 - ease(room - 1.5, room + 2.3, Math.max(0, s - L)) : 1 - ease(1.8, back, s);
+    const peak = R.top + R.rise + 0.16 * lump(s, t), full = (1 - Math.min(1, r) ** 2.6) ** 0.8, hill = low + (peak - low) * (0.6 + 0.4 * ease(-0.4, 2, s)) * end * full + (room ? 0 : ease(3, 4.6, s) * (0.17 * Math.sin(1.9 * t + 0.7) + 0.1 * Math.sin(4.3 * t + 2)));   // (it goes into the soil in an uneven line)
+    const face = under + THICK * (1 - (room ? 0.65 : 0.35) * ease(0.7, 1, r)) * ease(back, back - 2, s), roof = Math.max(hill, face) + 0.12 * Math.max(0, 1 - Math.abs(hill - face) / 0.4) ** 2;   // (never thinner than its nose)
+    const lip = Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, S[i] / 0.4)) ** 2)), mid = under + THICK * 0.45;   // (round at the nose)
+    return { s, t, x: R.ax + ux * s + uz * t, z: R.az + uz * s - ux * t, y: mid + (roof - mid) * lip, u: mid + (under - mid) * lip };
   };
-  const T = (p) => [p.x, p.y, p.z], U = (p) => [p.x, p.u, p.z], quad = (a, b, d, e, lit) => { tri(a, b, d, lit); tri(a, d, e, lit); };
-  for (let j = 0; j < nT; j++) for (let i = 0; i < nS; i++) {
-    if (!on(i, j)) continue;
-    const a = at(i, j), b = at(i + 1, j), d = at(i + 1, j + 1), e = at(i, j + 1);   // (+s then +t: seen from above that is clockwise or not by the axes' own sense)
-    quad(T(a), T(b), T(d), T(e), 1); quad(U(a), U(e), U(d), U(b), 0.45);
-    for (const [di, dj, p, q] of [[-1, 0, e, a], [1, 0, b, d], [0, -1, a, b], [0, 1, d, e]]) if (!on(i + di, j + dj)) quad(U(p), U(q), T(q), T(p), 0.9);
+  const P = [], N = S.length - 1, row = 2 * N + 1;   // each row across is one strip: from under the back out to the nose and home over the roof
+  for (let j = 0; j <= nT; j++) {
+    const k = Math.sin(((j / nT) * 2 - 1) * Math.PI / 2) * 0.35 + ((j / nT) * 2 - 1) * 0.65, line = [];
+    for (let i = -N; i <= N; i++) { const p = at(k, Math.abs(i)); line.push({ x: p.x, y: i < 0 ? p.u : p.y, z: p.z, t: p.t, s: p.s, in: i < 0 }); }
+    let v = line[N].y;
+    line[N].v = v;
+    for (const d of [1, -1]) for (let i = N + d, l = v; i >= 0 && i < row; i += d) { const p = line[i], q = line[i - d]; l += d * Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); p.v = l; }
+    P.push(...line);
+  }
+  // soft light over it, dark under it, and dark where it goes into the wall
+  const n = P.map(() => new THREE.Vector3()), a = new THREE.Vector3(), b = new THREE.Vector3(), tris = [];
+  for (let j = 0; j < nT; j++) for (let i = 0; i < row - 1; i++) { const c = j * row + i, d = c + row; tris.push([c, d + 1, d], [c, c + 1, d + 1]); }
+  for (const [i, j, k] of tris) { a.set(P[j].x - P[i].x, P[j].y - P[i].y, P[j].z - P[i].z); b.set(P[k].x - P[i].x, P[k].y - P[i].y, P[k].z - P[i].z); a.cross(b); for (const q of [i, j, k]) n[q].add(a); }
+  for (const v of n) v.normalize();
+  const face = Math.abs(ux) > Math.abs(uz);
+  for (const T of tris) for (const q of T) {
+    const p = P[q], m = n[q], lit = p.in ? 0.3 + 0.32 * ease(1.6, -0.2, p.s) + (room ? 0.17 : 0.08) * ease(1.8, 3.6, p.s) : 0.7 + 0.2 * ease(0.2, 0.9, m.y);
+    out.pos.push(p.x, p.y, p.z); out.nor.push(m.x, m.y, m.z); out.uv.push(((room ? CLIFF[0] / 2 : face ? R.az : R.ax) + (face ? -ux : uz) * p.t) / CLIFF[0], (p.v + (room || p.in ? 0 : ease(1, 3, p.s) * (p.s + R.top + 0.4 - p.v + 0.75 * p.t + 0.2 * Math.sin(p.t * 1.3 + p.s)))) / CLIFF[1]);   // (the room is wider than a tile: its edges lie over the side walls; behind the Cupboard's hump it is laid from above and aslant, as on the hill)
+    out.col.push(lit * 0.96, lit * 0.926, lit * 1.08);
   }
 }
-export function rockRoofs(list) {
-  const out = { pos: [], nor: [], uv: [], col: [] };
+/** what grows beside the mouth of the Coral Cupboard, at the foot of its side walls where nobody walks: [{ geo, ol }, x, y, z, turn, size], once its model is here */
+function dressing(W) {
+  const part = paintedPart('coral_dressing'), R = W.rockRoofs.find((r) => !r.room);
+  if (!part || !R) return [];
+  const L = Math.hypot(R.bx - R.ax, R.bz - R.az), ux = (R.bx - R.ax) / L, uz = (R.bz - R.az) / L;
+  return [[0.4, -2.85, 0.5, 0.95], [1.3, 2.95, 2.4, 0.56]].map(([s, t, turn, size]) => { const x = R.ax + ux * s + uz * t, z = R.az + uz * s - ux * t; return [part, x, W.hAt(x, z) - 0.02, z, turn, size]; });
+}
+/** a lump of the wall under one of them, half sunk in it, in the same painting: r m round */
+function knob(out, x, y, z, r) {
+  const N = 9, rows = [[1, -0.7], [1.06, -0.1], [0.92, 0.3], [0.5, 0.52]], at = (i, j) => { const a = (i / N) * Math.PI * 2, [w, h] = rows[j] || [0, 0.56], q = r * w * (1 + 0.1 * Math.sin(a * 3 + x)); return [x + Math.sin(a) * q, y + h * r, z + Math.cos(a) * q, Math.sin(a) * w, 0.25 + 0.5 * j - (j === 0 ? 0.3 : 0), Math.cos(a) * w]; };
+  for (let j = 0; j < rows.length; j++) for (let i = 0; i < N; i++) {
+    const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+    for (const p of rows[j + 1] ? [a, b, c, a, c, d] : [a, b, c]) {
+      const l = Math.hypot(p[3], p[4], p[5]), lit = 0.34 + 0.14 * (p[4] / l);
+      out.pos.push(p[0], p[1], p[2]); out.nor.push(p[3] / l, p[4] / l, p[5] / l); out.uv.push((p[0] - p[2]) * 0.7 / CLIFF[0], p[1] / CLIFF[1]); out.col.push(lit * 0.96, lit * 0.926, lit * 1.08);
+    }
+  }
+}
+/** `dress` (dressing) is drawn with the lids in their one draw: its triangles all look at one plain spot of the painting (PLAIN: where, and its colour there), their own
+ *  colours made up for that, and its ink is a second skin turned inside out */
+const PLAIN = { uv: [0.6582, 0.5], tone: [0.0887, 0.0675, 0.0857] };
+export function rockRoofs(list, dress = []) {
+  const out = { pos: [], nor: [], uv: [], col: [] }, v = new THREE.Vector3(), m = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const R of list) lid(R, out);
+  for (const [, x, y, z, , size] of dress) knob(out, x, y - 0.2 * size, z, 0.42 * size);
+  for (const [{ geo, ol }, x, y, z, turn, size] of dress) for (const [g, ink] of [[geo, 0], [ol, 0.02]]) {
+    if (!g) continue;
+    const A = g.attributes, I = g.index, count = I ? I.count : A.position.count;
+    for (let k = 0; k < count; k++) {
+      const c = k - (k % 3) + (ink ? 2 - (k % 3) : k % 3), i = I ? I.getX(c) : c;
+      m.fromBufferAttribute(A.normal, i).applyAxisAngle(up, turn); v.fromBufferAttribute(A.position, i).applyAxisAngle(up, turn).multiplyScalar(size).addScaledVector(m, ink);
+      out.pos.push(x + v.x, y + v.y, z + v.z); out.nor.push(m.x, m.y, m.z); out.uv.push(...PLAIN.uv);
+      const q = ink ? [0.042, 0.023, 0.014] : [A.color.getX(i), A.color.getY(i), A.color.getZ(i)];
+      out.col.push(...q.map((c, k) => c / PLAIN.tone[k]));
+    }
+  }
   const g = new THREE.BufferGeometry(), n = out.pos.length / 3;
   g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1));
@@ -193,7 +271,8 @@ export function rockRoofs(list) {
 }
 /** the lids' mesh: the cliff's painting, or plain basalt while that is missing */
 function roofMesh(W) {
-  const key = W.palette && W.palette.cliff, tex = key ? Assets.textures[key + '_hd'] || Assets.textures[key] || null : null, geo = rockRoofs(W.rockRoofs), mat = toonMat({ map: tex, color: tex ? 0xffffff : 0x55495c, occ: true, rim: 0.3 }), g = new THREE.Mesh(geo, mat);
+  const key = W.palette && W.palette.cliff, tex = key ? Assets.textures[key + '_hd'] || Assets.textures[key] || null : null;
+  const geo = rockRoofs(W.rockRoofs, tex ? dressing(W) : []), mat = toonMat({ map: tex, color: tex ? 0xffffff : 0x55495c, occ: true, rim: 0.3 }), g = new THREE.Mesh(geo, mat);
   g.name = 'rock-roofs'; g.castShadow = g.receiveShadow = true;
   return { mesh: g, own: [geo, mat] };
 }

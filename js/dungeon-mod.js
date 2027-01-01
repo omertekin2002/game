@@ -123,6 +123,7 @@ import { Pond } from './dungeon-water.js';
 import { RootLights } from './dungeon-roots.js';
 import './props-interior-home.js';   // S-054: the house furniture, for the home interiors
 import './props-grotto.js';   // S-077: Puddle's Grotto's
+import { addPaintedPart, hasPart } from './props.js';
 import { CAGE, LID_TIP } from './props-dungeon.js';   // S-060: the dungeons' own pieces
 import { TOD_EDGES } from './cond.js';
 import { portalState } from './portals.js';
@@ -182,9 +183,19 @@ function bridgeLight(planks, stubs) {
     for (let k = 0; k < N; k++) line.push([at(k), at(k + 1)]);
   });
   const far = (q) => Math.hypot(q.x - line[0][0][0], q.z - line[0][0][2]), [near, ...rest] = [...stubs].sort((p, q) => far(p) - far(q));
-  const buds = (q) => { const s = Math.sin(q.rot), c = Math.cos(q.rot); for (const x of [-0.6, 0.6]) b.ico(0.11, KIT.lit, { x: q.x + x * c + 0.28 * s, y: q.y + 0.32, z: q.z - x * s + 0.28 * c, ...o }); };
+  const buds = (q) => {
+    const s = Math.sin(q.rot), c = Math.cos(q.rot);
+    for (const x of [-0.6, 0.6]) {
+      const at = [q.x + x * c + 0.28 * s, q.y + 0.32, q.z - x * s + 0.28 * c];
+      if (!addPaintedPart(b, 'int_bridge_bud', new THREE.Matrix4().makeRotationY(q.rot + x).setPosition(...at))) b.ico(0.11, KIT.lit, { x: at[0], y: at[1], z: at[2], ...o });
+    }
+  };
   if (near) buds(near);
-  for (const pts of line) b.tube(pts, 0.05, KIT.lit, { tseg: 1, rs: 5, ...o });
+  if (hasPart('int_bridge_bud')) for (let i = 0; i < planks.length; i++) {   // over the grown bridge: one thread of light that wanders from rung to rung, the same at both ends of a tile
+    const [q] = line[N * i], z = line[N * i + N - 1][1], dx = z[0] - q[0], dz = z[2] - q[2], pts = [];
+    for (let k = 0; k <= 10; k++) { const u = k / 10, w = 0.045 * Math.sin(u * Math.PI * 2); pts.push([q[0] + dx * u + dz * w, planks[i].y + 0.035, q[2] + dz * u - dx * w]); }
+    b.tube(pts, 0.045, KIT.lit, { tseg: 14, rs: 6, ...o });
+  } else for (const pts of line) b.tube(pts, 0.05, KIT.lit, { tseg: 1, rs: 5, ...o });
   rest.forEach(buds);
   return b.build().geo;
 }
@@ -422,6 +433,9 @@ export default {
       if (b.solid && !b.mode && Math.abs(p.x - b.x) < BLOCK_HALF && Math.abs(p.z - b.z) < BLOCK_HALF) b.solid = b.col.active = false;
     }
   },
+  afterCamera() {
+    if (this.view) this.view.kit.cullLamps(this.game.frustum, this.game.camera.position, this.W.dungeon.walls);
+  },
   afterStep(dt) {
     const g = this.game, W = this.W;
     if (this.warmActors.length) this.dropWarm();
@@ -650,7 +664,7 @@ export default {
       if (!kit || q.posed === q.k) continue;
       q.posed = q.k;
       const k = q.k * q.k * (3 - 2 * q.k);
-      kit.pose(e.id, ['reliquary'], { rx: CAGE.tip * k, s: 1 + (CAGE.open - 1) * k });
+      kit.pose(e.id, ['reliquary'], { rx: CAGE.tip * k, s: 1 + (CAGE.open - 1) * k, dy: hasPart('int_reliquary') ? CAGE.sink * k : 0 });
     }
   },
   /** S-073: is p on the deck of a live bridge? */
@@ -975,7 +989,7 @@ export default {
       kr.shown = shown;
       if (shown && g.playing && pl.state === 'normal' && !g.ui.dlg && Math.hypot(p.x - e.x, p.z - e.z) < KEY_REACH && Math.abs(p.y - e.y) < 1.5) this.takeKey(kr);
     }
-    for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening);
+    for (const ch of P.chests) this.poseChest(ch, !!S.chests[ch.id] || !!ch._opening, dt, snap);
     for (const q of P.things) {   // S-077
       const taken = isOpen(D, q.e.id);
       if (q.taken === taken) continue;
@@ -1216,11 +1230,27 @@ export default {
     for (const [rid, w] of P.waves) live[rid] = { wave: w.wave + 1, waves: w.plan.length, alive: w.alive.filter((e) => e.alive && !e.removed).length, queued: w.queue.length, poofs: w.poofs };
     return { live, cleared: [...P.cleared], sealed: P.doors.filter((d) => d.sealed).map((d) => d.e.id) };
   },
-  /** a chest's look: an opened (or opening) chest is dimmed */
-  poseChest(ch, open) {
+  /** Tip a hinged lid through the reward beat. The one-piece fallback still dims. */
+  poseChest(ch, open, dt = 0, snap = false) {
     const kit = this.view && this.view.kit;
-    if (!kit || ch.posed === open) return;
-    ch.posed = open;
+    if (!kit) return;
+    const to = open ? 1 : 0;
+    if (ch.posed === to) return;
+    const k = snap || !ch._opening ? to : Math.min(1, (ch.posed || 0) + dt / 0.42);
+    const rx = -5 * Math.PI / 12 * k * k * (3 - 2 * k);
+    if (kit.pose(ch.ent.id, ['chest_small_lid', 'chest_big_lid'], { rx, dx: 0 })) {
+      ch.posed = k;
+      const dy = -0.45 * Math.sin(rx) - 0.08 * k ** 4;
+      if (kit.pose(ch.ent.id, ['spark_root'], { dy, dx: 0 })) {
+        const light = this.view.roots?.list.find((o) => o.piece === 'spark_root');
+        if (light) {
+          for (const p of light.path.points) p.y += dy - light.mesh.position.y;
+          light.mesh.position.y = dy;
+        }
+      }
+      return;
+    }
+    ch.posed = to;
     kit.pose(ch.ent.id, ['chest_small', 'chest_big'], { color: open ? CHEST_DONE : 0xffffff });
   },
   /** Pip walks onto a small key: keys + 1 (at most 9), taken for good, the item-get beat */

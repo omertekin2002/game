@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
-import { starShape, heartShape, CHEST, chestParts, paintedPart } from './props.js';
+import { starShape, heartShape, CHEST, chestParts, paintedPart, paintedSteps, addPaintedPart } from './props.js';
 import { TAU, clamp, inSteps } from './util.js';
-import { ENEMY } from './data.js';
+import { ENEMY, SEEDS } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
 import { mothParts } from './moth.js';
 import { MISO, catParts } from './cat.js';
@@ -34,9 +34,15 @@ export function buildRig(spec) {
   return { parts, byName };
 }
 
+/** a creature's rig out of its painted kit: the meshes <kit>_<node>, each in creature space; null unless all are there */
+function paintedRig(kit, spec) {
+  const made = spec.map((p) => paintedPart(kit + '_' + p.name));
+  return made.every(Boolean) ? buildRig(spec.map((p, i) => ({ ...p, made: made[i] }))) : null;
+}
+
 /** S-087b: buildRig(spec), a generator that lets go between its parts */
 function* rigSteps(spec) {
-  for (const p of spec) { yield; p.made = yield* p.b.buildSteps(); }
+  for (const p of spec) { yield; p.made = p.made || (yield* p.b.buildSteps()); }
   return buildRig(spec);
 }
 
@@ -52,6 +58,8 @@ export function instRig(def, o = {}) {
     const parent = p.parent ? nodes[p.parent] : root;
     const pp = p.parent ? def.byName[p.parent].pivot : [0, 0, 0];
     const g = new THREE.Group();
+    // Draw attachments after a translucent shell so its depth hides their embedded ends.
+    if (p.built.afterBody) g.renderOrder = 1;
     g.position.set(p.pivot[0] - pp[0], p.pivot[1] - pp[1], p.pivot[2] - pp[2]);
     g.userData.rest = g.position.clone();
     if (p.built.geo) {
@@ -175,25 +183,36 @@ export function enemyDef(type) {
     switch (type) {
       case 'slime': {
         const body = new GB(), face_ = new GB();
-        const sl = new THREE.Color(0x8cc63a), sl2 = new THREE.Color(0xc8ec7a), t = new THREE.Color();
-        body.sphere(0.38, 0, { y: 0.3, sy: 0.82, sx: 1.08, sz: 1.0, ws: 22, hs: 14, colorFn: (x, y, z, nx, ny) => t.copy(sl).lerp(sl2, Math.max(0, ny) * 0.8).getHex() });
-        body.sphere(0.15, 0xe8ffd0, { x: -0.16, y: 0.48, z: 0.14, sx: 1.3, sy: 0.55, sz: 0.6, rz: 0.5, outline: false, glow: 0.4 });
-        face_.cyl(0.012, 0.012, 0.08, 0x5a7a2a, { y: 0.63, seg: 5, outline: false });
-        face_.sphere(0.1, 0x6fb03a, { x: 0.06, y: 0.68, sx: 1.3, sy: 0.25, rz: -0.35, ws: 10, hs: 5 });
-        face(face_, { y: 0.34, z: 0.33, dx: 0.1, r: 0.045, bz: 0.32, by: 0.27, bdx: 0.18, mouthY: 0.24, mouthR: 0.03 });
-        return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body, transparent: true }, { name: 'face', parent: 'body', pivot: [0, 0, 0], b: face_ }]);
+        const painted = addPaintedPart(body, 'slime_body');
+        if (!painted) {
+          const sl = new THREE.Color(0x8cc63a), sl2 = new THREE.Color(0xc8ec7a), t = new THREE.Color();
+          body.sphere(0.38, 0, { y: 0.3, sy: 0.82, sx: 1.08, sz: 1.0, ws: 22, hs: 14, colorFn: (x, y, z, nx, ny) => t.copy(sl).lerp(sl2, Math.max(0, ny) * 0.8).getHex() });
+          body.sphere(0.15, 0xe8ffd0, { x: -0.16, y: 0.48, z: 0.14, sx: 1.3, sy: 0.55, sz: 0.6, rz: 0.5, outline: false, glow: 0.4 });
+        }
+        if (!addPaintedPart(face_, 'slime_face')) {
+          face_.cyl(0.012, 0.012, 0.08, 0x5a7a2a, { y: 0.63, seg: 5, outline: false });
+          face_.sphere(0.1, 0x6fb03a, { x: 0.06, y: 0.68, sx: 1.3, sy: 0.25, rz: -0.35, ws: 10, hs: 5 });
+          face(face_, { y: 0.34, z: 0.33, dx: 0.1, r: 0.045, bz: 0.32, by: 0.27, bdx: 0.18, mouthY: 0.24, mouthR: 0.03 });
+        }
+        return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body, transparent: !painted }, { name: 'face', parent: 'body', pivot: [0, 0, 0], b: face_ }]);
       }
       case 'mushroom': {
         const body = new GB(), cap = new GB(), legL = new GB(), legR = new GB();
-        body.lathe([[0, 0.1], [0.24, 0.1], [0.27, 0.25], [0.24, 0.45], [0.18, 0.55], [0, 0.56]], 0xf6dcb8, { seg: 16 });
-        face(body, { y: 0.34, z: 0.25, dx: 0.085, r: 0.038, angry: true, smile: false, by: 0.27, bdx: 0.16, bz: 0.23 });
-        body.torus(0.03, 0.01, INK, { y: 0.23, z: 0.26, arc: Math.PI, ts: 8, rs: 4, outline: false });
-        cap.sphere(0.38, 0xe2574c, { y: 0.52, sy: 0.72, t1: Math.PI * 0.58, ws: 18, hs: 10 });
-        cap.lathe([[0.36, 0], [0.25, 0.06], [0, 0.08]], 0xf0d0a8, { y: 0.49, seg: 16 });
-        for (const [a, th, r] of [[0, 0.5, 0.11], [1.6, 0.7, 0.09], [3.1, 0.6, 0.1], [4.5, 0.75, 0.09], [0.8, 1.1, 0.07], [2.4, 1.15, 0.07], [5.4, 0.25, 0.08]]) {
-          cap.sphere(r * 0.85, 0xffe9d0, { x: Math.sin(a) * Math.sin(th) * 0.38, y: 0.52 + Math.cos(th) * 0.38 * 0.72, z: Math.cos(a) * Math.sin(th) * 0.38, sy: 0.35, rx: Math.cos(a) * th, rz: -Math.sin(a) * th, ws: 8, hs: 5, outline: false });
+        if (!addPaintedPart(body, 'mushroom_body')) {
+          body.lathe([[0, 0.1], [0.24, 0.1], [0.27, 0.25], [0.24, 0.45], [0.18, 0.55], [0, 0.56]], 0xf6dcb8, { seg: 16 });
+          face(body, { y: 0.34, z: 0.25, dx: 0.085, r: 0.038, angry: true, smile: false, by: 0.27, bdx: 0.16, bz: 0.23 });
+          body.torus(0.03, 0.01, INK, { y: 0.23, z: 0.26, arc: Math.PI, ts: 8, rs: 4, outline: false });
         }
-        for (const [b, x] of [[legL, 0.11], [legR, -0.11]]) b.sphere(0.09, 0x8a5a3a, { x, y: 0.06, z: 0.03, sy: 0.7, sz: 1.2, ws: 10, hs: 8 });
+        if (!addPaintedPart(cap, 'mushroom_cap')) {
+          cap.sphere(0.38, 0xe2574c, { y: 0.52, sy: 0.72, t1: Math.PI * 0.58, ws: 18, hs: 10 });
+          cap.lathe([[0.36, 0], [0.25, 0.06], [0, 0.08]], 0xf0d0a8, { y: 0.49, seg: 16 });
+          for (const [a, th, r] of [[0, 0.5, 0.11], [1.6, 0.7, 0.09], [3.1, 0.6, 0.1], [4.5, 0.75, 0.09], [0.8, 1.1, 0.07], [2.4, 1.15, 0.07], [5.4, 0.25, 0.08]]) {
+            cap.sphere(r * 0.85, 0xffe9d0, { x: Math.sin(a) * Math.sin(th) * 0.38, y: 0.52 + Math.cos(th) * 0.38 * 0.72, z: Math.cos(a) * Math.sin(th) * 0.38, sy: 0.35, rx: Math.cos(a) * th, rz: -Math.sin(a) * th, ws: 8, hs: 5, outline: false });
+          }
+        }
+        for (const [b, x] of [[legL, 0.11], [legR, -0.11]]) {
+          if (!addPaintedPart(b, x > 0 ? 'mushroom_legL' : 'mushroom_legR')) b.sphere(0.09, 0x8a5a3a, { x, y: 0.06, z: 0.03, sy: 0.7, sz: 1.2, ws: 10, hs: 8 });
+        }
         return buildRig([
           { name: 'body', pivot: [0, 0.1, 0], b: body }, { name: 'cap', parent: 'body', pivot: [0, 0.5, 0], b: cap },
           { name: 'legL', pivot: [0.11, 0.1, 0], b: legL }, { name: 'legR', pivot: [-0.11, 0.1, 0], b: legR },
@@ -201,15 +220,18 @@ export function enemyDef(type) {
       }
       case 'bat': {
         const body = new GB(), wl = new GB(), wr = new GB();
-        body.sphere(0.24, 0x7a5a8c, { y: 0, ws: 16, hs: 12 });
-        body.sphere(0.16, 0x9a7aac, { y: -0.04, z: 0.12, sy: 0.9, sz: 0.5, outline: false });
-        for (const sd of [-1, 1]) {
-          body.cone(0.11, 0.26, 0x7a5a8c, { x: sd * 0.14, y: 0.24, rz: -sd * 0.35, seg: 8 });
-          body.cone(0.065, 0.17, 0xf0a0b0, { x: sd * 0.135, y: 0.22, z: 0.035, rz: -sd * 0.35, seg: 8, sz: 0.4, outline: false });
-          body.cone(0.02, 0.05, 0xffffff, { x: sd * 0.035, y: -0.09, z: 0.2, rx: Math.PI, seg: 4, outline: false });
+        if (!addPaintedPart(body, 'bat_body')) {
+          body.sphere(0.24, 0x7a5a8c, { y: 0, ws: 16, hs: 12 });
+          body.sphere(0.16, 0x9a7aac, { y: -0.04, z: 0.12, sy: 0.9, sz: 0.5, outline: false });
+          for (const sd of [-1, 1]) {
+            body.cone(0.11, 0.26, 0x7a5a8c, { x: sd * 0.14, y: 0.24, rz: -sd * 0.35, seg: 8 });
+            body.cone(0.065, 0.17, 0xf0a0b0, { x: sd * 0.135, y: 0.22, z: 0.035, rz: -sd * 0.35, seg: 8, sz: 0.4, outline: false });
+            body.cone(0.02, 0.05, 0xffffff, { x: sd * 0.035, y: -0.09, z: 0.2, rx: Math.PI, seg: 4, outline: false });
+          }
+          face(body, { y: 0.03, z: 0.21, dx: 0.075, r: 0.035, by: -0.03, bdx: 0.13, bz: 0.19, smile: false });
         }
-        face(body, { y: 0.03, z: 0.21, dx: 0.075, r: 0.035, by: -0.03, bdx: 0.13, bz: 0.19, smile: false });
         for (const [b, sd] of [[wl, 1], [wr, -1]]) {
+          if (addPaintedPart(b, sd === 1 ? 'bat_wingL' : 'bat_wingR')) continue;
           const wing = new THREE.Shape();
           wing.moveTo(0, 0.06); wing.lineTo(sd * 0.5, 0.16); wing.lineTo(sd * 0.6, -0.05); wing.quadraticCurveTo(sd * 0.48, 0.0, sd * 0.42, -0.12); wing.quadraticCurveTo(sd * 0.32, -0.04, sd * 0.24, -0.13); wing.quadraticCurveTo(sd * 0.14, -0.05, 0, -0.08); wing.closePath();
           b.shape(wing, 0.015, 0x8d6aa0, { x: sd * 0.16, bevel: 0.006 });
@@ -219,30 +241,39 @@ export function enemyDef(type) {
       }
       case 'bee': {
         const body = new GB(), wl = new GB(), wr = new GB();
-        body.sphere(0.25, 0, { ws: 20, hs: 14, colorFn: (x, y, z) => (z < -0.04 && Math.floor((z + 0.4) * 11) % 2 === 0 ? 0x3a2a20 : 0xffc93c) });
-        body.cone(0.05, 0.12, 0x3a2a20, { z: -0.28, rx: -Math.PI / 2, seg: 6 });
-        for (const sd of [-1, 1]) {
-          body.cyl(0.01, 0.01, 0.2, 0x3a2a20, { x: sd * 0.08, y: 0.27, z: 0.08, rz: -sd * 0.3, seg: 4, outline: false });
-          body.sphere(0.035, 0xffb020, { x: sd * 0.11, y: 0.37, z: 0.08, ws: 8, hs: 6 });
+        if (!addPaintedPart(body, 'bee_body')) {
+          body.sphere(0.25, 0, { ws: 20, hs: 14, colorFn: (x, y, z) => (z < -0.04 && Math.floor((z + 0.4) * 11) % 2 === 0 ? 0x3a2a20 : 0xffc93c) });
+          body.cone(0.05, 0.12, 0x3a2a20, { z: -0.28, rx: -Math.PI / 2, seg: 6 });
+          for (const sd of [-1, 1]) {
+            body.cyl(0.01, 0.01, 0.2, 0x3a2a20, { x: sd * 0.08, y: 0.27, z: 0.08, rz: -sd * 0.3, seg: 4, outline: false });
+            body.sphere(0.035, 0xffb020, { x: sd * 0.11, y: 0.37, z: 0.08, ws: 8, hs: 6 });
+          }
+          face(body, { y: 0.03, z: 0.23, dx: 0.08, r: 0.034, by: -0.03, bdx: 0.14, bz: 0.21, mouthR: 0.022, mouthY: -0.05 });
         }
-        face(body, { y: 0.03, z: 0.23, dx: 0.08, r: 0.034, by: -0.03, bdx: 0.14, bz: 0.21, mouthR: 0.022, mouthY: -0.05 });
-        for (const [b, sd] of [[wl, 1], [wr, -1]]) b.sphere(0.16, 0xf0f6ff, { x: sd * 0.14, y: 0.08, sx: 1.0, sy: 0.12, sz: 0.62, rz: sd * 0.5, glow: 0.35, ws: 12, hs: 6 });
+        for (const [b, sd] of [[wl, 1], [wr, -1]]) {
+          if (!addPaintedPart(b, sd > 0 ? 'bee_wingL' : 'bee_wingR')) b.sphere(0.16, 0xf0f6ff, { x: sd * 0.14, y: 0.08, sx: 1.0, sy: 0.12, sz: 0.62, rz: sd * 0.5, glow: 0.35, ws: 12, hs: 6 });
+        }
         return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'wingL', parent: 'body', pivot: [0.06, 0.2, -0.04], b: wl }, { name: 'wingR', parent: 'body', pivot: [-0.06, 0.2, -0.04], b: wr }]);
       }
       case 'crab': {
         const body = new GB(), cl = new GB(), cr = new GB(), legs = new GB();
-        body.sphere(0.36, 0xf07a3a, { y: 0.3, sy: 0.55, sz: 0.8, ws: 18, hs: 12 });
-        body.sphere(0.28, 0xffc890, { y: 0.24, z: 0.08, sy: 0.4, sz: 0.65, outline: false });
-        for (const sd of [-1, 1]) {
-          body.cyl(0.025, 0.03, 0.2, 0xf07a3a, { x: sd * 0.12, y: 0.52, z: 0.1, seg: 6 });
-          body.sphere(0.075, 0xffffff, { x: sd * 0.12, y: 0.63, z: 0.11, ws: 10, hs: 8 });
-          body.sphere(0.04, INK, { x: sd * 0.12, y: 0.635, z: 0.17, ws: 8, hs: 6, outline: false });
-          body.sphere(0.015, 0xffffff, { x: sd * 0.12 + 0.012, y: 0.65, z: 0.205, glow: 1, ws: 6, hs: 4, outline: false });
-          body.sphere(0.045, 0xff9f9f, { x: sd * 0.2, y: 0.32, z: 0.25, sz: 0.3, sy: 0.6, ws: 8, hs: 5, outline: false });
+        if (!addPaintedPart(body, 'crab_body')) {
+          body.sphere(0.36, 0xf07a3a, { y: 0.3, sy: 0.55, sz: 0.8, ws: 18, hs: 12 });
+          body.sphere(0.28, 0xffc890, { y: 0.24, z: 0.08, sy: 0.4, sz: 0.65, outline: false });
+          for (const sd of [-1, 1]) {
+            body.cyl(0.025, 0.03, 0.2, 0xf07a3a, { x: sd * 0.12, y: 0.52, z: 0.1, seg: 6 });
+            body.sphere(0.075, 0xffffff, { x: sd * 0.12, y: 0.63, z: 0.11, ws: 10, hs: 8 });
+            body.sphere(0.04, INK, { x: sd * 0.12, y: 0.635, z: 0.17, ws: 8, hs: 6, outline: false });
+            body.sphere(0.015, 0xffffff, { x: sd * 0.12 + 0.012, y: 0.65, z: 0.205, glow: 1, ws: 6, hs: 4, outline: false });
+            body.sphere(0.045, 0xff9f9f, { x: sd * 0.2, y: 0.32, z: 0.25, sz: 0.3, sy: 0.6, ws: 8, hs: 5, outline: false });
+          }
+          body.torus(0.04, 0.012, INK, { y: 0.3, z: 0.29, arc: Math.PI, rz: Math.PI, ts: 8, rs: 4, outline: false });
+        }
+        if (!addPaintedPart(legs, 'crab_legs')) for (const sd of [-1, 1]) {
           for (let k = 0; k < 3; k++) legs.cyl(0.025, 0.02, 0.32, 0xe06a2a, { x: sd * (0.33 + k * 0.02), y: 0.14, z: -0.15 + k * 0.13, rz: sd * 0.9, seg: 5 });
         }
-        body.torus(0.04, 0.012, INK, { y: 0.3, z: 0.29, arc: Math.PI, rz: Math.PI, ts: 8, rs: 4, outline: false });
         for (const [b, sd] of [[cl, 1], [cr, -1]]) {
+          if (addPaintedPart(b, sd === 1 ? 'crab_clawL' : 'crab_clawR')) continue;
           b.cyl(0.04, 0.05, 0.22, 0xf07a3a, { x: sd * 0.4, y: 0.4, z: 0.12, rz: sd * 0.6, seg: 6 });
           b.sphere(0.13, 0xf07a3a, { x: sd * 0.5, y: 0.55, z: 0.15, sy: 0.85, ws: 12, hs: 10 });
           b.cone(0.06, 0.17, 0xf58a4a, { x: sd * 0.53, y: 0.7, z: 0.2, rx: 0.3, seg: 6 });
@@ -252,14 +283,18 @@ export function enemyDef(type) {
       }
       case 'snowpuff': {
         const body = new GB(), top = new GB();
-        const puffs = [[0, 0.35, 0, 0.32], [0.22, 0.3, 0.05, 0.22], [-0.22, 0.3, 0.05, 0.22], [0.15, 0.5, -0.05, 0.2], [-0.15, 0.52, -0.05, 0.2], [0, 0.18, 0.05, 0.22], [0.25, 0.42, -0.12, 0.18], [-0.25, 0.42, -0.12, 0.18], [0, 0.55, 0.08, 0.2]];
-        const wc = new THREE.Color(0xdbe8f8), wc2 = new THREE.Color(0xffffff), t = new THREE.Color();
-        for (const [x, y, z, r] of puffs) body.sphere(r, 0, { x, y, z, ws: 14, hs: 10, colorFn: (a, b2, c, nx, ny) => t.copy(wc).lerp(wc2, ny * 0.5 + 0.5).getHex() });
-        face(body, { y: 0.36, z: 0.3, dx: 0.09, r: 0.036, angry: true, blushCol: 0x9cc8f0, by: 0.3, bdx: 0.16, bz: 0.29, mouthY: 0.27, mouthR: 0.025 });
-        top.add(new THREE.OctahedronGeometry(0.1, 0), 0xa8e0ff, { y: 0.78, sy: 1.7, flat: true, glow: 0.35 });
-        top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: 0.08, y: 0.72, rz: -0.6, sy: 1.6, flat: true, glow: 0.35 });
-        top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: -0.08, y: 0.72, rz: 0.6, sy: 1.6, flat: true, glow: 0.35 });
-        for (const [x, y, r] of [[0.05, 0.02, 0.05], [-0.06, -0.06, 0.035], [0.02, -0.12, 0.025]]) body.sphere(r, 0xffffff, { x, y, z: 0.05, ws: 8, hs: 6 });
+        if (!addPaintedPart(body, 'snowpuff_body')) {
+          const puffs = [[0, 0.35, 0, 0.32], [0.22, 0.3, 0.05, 0.22], [-0.22, 0.3, 0.05, 0.22], [0.15, 0.5, -0.05, 0.2], [-0.15, 0.52, -0.05, 0.2], [0, 0.18, 0.05, 0.22], [0.25, 0.42, -0.12, 0.18], [-0.25, 0.42, -0.12, 0.18], [0, 0.55, 0.08, 0.2]];
+          const wc = new THREE.Color(0xdbe8f8), wc2 = new THREE.Color(0xffffff), t = new THREE.Color();
+          for (const [x, y, z, r] of puffs) body.sphere(r, 0, { x, y, z, ws: 14, hs: 10, colorFn: (a, b2, c, nx, ny) => t.copy(wc).lerp(wc2, ny * 0.5 + 0.5).getHex() });
+          face(body, { y: 0.36, z: 0.3, dx: 0.09, r: 0.036, angry: true, blushCol: 0x9cc8f0, by: 0.3, bdx: 0.16, bz: 0.29, mouthY: 0.27, mouthR: 0.025 });
+          for (const [x, y, r] of [[0.05, 0.02, 0.05], [-0.06, -0.06, 0.035], [0.02, -0.12, 0.025]]) body.sphere(r, 0xffffff, { x, y, z: 0.05, ws: 8, hs: 6 });
+        }
+        if (!addPaintedPart(top, 'snowpuff_top')) {
+          top.add(new THREE.OctahedronGeometry(0.1, 0), 0xa8e0ff, { y: 0.78, sy: 1.7, flat: true, glow: 0.35 });
+          top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: 0.08, y: 0.72, rz: -0.6, sy: 1.6, flat: true, glow: 0.35 });
+          top.add(new THREE.OctahedronGeometry(0.06, 0), 0xc8f0ff, { x: -0.08, y: 0.72, rz: 0.6, sy: 1.6, flat: true, glow: 0.35 });
+        }
         return buildRig([{ name: 'body', pivot: [0, 0, 0], b: body }, { name: 'top', parent: 'body', pivot: [0, 0.7, 0], b: top }]);
       }
       // S-058, creatures.md#enemy-dimling: an upside-down teardrop with a round pale face and an unlit wick, 0.6 m tall,
@@ -267,6 +302,13 @@ export function enemyDef(type) {
       case 'dimling': {
         const body = new GB(), tail = new GB(), wick = new GB();
         const R = 0.26, SY = 0.88, CY = 0.32, J = 0.72;   // the body's radius, squash and centre; the tail joins it J rad under its waist
+        const shell = paintedPart('dimling_body'), tipPart = paintedPart('dimling_tail'), wickPart = paintedPart('dimling_wick');
+        // Only the wick wears the opaque material. Its neighbours share the translucent one.
+        if (shell && tipPart && wickPart) return buildRig([
+          { name: 'body', pivot: [0, CY, 0], made: shell, transparent: 0.85, noShadow: true },
+          { name: 'tail', parent: 'body', pivot: [0, 0.015, -0.13], made: { ...tipPart, afterBody: true }, transparent: 0.85, noShadow: true },
+          { name: 'wick', parent: 'body', pivot: [0, CY + R * SY, 0], made: { ...wickPart, afterBody: true }, noShadow: true },
+        ]);
         // its lilac-grey (#b9b3d6) is painted bluer, darker toward the tail: the only light it is seen in is warm lamplight
         const top = new THREE.Color(0xaaa2e0), tip = new THREE.Color(0x8478c4), t = new THREE.Color();
         const shade = (x, y) => t.copy(tip).lerp(top, clamp((y - 0.04) / 0.36, 0, 1)).getHex();
@@ -293,6 +335,11 @@ export function enemyDef(type) {
       // S-089, creatures.md#enemy-sizzle-beetle: a dome shell with a gold rim and seam, a small round head with big eyes, six
       // stubby legs in two sets of three, a belly that glows by itself (js/ai/charger.js poses it, by its nodes); 0.55 m tall, 0.9 m long
       case 'enemy_sizzle_beetle': {
+        const painted = paintedRig('beetle', [
+          { name: 'body', pivot: [0, 0, 0] }, { name: 'belly', parent: 'body', pivot: [0, 0.205, 0], own: true, noShadow: true }, { name: 'head', parent: 'body', pivot: [0, 0.23, 0.25] },
+          { name: 'legsA', parent: 'body', pivot: [0, 0.16, 0], noShadow: true }, { name: 'legsB', parent: 'body', pivot: [0, 0.16, 0], noShadow: true },
+        ]);
+        if (painted) return painted;
         const shell = new GB(), belly = new GB(), head = new GB(), A = new GB(), B = new GB();
         const V = 0x2b2238, GOLD = 0xf2b45a, LEG = 0x4a3a50, R = 0.36, Y = 0.205, SZ = 1, H = 0.95;
         // the shell: black-violet, a sheen of dusk toward the top so its round reads against black sand
@@ -330,6 +377,12 @@ export function enemyDef(type) {
       // S-089, creatures.md#enemy-coco-clonk: a ball of a monkey, cream-faced, round-eared, under half a coconut with a teal
       // leaf tuft; 0.7 m (js/ai/lobber.js poses its arms and puts the coconut in them)
       case 'enemy_coco_clonk': {
+        const painted = paintedRig('coco', [
+          { name: 'body', pivot: [0, 0, 0] }, { name: 'hat', parent: 'body', pivot: [0, 0.441, 0] },
+          { name: 'armL', parent: 'body', pivot: [0.187, 0.319, 0.02] }, { name: 'armR', parent: 'body', pivot: [-0.187, 0.319, 0.02] },
+          { name: 'tail', parent: 'body', pivot: [0, 0.109, -0.173], noShadow: true },
+        ]);
+        if (painted) return painted;
         const body = new GB(), hat = new GB(), aL = new GB(), aR = new GB(), tail = new GB();
         const FUR = 0xb07a4a, FACE = 0xf3d7b0, EYE = 0x2a2440, SHELL = 0x6b4a2e, LEAF = 0x3fa79a;
         const dark = new THREE.Color(0x9a6638), light = new THREE.Color(0xc48c58), t = new THREE.Color();
@@ -399,7 +452,7 @@ export function blobRig(color) {
 }
 
 // ---------------------------------------------------------------- NPCs
-// The four mesh origins are the joints, in metres relative to the feet. Keep the
+// Mesh origins are joints, in metres relative to their parents. Keep the
 // painted face on the head and omit inlays and embroidery from the ink hull.
 const kitHulls = new WeakMap();
 function kitHull(geo) {
@@ -417,6 +470,10 @@ function kitHull(geo) {
 
 export function villagerRig(def, scene) {
   const names = ['body', 'head', 'armL', 'armR'];
+  const parents = { body: 'root', pouch: 'head', extra: 'body', tip: 'extra', pad: 'root' };
+  const look = NPC_LOOKS[def.id];
+  if (look?.acc.includes('rod')) names.push('pouch', 'extra', 'tip');
+  if (look?.acc.includes('lilyPad')) names.push('pad');
   const parts = names.map(name => scene?.getObjectByName(def.id + '_' + name));
   const map = parts[1]?.material?.map;
   if (!map || !parts[1].geometry?.attributes.uv || parts.some(p => !p?.geometry?.index ||
@@ -426,20 +483,26 @@ export function villagerRig(def, scene) {
     return rig;
   }
   const root = new THREE.Group(), nodes = { root };
+  // Like frogDef, weld the tiny hull at authoring size and shrink the whole rig.
+  root.scale.setScalar(look?.scale ?? 1);
+  const line = sharedOutline(look?.h < 0.5 ? 'tiny' : 'char');
   const cloth = toonMat({ glow: true }), face = toonMat({ map, glow: true });
   for (const [i, src] of parts.entries()) {
-    const geo = src.geometry;
-    geo.setAttribute('glow', geo.attributes._glow);
+    const lily = names[i] === 'pad' && cached('pad_lily', () => paintedPart('puddle_pad_lily')), geo = lily ? lily.geo : src.geometry;   // (his pad, the grotto's own flower on it: kit_grotto)
+    if (!lily) geo.setAttribute('glow', geo.attributes._glow);
     const joint = new THREE.Mesh(geo, names[i] === 'head' ? face : cloth);
     joint.position.copy(src.position);
     joint.castShadow = true;
-    const outline = new THREE.Mesh(kitHull(geo), sharedOutline('char'));
+    const outline = new THREE.Mesh(lily ? lily.ol : kitHull(geo), line);
     outline.raycast = () => {};
     joint.add(outline);
-    (nodes.body || root).add(joint);
+    joint.name = names[i];
+    nodes[parents[names[i]] || 'body'].add(joint);
     nodes[names[i]] = joint;
   }
-  return { root, nodes, mats: [cloth, face], painted: true };
+  // The new face maps reserve a white swatch for vertex-coloured parts in the distant mesh.
+  const stillPaint = look?.rig === 'bird' || look?.rig === 'frog' ? { cloth, face } : null;
+  return { root, nodes, mats: [cloth, face], painted: true, stillPaint };
 }
 
 // ---------------------------------------------------------------- the rig families (S-068a on; cast.md "Rig families")
@@ -845,6 +908,18 @@ function rolloRig() {
   const red = (x, y, z, nx, ny) => t.copy(RED).lerp(ROSE, Math.max(0, ny * 0.6 + 0.35)).getHex();
   const body = new GB(), bands = new GB(), head = new GB(), eyes = new GB(), shut = new GB(), dizzy = new GB(), plume = new GB(), ball = new GB(), roots = new GB();
   const feelers = [new GB(), new GB()], legs = [new GB(), new GB(), new GB()];
+  const FY = 0.6, B = ROLLO_BALL;
+  const spec = [
+    { name: 'loaf', pivot: [0, 0, 0], b: body }, { name: 'bands', parent: 'loaf', pivot: [0, RY, 0], b: bands },
+    { name: 'head', parent: 'loaf', pivot: [0, FY, 0.35], b: head }, { name: 'eyes', parent: 'head', pivot: [0, FY, 1.1], b: eyes, noShadow: true },
+    { name: 'shut', parent: 'head', pivot: [0, FY, 1.1], b: shut, noShadow: true }, { name: 'dizzy', parent: 'head', pivot: [0, FY, 1.1], b: dizzy, noShadow: true },
+    { name: 'feelerL', parent: 'loaf', pivot: [0.2, 1.12, 0.7], b: feelers[0] }, { name: 'feelerR', parent: 'loaf', pivot: [-0.2, 1.12, 0.7], b: feelers[1] },
+    { name: 'plume', parent: 'loaf', pivot: [0, 1.24, 0.26], b: plume },
+    { name: 'legs0', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[0] }, { name: 'legs1', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[1] }, { name: 'legs2', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[2] },
+    { name: 'ball', pivot: [0, B, 0], b: ball }, { name: 'roots', pivot: [0, 0, 0], b: roots },
+  ];
+  const kit = spec.map(p => paintedPart('rollo_' + p.name));
+  if (kit.every(Boolean)) return buildRig(spec.map((p, i) => ({ ...p, made: kit[i] })));
   // the plates, front to back: each stands off the dome at its back edge, over the front of the next; its lower corners are round
   const TH = 1.8, ends = [[0.98, 0.34], [0.44, 0.04], [0.14, -0.26], [-0.16, -0.54], [-0.44, -0.79], [-0.7, -1.01], [-0.93, -1.235]];
   const ease = (a, lo) => { const k = clamp((Math.abs(a) - lo) / (1 - lo), 0, 1); return k * k; };
@@ -868,7 +943,7 @@ function rolloRig() {
   fan.computeVertexNormals();
   body.add(fan, 0x7d7690, { outline: false });
   // the face
-  const FY = 0.6, FZ = 0.66, on = (x, y, k = 1) => { const u = x / 0.6, v = (y - FY) / 0.44; return FZ + 0.52 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) * k; };
+  const FZ = 0.66, on = (x, y, k = 1) => { const u = x / 0.6, v = (y - FY) / 0.44; return FZ + 0.52 * Math.sqrt(Math.max(0, 1 - u * u - v * v)) * k; };
   head.sphere(1, SKIN, { y: FY, z: FZ, sx: 0.6, sy: 0.44, sz: 0.52, ws: 14, hs: 8, glow: 0.1 });
   for (const s of [-1, 1]) {
     const x = s * 0.21, y = FY + 0.08, z = on(x, y), turn = { ry: s * 0.36, rx: -0.12 };
@@ -906,7 +981,7 @@ function rolloRig() {
   }
   // the ball: plates like the wedges of an orange, their edges raised, poles at his sides; the plume's tip and, at the front, a slot
   // he peeks out of
-  const B = ROLLO_BALL, W = 7;
+  const W = 7;
   ball.sphere(B - 0.02, 0, { y: B, rz: Math.PI / 2, ws: 16, hs: 8, colorFn: slate });
   for (let i = 0; i < W; i++) {
     const a = (i / W) * TAU + 0.45, pts = [];
@@ -926,15 +1001,7 @@ function rolloRig() {
     for (let j = 0; j <= 4; j++) { const a = (i / 4) * TAU + j * 0.5, r = 1.04 - Math.sin((j / 4) * Math.PI) * 0.12; pts.push([Math.sin(a) * r, 0.02 + Math.sin((j / 4) * Math.PI) * 0.4 + (i % 2) * 0.06, Math.cos(a) * r]); }
     limb(roots, pts, [0.05, 0.1, 0.12, 0.1, 0.03], i % 2 ? 0x8a5a3c : 0x6f4630, { tseg: 5, rs: 4 });
   }
-  return buildRig([
-    { name: 'loaf', pivot: [0, 0, 0], b: body }, { name: 'bands', parent: 'loaf', pivot: [0, RY, 0], b: bands },
-    { name: 'head', parent: 'loaf', pivot: [0, FY, 0.35], b: head }, { name: 'eyes', parent: 'head', pivot: [0, FY, 1.1], b: eyes, noShadow: true },
-    { name: 'shut', parent: 'head', pivot: [0, FY, 1.1], b: shut, noShadow: true }, { name: 'dizzy', parent: 'head', pivot: [0, FY, 1.1], b: dizzy, noShadow: true },
-    { name: 'feelerL', parent: 'loaf', pivot: [0.2, 1.12, 0.7], b: feelers[0] }, { name: 'feelerR', parent: 'loaf', pivot: [-0.2, 1.12, 0.7], b: feelers[1] },
-    { name: 'plume', parent: 'loaf', pivot: [0, 1.24, 0.26], b: plume },
-    { name: 'legs0', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[0] }, { name: 'legs1', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[1] }, { name: 'legs2', parent: 'loaf', pivot: [0, 0.2, 0], b: legs[2] },
-    { name: 'ball', pivot: [0, B, 0], b: ball }, { name: 'roots', pivot: [0, 0, 0], b: roots },
-  ]);
+  return buildRig(spec);
 }
 
 /** the procedural body of boss `id` (its key's short part: 'rollo' of 'under_roots:rollo') */
@@ -1090,6 +1157,8 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
   if (!defCache[key]) {
     const C = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, Array.isArray(c) ? c.map((x) => new THREE.Color(x).getHex()) : new THREE.Color(c).getHex()]));
     const wears = (x) => look.acc.includes(x), G = {}, part = (name) => (G[name] = new GB()), mix = new THREE.Color(), mix2 = new THREE.Color();
+    // the painted pieces (tools/art/mote) are Mote's own, who wears the cloak: a plain little light keeps its shapes in its own colours
+    const made = {}, painted = function* (name) { const p = wears('cloak') ? yield* paintedSteps('mote_' + name) : null; if (p) { made[name] = p; yield; } return !!p; };
     const blend = (a, b, k) => mix.set(a).lerp(mix2.set(b), clamp(k, 0, 1)).getHex();
     const HY = 0.765, NECK = 0.6;                          // the head's middle, and where it turns
     const EDGE = 0x3d2416, BRASS = 0xb9833f;
@@ -1098,6 +1167,8 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
     const wisp = (u, v) => [wispX(v) + Math.sin(u * TAU) * wispR(v), 0.32 * (1 - v), Math.cos(u * TAU) * wispR(v) - 0.05 * v * v];
     layOver(part('wisp'), wisp, 0, { nu: 7, nv: 7, glow: 1, colorFn: (x, y) => blend(C.core, C.glow, 0.25 + (y - 0.06) / 0.14) });
     part('light').add(new THREE.CapsuleGeometry(0.125, 0.16, 2, 8), C.core, { y: 0.44, glow: 1, outline: false });
+    yield;
+    if (!(yield* painted('skull'))) {
     const round = new THREE.SphereGeometry(0.192, 13, 9), RP = round.attributes.position, tip = new THREE.Vector3(-0.42, 0.88, -0.22).normalize(), q = new THREE.Vector3();
     for (let i = 0; i < RP.count; i++) {
       q.fromBufferAttribute(RP, i);
@@ -1107,6 +1178,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
     }
     round.computeVertexNormals();
     part('skull').add(round, 0, { y: HY, glow: 1, colorFn: (x, y, z) => blend(C.core, C.glow, 0.95 - z * 4.2 + (0.72 - y) * 1.2) });
+    }
     // the face: a soft disc with two dot eyes, brows up in the middle (worried) and a small mouth; in the hood's shade only its glints
     dome(part('face'), 0.142, C.face, { y: HY - 0.005, z: 0.148, deep: 0.05, ws: 12, glow: 1 });
     const eyes = part('eyes'), glints = part('glints'), on = (x, y) => 0.148 + 0.05 * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.142 ** 2));
@@ -1120,7 +1192,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
     for (const sd of [-1, 1]) brows.box(0.036, 0.0075, 0.006, C.mouth, { x: sd * 0.064, y: HY + 0.064, z: on(0.064, 0.064) + 0.002, rz: -sd * 0.42, outline: false });
     mouth.torus(0.021, 0.0052, C.mouth, { y: HY - 0.052, z: on(0, 0.05) + 0.001, arc: Math.PI, ts: 6, rs: 3, outline: false });
     yield;
-    if (wears('cloak')) {
+    if (wears('cloak') && !(yield* painted('cloak'))) {
       const cloak = part('cloak');
       // a bell of cloth, its hem in soft scallops, lifted in front where the jars hang
       const hem = (a, v) => (0.05 * Math.max(0, Math.cos(a)) ** 2 - 0.012 * Math.cos(a * 6)) * v ** 5;
@@ -1143,7 +1215,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
       cloak.torus(0.115, 0.034, light, { y: NECK + 0.015, z: 0.005, rx: Math.PI / 2, sz: 1.15, rs: 4, ts: 10, glow: 0.3 });
     }
     yield;
-    if (wears('hood')) {
+    if (wears('hood') && !((yield* painted('hood')) & (yield* painted('cowl')))) {
       // most of a ball, open to the front, its brow over his eyes and its point sagging back
       const R = 0.242, OPEN = 1.06, back = new THREE.Vector3(0.22, 0.86, -0.46).normalize(), hood = part('hood'), h = new THREE.Vector3();
       const at = (u, v) => {
@@ -1169,7 +1241,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
       part('cowl').torus(0.15, 0.052, light, { y: NECK + 0.045, z: -0.03, rx: Math.PI / 2 + 0.32, sz: 0.9, rs: 5, ts: 12, glow: 0.3 });
     }
     yield;
-    if (wears('jars')) {
+    if (wears('jars') && !(yield* painted('jars'))) {
       const jars = part('jars');
       for (const [a, y] of [[-0.62, 0.225], [0.1, 0.2], [0.78, 0.235]]) {
         const x = Math.sin(a) * 0.325, z = Math.cos(a) * 0.325;
@@ -1178,14 +1250,14 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
         jars.box(0.006, 0.05, 0.006, BRASS, { x, y: y + 0.045, z, outline: false });
       }
     }
-    if (wears('brooch')) {
+    if (wears('brooch') && !(yield* painted('brooch'))) {
       const b = part('brooch'), at = { y: NECK + 0.002, z: 0.158, rx: Math.PI / 2 - 0.12 };
       b.cyl(0.05, 0.05, 0.016, BRASS, { ...at, seg: 10, glow: 0.25 });
       b.cyl(0.037, 0.037, 0.022, C.lens, { ...at, seg: 10, glow: 0.6, outline: false });
       for (const [a, l] of [[0.4, 0.03], [1.5, 0.022], [2.9, 0.036], [4.1, 0.024], [5.2, 0.04]]) b.box(0.0045, l, 0.005, C.crack, { x: 0.006 + Math.sin(a) * l / 2, y: at.y + 0.007 + Math.cos(a) * l / 2, z: 0.1705, rz: -a, outline: false });
     }
     if (wears('pendant')) part('pendant').shape(starShape(0.052, 0.026), 0.016, C.jar, { y: NECK - 0.005, z: 0.165, glow: 0.9, bevel: 0.004 });
-    const N = [0, NECK, 0], node = (name, parent, pivot) => (G[name] ? [{ name, parent, pivot, b: G[name], noShadow: true }] : []);
+    const N = [0, NECK, 0], node = (name, parent, pivot) => (made[name] || G[name] ? [{ name, parent, pivot, b: G[name], made: made[name], noShadow: true }] : []);
     yield;
     const def = yield* rigSteps([
       { name: 'body', pivot: [0, 0.45, 0], b: new GB(), noShadow: true },
@@ -1203,6 +1275,8 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
 // ---------------------------------------------------------------- pickups & small things
 export function gemBuilt() {
   return cached('gem', () => {
+    const part = paintedPart('gem');
+    if (part) return part;
     const b = new GB();
     b.add(new THREE.OctahedronGeometry(0.17, 0), 0x2ed6b0, { sy: 1.25, flat: true, glow: 0.35 });
     b.add(new THREE.OctahedronGeometry(0.09, 0), 0xb8fff0, { sy: 1.2, z: 0.07, y: 0.04, flat: true, glow: 0.7, outline: false });
@@ -1211,6 +1285,8 @@ export function gemBuilt() {
 }
 export function heartBuilt() {
   return cached('heart', () => {
+    const part = paintedPart('heart');
+    if (part) return part;
     const b = new GB();
     b.shape(heartShape(0.42), 0.09, 0xff4a6a, { glow: 0.3 });
     b.sphere(0.05, 0xffffff, { x: -0.1, y: 0.08, z: 0.09, glow: 1, ws: 6, hs: 4, outline: false });
@@ -1221,6 +1297,8 @@ export function heartBuilt() {
  *  few cm either way, pink, paling to its glowing rim. 40 triangles: a fan of 20 on each side */
 export function petalBuilt() {
   return cached('petal', () => {
+    const part = paintedPart('petal');
+    if (part) return part;
     const b = new GB(), edge = heartShape(0.3).getPoints(5).slice(0, 20), c = [0, 0.005], puff = 0.035, pos = [], nor = [];
     for (const side of [1, -1]) edge.forEach((p, i) => {
       const q = edge[(i + 1) % edge.length], [u, v] = side > 0 ? [p, q] : [q, p];
@@ -1237,6 +1315,9 @@ export function petalBuilt() {
 }
 export function seedBuilt(color) {
   return cached('seed' + color, () => {
+    const id = Object.keys(SEEDS).find((k) => SEEDS[k].color === color);
+    const part = id && paintedPart('seed_' + id);
+    if (part) return part;
     const b = new GB();
     b.shape(starShape(0.32, 0.17), 0.12, color, { glow: 0.55 });
     b.shape(starShape(0.16, 0.085), 0.12, 0xffffff, { z: 0.06, glow: 0.8, outline: false });
@@ -1248,6 +1329,8 @@ export function seedBuilt(color) {
 }
 export function heartContainerBuilt() {
   return cached('heartc', () => {
+    const part = paintedPart('heart_container');
+    if (part) return part;
     const b = new GB();
     b.shape(heartShape(0.6), 0.14, 0xff5a7a, { glow: 0.4 });
     b.shape(heartShape(0.36), 0.14, 0xffd0dc, { z: 0.05, glow: 0.6, outline: false });
@@ -1259,7 +1342,7 @@ export function heartContainerBuilt() {
 /** Puddle's lily pad held up (S-077): the one under him, big enough to see, tipped toward whoever looks */
 export function lilyPadBuilt() {
   return cached('lily_pad', () => {
-    const { geo, ol } = npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
+    const { geo, ol } = paintedPart('puddle_pad_lily') || paintedPart('puddle_pad') || npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
     leaf.attributes.glow.array.fill(0.12);
     return { geo: leaf, ol: ol && up(ol) };
   });
@@ -1295,6 +1378,7 @@ export function logPageBuilt() {
 export function giftBoxBuilt() {
   return cached('giftbox', () => {
     const b = new GB();
+    if (addPaintedPart(b, 'gift_box')) return b.build();
     b.box(0.42, 0.34, 0.42, 0xfff1d6, { glow: 0.3 });
     b.box(0.1, 0.35, 0.43, 0x7cc35a, { outline: false });
     b.box(0.43, 0.35, 0.1, 0x7cc35a, { outline: false });
@@ -1308,6 +1392,12 @@ export function giftBoxBuilt() {
 export function lanternBuilt(s = 1, glow = 1) {
   return cached('lantern' + s + ':' + glow, () => {
     const b = new GB(), at = (x, y, z = 0) => ({ x: x * s, y: y * s, z: z * s });
+    const kit = new GB(), scale = new THREE.Matrix4().makeScale(s, s, s);
+    if (addPaintedPart(kit, 'lantern_twig', scale) && addPaintedPart(kit, 'lantern_bulb', scale)) {
+      const g = kit.parts[1].attributes.glow;
+      for (let i = 0; i < g.count; i++) g.setX(i, g.getX(i) * glow);
+      return kit.build();
+    }
     b.tube([[0, 0, 0], [0.008, 0.04, 0], [-0.004, 0.08, 0.003], [0, 0.115, 0]].map((p) => p.map((v) => v * s)), 0.0125 * s, 0x8a5a3c, { tseg: 4, rs: 5 });
     b.cyl(0.02 * s, 0.013 * s, 0.018 * s, 0x6b4430, { ...at(0, 0.006), seg: 6, outline: false });
     // the glass: a closed bud, a gold vein on every other rib
@@ -1324,6 +1414,7 @@ export function lanternBuilt(s = 1, glow = 1) {
 export function dungeonItemBuilt(kind) {
   return cached('dng_' + kind, () => {
     const b = new GB();
+    if (addPaintedPart(b, 'item_' + kind, kind === 'key' ? new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, -0.22, -2.35, 'ZYX')).scale(new THREE.Vector3(1.45, 1.45, 1.45)) : undefined)) return b.build();   // (the small key lies along its stump: held, it is tipped bow up, its teeth clear of the hands)
     if (kind === 'key' || kind === 'rootkey') {
       const big = kind === 'rootkey', k = big ? 1.4 : 1;
       if (big) b.torus(0.13, 0.045, 0x8a5a36, { ts: 16, x: -0.22, glow: 0.2 });   // the root bow
@@ -1345,6 +1436,18 @@ export function dungeonItemBuilt(kind) {
 }
 export function projectileBuilt(kind) {
   return cached('proj_' + kind, () => {
+    const art = paintedPart('proj_' + kind) || (kind.startsWith('coconut') && paintedPart(kind));
+    if (art) {
+      // Inscribed radii in metres, allowing for the bubble's squash. Rollo's
+      // harmless stone falls inside a separate damage decal.
+      const drawRadius = { spore: 0.167, snowball: 0.178, bubble: 0.228 }[kind];
+      // Expand the ink radially, to limit ink inside the grooves between lobes.
+      if ((drawRadius || kind === 'coconut') && art.ol) {
+        art.ol.scale(0.991, 0.991, 0.991);
+        art.ol.setAttribute('normal', art.ol.attributes.position);
+      }
+      return { ...art, drawRadius };
+    }
     const b = new GB();
     if (kind === 'spore') {
       b.sphere(0.18, 0xc07ad8, { glow: 0.5, ws: 12, hs: 8 });

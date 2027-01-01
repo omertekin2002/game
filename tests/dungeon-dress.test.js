@@ -200,6 +200,6 @@ describe('the bundle', () => {
       }
     }
     expect(bad).toEqual([]);
-    expect(n).toBe(10);   // the Nook's walls, the dungeon's, r5's and r9's, home's two Hollows', and both sets of each of Duskwick's
+    expect(n).toBe(11);   // the Nook's walls and floor, the dungeon's, r5's and r9's, home's two Hollows', and both sets of each of Duskwick's
   });
 });

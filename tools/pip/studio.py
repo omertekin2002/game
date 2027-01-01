@@ -1,19 +1,29 @@
 """Bake in isolation, then light the fitted kit with the original, packed hero."""
 import sys
-from pathlib import Path
 from math import pi
+from pathlib import Path
+
 import bpy
-from mathutils import Vector, Matrix
+from mathutils import Matrix, Vector
 
 here = Path(__file__).resolve().parent
 sys.path[:0] = [str(here), str(here.parent / 'village')]
-from bake import bake_parts, scene, cycles, draft, out
+# Start in CPU mode for a local production bake, then use the same AO
+# settings as the GPU export. The optional draft render stays separate.
+cpu = '--cpu-bake' in sys.argv
+if cpu:
+    sys.argv.append('--draft')
+import bake
+from bake import bake_parts, cycles, draft, out, scene
+
+if cpu:
+    bake.draft = False
 
 parts = [o for o in scene.objects if o.type == 'MESH' and '_GLOW' in o.data.attributes]
 for o in scene.objects:
     o.hide_render = o not in parts
 bake_parts(parts, str(Path(out) / 'pip.glb'), .044)
-if '--no-render' in sys.argv:
+if cpu or '--no-render' in sys.argv:
     sys.exit(0)
 
 
@@ -37,8 +47,9 @@ def pedestal(x, y, r):
 objects = bpy.data.objects
 body, shoulder, suit = [objects[name] for name in ('body', 'armR', 'tailoring')]
 bag = objects['satchel']
-objects['sleeve'].hide_render = True
-objects['sleeve'].hide_set(True)
+for name in ('sleeve', 'paw', 'fist', 'potion'):
+    objects[name].hide_render = True
+    objects[name].hide_set(True)
 for o in (body, shoulder, objects['armR_mesh'], suit, bag):
     o.hide_render = False
 # Two angles on the same travelling clothes. The new sword is parented at

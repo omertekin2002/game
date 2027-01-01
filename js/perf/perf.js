@@ -125,6 +125,7 @@ const perf = {
    *  onWorld) */
   onWorld(W) {
     if (this.grass) this.grass.setWorld(W);
+    this.game.scenery?.setGroundCards?.(this.grassOn && this.grass?.cards && this.grass.tint);
     this._objScan = 0;
     this.lastLightScan = -1e9;
     if (this._shCasters) this._shCasters.length = 0;
@@ -501,6 +502,7 @@ const perf = {
     const q = this.game.settings.get('quality'), sky = this.game.sky;
     this.grassOn = q !== 'low';
     if (this.grass) this.grass.setEnabled(this.grassOn);
+    this.game.scenery?.setGroundCards?.(this.grassOn && this.grass?.cards && this.grass.tint);
     const sz = q === 'low' ? TP.shadowLow : TP.shadowHigh, sh = sky && sky.sun && sky.sun.shadow;
     if (sh && sh.mapSize.x !== sz) { sh.mapSize.set(sz, sz); if (sh.map) { sh.map.dispose(); sh.map = null; } }
     this._shValid = false;

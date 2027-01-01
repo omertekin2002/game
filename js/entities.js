@@ -14,7 +14,7 @@ import { CFG, ENEMY } from './data.js';
 import { EV } from './events.js';
 import { instRig, enemyDef, gemBuilt, heartBuilt, seedBuilt, projectileBuilt } from './models.js';
 import { makeModel } from './assets.js';
-import { toonMat, projectileMat, sharedOutline, meshWithOutline } from './toon.js';
+import { toonMat, weldIndexed, projectileMat, sharedOutline, meshWithOutline } from './toon.js';
 import { moveCircle } from './phys.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, rand, pick, TAU, len2, angDiff, Ease } from './util.js';
 import { actors as TA } from './tune.js';
@@ -485,7 +485,7 @@ function projBatch(kind) {
     G.scene.add(m);
     return m;
   };
-  B = { scene: G.scene, mesh: inst(built.geo, projectileMat()), ol: built.ol ? inst(built.ol, sharedOutline('char')) : null, items: [] };
+  B = { scene: G.scene, drawRadius: built.drawRadius, mesh: inst(built.drawRadius ? weldIndexed(built.geo) : built.geo, projectileMat()), ol: built.ol ? inst(built.ol, sharedOutline('char')) : null, items: [] };
   projBatches.set(kind, B);
   return B;
 }
@@ -528,13 +528,16 @@ export class Projectile {
     this.poppable = o.poppable ?? true;    // snowballs too: at eye level they come straight at the face
     this.harmless = !!o.harmless;          // S-061a: only to be seen; whoever threw it says whom it hurts
     this.alive = true;
+    this.yaw = ang;
     this.t = 0; this.trailT = 0;
     this.scale = o.scale ?? 1;
     // root: the transform only (blob, render); the batch draws it (projBatch)
     this.root = new THREE.Object3D();
     this.root.position.copy(this.pos);
-    this.root.scale.setScalar(this.scale);
     this.batch = projBatch(kind);
+    // Only the drawing grows with a larger hit radius. The lobber's held ball keeps its native size.
+    this.drawScale = this.scale * (this.batch.drawRadius ? this.r / this.batch.drawRadius : 1);
+    this.root.scale.setScalar(this.drawScale);
     if (this.batch.items.length >= PROJ_MAX) this.batch.items[0].pop(false);   // never more than the buffer holds
     this.slot = this.batch.items.length;
     this.batch.items.push(this);
@@ -629,9 +632,10 @@ export class Projectile {
   }
   render(alpha, time) {
     this.root.position.lerpVectors(this.prev, this.pos, alpha);
-    this.root.rotation.y = time * 3;
-    const w = this.kind === 'bubble' ? 1 + Math.sin(time * 9 + this.t) * 0.08 : 1;
-    this.root.scale.set(this.scale * w, this.scale / w, this.scale * w);
+    // a coconut leaves the monkey's hands with its face to Pip and turns slowly, so that he sees it come
+    this.root.rotation.y = this.kind === 'coconut' ? this.yaw + (time - (this.t0 ??= time)) * 0.7 : time * 3;
+    const w = this.kind === 'bubble' ? 1 + Math.sin(time * 9 + this.t) * (this.batch.drawRadius ? 0.035 : 0.08) : 1;
+    this.root.scale.set(this.drawScale * w, this.drawScale / w, this.drawScale * w);
     if (this.alive) this.place();
   }
 }

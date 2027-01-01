@@ -72,6 +72,6 @@ export const slotTests = [
         t.eq(padOf(n) && padOf(n).name, 'pad', 'his pad is found by its name');
       } finally { n.dispose(); }
     });
-    t.eq(Object.keys(window.ASSET_MANIFEST.models).filter((k) => /kit_vista|hoots_board|home_jetty|npc_puddle/.test(k)).length, 0, 'the slots are empty again');
+    t.eq(Object.keys(window.ASSET_MANIFEST.models).filter((k) => /^(kit_vista|hoots_board|home_jetty|npc_puddle)$/.test(k)).length, 0, 'the slots are empty again');
   }],
 ];

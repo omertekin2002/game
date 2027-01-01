@@ -1,8 +1,8 @@
 // Procedural prop models (instanced nature + village buildings + Great Tree + bridges + chests).
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GB, outlineGeometry } from './toon.js';
-import { treeRound, treePine, treePalm } from './grove.js';
+import { GB, outlineGeometry, weldIndexed } from './toon.js';
+import { treeRound, treePine, treePalm, bushCrown } from './grove.js';
 import { mushroomGills, crownJewels, iceSpire, beaconTrim, millTrim } from './landmark-art.js';
 import { LOG_NICHE, gateStarDoor, kitBeacon, kitBench, kitHollowDoor, kitJettyLamp, kitJettyPost, kitLogNiche, kitRootgate, kitRootgatePlug, kitRuinArch, kitRuinLampstump, kitRuinPillar, kitRuinRing } from './props-kit.js';
 import { landKeepsake } from './content/keepsakes.js';
@@ -77,19 +77,7 @@ export function heartShape(s = 1) {
 
 // ---------------------------------------------------------------- nature
 function bush() {
-  const b = new GB();
-  const leaf = shade(0x4a8a30, 0x96cc4c);
-  b.sphere(0.6, 0, { y: 0.5, colorFn: leaf, sy: 0.9, ws: 8, hs: 6 });
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TAU + 0.3;
-    b.sphere(0.42, 0, { x: Math.sin(a) * 0.48, y: 0.36, z: Math.cos(a) * 0.48, colorFn: leaf, ws: 8, hs: 4 });
-  }
-  b.sphere(0.4, 0, { y: 0.86, x: 0.1, colorFn: leaf, ws: 8, hs: 6 });
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.1;
-    b.add(new THREE.OctahedronGeometry(0.1, 0), 0xb8e070, { x: Math.sin(a) * 0.62, y: 0.55 + (i % 2) * 0.2, z: Math.cos(a) * 0.62, sx: 1.4, sy: 0.5, ry: a, outline: false });
-  }
-  return b.build();
+  return bushCrown();
 }
 function rock(big) {
   const b = new GB();
@@ -105,6 +93,7 @@ function rock(big) {
 }
 function stumpGB() {
   const b = new GB();
+  if (addPaintedPart(b, 'stump')) return b;
   b.lathe([[0, 0], [0.55, 0], [0.47, 0.1], [0.42, 0.45], [0.44, 0.52], [0, 0.53]], 0x8a5a32, { seg: 12 });
   b.cyl(0.4, 0.4, 0.02, 0xe8b878, { y: 0.535, seg: 12 });
   b.torus(0.22, 0.025, 0xc48a50, { y: 0.55, rx: Math.PI / 2, ts: 12, rs: 3, outline: false });
@@ -188,6 +177,8 @@ function shell() {
 /** Clover's errand: the decorative shell's spiral and body (no starfish), striped in rainbow hues along its length and
  *  softly glowing, so it reads apart from the plain pink shells scattered on the sand. Model units, ≈ 0.2 m long */
 function rainbowShell() {
+  const prize = paintedPart('rainbow_shell');
+  if (prize) return prize;
   const b = new GB(), col = new THREE.Color();
   const hue = (x, y, z) => col.setHSL((((z + 0.2) * 3.2) % 1 + 1) % 1, 0.9, 0.6).getHex();
   b.cone(0.09, 0.2, 0, { y: 0.07, rx: Math.PI / 2 - 0.2, seg: 10, colorFn: hue, glow: 0.45 });
@@ -199,6 +190,8 @@ export function rainbowShellModel() { return cache.rainbowShell || (cache.rainbo
  *  own material: the post and the lantern's wooden cap and base (model units ≈ m, 1.5 m tall), and the round paper
  *  body (white vertex colour: the scenery tints it, unlit cream to lit warm, and ramps its glow) */
 function paradePost() {
+  const post = paintedPart('parade_post');
+  if (post) return post;
   const b = new GB();
   b.cyl(0.05, 0.065, 1.42, 0x8a5a30, { y: 0.71, seg: 7 });
   b.box(0.46, 0.05, 0.05, 0x8a5a30, { x: 0.2, y: 1.42 });
@@ -211,6 +204,8 @@ function paradePost() {
 }
 export const PARADE_PAPER = { x: 0.38, y: 1.12 };   // the paper's centre in model space (the post at the origin)
 function paradePaper() {
+  const paper = new GB();
+  if (addPaintedPart(paper, 'parade_paper', new THREE.Matrix4().makeTranslation(PARADE_PAPER.x, PARADE_PAPER.y, 0))) return paper.build();
   const b = new GB();
   b.sphere(0.2, 0xffffff, { x: PARADE_PAPER.x, y: PARADE_PAPER.y, sy: 0.85, ws: 12, hs: 9, glow: 1 });
   return b.build();
@@ -221,6 +216,8 @@ export function paradeLanternModels() { return cache.paradeLantern || (cache.par
  *  found (the bottle's cork and rolled message), so an opened bottle stays on the sand. Glowing just enough to catch the
  *  eye up close in shade; the scenery adds no light */
 function secretAcorn() {
+  const part = paintedPart('acorn');
+  if (part) return { main: part };
   const b = new GB();
   b.sphere(0.13, 0xd89a48, { y: 0.15, sy: 1.25, ws: 14, hs: 10, glow: 0.5 });
   b.sphere(0.14, 0x7a5030, { y: 0.24, sy: 0.6, t1: Math.PI * 0.5, ws: 14, hs: 6, colorFn: (x, y, z) => (Math.floor((x + 1) * 40) + Math.floor((z + 1) * 40)) % 2 ? 0x7a5030 : 0x6a4428 });
@@ -230,6 +227,8 @@ function secretAcorn() {
   return { main: b.build() };
 }
 function secretStone() {
+  const part = paintedPart('keep_stone');
+  if (part) return { main: part };
   const b = new GB();
   b.ico(0.17, 0x9fb2c2, { y: 0.1, sy: 0.65, detail: 1, jitter: 0.25, seed: 3, colorFn: (x, y, z, nx, ny) => (ny > 0.55 ? 0xf6faff : 0xa8b4c0) });
   b.add(new THREE.OctahedronGeometry(0.09, 0), 0x8fd8ff, { x: 0.03, y: 0.22, sy: 2.0, rz: -0.25, flat: true, glow: 0.8 });
@@ -238,6 +237,20 @@ function secretStone() {
   return { main: b.build() };
 }
 function secretBottle(sand = true) {
+  if (hasPart('bottle_body') && hasPart('bottle_lid') && (!sand || hasPart('bottle_sand'))) {
+    const body = new GB(), top = new GB();
+    addPaintedPart(body, 'bottle_body');
+    addPaintedPart(top, 'bottle_lid');
+    if (sand) addPaintedPart(body, 'bottle_sand');
+    const main = body.build(), lid = top.build();
+    if (!sand) return { main, lid };
+    // Only the cork is beyond the shoulder. Lay it beside the opened bottle in the same draw.
+    const cork = lid.geo.clone(), x = cork.attributes.position, ids = [];
+    for (let i = 0; i < x.count; i++) if (x.getX(i) > 0.24) ids.push(i);
+    cork.setIndex(ids);
+    cork.translate(-0.295, -0.07, 0).rotateY(-0.7).translate(0.19, 0.04, 0.105);
+    return { main, lid, opened: mergeGeometries([main.geo, cork.toNonIndexed()], false) };
+  }
   const b = new GB(), l = new GB();
   // lying on its side along X, half sunk in the sand
   b.cyl(0.08, 0.08, 0.28, 0x9fe0d8, { y: 0.07, rz: Math.PI / 2, seg: 12, glow: 0.25 });
@@ -251,6 +264,8 @@ function secretBottle(sand = true) {
   return { main: b.build(), lid: l.build() };
 }
 function secretPouch() {
+  const part = paintedPart('keep_pouch');
+  if (part) return { main: part };
   const b = new GB();
   b.sphere(0.13, 0xc8a070, { y: 0.11, sy: 0.85, ws: 14, hs: 10, colorFn: (x, y) => (Math.floor(y * 60) % 2 ? 0xc8a070 : 0xbc9466) });
   b.cyl(0.05, 0.08, 0.08, 0xc8a070, { y: 0.24, seg: 10 });
@@ -260,11 +275,15 @@ function secretPouch() {
   return { main: b.build() };
 }
 const SECRET_MODELS = { acorn: secretAcorn, stone: secretStone, bottle: secretBottle, pouch: secretPouch, ...KEEP_MODELS };
+/** the painted pieces of Duskwick's four (kit_dusk_keepsakes); js/props-finds.js KEEP_MODELS has the code-built ones */
+const KEEP_PARTS = { 'duskwick:k1': 'keep_wick', 'duskwick:k2': 'keep_lantern', 'duskwick:k3': 'keep_pebble', 'duskwick:k4': 'keep_hook' };
 /** a keepsake's model parts ({ main, lid? }), cached; null for an unknown id. Another land's (S-082b, js/content/keepsakes.js) has a
  *  builder of its own here under its id, or its row's `model` names one of these */
 export function secretModel(id) {
   if (!SECRET_MODELS[id]) { const k = landKeepsake(id); if (!k || !SECRET_MODELS[k.model]) return null; id = k.model; }
-  return cache['secret_' + id] || (cache['secret_' + id] = SECRET_MODELS[id]());
+  const key = 'secret_' + id;
+  if (!cache[key]) { const part = KEEP_PARTS[id] && paintedPart(KEEP_PARTS[id]); cache[key] = part ? { main: part } : SECRET_MODELS[id](); }
+  return cache[key];
 }
 /** a Bottle Chain bottle (col_bottle, S-075a): the keepsake's own model, corked; `afloat` without its drift of sand */
 export const chainBottleModel = (afloat) => (afloat ? cache.bottleAfloat || (cache.bottleAfloat = secretBottle(false)) : secretModel('bottle'));
@@ -282,7 +301,11 @@ function spiralRibbon(dz = 0) {
   s.add(g, 0xffd27a, { x: N.spiral[0], y: N.spiral[1], z: N.spiral[2] + dz, outline: false, flat: true, glow: 1 });
   return s.build();
 }
-function logNiche() { return { ...kitLogNiche(), spiral: spiralRibbon() }; }
+function logNiche() {
+  const niche = paintedPart('kit_log_niche'), page = paintedPart('kit_log_page');
+  if (niche && page) return { niche, page, open: paintedPart('kit_log_page_open'), spiral: spiralRibbon() };   // (`open`: the page once it is read)
+  return { ...kitLogNiche(), spiral: spiralRibbon() };
+}
 /** S-093b: a page of the Book pinned to a stone, in the niche's frame (the stone's face at z = 0, the Spiral where the niche has its own): { niche (two brass pins, the
  *  dark round the Spiral: they stay), page (the sheet), spiral } */
 function pinnedPage() {
@@ -300,6 +323,18 @@ export function logNicheModel() { return cache.logNiche || (cache.logNiche = log
  *  glowBase 0). `note`: a folded paper stands in it. One mesh, ≤ 220 triangles: the colours carry their own alpha, the glass last, so that all of it is one draw
  *  and what is inside shows through */
 function scrapLamp(note) {
+  const alpha = (geo, a) => {
+    const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) out.set([c.getX(i), c.getY(i), c.getZ(i), a], i * 4);
+    geo.setAttribute('color', new THREE.BufferAttribute(out, 4));
+    return geo;
+  };
+  const jar = paintedPart('scrap_lamp'), glass = paintedPart('scrap_glass'), paper = note && paintedPart('scrap_note');
+  if (jar && glass) {   // (without the paper it is whole)
+    const geo = mergeGeometries([alpha(jar.geo, 1), ...(paper ? [alpha(paper.geo, 1)] : []), alpha(glass.geo, SCRAP_GLASS)], false);
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    return { geo, ol: null };
+  }
   const b = new GB(), g = new GB(), WIRE = 0x8a8f98;
   b.cyl(0.0765, 0.0765, 0.009, WIRE, { y: 0.166, open: true, seg: 8 });                                         // the wire round its neck
   b.torus(0.072, 0.0055, WIRE, { y: 0.174, arc: Math.PI, rs: 3, ts: 6 });                                       // the handle
@@ -308,12 +343,6 @@ function scrapLamp(note) {
   if (note) b.box(0.05, 0.08, 0.01, 0xf3ead8, { x: 0.012, y: 0.062, z: 0.008, rz: -0.3, rx: -0.12, ry: 0.5 });   // the paper, folded, leaning on the glass
   g.cyl(0.072, 0.07, 0.008, 0xe8f0f2, { y: 0.006, open: true, seg: 8 });                                                    // its thick foot
   g.lathe([[0.07, 0.002], [0.087, 0.022], [0.09, 0.1], [0.07, 0.15], [0.074, 0.185]], 0xe8f0f2, { seg: 8 });
-  const alpha = (geo, a) => {
-    const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) out.set([c.getX(i), c.getY(i), c.getZ(i), a], i * 4);
-    geo.setAttribute('color', new THREE.BufferAttribute(out, 4));
-    return geo;
-  };
   const geo = mergeGeometries([alpha(b.build().geo, 1), alpha(g.build().geo, SCRAP_GLASS)], false);
   geo.computeBoundingSphere(); geo.computeBoundingBox();
   return { geo, ol: null };
@@ -346,8 +375,10 @@ export function scorchCanvas(size = 256) {
 // facing +Z. ART BRIEFs: docs/roadmap/bible/atlas-home.md #placeReasons
 const D2R = Math.PI / 180;
 /** Grumble's night-lights: a toadstool-shaped glass night-light on a twig stake, 0.42 m tall, cap 0.22 m. Unlit: a
- *  dusty lilac cap with no glow; lit (side story 11, S-195): warm gold, glow 0.9. ≤ 120 tris */
+ *  dusty lilac cap with no glow; lit (side story 11, S-195): warm gold. ≤ 500 tris (fallback ≤ 120) */
 function nightLight(lit) {
+  const lamp = paintedPart(lit ? 'nightlight_lit' : 'nightlight');
+  if (lamp) return lamp;
   const b = new GB();
   b.cyl(0.02, 0.02, 0.3, 0x8a5a32, { y: 0.14, seg: 5 });                          // the twig stake (0.01 m in the ground)
   b.cyl(0.028, 0.038, 0.08, 0xf4ead8, { y: 0.33, seg: 6 });                       // the stem
@@ -374,6 +405,8 @@ export function spyglassModel() { return cache.spyglass || (cache.spyglass = spy
 /** Frostbun's scarf: a knee-high round grey rock with a tiny knitted scarf (sky blue, white stripes) folded over it.
  *  Two parts so the scarf can sway: { rock, scarf, pivot } (pivot: the scarf's fold axis, model space). ≤ 220 tris */
 function scarfRock() {
+  const rock = paintedPart('scarf_rock'), scarf = paintedPart('scarf_sway');
+  if (rock && scarf) return { rock, scarf, pivot: [0, 0.2, 0] };
   const r = new GB(), cy = 0.2, R = 0.37;
   r.ico(0.35, 0, { y: cy, sy: 0.8, detail: 1, jitter: 0.12, seed: 7, colorFn: (x, y, z, nx, ny) => (ny > 0.6 ? 0xf2f6fa : 0xa8a096) });
   // the scarf: a box strip 1.1 m × 0.2 m bent over the rock's crown (arc radius R about the x axis through the rock)
@@ -394,11 +427,12 @@ export function scarfRockModel() { return cache.scarfRock || (cache.scarfRock = 
  *  hollowColor }. ≤ 200 tris */
 function snowCradle() {
   const b = new GB(), shade = (x, y, z, nx, ny) => (ny > 0.35 ? 0xf6faff : 0xdde6ee);
-  b.lathe([[0.71, 0.0], [0.68, 0.17], [0.6, 0.25], [0.5, 0.17], [0.42, 0.02]], 0, { seg: 14, sz: 0.9 / 1.4, colorFn: shade });
+  const nest = paintedPart('snow_cradle');
+  if (!nest) b.lathe([[0.71, 0.0], [0.68, 0.17], [0.6, 0.25], [0.5, 0.17], [0.42, 0.02]], 0, { seg: 14, sz: 0.9 / 1.4, colorFn: shade });
   // the hollow keeps its UVs for the decal (GB drops them): a plain disc, its colour from the material
   const hollow = new THREE.CircleGeometry(0.46, 14);
   hollow.rotateX(-Math.PI / 2); hollow.scale(1, 1, 0.9 / 1.4); hollow.translate(0, 0.05, 0);
-  return { nest: b.build(), hollow, hollowColor: 0xcfe8ff };
+  return { nest: nest || b.build(), hollow, hollowColor: 0xcfe8ff };
 }
 export function snowCradleModel() { return cache.snowCradle || (cache.snowCradle = snowCradle()); }
 /** the chalk tally's quad on the lighthouse door (m) */
@@ -442,6 +476,10 @@ export function tallyCanvas(size = 256) {
  *  frame's space), so it swings inward about y into the lit hollow behind it. ≤ 500 tris in all */
 export const ROOT_DOOR_SIZE = { w: 1.1, h: 1.6, arch: 2.6, sill: 0.16, deep: 1.35, half: 1.06 };
 function rootDoor() {
+  const frame = new GB(), leaf = paintedPart('root_door_leaf');
+  if (leaf && addPaintedPart(frame, 'root_door_frame') && addPaintedPart(frame, 'root_door_room')) {
+    return { frame: frame.build(), leaf, hinge: [-ROOT_DOOR_SIZE.w / 2, ROOT_DOOR_SIZE.sill, -0.05] };
+  }
   const { w, h, arch, sill, deep, half } = ROOT_DOOR_SIZE, BARK = 0x6e4526, DARK = 0x553420, GREEN = 0x7aa63a, r = w / 2, seg = 5;
   /** a round-topped outline hw wide each side of 0, from y0 up to y1 */
   const arched = (S, hw, y0, y1) => { const s = new S(); s.moveTo(-hw, y0); s.lineTo(hw, y0); s.lineTo(hw, y1 - hw); s.absarc(0, y1 - hw, hw, 0, Math.PI, false); s.lineTo(-hw, y0); return s; };
@@ -471,9 +509,12 @@ export function rootDoorBuilt() { return cache.rootDoor || (cache.rootDoor = roo
  *  bark panel 0.9 × 1.1 m under a low hood of root that grows out of the stump's side. In metres, on the ground, facing +z, the
  *  panel's front at z = 0 and the stump's middle PANEL_D behind it. { frame, panel }: the panel sinks HOLLOW_DOOR.sink m into the
  *  stump's foot to open. The Spirals (js/hollow-mod.js: a card on the panel, one on the back of the doorway behind it) lie at
- *  HOLLOW_DOOR.spiral / .back: [y, z, half their size]. ≤ 300 tris in all */
+ *  HOLLOW_DOOR.spiral / .back: [y, z, half their size]. ≤ 300 tris in all. The painted one (tools/art/lamplighter-kit) is hollow to its
+ *  back, its way down lit from below: the second Spiral (`back`) lies on the lintel over the door instead */
 export const HOLLOW_DOOR = { w: 0.9, h: 1.1, half: 0.66, top: 1.42, deep: 0.95, sink: 1.24, spiral: [0.6, 0.012, 0.33], back: [0.68, -0.36, 0.25] };
 function hollowDoor() {
+  const leaf = paintedPart('hollow_stump_panel'), shell = new GB();
+  if (leaf && addPaintedPart(shell, 'hollow_stump') && addPaintedPart(shell, 'hollow_stump_inside')) return { frame: shell.build(), panel: leaf, back: [1.25, 0.196, 0.088] };
   const { w, h, half, top, deep } = HOLLOW_DOOR, back = 0.375, BARK = 0x6e4526, DARK = 0x4a2e1b, LIGHT = 0x8a5a3c, MOSS = 0x7aa63a;
   const slab = (b, shape, d, c, o = {}) => b.add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 2 }), c, o);
   /** a round-topped outline: hw wide each side of 0, from y0 up to y1 */
@@ -501,6 +542,8 @@ export function hollowDoorBuilt() { return cache.hollowDoor || (cache.hollowDoor
 /** a Hollow's 60-gem bag (S-073; the glyph `*`): a fat cloth pouch 0.4 m tall, tied, three gems at its neck. It stands on its
  *  own foot */
 function gemBag() {
+  const part = paintedPart('gem_bag');
+  if (part) return part;
   const b = new GB(), T = THORN;
   b.sphere(0.19, T.cloth, { y: 0.14, sy: 0.78, ws: 10, hs: 6 });
   b.cyl(0.05, 0.1, 0.1, T.cloth, { y: 0.29, seg: 8 });
@@ -518,9 +561,33 @@ export function gemBagModel() { return cache.gemBag || (cache.gemBag = gemBag())
  *  the group sits 0.25 m into the ground, so ground level is local y 0.25): 12 flattened-sphere cushions 0.4-1.1 m,
  *  8 on the stem's root flare and 4 under the cap rim, from hash2 (no RNG): half-domes sitting on the surface, darker toward
  *  their rim. { built, patches: [{ p, n, s }] }, p the
- *  cushion's centre, n its outward normal, s its size (m): the spore cards sit on them. ≤ 600 tris */
+ *  cushion's centre, n its outward normal, s its size (m): spore beads in the kit (≤ 3000 tris), cards on the fallback (≤ 600 tris) */
 export const MOSS = { color: 0x7aa63a, glow: 0x9be86a, day: 0.3, night: 0.8, flare: 8, rim: 4, size: [0.4, 1.1], seed: 113 };
+// Each cushion faces +Z. Wrap its contact plane to the folds of the stem
+// or the underside of the fluted cap (tools/art/woods, authored at H = 21).
+function mossPillow(b, i, a, r, y, s, rim) {
+  addPaintedPart(b, s >= 0.8 ? 'moss_c' : i % 2 ? 'moss_b' : 'moss_a');
+  const geo = b.parts.at(-1), pos = geo.attributes.position;
+  for (let k = 0; k < pos.count; k++) {
+    const u = pos.getX(k) * s, v = pos.getY(k) * s, depth = pos.getZ(k);
+    const h = y + v, theta = a + u / r;
+    let R, Y;
+    if (rim) {
+      R = r + v;
+      Y = 13.91 - (R - 5.82) * 0.032 - (0.36 - (R - 5.82) * 0.11) * (0.5 + 0.5 * Math.cos(32 * theta)) - depth;
+    } else {
+      const t = Math.max(0, Math.min(1, (h - 0.45) / 0.44));
+      const fold = (0.5 + 0.5 * Math.cos(12 * theta + 0.33 * Math.sin(4 * theta) + 0.5 * Math.sin(0.54 * h))) ** 0.82;
+      R = 2.54 - t * 0.23 + Math.max(0, 0.45 - h) * 0.23 - Math.max(0, h - 0.89) * 0.21 + (0.36 + Math.max(0, 0.45 - h) * 0.59 - 0.17 * t - Math.max(0, h - 0.89) * 0.14) * fold + depth;
+      Y = h;
+    }
+    pos.setXYZ(k, Math.sin(theta) * R, Y, Math.cos(theta) * R);
+  }
+  geo.attributes.normal.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(
+    new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(rim ? Math.PI / 2 : -0.35))));
+}
 function healMoss(H) {
+  const beads = H === 21 && ['moss_a', 'moss_b', 'moss_c'].every(hasPart);
   const b = new GB(), w = H / 15, sh = H * 0.7, cr = H * 0.36, cy = sh - 0.2, patches = [];
   // the stem's lathe profile (landmarkParts): radius at local height y on the flare
   const prof = [[2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45]];
@@ -536,7 +603,8 @@ function healMoss(H) {
     const a = ((i + 0.2 + 0.6 * h(i, 0)) / MOSS.flare) * TAU, y = 0.4 + 1.0 * h(i, 1), s = size(i), r = rAt(y);
     const sa = Math.sin(a), ca = Math.cos(a);
     up = [sa, 0, ca];
-    b.sphere(s / 2, 0, { x: sa * (r - 0.03), y, z: ca * (r - 0.03), sx: 1, sy: 0.4, sz: 0.75, rx: Math.PI / 2, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    if (beads) mossPillow(b, i, a, r, y, s, false);
+    else b.sphere(s / 2, 0, { x: sa * (r - 0.03), y, z: ca * (r - 0.03), sx: 1, sy: 0.4, sz: 0.75, rx: Math.PI / 2, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
     patches.push({ p: [sa * (r + 0.08), y, ca * (r + 0.08)], n: [sa, 0, ca], s });
   }
   for (let i = 0; i < MOSS.rim; i++) {
@@ -544,10 +612,11 @@ function healMoss(H) {
     const j = MOSS.flare + i, a = ((i + 0.5 * h(j, 0)) / MOSS.rim) * TAU + 0.4, rr = cr * (0.78 + 0.1 * h(j, 1)), s = size(j);
     const sa = Math.sin(a), ca = Math.cos(a), y = cy - 0.1 + 0.35 * ((cr * 0.97 - rr) / (cr * 0.27)) - 0.06;
     up = [0, -1, 0];
-    b.sphere(s / 2, 0, { x: sa * rr, y: y + 0.03, z: ca * rr, sx: 1, sy: 0.4, sz: 0.8, rx: Math.PI, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
+    if (beads) mossPillow(b, j, a, rr, y, s, true);
+    else b.sphere(s / 2, 0, { x: sa * rr, y: y + 0.03, z: ca * rr, sx: 1, sy: 0.4, sz: 0.8, rx: Math.PI, ry: a, order: 'YXZ', t1: Math.PI / 2, ws: 9, hs: 3, outline: false, colorFn: moss });
     patches.push({ p: [sa * rr, y - 0.05, ca * rr], n: [0, -1, 0], s });
   }
-  return { built: b.build(), patches };
+  return { built: b.build(), patches, beads };
 }
 export function healMossModel(H) { const k = 'healMoss' + H; return cache[k] || (cache[k] = healMoss(H)); }
 /** the warm spring by the Peaks (standing on the origin): a 1.2 m water disc 0.2 m above the ground in the shipped water
@@ -555,6 +624,8 @@ export function healMossModel(H) { const k = 'healMoss' + H; return cache[k] || 
  *  r 1.4 m and six snow-melt crocuses (#c9a6ff, #fff3a0) just outside them. ≤ 400 tris */
 export const SPRING = { r: 1.2, y: 0.2, rim: 1.4, stones: 7, stone: 0x5a5a66, crocus: [0xc9a6ff, 0xfff3a0], shallow: 0x46dcd2, deep: 0x1b86c8, steam: 24, rise: 1.5 };
 function healSpring() {
+  const pool = paintedPart('heal_spring');
+  if (pool) return pool;
   const b = new GB(), S = SPRING, sh = new THREE.Color(S.shallow), dp = new THREE.Color(S.deep), c = new THREE.Color();
   // the disc (a flat cylinder, so its edge is a short wall down to the ground); the middle a third of the way to deep
   b.cyl(S.r, S.r, S.y, 0, { y: S.y / 2, seg: 16, outline: false, glow: 0.15, colorFn: (x, y, z) => c.copy(sh).lerp(dp, 0.35 * (1 - Math.min(1, Math.hypot(x, z) / S.r))).getHex() });
@@ -582,6 +653,8 @@ export const THORN = { r: 1.9, h: 1.1, arcs: 18, stem: 0x5a2a6a, thorn: 0xb05ab8
  *  up to 0.55-1.1 m and comes down 40-55° further on, alternately inside and outside so they cross), curled cone thorns,
  *  a few dusky flowers and leaves. One geometry shared by every ring (cached). ≤ 700 tris, outer radius ≤ 1.9 m */
 function thornRing() {
+  const part = paintedPart('thorn_ring');
+  if (part) return part;
   const b = new GB(), T = THORN, n = T.arcs, tr = 0.075;
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * TAU + hash2(i, 1, 71) * 0.12, span = (40 + hash2(i, 2, 71) * 15) * (Math.PI / 180);
@@ -614,7 +687,9 @@ export function thornRingModel() { return cache.thornRing || (cache.thornRing = 
  *  pouch's own parts ≤ 300 tris */
 function gemPouch(open) {
   const b = new GB(), T = THORN, y = T.pouchY;
-  b.merge(stumpGB(), { s: T.stumpS });
+  // GB.merge only carries hulls that share the same geometry as the body.
+  if (!addPaintedPart(b, 'stump', new THREE.Matrix4().makeScale(T.stumpS, T.stumpS, T.stumpS))) b.merge(stumpGB(), { s: T.stumpS });
+  if (addPaintedPart(b, open ? 'gem_pouch_open' : 'gem_pouch')) return b.build();
   b.sphere(0.115, T.cloth, { y: y + 0.075, sy: 0.75, ws: 10, hs: 6 });                           // the pouch body
   if (open) {
     b.cyl(0.07, 0.085, 0.04, T.cloth, { y: y + 0.155, seg: 8 });                                 // the open neck
@@ -848,7 +923,7 @@ function houseFront() {
 
 const PROP_BUILDERS = {
   tree_round: () => treeRound(), tree_pine: () => treePine(false), tree_snow: () => treePine(true), tree_palm: () => treePalm(),
-  bush: () => bush(), rock: () => rock(false), boulder: () => rock(true), stump: () => stump(),
+  bush: () => bush(), bush_b: () => bushCrown(true), rock: () => rock(false), boulder: () => rock(true), stump: () => stump(),
   flowers: () => flowers(), grass: () => grassTuft(false), tallgrass: () => grassTuft(true), fern: () => fern(),
   pebble: () => pebble(), shell: () => shell(), crystal: () => crystal(), glowshroom: () => glowshroom(),
   fence: () => fence(), lamp: () => lamp(), sign: () => sign(), pot: () => pot(), well: () => well(), pedestal: () => pedestal(),
@@ -884,16 +959,74 @@ const kit = new Map();
 const LAMPLIGHTER = ['kit_bench', 'kit_beacon', 'kit_jetty_lamp',   // S-082a: each a GLB slot whose mesh carries the slot's name
   'kit_ruin_pillar', 'kit_ruin_arch', 'kit_ruin_lampstump', 'kit_ruin_ring', 'kit_log_niche', 'kit_log_page', 'kit_hollow_door', 'kit_rootgate', 'kit_rootgate_plug', 'gate_star_door'];   // S-082b
 export function installPropModels(models) {
+  for (const name of Object.keys(cache)) if (/^(rock|boulder|pebble)($|_|@)/.test(name)) delete cache[name];
   kit.clear();
-  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', ...LAMPLIGHTER]) {
+  for (const key of ['kit_village', 'kit_chests', 'prop_home_well', 'kit_pip', 'kit_npc_puddle', 'kit_starters_meadow', 'kit_starters_wild', 'kit_stones', 'kit_chests_doors', 'kit_glowbud', 'kit_plaza', 'kit_village_planting', 'kit_cottages', 'kit_rollo', 'kit_puzzle_pieces', 'kit_treasures', 'kit_root_rooms', 'kit_dungeon_shell', 'kit_cloudbell_play', 'kit_lighthouse_room', 'kit_lighthouse', 'kit_lamplighter', ...LAMPLIGHTER]) {
     models[key]?.scene?.traverse(o => { if (o.isMesh) kit.set(o.name, o.geometry); });
+    // Save the chest body under its own key before the pickup named 'heart' loads.
+    if (key === 'kit_chests' && kit.has('heart')) {
+      kit.set('chest_heart', kit.get('heart'));
+      kit.delete('heart');
+    }
   }
-  for (const key of ['well', 'pedestal', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+  models.kit_projectiles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_nook?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_peaks?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  for (const name of ['crystal', 'scarfRock', 'snowCradle', 'healSpring']) delete cache[name];
+  models.kit_hollow_prizes?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the reliquary and its stump, the grown bridge, the Reading Nook's stones, rubble
+  models.kit_shells?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  for (const name of ['shell', 'shell_b', 'shell_c', 'rainbowShell']) delete cache[name];
+  models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_gates?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the root-gate and its earth, the gates of tools to come, a Lamp Log's wall
+  models.kit_boat?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); }); delete cache.leaf_flag;   // the Dandelion and her rudder, a mooring pole, the leaf flag
+  models.kit_sky_riders?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // Nori's tack and crown, the koi airship
+  models.kit_hidden?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_dusk_keepsakes?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // Duskwick's four, on the shelf at home too
+  for (const id of Object.keys(KEEP_PARTS)) delete cache['secret_' + id];
+  models.kit_item_gets?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the finds held up, and the small key on its stump
+  for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];
+  models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_cellar?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_grotto?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_cloudbell_isles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_wardrobe?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_mote?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); }); delete cache.scrapLamp0; delete cache.scrapLamp1;   // Mote's pieces (js/models.js starkinDef) and his scrap lamp
+  for (const name of Object.keys(cache)) if (/^(stump$|glowshroom$|nightLight|gemPouch|healMoss)/.test(name)) delete cache[name];
+  installFoliage(models);
+  for (const key of ['well', 'pedestal', 'fence', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
+  delete cache.rootDoor; delete cache.paradeLantern; delete cache.hollowDoor; delete cache.logNiche;
+  delete cache.house_front;
 }
 
+const shoreParts = new WeakSet();
 /** S-084a: the painted models of a land's own props (its GLB slots, tagged with its realm), once its bundle is loaded and before its scene is built. A slot
  *  stays as first installed for the session; nothing to do while they are empty */
 export function installLandModels(models, land) {
+  if (land === 'duskwick') models.kit_wickhaven?.scene?.traverse((o) => {
+    if (!o.isMesh) return;
+    const type = o.name.replace(/^prop_/, '');
+    if (!kit.has(type)) { kit.set(type, o.geometry); delete cache[type]; }
+  });
+  // its landmarks: a door's bank goes by the rock's name (js/scatter.js buildFinds asks for rock_<kind>_<tone>), a slot of its own wins
+  if (land === 'duskwick') models.kit_landmarks?.scene?.traverse((o) => {
+    const type = o.name.replace(/^prop_/, '').replace(/^bank_/, 'rock_bank_');
+    if (o.isMesh && !kit.has(type) && !models[o.name]) { kit.set(type, o.geometry); delete cache[type]; }
+  });
+  if (land === 'duskwick') models.kit_dusk_creatures?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  if (land === 'duskwick' && !kit.has('hibiscus')) installFoliage(models);
+  if (land === 'duskwick') models.kit_moths?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  if (land === 'duskwick') models.kit_coral_shore?.scene?.traverse((o) => {
+    if (!o.isMesh) return;
+    // Bundles reload on return. Reuse the first mesh unless a dedicated slot overrides it.
+    const slot = models[o.name] || models['prop_' + o.name];
+    const part = slot?.scene?.getObjectByName(o.name) || slot?.scene?.getObjectByName('prop_' + o.name);
+    if (!part?.isMesh && shoreParts.has(kit.get(o.name))) return;
+    shoreParts.add(o.geometry);
+    const geo = part?.isMesh ? part.geometry : o.geometry;
+    if (kit.get(o.name) === geo) return;
+    kit.set(o.name, geo);
+    delete cache[o.name];
+  });
   for (const key of Object.keys((LANDS[land] || { MODELS: {} }).MODELS)) {
     const slot = models[key] ? key : 'prop_' + key;   // (a landmark's slot is prop_duskwick_tower for the type duskwick_tower: S-084b)
     if (!models[slot] || kit.has(key)) continue;
@@ -902,7 +1035,12 @@ export function installLandModels(models, land) {
   }
 }
 
-export function paintedPart(name) {
+export const hasPart = (name) => kit.has(name);
+
+/** the painted piece `name` as { geo, ol }, or null without its kit */
+export function paintedPart(name) { const it = paintedSteps(name); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+/** S-087b: the same, letting go between the piece and its ink (propSteps) */
+export function* paintedSteps(name) {
   const src = kit.get(name);
   if (!src?.index || !src.attributes.color || !src.attributes.normal || !src.attributes._glow || !src.attributes._ink) return null;
   // Match GB's non-indexed layout for LOD and welding. Make a fresh copy since
@@ -918,10 +1056,17 @@ export function paintedPart(name) {
   const idx = [];
   for (let i = 0; i < position.count; i += 3) if (_ink.getX(i)) idx.push(i, i + 1, i + 2);
   if (!idx.length) return { geo, ol: null };
+  yield;
   const hull = new THREE.BufferGeometry().setAttribute('position', position).setIndex(idx);
   return { geo, ol: outlineGeometry([hull]) };
 }
 
+function installFoliage(models) {
+  const flower = models.kit_foliage?.scene?.getObjectByName('hibiscus');
+  if (flower?.isMesh) kit.set('hibiscus', flower.geometry);
+  delete cache['bush@duskwick'];
+  delete cache['bush_b@duskwick'];
+}
 // Join painted details to an existing procedural mesh without a new draw call.
 // GB needs float colours on every part, including the meshopt kit's packed RGB.
 export function addPaintedPart(builder, name, transform) {
@@ -955,14 +1100,45 @@ export function skinGeo(geo, type, skin) {
   g.userData = geo.userData;
   return g;
 }
+// [cell, height, x, z, yaw, curve?, width scale?, fold?]. Curve samples are [outward reach, rise] in units of height.
+// Crop the original sheets to the painted footprints (left, top, width, height within a cell).
+const arch = [[0, 0], [0.37, 0.68], [0.99, 0.96], [1.56, 0.69]];
+const upright = [[0, 0], [0.24, 0.52], [0.57, 0.91], [1, 0.99]];
+const curl = [[0, 0], [0.01, 0.48], [0.07, 0.86], [0.16, 0.98], [0.24, 1], [0.32, 0.97],
+  [0.36, 0.9], [0.35, 0.84], [0.3, 0.8], [0.25, 0.82], [0.24, 0.87]];
+const bow = [[0, 0], [0.018, 0.36], [0.065, 0.7], [0.17, 1]];
+export const HOME_CARDS = {
+  grass: { key: 'grass_cards', tint: [0.86, 0.94, 1.09], crop: { short: [5, 329, 203, 178] },
+    quads: [['short', 0.41, 0, 0, 0], ['short', 0.37, 0, 0, 1.58]] },
+  flowers: { key: 'flower_cards', tint: [0.86, 0.94, 1.09], crop: { daisies: [5, 160, 246, 347], cosmos: [5, 153, 246, 354], buttercups: [5, 147, 246, 360] },
+    quads: [['daisies', 0.42, -0.071, 0.02, -0.69], ['cosmos', 0.405, 0.053, -0.066, 0.26], ['buttercups', 0.37, 0.052, 0.075, 1.69]] },
+  tallgrass: { key: 'deco_cards', tint: [0.86, 0.94, 1.09],
+    quads: [['reed', 0.73, 0, 0, 0.18, bow], ['reed', 0.63, 0.01, 0, 2.3, bow], ['reed', 0.51, 0, -0.01, 4.54, bow]] },
+  fern: { key: 'deco_cards', tint: [0.82, 1.05, 1.66],
+    quads: [['fern_b', 0.30, 0, 0, -0.1, arch, 1.18], ['fern_a', 0.41, 0, 0, 0.86, upright, 1.08], ['fern_a', 0.32, 0, 0, 2.12, arch, 1.25, 0.14],
+      ['fern_b', 0.43, 0, 0, 3.18, upright, 1.08], ['fern_a', 0.345, 0, 0, 4.23, arch, 1.18], ['fern_b', 0.32, 0, 0, 5.16, arch, 1.25, 0.14],
+      ['fern_a', 0.48, 0, 0, 1.35, curl, 0.36]] },
+};
 /** the painted cards a deco type is drawn with in land set `skin` (its CARDS row), or null */
 export const landCards = (type, skin) => (skin && LANDS[skin] && LANDS[skin].CARDS[type]) || null;
+const PAINTED_HOUSES = ['duskwick_stilt_house', 'duskwick_long_house'];
+/** a painted house, with the one its builder makes for far off */
+const paintedHouse = (painted, far) => ({ ...painted, lod: { geo: far.geo, hull: far.ol, band: [40, 55], together: true } });
 /** a prop type's model ({ geo, ol, lod? }), made once a session; `skin`: in the colours of that land's set (its outline is the shipped one) and with
  *  what it wears there (EXTRAS); `plain`: without that, for a proxy */
 export function propModel(type, skin = null) {
+  if ((type === 'bush' || type === 'bush_b') && skin === 'duskwick') {
+    const key = type + '@duskwick';
+    if (cache[key]) return cache[key];
+    return (cache[key] = bushCrown(type === 'bush_b', (b, m) => addPaintedPart(b, 'hibiscus', m) || DUSKWICK.bushStar(b, m)));   // (coral stars without the kit)
+  }
   if (skin && LANDS[skin] && LANDS[skin].SKINS[type]) {
     const key = type + '@' + skin;
     if (cache[key]) return cache[key];
+    if (skin === 'duskwick' && (type === 'rock' || type === 'boulder')) {
+      const dusk = paintedPart(type + '_dusk');
+      if (dusk) return (cache[key] = dusk);
+    }
     const m = propModel(type), plain = skinGeo(m.geo, type, skin), more = LANDS[skin].EXTRAS[type];
     if (!more) return (cache[key] = { ...m, geo: plain });
     const geo = mergeGeometries([plain, more().geo], false);
@@ -971,8 +1147,13 @@ export function propModel(type, skin = null) {
   }
   if (cache[type]) return cache[type];
   const f = PROP_BUILDERS[type];
-  if (!f) return null;
+  if (!f) return /^(rock|boulder|shell)_/.test(type) ? (cache[type] = paintedPart(type)) : null;
   const painted = paintedPart(type);
+  if (painted && PAINTED_HOUSES.includes(type)) return (cache[type] = paintedHouse(painted, f()));
+  if (painted && type === 'duskwick_coral_shrub') {
+    const far = paintedPart(type + '_far');
+    if (far) painted.lod = { geo: far.geo, hull: far.ol, band: [38, 48], ink: [44, 55] };
+  }
   // (a painted piece of the Lamplighter kit keeps the proxy its builder made, outline range and all: none is fitted to a few instances)
   return (cache[type] = !painted ? f() : LAMPLIGHTER.includes(type) ? { ...painted, lod: f().lod } : painted);
 }
@@ -981,6 +1162,12 @@ export function propModel(type, skin = null) {
 export function* propSteps(type, skin = null) {
   const f = PROP_BUILDERS[type];
   if (!cache[type] && f && f.steps && !kit.has(type)) { const m = yield* f.steps(); if (!cache[type] && !kit.has(type)) cache[type] = m; }
+  if (!cache[type] && f && f.steps && kit.has(type) && PAINTED_HOUSES.includes(type)) {   // the far shape, the painted one, its ink, and both welded for drawing: each by itself
+    const far = yield* f.steps(); yield;
+    const painted = yield* paintedSteps(type);
+    if (painted && !cache[type]) { cache[type] = paintedHouse(painted, far); for (const g of [painted.geo, far.geo]) { yield; weldIndexed(g); } }
+  }
+  if (type === 'bush' && skin === 'duskwick') for (const look of ['bush', 'bush_b']) { weldIndexed(propModel(look, skin).geo); yield; }   // (its two looks: Scenery.buildInstanced)
   propModel(type, skin);
 }
 
@@ -1028,12 +1215,12 @@ function squareWindow(b, wd) {
   b.box(0.04, h, 0.03, WOOD, { x: m.x, y: m.y, z: m.z, ry, outline: false });
   b.box(w, 0.04, 0.03, WOOD, { x: m.x, y: m.y, z: m.z, ry, outline: false });
 }
-function roundFrame(b, wd) {
+function roundFrame(b, wd, sill = true) {
   const { x, y, z, ry, r } = wd;
   b.torus(r, 0.065, WOOD, { x, y, z, ry, ts: 12, rs: 6 });
   b.box(0.04, r * 2, 0.03, WOOD, { x: x + Math.sin(ry) * 0.012, y, z: z + Math.cos(ry) * 0.012, ry, outline: false });
   b.box(r * 2, 0.04, 0.03, WOOD, { x: x + Math.sin(ry) * 0.012, y, z: z + Math.cos(ry) * 0.012, ry, outline: false });
-  b.box(r * 1.5, 0.06, 0.16, WOOD, { x: x + Math.sin(ry) * 0.05, y: y - r - 0.05, z: z + Math.cos(ry) * 0.05, ry });
+  if (sill) b.box(r * 1.5, 0.06, 0.16, WOOD, { x: x + Math.sin(ry) * 0.05, y: y - r - 0.05, z: z + Math.cos(ry) * 0.05, ry });
 }
 function stoneSteps(b, z0, w = 1.0) {
   rbox3(b, w, 0.3, 0.34, STONE, { y: 0.15, z: z0 + 0.17, radius: 0.05 });
@@ -1050,9 +1237,13 @@ function barrel(b, x, z, y0 = 0, s = 1) {
   b.lathe([[0, 0], [0.24 * s, 0], [0.29 * s, 0.3 * s], [0.24 * s, 0.6 * s], [0, 0.6 * s]], 0xa86a34, { x, y: y0, z, seg: 8 });
   for (const yy of [0.12, 0.48]) b.torus(0.272 * s, 0.018, 0x5a3a24, { x, y: y0 + yy * s, z, rx: Math.PI / 2, ts: 8, rs: 3, outline: false });
 }
-function laundry(b, ax, az, bx, bz, h = 1.5) {
+function laundry(b, ax, az, bx, bz, h = 1.5, reverse = false) {
   for (const [x, z] of [[ax, az], [bx, bz]]) b.cyl(0.04, 0.05, h + 0.1, WOOD, { x, y: (h + 0.1) / 2, z, seg: 6 });
   const len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az) - Math.PI / 2;
+  // Hang the washing at the far post from the back window of each cottage.
+  const line = new THREE.Matrix4().makeRotationY(ry + (reverse ? Math.PI : 0))
+    .scale(new THREE.Vector3(len, 1, 1)).setPosition((ax + bx) / 2, h, (az + bz) / 2);
+  if (addPaintedPart(b, 'laundry', line)) return;
   b.cyl(0.008, 0.008, len, 0xf0e4c8, { x: (ax + bx) / 2, y: h - 0.04, z: (az + bz) / 2, rz: Math.PI / 2, ry, seg: 3, outline: false });
   [0xff9fb6, 0x9fdcff, 0xfff3a0].forEach((c, i) => {
     const t = 0.25 + i * 0.25, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
@@ -1065,6 +1256,9 @@ function ivy(b, pts) {
   }
 }
 function flowerBox(b, x, y, z, ry, w = 0.8) {
+  // (a little shallower than it is painted, measured from the wall: its front stays within the house's collider, world-collide.js)
+  const m = new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(w / 0.8, 1, 0.83)).setPosition(x - 0.02 * Math.sin(ry), y, z - 0.02 * Math.cos(ry));
+  if (addPaintedPart(b, 'window_box', m)) return;
   b.box(w, 0.18, 0.22, 0xa86a34, { x, y, z, ry });
   for (let k = 0; k < 4; k++) {
     const u = (k - 1.5) * (w / 4.2);
@@ -1150,8 +1344,11 @@ function slateRoof(b) {
 
 export function houseA() {
   const b = new GB();
-  b.cyl(2.35, 2.45, 0.45, 0, { y: 0.22, seg: 11, colorFn: (x, y, z) => (Math.floor(Math.atan2(x, z) * 3) % 2 ? 0xb8aca0 : 0xa89c8e) });
-  b.cyl(1.95, 2.05, 2.3, 0xf6e6c8, { y: 1.5, seg: 18 });
+  const body = addPaintedPart(b, 'house_a_body');
+  if (!body) {
+    b.cyl(2.35, 2.45, 0.45, 0, { y: 0.22, seg: 11, colorFn: (x, y, z) => (Math.floor(Math.atan2(x, z) * 3) % 2 ? 0xb8aca0 : 0xa89c8e) });
+    b.cyl(1.95, 2.05, 2.3, 0xf6e6c8, { y: 1.5, seg: 18 });
+  }
   // A warm upturned lip with a band of pleated cream gills.
   b.sphere(2.95, 0, { y: 2.45, sy: 0.72, t1: Math.PI * 0.505, ws: 28, hs: 11,
     colorFn: shade(0xab3541, 0xf56246) });
@@ -1162,11 +1359,13 @@ export function houseA() {
     b.sphere(1, i % 2 ? 0xffdda2 : 0xf2b976, { x: 2.43 * Math.sin(a), z: 2.43 * Math.cos(a),
       y: 2.315, sx: 0.121, sy: 0.085, sz: 0.545, ry: a, rx: 0.275, order: 'YXZ', ws: 6, hs: 4, outline: false });
   }
-  const spots = [[0.62, 1.86, 0.44], [-0.68, 1.75, 0.48], [1.39, 2.23, 0.26], [-1.16, 2.18, 0.2], [0.3, 1.0, 0.45], [1.6, 0.6, 0.38], [-1.5, 0.75, 0.4], [-0.6, 0.35, 0.3], [0.9, 0.25, 0.32], [-0.2, 1.3, 0.28], [2.1, 1.2, 0.3], [-2.0, 1.9, 0.32], [0.4, 2.3, 0.3], [3.4, 0.9, 0.36], [4.4, 0.7, 0.34]];
-  for (const [a, p, r] of spots) {
-    const th = p * 0.62;
-    const x = Math.sin(a) * Math.sin(th) * 2.95, z = Math.cos(a) * Math.sin(th) * 2.95, y = 2.45 + Math.cos(th) * 2.95 * 0.72;
-    b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.185, ry: a, rx: Math.atan(Math.tan(th) * 0.72), order: 'YXZ', outline: false, ws: 11, hs: 5 });
+  if (!body) {
+    const spots = [[0.62, 1.86, 0.44], [-0.68, 1.75, 0.48], [1.39, 2.23, 0.26], [-1.16, 2.18, 0.2], [0.3, 1.0, 0.45], [1.6, 0.6, 0.38], [-1.5, 0.75, 0.4], [-0.6, 0.35, 0.3], [0.9, 0.25, 0.32], [-0.2, 1.3, 0.28], [2.1, 1.2, 0.3], [-2.0, 1.9, 0.32], [0.4, 2.3, 0.3], [3.4, 0.9, 0.36], [4.4, 0.7, 0.34]];
+    for (const [a, p, r] of spots) {
+      const th = p * 0.62;
+      const x = Math.sin(a) * Math.sin(th) * 2.95, z = Math.cos(a) * Math.sin(th) * 2.95, y = 2.45 + Math.cos(th) * 2.95 * 0.72;
+      b.sphere(r, 0xfff4e8, { x, y, z, sy: 0.185, ry: a, rx: Math.atan(Math.tan(th) * 0.72), order: 'YXZ', outline: false, ws: 11, hs: 5 });
+    }
   }
   chimney(b, 1.3, -0.9, 3.74, 4.93);
   // The baker's round skylight looks out from under a small copper hood.
@@ -1184,37 +1383,44 @@ export function houseA() {
   plaque(b, -0.66, 1.62, 2.0);
   stoneSteps(b, 2.44);
   // low peekable windows (cards: world-mod.js) + one high window that just glows
-  for (const w of HOUSE_WINDOWS.house_a) roundFrame(b, w);
+  for (const w of HOUSE_WINDOWS.house_a) roundFrame(b, w, !body);
   windowRound(b, -1.15, 2.05, -1.62, 0.22, Math.PI + 0.62);
   // side: flower box under the side window; ivy on the other side
   { const w = HOUSE_WINDOWS.house_a[3]; flowerBox(b, w.x + Math.sin(w.ry) * 0.12, w.y - w.r - 0.15, w.z + Math.cos(w.ry) * 0.12, w.ry, 0.7); }
-  ivy(b, [[2.0, 0.9, 0.35, 1], [2.02, 1.35, 0.1, 1.1], [1.95, 1.8, -0.35, 0.9], [1.9, 1.15, -0.6, 1], [1.98, 2.15, 0.2, 0.8]].map(([x, y, z, s2]) => { const th = Math.atan2(x, z); const R = wallR(y) + 0.05; return [Math.sin(th) * R, y, Math.cos(th) * R, s2]; }));
+  if (!body) ivy(b, [[2.0, 0.9, 0.35, 1], [2.02, 1.35, 0.1, 1.1], [1.95, 1.8, -0.35, 0.9], [1.9, 1.15, -0.6, 1], [1.98, 2.15, 0.2, 0.8]].map(([x, y, z, s2]) => { const th = Math.atan2(x, z); const R = wallR(y) + 0.05; return [Math.sin(th) * R, y, Math.cos(th) * R, s2]; }));
   // back: woodpile, barrels, laundry line
   woodpile(b, -0.45, -2.55);
   barrel(b, 1.75, -1.95); barrel(b, 2.12, -1.4, 0, 0.85);
   laundry(b, -1.15, -2.75, 0.95, -2.85, 1.5);
-  // little bushes
-  for (const s2 of [-1, 1]) {
-    b.sphere(0.45, 0x6aae3a, { x: s2 * 1.75, y: 0.5, z: 1.35, ws: 8, hs: 6 });
-    b.sphere(0.32, 0x7cc048, { x: s2 * 2.15, y: 0.4, z: 0.85, ws: 8, hs: 6 });
+  if (!body) {
+    // little bushes
+    for (const s2 of [-1, 1]) {
+      b.sphere(0.45, 0x6aae3a, { x: s2 * 1.75, y: 0.5, z: 1.35, ws: 8, hs: 6 });
+      b.sphere(0.32, 0x7cc048, { x: s2 * 2.15, y: 0.4, z: 0.85, ws: 8, hs: 6 });
+    }
   }
   return b.build();
 }
 export function houseB() {
   const b = new GB();
-  b.box(4.2, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
-  b.box(3.7, 2.3, 3.1, 0xf6e6c8, { y: 1.55 });
+  const body = addPaintedPart(b, 'house_b_body');
+  if (!body) {
+    b.box(4.2, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
+    b.box(3.7, 2.3, 3.1, 0xf6e6c8, { y: 1.55 });
+  }
   // timber frame (all four sides)
   const tim = WOOD;
   for (const x of [-1.85, 1.85]) for (const z of [-1.55, 1.55]) b.box(0.18, 2.35, 0.18, tim, { x, z, y: 1.55 });
-  for (const z of [1.56, -1.56]) { b.box(3.8, 0.16, 0.18, tim, { y: 2.66, z }); b.box(3.8, 0.16, 0.18, tim, { y: 0.48, z }); }
-  b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: 1.86 });
-  b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: -1.86 });
-  // diagonal braces: the east one sits on the window-free half of its wall (the side window is at z −0.3)
-  for (const x of [1.86, -1.86]) { b.box(0.16, 0.16, 3.2, tim, { y: 0.48, x }); b.box(0.12, 2.0, 0.12, tim, { x, y: 1.55, z: x > 0 ? 0.8 : 0.45, rx: 0.62 }); }
+  for (const z of body ? [1.56] : [1.56, -1.56]) { b.box(3.8, 0.16, 0.18, tim, { y: 2.66, z }); b.box(3.8, 0.16, 0.18, tim, { y: 0.48, z }); }
+  if (!body) {
+    b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: 1.86 });
+    b.box(0.16, 0.16, 3.2, tim, { y: 2.66, x: -1.86 });
+    // diagonal braces: the east one sits on the window-free half of its wall (the side window is at z −0.3)
+    for (const x of [1.86, -1.86]) { b.box(0.16, 0.16, 3.2, tim, { y: 0.48, x }); b.box(0.12, 2.0, 0.12, tim, { x, y: 1.55, z: x > 0 ? 0.8 : 0.45, rx: 0.62 }); }
+  }
   // gable fill
   const gable = new THREE.Shape(); gable.moveTo(-1.85, 0); gable.lineTo(1.85, 0); gable.lineTo(0, 1.45); gable.closePath();
-  b.shape(gable, 2.9, 0xf6e6c8, { y: 2.66, bevel: 0.02 });
+  b.shape(gable, 2.9, body ? 0xffdda3 : 0xf6e6c8, { y: 2.66, bevel: 0.02 });
   slateRoof(b);
   // door, plaque, steps
   rbox3(b, 0.95, 1.55, 0.15, 0x9a6038, { y: 1.15, z: 1.58, radius: 0.06 });
@@ -1229,52 +1435,62 @@ export function houseB() {
   windowRound(b, 0, 3.2, 1.5, 0.28);
   windowRound(b, 0, 3.2, -1.5, 0.24, Math.PI);
   // ivy up the west wall; back: woodpile, barrels, laundry line
-  ivy(b, [[-1.9, 0.9, 0.8, 1.1], [-1.92, 1.4, 0.35, 1], [-1.9, 1.9, 0.6, 0.9], [-1.9, 1.2, -0.4, 1], [-1.92, 2.2, -0.1, 0.8]]);
+  if (!body) ivy(b, [[-1.9, 0.9, 0.8, 1.1], [-1.92, 1.4, 0.35, 1], [-1.9, 1.9, 0.6, 0.9], [-1.9, 1.2, -0.4, 1], [-1.92, 2.2, -0.1, 0.8]]);
   woodpile(b, -0.6, -2.2);
   barrel(b, 0.75, -2.1); barrel(b, 1.2, -2.05, 0, 0.85);
-  laundry(b, -1.1, -2.6, 1.1, -2.62, 1.55);
+  laundry(b, -1.1, -2.6, 1.1, -2.62, 1.55, true);
   return b.build();
 }
 export function shopModel() {
   const b = new GB();
-  b.box(4.6, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
-  b.box(4.1, 2.4, 3.1, 0xf8e8cc, { y: 1.6 });
+  const shell = addPaintedPart(b, 'shop_shell');
+  if (!shell) {
+    b.box(4.6, 0.45, 3.6, 0, { y: 0.22, colorFn: (x, y, z) => ((Math.floor(x * 1.6) + Math.floor(z * 1.6)) % 2 ? 0xb8aca0 : 0xa89c8e) });
+    b.box(4.1, 2.4, 3.1, 0xf8e8cc, { y: 1.6 });
+  }
   for (const x of [-2.05, 2.05]) for (const z of [-1.55, 1.55]) b.box(0.18, 2.45, 0.18, WOOD, { x, z, y: 1.6 });
-  // roof (rounded orange-brown) with cat ears
-  b.rbox(4.7, 0.9, 3.8, 0xd9783a, { y: 3.15, radius: 0.4 });
-  b.rbox(4.0, 0.6, 3.2, 0xe08a48, { y: 3.65, radius: 0.28 });
-  for (const s2 of [-1, 1]) {
-    b.cone(0.75, 1.2, 0xd9783a, { x: s2 * 1.45, y: 4.3, z: 0.6, seg: 4, ry: Math.PI / 4, sz: 0.55, rz: -s2 * 0.15 });
-    b.cone(0.45, 0.8, 0xffb8c0, { x: s2 * 1.45, y: 4.18, z: 0.8, seg: 4, ry: Math.PI / 4, sz: 0.3, rz: -s2 * 0.15, outline: false });
+  if (!shell) {
+    // roof (rounded orange-brown) with cat ears
+    b.rbox(4.7, 0.9, 3.8, 0xd9783a, { y: 3.15, radius: 0.4 });
+    b.rbox(4.0, 0.6, 3.2, 0xe08a48, { y: 3.65, radius: 0.28 });
+    for (const s2 of [-1, 1]) {
+      b.cone(0.75, 1.2, 0xd9783a, { x: s2 * 1.45, y: 4.3, z: 0.6, seg: 4, ry: Math.PI / 4, sz: 0.55, rz: -s2 * 0.15 });
+      b.cone(0.45, 0.8, 0xffb8c0, { x: s2 * 1.45, y: 4.18, z: 0.8, seg: 4, ry: Math.PI / 4, sz: 0.3, rz: -s2 * 0.15, outline: false });
+    }
   }
   // sprout on top
   b.cyl(0.05, 0.06, 0.45, 0x5a9a3a, { y: 4.15, seg: 6 });
   b.sphere(0.25, 0x8fd14f, { x: 0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: 0.4, ws: 8, hs: 4 });
   b.sphere(0.25, 0x8fd14f, { x: -0.22, y: 4.42, sx: 1.3, sy: 0.4, rz: -0.4, ws: 8, hs: 4 });
-  // striped awning (green / cream, art §4.4): 8 stripes of 0.375 m, one box segment each, coloured per face so the edges
-  // are hard; each stripe runs on into the valance scallop below it (scallop i sits at stripe i's centre)
-  b.add(new THREE.BoxGeometry(3.0, 0.08, 1.2, 8, 1, 1), 0, { x: 0.5, y: 2.55, z: 2.05, rx: 0.35 });
-  faceColor(b, (x) => (Math.min(7, Math.max(0, Math.floor((x - 0.5 + 1.5) / 0.375))) % 2 ? 0x7cc35a : 0xfff6e2));
-  for (let i = 0; i < 8; i++) b.sphere(0.19, i % 2 ? 0x7cc35a : 0xfff6e2, { x: -0.85 + i * 0.385, y: 2.3, z: 2.62, sz: 0.4, sy: 0.6, ws: 8, hs: 4 });
+  if (!shell) {
+    // striped awning (green / cream, art §4.4): 8 stripes of 0.375 m, one box segment each, coloured per face so the edges
+    // are hard; each stripe runs on into the valance scallop below it (scallop i sits at stripe i's centre)
+    b.add(new THREE.BoxGeometry(3.0, 0.08, 1.2, 8, 1, 1), 0, { x: 0.5, y: 2.55, z: 2.05, rx: 0.35 });
+    faceColor(b, (x) => (Math.min(7, Math.max(0, Math.floor((x - 0.5 + 1.5) / 0.375))) % 2 ? 0x7cc35a : 0xfff6e2));
+    for (let i = 0; i < 8; i++) b.sphere(0.19, i % 2 ? 0x7cc35a : 0xfff6e2, { x: -0.85 + i * 0.385, y: 2.3, z: 2.62, sz: 0.4, sy: 0.6, ws: 8, hs: 4 });
+  }
   for (const x of [-0.95, 1.95]) b.cyl(0.05, 0.05, 2.3, WOOD, { x, y: 1.15, z: 2.6, seg: 6 });
   // the window behind Miso (kitchen card: world-mod.js) and the outdoor counter. Its top is at SHOP_COUNTER.top (0.57 m,
   // below Miso's chin from Pip's 0.88 m eye) and the goods stand at its two ends, so the middle metre in front of Miso
   // (model x 0.04–1.05; she stands at x 0.55) is clear: from the FP eye you see her whole face over the counter
   HOUSE_WINDOWS.shop.forEach((w, i) => { squareWindow(b, w); if (i > 1) flowerBox(b, w.x + Math.sin(w.ry) * 0.13, w.y - w.h / 2 - 0.17, w.z, w.ry, 0.7); });
   const ct = SHOP_COUNTER.top, cy = ct - 0.035;
-  b.box(2.2, cy - 0.04, 0.46, 0xa86a34, { x: 0.55, y: (cy - 0.04) / 2, z: 2.55 });
-  for (let i = 0; i < 5; i++) b.box(0.03, cy - 0.1, 0.02, 0x8a5428, { x: -0.4 + i * 0.47, y: (cy - 0.04) / 2, z: 2.79, outline: false });
-  rbox3(b, 2.36, 0.07, 0.58, 0xc88a4a, { x: 0.55, y: cy, z: 2.55, radius: 0.025 });
-  // goods: bread and a honey jar on the left end, a potion row and the shiny sword on a little stand on the right end
-  b.sphere(0.17, 0xe0a050, { x: -0.33, y: ct + 0.065, z: 2.5, sx: 1.45, sy: 0.6, ws: 8, hs: 6 });
-  for (let k = 0; k < 3; k++) b.box(0.025, 0.02, 0.12, 0xb87830, { x: -0.43 + k * 0.1, y: ct + 0.165, z: 2.5, outline: false });
-  b.cyl(0.08, 0.08, 0.16, 0xffc870, { x: -0.05, y: ct + 0.085, z: 2.45, seg: 8, glow: 0.15 });
-  b.cyl(0.085, 0.085, 0.03, WOOD, { x: -0.05, y: ct + 0.175, z: 2.45, seg: 8 });
-  for (let k = 0; k < 3; k++) {
-    const x = 1.12 + k * 0.15;
-    b.sphere(0.065, 0xff7ab0, { x, y: ct + 0.065, z: 2.6, ws: 8, hs: 4, glow: 0.3 });
-    b.cyl(0.022, 0.025, 0.07, 0xe8f4ff, { x, y: ct + 0.155, z: 2.6, seg: 6, outline: false });
-    b.cyl(0.026, 0.026, 0.025, WOOD, { x, y: ct + 0.205, z: 2.6, seg: 6, outline: false });
+  const front = addPaintedPart(b, 'shop_front');
+  if (!front) {
+    b.box(2.2, cy - 0.04, 0.46, 0xa86a34, { x: 0.55, y: (cy - 0.04) / 2, z: 2.55 });
+    for (let i = 0; i < 5; i++) b.box(0.03, cy - 0.1, 0.02, 0x8a5428, { x: -0.4 + i * 0.47, y: (cy - 0.04) / 2, z: 2.79, outline: false });
+    rbox3(b, 2.36, 0.07, 0.58, 0xc88a4a, { x: 0.55, y: cy, z: 2.55, radius: 0.025 });
+    // goods: bread and a honey jar on the left end, a potion row and the shiny sword on a little stand on the right end
+    b.sphere(0.17, 0xe0a050, { x: -0.33, y: ct + 0.065, z: 2.5, sx: 1.45, sy: 0.6, ws: 8, hs: 6 });
+    for (let k = 0; k < 3; k++) b.box(0.025, 0.02, 0.12, 0xb87830, { x: -0.43 + k * 0.1, y: ct + 0.165, z: 2.5, outline: false });
+    b.cyl(0.08, 0.08, 0.16, 0xffc870, { x: -0.05, y: ct + 0.085, z: 2.45, seg: 8, glow: 0.15 });
+    b.cyl(0.085, 0.085, 0.03, WOOD, { x: -0.05, y: ct + 0.175, z: 2.45, seg: 8 });
+    for (let k = 0; k < 3; k++) {
+      const x = 1.12 + k * 0.15;
+      b.sphere(0.065, 0xff7ab0, { x, y: ct + 0.065, z: 2.6, ws: 8, hs: 4, glow: 0.3 });
+      b.cyl(0.022, 0.025, 0.07, 0xe8f4ff, { x, y: ct + 0.155, z: 2.6, seg: 6, outline: false });
+      b.cyl(0.026, 0.026, 0.025, WOOD, { x, y: ct + 0.205, z: 2.6, seg: 6, outline: false });
+    }
   }
   // The same sword that Miso hands over, fitted into a brass display socket.
   const stand = new THREE.Matrix4().makeRotationZ(0.21).multiply(new THREE.Matrix4().makeRotationY(-0.31));
@@ -1295,20 +1511,24 @@ export function shopModel() {
     b.cyl(0.16, 0.12, 0.1, 0x9a6438, { x, y: 0.55, z, seg: 8 });
     for (const [ax, az, ac] of [[-0.04, -0.02, 0xff6a5a], [0.06, 0.06, 0x9ad04e], [0.02, -0.06, 0xff6a5a], [-0.06, 0.08, 0xff6a5a]]) b.sphere(0.06, ac, { x: x + ax, y: 0.64, z: z + az, ws: 6, hs: 4 });
   }
-  // door
-  rbox3(b, 0.85, 1.5, 0.15, 0x9a6038, { x: -1.4, y: 1.1, z: 1.58, radius: 0.06 });
-  b.cyl(0.425, 0.425, 0.15, 0x9a6038, { x: -1.4, y: 1.85, z: 1.58, rx: Math.PI / 2, seg: 12 });
-  b.sphere(0.06, 0xf5c040, { x: -1.15, y: 1.1, z: 1.7, ws: 6, hs: 4, outline: false });
+  if (!front) {
+    // door
+    rbox3(b, 0.85, 1.5, 0.15, 0x9a6038, { x: -1.4, y: 1.1, z: 1.58, radius: 0.06 });
+    b.cyl(0.425, 0.425, 0.15, 0x9a6038, { x: -1.4, y: 1.85, z: 1.58, rx: Math.PI / 2, seg: 12 });
+    b.sphere(0.06, 0xf5c040, { x: -1.15, y: 1.1, z: 1.7, ws: 6, hs: 4, outline: false });
+  }
   // paw sign on a bracket
   b.box(0.9, 0.08, 0.08, WOOD, { x: 2.45, y: 2.75, z: 1.4 });
   b.cyl(0.36, 0.36, 0.08, 0xf5c040, { x: 2.75, y: 2.3, z: 1.4, rx: Math.PI / 2, seg: 12 });
   b.cyl(0.29, 0.29, 0.02, 0xffe080, { x: 2.75, y: 2.3, z: 1.45, rx: Math.PI / 2, seg: 12, outline: false });
   b.sphere(0.11, WOOD, { x: 2.75, y: 2.22, z: 1.47, sz: 0.3, ws: 8, hs: 4, outline: false });
   for (let i = 0; i < 4; i++) b.sphere(0.05, WOOD, { x: 2.75 + (i - 1.5) * 0.09, y: 2.36 + (i === 0 || i === 3 ? 0 : 0.04), z: 1.47, sz: 0.3, ws: 6, hs: 4, outline: false });
-  // flower pot by the door
-  b.cyl(0.25, 0.2, 0.35, 0xc87848, { x: -2.0, y: 0.62, z: 1.55, seg: 8 });
-  b.sphere(0.28, 0x6aae3a, { x: -2.0, y: 0.9, z: 1.55, ws: 8, hs: 6 });
-  for (let k = 0; k < 3; k++) b.sphere(0.08, 0xff8fa8, { x: -2.0 + (k - 1) * 0.15, y: 1.1, z: 1.65, ws: 6, hs: 4, outline: false });
+  if (!front) {
+    // flower pot by the door
+    b.cyl(0.25, 0.2, 0.35, 0xc87848, { x: -2.0, y: 0.62, z: 1.55, seg: 8 });
+    b.sphere(0.28, 0x6aae3a, { x: -2.0, y: 0.9, z: 1.55, ws: 8, hs: 6 });
+    for (let k = 0; k < 3; k++) b.sphere(0.08, 0xff8fa8, { x: -2.0 + (k - 1) * 0.15, y: 1.1, z: 1.65, ws: 6, hs: 4, outline: false });
+  }
   // back and sides: stacked crates, barrels, ivy
   for (const [x, y, z] of [[1.2, 0.25, -2.05], [1.75, 0.25, -2.0], [1.45, 0.74, -2.05]]) b.box(0.5, 0.48, 0.5, 0xb07a48, { x, y, z, ry: x * 0.3 });
   barrel(b, -1.4, -2.05); barrel(b, -0.9, -2.15, 0, 0.85);
@@ -1456,9 +1676,39 @@ export function bridgeGeo(br) {
 // ---------------------------------------------------------------- the Dandelion (S-068b; docs/roadmap/bible/systems.md#brief-boat)
 /** Nell's boat, in metres: length, beam, the deck, the gunwale amidships and the mast's top over the water; the bow points to +z */
 export const DANDELION = { len: 5.5, beam: 2.0, deck: 0.34, rim: 0.62, mast: 6.0, sail: { z: 0.62, foot: 1.35, top: 5.75, aft: -2.35, belly: 0.42 } };
+/** her two nameboards, one on each bow: the middle and half the length of a board (m along her), its middle's height amidships and half its height, how far out of the planks its face is (build.py's BOARD) */
+const NAMEBOARD = { z: 0.93, half: 0.56, y: 0.508, h: 0.082, off: 0.0455 };
+/** the cloth of the painted boat: the sail full of wind, one smooth skin of 10 x 14, and her name on the two boards, which follow the planks */
+function dandelionSails() {
+  const D = DANDELION, S = D.sail, L = D.len / 2, N = NAMEBOARD, pos = [], uv = [], idx = [];
+  const skin = (n, m, at) => {
+    const o = pos.length / 3, w = n + 1;
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const [p, q] = at(i / n, j / m); pos.push(...p); uv.push(...q); }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = o + j * w + i; idx.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); }
+  };
+  skin(10, 14, (u, k) => {
+    const v = k * (1.12 - 0.12 * k), wide = 1 - v, full = S.belly * Math.sin(Math.PI * u ** 0.85) * Math.sin(Math.PI * (0.13 + 0.87 * v)) * wide ** 0.62;
+    return [[full, S.foot + (S.top - S.foot) * v - 0.05 * Math.sin(Math.PI * u) * (1 - v) ** 6, S.z + (S.aft - S.z) * u * wide], [u * wide * 0.5, v]];
+  });
+  const x = (z) => { const t = z / L, r = 0.992; return r * Math.sqrt(1 - (t / r) ** 2) * (1 - 0.3 * Math.max(0, t) ** 3) * D.beam / 2; };
+  const ends = [-1, -0.97, -0.91, -0.7, -0.45, -0.2, 0, 0.2, 0.45, 0.7, 0.91, 0.97, 1], round = N.h / N.half;
+  for (const s of [1, -1]) skin(ends.length - 1, 1, (i, j) => {
+    const u = ends[Math.round(i * (ends.length - 1))] * -s, e = Math.max(0, (Math.abs(u) - 1 + round) / round), up = (j * 2 - 1) * 0.92 * Math.sqrt(1 - e * e);   // (from left to right as it is read)
+    const z = N.z + u * N.half * 0.99, y = N.y + up * N.h, d = (x(z + 0.01) - x(z)) / 0.01, k = N.off / Math.hypot(1, d), t = z / L;
+    return [[s * (x(z) + k), y + (y + 0.1) * 0.75 * t * t, z - d * k], [0.75 - s * u * 0.23, 0.07 + up * 0.054]];
+  });
+  const cloth = new THREE.BufferGeometry();
+  cloth.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  cloth.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  cloth.setIndex(idx); cloth.computeVertexNormals(); cloth.computeBoundingSphere();
+  const n = cloth.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < 11 * 15; i++) { v.fromBufferAttribute(n, i); v.x += Math.sign(v.x) * 3; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }   // the sail takes the light almost as if it were flat: no edge of shade across the clock
+  return cloth;
+}
 /** the boat → { body: a GB's build (hull, deck, mast, tiller, bow lantern hook), cloth: the geometry of what is painted (the sail, and her name on both bows; uv: dandelionCloth's picture) } */
 export function dandelionModel() {
   const D = DANDELION, b = new GB(), L = D.len / 2, B = D.beam / 2, WOOD = 0x9b7a52;
+  if (addPaintedPart(b, 'dandelion_hull')) { addPaintedPart(b, 'dandelion_rudder'); return { body: b.build(), cloth: dandelionSails() }; }
   /** a round-bellied lathe pulled out to a boat: pointed a little at the bow, and rising to both ends */
   const hull = (pts, color, o = {}) => {
     const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 22), p = g.attributes.position;
@@ -1506,30 +1756,47 @@ export function dandelionModel() {
   cloth.computeVertexNormals(); cloth.computeBoundingSphere();
   return { body: b.build(), cloth };
 }
-/** what is painted on her: the yellow sail with a white dandelion clock on the left half, her name along the foot of the right one → a canvas, or null without a DOM */
+/** what is painted on her: the butter-yellow sail with the dandelion clock on the left half, her name along the foot of the right one → a canvas, or null without a DOM */
 export function dandelionCloth() {
   if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
   const x = c.getContext('2d');
   if (!x) return null;
-  x.fillStyle = '#f6d36b'; x.fillRect(0, 0, 512, 512);
-  x.strokeStyle = 'rgba(190,140,50,0.35)'; x.lineWidth = 3;
-  for (let i = 1; i < 6; i++) { x.beginPath(); x.moveTo(0, 512 - i * 86); x.lineTo(512, 512 - i * 86 + 14); x.stroke(); }   // the cloth's seams
-  // the clock of seeds: a ring of little parachutes round a heart, two of them already on their way
-  const cx = 158, cy = 322, R = 92;
-  x.strokeStyle = x.fillStyle = '#fffbe8'; x.lineCap = 'round'; x.lineWidth = 7;
-  const seed = (a, r0, r1) => {
-    const p = (r, d = 0) => [cx + Math.cos(a + d) * r, cy + Math.sin(a + d) * r];
-    x.beginPath(); x.moveTo(...p(r0)); x.lineTo(...p(r1)); x.stroke();
-    for (const d of [-0.16, 0, 0.16]) { x.beginPath(); x.moveTo(...p(r1)); x.lineTo(...p(r1 + 22, d)); x.stroke(); }
+  const S = DANDELION.sail, W = S.z - S.aft, H = S.top - S.foot, TAU2 = Math.PI * 2;
+  const line = (w, color, ...p) => { x.strokeStyle = color; x.lineWidth = w; x.beginPath(); x.moveTo(p[0], p[1]); if (p.length > 4) x.quadraticCurveTo(...p.slice(2)); else x.lineTo(p[2], p[3]); x.stroke(); };
+  const disc = (r, color, X = 0, Y = 0) => { x.fillStyle = color; x.beginPath(); x.arc(X, Y, r, 0, TAU2); x.fill(); };
+  x.fillStyle = '#ffcd5e'; x.fillRect(0, 0, 512, 1024);
+  // the sail in metres: aft from the mast, up from its foot
+  x.save(); x.beginPath(); x.rect(0, 0, 512, 1024); x.clip(); x.transform(512 / W, 0, 0, -1024 / H, 0, 1024); x.lineCap = x.lineJoin = 'round';
+  const veil = (g, ...stops) => { for (const [k, a] of stops) g.addColorStop(k, `rgba(220,174,74,${a})`); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+  veil(x.createLinearGradient(0, 0, 0.5, 0), [0, 0.75], [1, 0]);                     // a warm shade by the mast and along the foot
+  veil(x.createLinearGradient(0, 0, 0, 0.42), [0, 0.7], [1, 0]);
+  for (const y of [2.42, 3.32]) { line(0.05, 'rgba(220,174,74,0.85)', 0, y, W * 0.25, y - 0.11, W, y - 0.02); line(0.014, 'rgba(255,240,180,0.7)', 0, y + 0.034, W * 0.25, y - 0.076, W, y + 0.014); }   // two seams
+  line(0.13, '#dcae4a', 0, H, W, 0); line(0.12, '#dcae4a', 0, 0.01, W, 0.01);         // the hem
+  // the clock: a stalk with its leaf, a round heart, two dozen seeds on their stems, each with five soft hairs
+  const white = '#fffbe8', seed = (r0, r1, f) => {                                   // (along +x)
+    line(0.026, white, r0, 0, r1, 0);
+    x.fillStyle = 'rgba(255,251,232,0.5)'; x.beginPath(); x.moveTo(r1 - 0.01, 0); x.arc(r1, 0, f * 0.86, -0.5, 0.5); x.fill();
+    for (const a of [-0.56, -0.28, 0, 0.28, 0.56]) line(0.026, white, r1, 0, r1 + f * Math.cos(a), f * Math.sin(a));
   };
-  for (let i = 0; i < 14; i++) if (i !== 10 && i !== 12) seed((i / 14) * Math.PI * 2, 24, R - 16);
-  seed(-1.32, R + 34, R + 66); seed(-0.72, R + 44, R + 74);
-  x.beginPath(); x.arc(cx, cy, 21, 0, Math.PI * 2); x.fill();
-  x.lineWidth = 10; x.beginPath(); x.moveTo(cx - 6, cy + 26); x.quadraticCurveTo(cx - 26, cy + 100, cx - 6, cy + 182); x.stroke();
-  x.fillStyle = '#f3e3c3'; x.fillRect(512, 0, 512, 512);
-  x.fillStyle = '#7a4a2e'; x.font = "700 50px 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('Dandelion', 768, 512 - 0.07 * 512);
+  const at = (X, Y, turn, k, f) => { x.save(); x.translate(X, Y); x.rotate(turn); x.scale(k, k); f(); x.restore(); };
+  const cx = 1.0, cy = 1.36;
+  line(0.075, '#8a9440', cx, cy, cx - 0.16, cy - 0.7, cx + 0.03, 0.14);
+  at(cx - 0.04, 0.3, 0.5, 1, () => { x.fillStyle = '#8a9440'; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(0.2, 0.2, 0.52, 0.03); x.quadraticCurveTo(0.24, -0.14, 0, 0); x.fill(); line(0.018, '#b9bd62', 0.05, 0.005, 0.42, 0.03); });
+  const down = x.createRadialGradient(cx, cy, 0.1, cx, cy, 0.85);
+  down.addColorStop(0, 'rgba(212,154,54,0.7)'); down.addColorStop(0.8, 'rgba(212,154,54,0.55)'); down.addColorStop(1, 'rgba(212,154,54,0)');
+  disc(0.85, down, cx, cy);
+  for (let i = 0; i < 24; i++) if (i !== 7 && i !== 8) at(cx, cy, (i / 24) * TAU2 + 0.06, 1.12, () => seed(0.1, i % 2 ? 0.36 + 0.02 * Math.sin(i * 2.6) : 0.49 + 0.045 * Math.sin(i * 1.9), i % 2 ? 0.13 : 0.18));   // (two have left the rim)
+  disc(0.15, white, cx, cy); disc(0.12, '#7d7434', cx, cy); disc(0.05, '#a9a254', cx - 0.03, cy + 0.035);
+  for (const [X, Y, turn, k] of [[0.5, 2.3, 1.2, 1.25], [0.96, 2.38, 1.45, 1.05], [0.36, 2.88, 1.1, 1.05], [0.2, 3.38, 1.3, 0.85]]) at(X, Y, turn, k, () => { seed(0, 0.2, 0.13); disc(0.034, '#7d7434'); });   // four are on their way
+  x.restore();
+  // her name
+  x.fillStyle = '#fbeed2'; x.fillRect(512, 0, 512, 1024);
+  x.save(); x.translate(768, 1024 * 0.93); x.scale(1, 1.33);                           // (a board is 1.1 x 0.17 m)
+  x.fillStyle = x.strokeStyle = '#7a4a2e'; x.lineWidth = 2.5; x.lineJoin = 'round'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.font = "700 87px 'Fredoka', 'Nunito', ui-rounded, system-ui, sans-serif";
+  x.fillText('Dandelion', 0, 30, 440); x.strokeText('Dandelion', 0, 30, 440);
+  x.restore();
   return c;
 }
 
@@ -1554,7 +1821,7 @@ export const lamplighterChestParts = inSteps(function* () {   // (S-087b: in pie
 });
 export function chestParts(heart) {
   const name = heart ? 'heart' : 'coin';
-  const base = paintedPart(name), top = paintedPart(name + 'Lid');
+  const base = paintedPart(heart ? 'chest_heart' : name), top = paintedPart(name + 'Lid');
   if (base && top) return { body: base, lid: top };
   const body = new GB(), lid = new GB();
   chestInto(body, lid, heart);
@@ -1599,11 +1866,12 @@ export function landmarkParts(id, H) {
   if (id === 'woods') {
     // Grumble's Crown: a giant purple-capped mushroom with golden spots and a little golden crown on top
     const b = new GB(), sh = H * 0.7, cr = H * 0.36, cy = sh - 0.2, w = H / 15;
-    b.lathe([[0, 0], [2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45], [1.42 * w, sh * 0.8], [1.75 * w, sh], [0, sh + 0.1]], 0, { seg: 18, colorFn: (x, y) => (y < 1.2 ? 0xe8cfa6 : 0xf3dfba) });
-    mushroomGills(b, cy, cr, sh, w);
+    const scale = new THREE.Matrix4().makeScale(H / 21, H / 21, H / 21);
+    if (!addPaintedPart(b, 'crown_stem', scale)) b.lathe([[0, 0], [2.3 * w, 0], [1.9 * w, 0.35], [1.55 * w, 1.5], [1.35 * w, sh * 0.45], [1.42 * w, sh * 0.8], [1.75 * w, sh], [0, sh + 0.1]], 0, { seg: 18, colorFn: (x, y) => (y < 1.2 ? 0xe8cfa6 : 0xf3dfba) });
+    mushroomGills(b, cy, cr, sh, w, addPaintedPart(b, 'crown_gills', scale));
     const capA = new THREE.Color(0x5e3060), capB = new THREE.Color(0x9a5aa0), t = new THREE.Color();
     b.sphere(cr, 0, { y: cy, sy: 0.58, t1: Math.PI * 0.55, ws: 26, hs: 12, colorFn: (x, y, z, nx, ny) => t.copy(capA).lerp(capB, Math.max(0, ny) * 0.75).getHex() });
-    for (const [a, th, r] of [[0, 0.35, 0.95], [1.2, 0.62, 0.85], [2.4, 0.5, 1.0], [3.5, 0.7, 0.8], [4.6, 0.45, 0.95], [5.6, 0.75, 0.8], [0.6, 0.95, 0.6], [1.9, 1.0, 0.65], [3.0, 0.98, 0.6], [4.1, 1.02, 0.62], [5.1, 0.98, 0.6], [6.0, 1.0, 0.55], [0.2, 0.12, 0.7]]) {
+    if (!addPaintedPart(b, 'crown_spots', scale)) for (const [a, th, r] of [[0, 0.35, 0.95], [1.2, 0.62, 0.85], [2.4, 0.5, 1.0], [3.5, 0.7, 0.8], [4.6, 0.45, 0.95], [5.6, 0.75, 0.8], [0.6, 0.95, 0.6], [1.9, 1.0, 0.65], [3.0, 0.98, 0.6], [4.1, 1.02, 0.62], [5.1, 0.98, 0.6], [6.0, 1.0, 0.55], [0.2, 0.12, 0.7]]) {
       b.sphere(r * w, 0xf5c040, { x: Math.sin(a) * Math.sin(th) * cr, y: cy + Math.cos(th) * cr * 0.58, z: Math.cos(a) * Math.sin(th) * cr, sy: 0.3, rx: Math.cos(a) * th * 0.8, rz: -Math.sin(a) * th * 0.8, ws: 10, hs: 6, outline: false, glow: 0.35 });
     }
     const top = cy + cr * 0.58;
@@ -1612,6 +1880,7 @@ export function landmarkParts(id, H) {
     crownJewels(b, cy, cr, top, w);
     // baby mushrooms and moss on the stem's root flare, all inside the collider ring (LANDMARK_R.woods); the group sits
     // 0.25 m into the ground, so ground level is local y 0.25
+    if (addPaintedPart(b, 'crown_foot', scale)) return { main: b.build(), lamp: [0, top + 0.8 * w, 0] };
     for (const [a, d, s] of [[0.5, 2.02, 1], [2.2, 2.05, 0.8], [4.0, 2.0, 1.05], [5.3, 2.05, 0.7]]) {
       const x = Math.sin(a) * d * w, z = Math.cos(a) * d * w;
       b.cyl(0.12 * s, 0.16 * s, 0.6 * s, 0xfff0d8, { x, y: 0.25 + 0.3 * s, z, seg: 8 });
@@ -1626,6 +1895,13 @@ export function landmarkParts(id, H) {
     // rings of blue and white diamond pennants wrapped round the stack (nothing anchored to the ground, so it sits on any
     // summit). Authored for H = 15; everything scales with u
     const b = new GB(), u = H / 15;
+    if (hasPart('cairn_stones') && hasPart('cairn_rope')) {
+      const scale = new THREE.Matrix4().makeScale(u, u, u);
+      addPaintedPart(b, 'cairn_stones', scale);
+      addPaintedPart(b, 'cairn_rope', scale);
+      iceSpire(b, u);
+      return { main: b.build(), lamp: [0, 10.2 * u, 0] };
+    }
     const stone = (x, y, z, nx, ny) => (ny > 0.55 ? 0xf6faff : ny > 0.3 ? 0xdde6ee : 0xa8a096);
     const stack = [[2.3, 1.0, 0, 0, 1, 0.6], [1.95, 2.9, 0.15, -0.1, 2, 0.6], [1.6, 4.55, -0.12, 0.1, 3, 0.62], [1.25, 5.95, 0.1, 0, 4, 0.62], [0.95, 7.15, -0.05, 0.08, 5, 0.65]];
     for (const [r, y, x, z, sd, sy] of stack) b.ico(r * u, 0, { x: x * u, y: y * u, z: z * u, sy, detail: 1, jitter: 0.18, seed: sd, colorFn: stone });
@@ -1653,14 +1929,20 @@ export function landmarkParts(id, H) {
     const k = H / 16; H = 16;
     const b = new GB(), base = 0.8, tTop = H * 0.72;
     const brick = (x, y, z) => ((Math.floor(y * 4) + Math.floor(Math.atan2(x, z) * 4 + (Math.floor(y * 4) % 2) * 0.5)) % 2 ? 0xb8aca0 : 0xa49888);
-    b.cyl(2.0, 2.15, base, 0, { y: base / 2, seg: 16, colorFn: brick });
+    const foot = addPaintedPart(b, 'lighthouse_foot');
+    if (!foot) b.cyl(2.0, 2.15, base, 0, { y: base / 2, seg: 16, colorFn: brick });
     // cream and coral stripes 1.55 m tall: a lathe ring at every stripe edge (radius along the tower's profile) and one
     // colour per face, so the stripes are hard-edged (on the 5-point profile they blended into one soft coral band)
     const SW = 1.55, band = (x, y) => (Math.floor((y - base) / SW) % 2 ? 0xec4a35 : 0xfff6e2);
     const prof = [[1.55, base], [1.38, base + (tTop - base) * 0.5], [1.05, tTop]], ys = prof.map((q) => q[1]);
     for (let y = base + SW; y < tTop - 0.05; y += SW) if (!ys.some((v) => Math.abs(v - y) < 0.05)) ys.push(y);
     const rAt = (y) => { const i = y <= prof[1][1] ? 0 : 1, [r0, y0] = prof[i], [r1, y1] = prof[i + 1]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); };
-    b.lathe([[0, base], ...ys.sort((p, q) => p - q).map((y) => [rAt(y), y]), [0, tTop]], 0, { seg: 18 });
+    const courses = ys.sort((p, q) => p - q).map((y) => [rAt(y), y]);
+    if (foot) {
+      // The plinth and gallery close both ends. Ink needs the taper, but no stripe boundaries.
+      b.lathe(courses, 0, { seg: 32, outline: false });
+      b.ol.push(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32));
+    } else b.lathe([[0, base], ...courses, [0, tTop]], 0, { seg: 18 });
     faceColor(b, band);
     b.cyl(1.55, 1.45, 0.22, 0xf0e4d0, { y: tTop + 0.1, seg: 18 });
     b.torus(1.45, 0.04, 0x5a3a24, { y: tTop + 0.75, rx: Math.PI / 2, ts: 28, rs: 4 });
@@ -1672,12 +1954,13 @@ export function landmarkParts(id, H) {
     b.cyl(0.02, 0.02, 0.9, 0x5a3a24, { y: tTop + 3.6, seg: 3, outline: false });
     b.box(0.5, 0.3, 0.02, 0xff5a4a, { x: 0.26, y: tTop + 3.85, outline: false });
     // door, porthole windows, a life ring and a crab-shell sign by the door
-    b.rbox(0.85, 1.45, 0.16, 0x4a6aa8, { y: base + 0.72, z: 1.52, radius: 0.08 });
-    b.cyl(0.425, 0.425, 0.16, 0x4a6aa8, { y: base + 1.45, z: 1.52, rx: Math.PI / 2, seg: 14 });
+    const door = addPaintedPart(b, 'lighthouse_door');
+    if (!door) b.rbox(0.85, 1.45, 0.16, 0x4a6aa8, { y: base + 0.72, z: 1.52, radius: 0.08 });
+    if (!door) b.cyl(0.425, 0.425, 0.16, 0x4a6aa8, { y: base + 1.45, z: 1.52, rx: Math.PI / 2, seg: 14 });
     b.torus(0.32, 0.08, 0xff7a6a, { x: 1.05, y: base + 1.2, z: 1.2, ry: 0.7, ts: 16, rs: 6 });
-    b.sphere(0.3, 0xe05a40, { x: -0.95, y: base + 1.15, z: 1.3, sy: 0.6, sz: 0.4, ry: -0.6, ws: 10, hs: 6 });
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.4; b.sphere(0.3, i % 2 ? 0xffb8c0 : 0xf5e0c0, { x: Math.sin(a) * 2.25, y: 0.12, z: Math.cos(a) * 2.25, sy: 0.4, ws: 8, hs: 5 }); }
-    beaconTrim(b, rAt, tTop);
+    if (!door) b.sphere(0.3, 0xe05a40, { x: -0.95, y: base + 1.15, z: 1.3, sy: 0.6, sz: 0.4, ry: -0.6, ws: 10, hs: 6 });
+    if (!foot) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.4; b.sphere(0.3, i % 2 ? 0xffb8c0 : 0xf5e0c0, { x: Math.sin(a) * 2.25, y: 0.12, z: Math.cos(a) * 2.25, sy: 0.4, ws: 8, hs: 5 }); }
+    beaconTrim(b, rAt, tTop, door, addPaintedPart(b, 'lighthouse_rail'));
     return scaleParts({ main: b.build(), lamp: [0, tTop + 0.9, 0], beam: [0, tTop + 0.9, 0] }, k);
   }
   // meadow: the windmill: an octagonal cream tower with timber bands, a terracotta cap and four canvas sails (spin part).

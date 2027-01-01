@@ -11,6 +11,7 @@
 import { CHEST_PRIZES } from './content/prizes.js';
 import { has } from './items.js';
 import { prizeBuilt } from './props-finds.js';
+import { addPaintedPart } from './props.js';
 import { PALETTES } from './realms/palettes.js';
 import { ITEM_MODELS } from './tool-run.js';
 import { rand } from './util.js';
@@ -27,7 +28,7 @@ const INK = '#5b4a7a';
 const hex = (s) => parseInt(s.slice(1), 16);
 for (const p of CHEST_PRIZES) {
   const land = p.chest.split(':')[0], col = p.kind === 'trim' ? p.hex : ((PALETTES[land] && PALETTES[land].swatch) || [INK])[0];
-  if (p.kind !== 'furnishing') ITEM_MODELS[p.item] = () => prizeBuilt(p.kind, hex(col));   // (a furnishing is a gift box until it stands in the Nook: S-302a)
+  if (p.kind !== 'furnishing') ITEM_MODELS[p.item] = () => prizeBuilt(p.kind, hex(col), addPaintedPart);   // (a furnishing is a gift box until it stands in the Nook: S-302a)
 }
 
 export default {

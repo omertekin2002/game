@@ -37,12 +37,14 @@ function inside(g) {
 // ---------------------------------------------------------------- the shell
 function lhWall() {
   const o = parts(), b = o.prop;
+  if (b.painted('lh_wall')) return o;
   o.wall.box(2, 3.2, 2, 0xffffff, { y: 1.6 });   // (the plaster's own cream)
   b.box(2.03, STRIPE[1], 2.03, LH.coral, { y: STRIPE[0], ...plain }).box(2.05, FOOT[1], 2.05, LH.stone, { y: FOOT[0], ...plain });
   return o;
 }
 function lhCorner() {
   const o = parts(), b = o.prop, z = Math.SQRT2, w = 2 * z;
+  if (b.painted('lh_corner')) return o;
   o.wall.quad(w, HOME_CEIL, 0xffffff, { y: HOME_CEIL / 2, z });
   b.box(w + 0.04, STRIPE[1], 0.06, LH.coral, { y: STRIPE[0], z: z - 0.015, ...plain }).box(w + 0.06, FOOT[1], 0.06, LH.stone, { y: FOOT[0], z: z - 0.005, ...plain });
   return o;
@@ -53,6 +55,7 @@ const pane = (o) => o.window.add(new THREE.CircleGeometry(PANE.r, 20), 0xffffff,
 function lhPorthole() {
   const o = parts(), b = o.prop, { y, r: R } = PANE;
   pane(o);
+  if (b.painted('lh_porthole')) return o;
   b.torus(R + 0.07, 0.1, LH.door, { y, z: 0.03, rs: 4, ts: 16 }).torus(R + 0.01, 0.035, LH.brass, { y, z: 0.1, rs: 4, ts: 16, ...plain });
   for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * TAU; b.octa(0.034, LH.brass, { x: Math.sin(a) * (R + 0.09), y: y + Math.cos(a) * (R + 0.09), z: 0.12, ...plain }); }
   return o;
@@ -60,6 +63,7 @@ function lhPorthole() {
 /** the way out's opening: round-topped, a coral rib round it on either face */
 function lhArch() {
   const o = parts(), s = new THREE.Shape();
+  if (o.prop.painted('lh_arch')) return o;
   s.moveTo(-1, 3.2); s.lineTo(-1, 1.9); s.absellipse(0, 1.9, 1, 0.7, Math.PI, 0, true); s.lineTo(1, 3.2); s.lineTo(-1, 3.2);
   o.wall.extrude(s, 2, 0xffffff, { curve: 7 });
   for (const z of [-1, 1]) tube(o.prop, [[-1, 0, z], [-1, 1.2, z], [-0.96, 2.05, z], [-0.6, 2.5, z], [0, 2.64, z], [0.6, 2.5, z], [0.96, 2.05, z], [1, 1.2, z], [1, 0, z]], 0.1, LH.coral, { tseg: 12, rs: 4, ...plain });
@@ -68,6 +72,7 @@ function lhArch() {
 /** the inside of the tower's blue door */
 function lhDoor() {
   const o = parts(), b = o.prop, W = 1.9, T = 2.5, plank = (x) => (Math.floor((x + W / 2) / 0.38) % 2 ? LH.door : 0x43609a);
+  if (b.painted('lh_door')) return o;
   b.box(W, T, 0.16, 0, { y: T / 2, colorFn: plank });
   for (const y of [0.45, 1.95]) b.box(W, 0.13, 0.05, LH.wood, { y, z: 0.1, ...plain });
   b.torus(0.25, 0.05, LH.brass, { y: 1.42, z: 0.1, rs: 4, ts: 12, ...plain }).disc(0.24, 0xcfe9f5, { y: 1.42, z: 0.1, seg: 12, glow: 0.4, ...plain });
@@ -80,6 +85,7 @@ function lhDoor() {
 const SPIRAL = { steps: 10, rise: 0.272, turn: 0.6, from: -0.35 };
 function lhStair() {
   const o = parts(), b = o.prop, { steps: n, rise, turn, from } = SPIRAL, top = HOME_CEIL - 0.17, rail = [];
+  if (b.painted('lh_stair')) return o;
   b.cyl(0.085, 0.1, top, LH.wood, { y: top / 2, seg: 8 });
   for (let i = 0; i < n; i++) {
     const a = from + i * turn, y = (i + 1) * rise, s = Math.sin(a), c = Math.cos(a);
@@ -95,6 +101,7 @@ function lhStair() {
 /** ... and its top in the floor above: the well with a rope rail round it, open where Pip steps off */
 function lhWell() {
   const o = parts(), b = o.prop, h = 0.95;
+  if (b.painted('lh_well')) return o;
   stairWell(b, { shade: 0x8f7a5c, glow: LH.glow, step: LH.plank, sill: LH.wood });
   for (const [w, d, x, z] of [[0.1, 2, -h, 0], [0.1, 2, h, 0], [2, 0.1, 0, -h]]) b.box(w, 0.1, d, LH.wood, { x, y: 0.05, z, ...plain });   // the kerb
   for (const x of [-h, h]) for (const z of [-h, h]) b.cyl(0.05, 0.06, 0.86, LH.wood, { x, y: 0.43, z, seg: 6 }).octa(0.08, LH.brass, { x, y: 0.89, z, ...plain });
@@ -107,6 +114,7 @@ function lhWell() {
 /** Pinch's hammock between two posts, along z: cream and coral sailcloth, a dent the shape of a crab in the middle */
 function lhHammock() {
   const o = parts(), b = o.prop, L = 0.92, W = 0.46, end = 1.28, at = (u, v) => [v * W * (0.72 + 0.28 * (1 - u * u)), 0.44 + 0.42 * u * u + 0.1 * v * v, u * L];
+  if (b.painted('lh_hammock')) return o;
   for (const s of [-1, 1]) {
     b.cyl(0.055, 0.075, 1.4, LH.wood, { y: 0.7, z: s * end, seg: 7 }).box(0.62, 0.08, 0.13, LH.wood, { y: 0.04, z: s * end }).octa(0.09, LH.brass, { y: 1.4, z: s * end, ...plain });
     for (const v of [-1, 0, 1]) tube(b, [[0, 1.2, s * end], at(s, v)], 0.014, LH.rope, { tseg: 1, rs: 3, ...plain });
@@ -136,6 +144,7 @@ function lhHammock() {
 /** a wall shelf with a ship in a bottle: the bottle's back is glass seen from inside, its front open but for two glints */
 function lhShip() {
   const o = parts(), b = o.prop, y = 1.18, z = 0.2, R = 0.19;
+  if (b.painted('lh_ship')) { b.painted('lh_ship_glass'); return o; }
   b.rbox(1.1, 0.07, 0.4, 0.025, LH.plank, { y: 0.86, z: 0.2, seg: 1 });
   for (const s of [-1, 1]) {
     b.box(0.07, 0.3, 0.26, LH.wood, { x: s * 0.38, y: 0.69, z: 0.13 });
@@ -172,6 +181,7 @@ function lhLantern() {
 /** a coil of rope with its end lying loose, a float beside it */
 function lhRope() {
   const o = parts(), b = o.prop;
+  if (b.painted('lh_rope')) return o;
   for (let i = 0; i < 4; i++) b.torus(0.27 - (i % 2) * 0.02, 0.05, i % 2 ? 0xc09a62 : LH.rope, { y: 0.05 + i * 0.085, x: Math.sin(i * 2) * 0.012, rx: UP, rs: 4, ts: 10 });
   tube(b, [[0.27, 0.35, 0], [0.33, 0.22, 0.1], [0.36, 0.05, 0.2], [0.22, 0.04, 0.38], [0.02, 0.04, 0.4]], 0.045, LH.rope, { tseg: 8 });
   return o;
@@ -183,6 +193,7 @@ function lhRope() {
 export const GLASS = { r: 0.46, y: 0.74, h: 0.5 };
 export function lampGlass() {
   const o = parts(), b = o.prop, { r, h } = GLASS, A = TAU / 8;
+  if (b.painted('lh_lamp_glass')) return b.build(true);
   for (const [rt, rb, hh, y] of [[r, r, h, 0], [r * 0.62, r, 0.17, h / 2 + 0.085], [r, r * 0.62, 0.17, -h / 2 - 0.085]]) {
     for (let i = 0; i < 8; i++) b.add(new THREE.CylinderGeometry(rt, rb, hh, 1, 1, true, i * A, A).toNonIndexed(), i % 2 ? LH.gold : LH.amber, { y, flat: true, glow: 1 });
   }
@@ -191,6 +202,7 @@ export function lampGlass() {
 }
 function lhLamp() {
   const o = parts(), b = o.prop, R = 0.62, lo = 0.26, hi = 1.21;
+  if (b.painted('lh_lamp')) return o;
   b.lathe([[0.72, 0], [0.68, 0.07], [0.5, 0.11], [0.7, 0.2], [0.66, 0.26], [0.001, 0.26]], LH.plank, { seg: 8, ry: Math.PI / 8 });
   b.torus(R, 0.045, LH.brass, { y: lo + 0.03, rx: UP, rs: 4, ts: 12, ...plain }).torus(R, 0.045, LH.brass, { y: hi, rx: UP, rs: 4, ts: 12, ...plain });
   for (let i = 0; i < 4; i++) { const a = ((i + 0.5) / 4) * TAU; b.cyl(0.032, 0.032, hi - lo, LH.brass, { x: Math.sin(a) * R, y: (lo + hi) / 2, z: Math.cos(a) * R, seg: 5 }); }
@@ -201,6 +213,7 @@ function lhLamp() {
 /** the bottle shelf: a dark case against the wall, a round-topped niche for each of BOTTLE_SLOTS, a closed cupboard under them */
 function lhShelf() {
   const o = parts(), b = o.prop, { w: W, h: T, d: D, niche: N } = BOTTLE_SHELF, r = N.w / 2, y0 = 0.42, back = 0x6e4a30;
+  if (b.painted('lh_shelf')) return o;
   const s = new THREE.Shape();
   s.moveTo(-W / 2, y0); s.lineTo(W / 2, y0); s.lineTo(W / 2, 1.6); s.absellipse(0, 1.6, W / 2, T - 1.6, 0, Math.PI, false); s.lineTo(-W / 2, y0);
   for (const { x, y } of BOTTLE_SLOTS) { const q = new THREE.Path(); q.moveTo(x - r, y); q.lineTo(x + r, y); q.lineTo(x + r, y + N.h - r); q.absarc(x, y + N.h - r, r, 0, Math.PI, false); q.lineTo(x - r, y); s.holes.push(q); }
@@ -230,4 +243,9 @@ export const LIGHTHOUSE_PIECES = {
   lh_lamp: { size: [1.5, 1.6, 1.5], tris: 440, occ: true, build: lhLamp, slot: 'lh_lamp' },
 };
 LIGHTHOUSE_PIECES.lh_porthole.overlay = pane;
+// The painted beam and its wall bracket are placed only with the room kit installed.
+function timber(piece, size) {
+  return { size, occ: true, build() { const o = parts(); o.prop.painted(piece); return o; } };
+}
+addPieces({ lh_beams: timber('lh_beams', [2, 0.16, 2]), lh_beams_corner: timber('lh_beams_corner', [0.18, 0.3, 0.5]) });
 addPieces(LIGHTHOUSE_PIECES);

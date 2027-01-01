@@ -13,7 +13,20 @@ for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
   land[o] = W.H[k] > 0.02 ? 1 : 0; slot[o] = w.indexOf(Math.max(...w)); cliff[o] = W.S[k] > 0.95 ? 1 : 0;
 }
 const r1 = (v) => +v.toFixed(1);
+// Home has ordinary bridges (no deck flag), a jetty made of decks, and one badge per landmark.
+const point = ({ x, z }) => [x, z];
+const home = id === 'home' ? {
+  regions: Buffer.from(Array.from({ length: size * size }, (_, i) => W.reg[i + Math.floor(i / size) * (n - size)])).toString('base64'),
+  houses: W.houses.map(({ type, x, z }) => [type, x, z]), shop: point(W.shop),
+  landmarks: Object.fromEntries(W.landmarks.map((l) => [l.id, point(l)])),
+  arenas: Object.fromEntries(Object.entries(W.arenas).map(([k, a]) => [k, [...point(a), a.r]])),
+  lighthouseDoor: point(W.portals.find((p) => p.id === 'home:lighthouse')),
+  river: W.river.map(point),
+  bridges: [...W.bridges, ...W.jetty.items.filter((i) => i.deck).map((i) => i.deck)]
+    .map(({ ax, az, bx, bz, w }) => [ax, az, bx, bz, w]),
+} : {};
 writeFileSync(out, JSON.stringify({
+  ...home,
   realm: id, size, land: land.toString('base64'), slot: slot.toString('base64'), cliff: cliff.toString('base64'),
   paths: Object.fromEntries(Object.entries(W.paths).map(([k, p]) => [k, p.map((q) => [r1(q.x), r1(q.z)])])),
   decks: (W.bridges || []).filter((b) => b.deck && !b.high).map((b) => ({ id: b.id, group: b.deck.group, a: [b.ax, b.az], b: [b.bx, b.bz], w: b.w })),

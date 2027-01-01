@@ -23,6 +23,8 @@ const { ITEM_SECTIONS, journalItems: itemsTab } = items;
 
 const name = (S, id) => t(items.itemText(S, id, 'name') || 'item.' + id + '.name');
 const stat = (S, id) => { const s = items.itemText(S, id, 'stat'); return s ? t(s, { n: items.count(S, id) }) : ''; };
+/** the icon: the first sword has its own (items.js knows the Shiny one's) */
+const icon = (S, id) => (id === 'sword' && items.count(S, id) < 2 ? 'sword_steel' : items.item(id).icon);
 const equippable = (S, id) => items.EQUIPPABLE.includes(id) && items.has(S, id);
 
 /** equip row's tool when it can be (an owned equippable tool, not equipped yet) → true when it changed */
@@ -60,7 +62,7 @@ registerTab({
       html += `<div class="jsec">${esc(t('ui.journal.sec.' + sec))}</div>`;
       for (const id of L[sec]) {
         const i = rows.push({ id, sec }) - 1, st = stat(S, id);
-        html += `<div class="jrow jitem" data-i="${i}" data-id="${esc(id)}" role="button">${iconHtml(items.item(id).icon, GLYPH[sec], 'jiic')}<span class="jrt"><span class="jtt">${esc(name(S, id))}</span>${st ? `<span class="jist">${esc(st)}</span>` : ''}</span></div>`;
+        html += `<div class="jrow jitem" data-i="${i}" data-id="${esc(id)}" role="button">${iconHtml(icon(S, id), GLYPH[sec], 'jiic')}<span class="jrt"><span class="jtt">${esc(name(S, id))}</span>${st ? `<span class="jist">${esc(st)}</span>` : ''}</span></div>`;
       }
     }
     el.innerHTML = html;
@@ -70,7 +72,7 @@ registerTab({
     const it = items.item(r.id);
     if (!it) return;
     const desc = items.itemText(S, r.id, 'desc'), st = stat(S, r.id), tool = r.sec === 'tools' && items.EQUIPPABLE.includes(r.id), on = items.equipped(S) === r.id, page = letterOf(r.id);
-    el.innerHTML = `<div class="jitop">${iconHtml(it.icon, GLYPH[r.sec] || '✦', 'jibig')}<div class="jitxt"><h3 class="jdt">${esc(name(S, r.id))}</h3>${on ? `<span class="jchip eqp">${esc(t('ui.journal.equipped'))}</span>` : ''}</div></div>`
+    el.innerHTML = `<div class="jitop">${iconHtml(icon(S, r.id), GLYPH[r.sec] || '✦', 'jibig')}<div class="jitxt"><h3 class="jdt">${esc(name(S, r.id))}</h3>${on ? `<span class="jchip eqp">${esc(t('ui.journal.equipped'))}</span>` : ''}</div></div>`
       + `${desc ? `<p class="jstep jdesc">${esc(fmtKeys(t(desc)))}</p>` : ''}${st ? `<p class="jstat">${esc(st)}</p>` : ''}`
       + `${tool ? `<p class="jhint">${esc(fmtKeys(t('ui.journal.tooluse')))}</p>` : ''}`
       + `${tool && !on ? `<div class="jbtns"><button class="btn sm" data-a="equip">${esc(t('ui.journal.equip'))}</button></div>` : ''}`

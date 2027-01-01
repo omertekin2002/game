@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="cover" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9cf63"/><stop offset=".45" stop-color="#8aa83c"/><stop offset="1" stop-color="#66822a"/></linearGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f9c36"/><stop offset="1" stop-color="#5f7a26"/></linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6dc"/><stop offset="1" stop-color="#ecd09a"/></linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbea"/><stop offset="1" stop-color="#f3dca8"/></linearGradient>
+    <linearGradient id="strap" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9924e"/><stop offset=".5" stop-color="#c8803f"/><stop offset="1" stop-color="#8f5228"/></linearGradient>
+    <clipPath id="p"><path d="M34 74H107V110H34Q21 110 21 92 21 74 34 74Z"/></clipPath>
+    <clipPath id="c"><rect x="21" y="12" width="86" height="76" rx="11"/></clipPath>
+  </defs>
+  <g transform="rotate(10 64 64)" stroke="#4a2814" stroke-width="5.600" stroke-linejoin="round" stroke-linecap="round">
+    <!-- the thick page block, and the back cover round it -->
+    <path d="M34 74H107V109Q107 116 100 116H35Q20 116 20 98V82Z" fill="#7b9835"/>
+    <path d="M37 76H103V107H37Q27 107 27 92 27 76 37 76Z" fill="url(#page)"/>
+    <path d="M36 98H100" fill="none" stroke="#cfa264" stroke-width="2.800"/>
+    <!-- the front cover -->
+    <rect x="21" y="12" width="86" height="76" rx="11" fill="url(#cover)"/>
+    <g clip-path="url(#c)" stroke="none">
+      <path d="M18 8H34V92H18Z" fill="url(#spine)"/>
+      <path d="M34 8H37V92H34Z" fill="#55701f" opacity=".7"/>
+      <path d="M21 90Q66 86 107 54V92H21Z" fill="#55701f" opacity=".3"/>
+      <path d="M43 20H66" stroke="#eaf4b4" stroke-width="4.400" fill="none" stroke-linecap="round"/>
+    </g>
+    <!-- one large leaf -->
+    <path d="M42 78C35 51 46 32 74 27 82 54 72 75 49 73Z" fill="url(#leaf)" stroke-width="4.400"/>
+    <path d="M47 75Q55 59 65 43" fill="none" stroke="#b98a4c" stroke-width="3.800"/>
+    <!-- the strap, over the cover and down the pages -->
+    <path d="M83 12H95V116H83Z" fill="url(#strap)" stroke-width="4.400"/>
+    <rect x="79" y="43" width="20" height="19" rx="5.500" fill="#f2c868" stroke-width="4.400"/>
+  </g>
+</svg>

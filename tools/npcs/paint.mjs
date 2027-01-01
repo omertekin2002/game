@@ -57,6 +57,10 @@ for (const [id, [fur, art]] of Object.entries(faces)) {
     </defs>
     <rect x="-360" width="720" height="720" fill="${fur}"/>
     <g transform="translate(0 380)">${art}</g>
+    ${id === 'ribbit' ? `<g transform="translate(0 711.36) scale(.72 -.16533) translate(0 -450)">
+      <rect x="-360" y="435" width="720" height="550" fill="#9fc847"/>
+      <g fill="#8db83e"><ellipse cx="-137" cy="756" rx="36" ry="29"/><circle cx="-64" cy="778" r="17"/>
+      <ellipse cx="132" cy="721" rx="29" ry="23"/><circle cx="183" cy="690" r="13"/></g></g>` : ''}
     <rect x="-360" width="84" height="84" fill="white"/>
   </svg>`;
   await sharp(Buffer.from(svg)).resize(768).removeAlpha().png().toFile(join(process.argv[2], id + '.png'));

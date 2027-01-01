@@ -100,6 +100,7 @@ export const FALLBACKS = {
   'textures.wall_stone_hd': 'F-flat:#a8a0ac',  // S-051 (js/props-interior.js KIT_TEX)
   'textures.wall_brick_hd': 'F-flat:#b97a52',
   'textures.wall_moss_hd': 'F-flat:#7a9a5a',
+  'textures.floor_earth_hd': 'F-flat:#a8723e',
   'textures.wall_rootwood_hd': 'F-flat:#7a5038',   // S-062 (KIT_TEX)
   'textures.wall_glowroot_hd': 'F-flat:#8a5a3c',   // S-062: flat, and it does not glow
   'textures.stars': 'F-none',                  // the night dome without its star field (js/sky.js uHasStars)
@@ -140,7 +141,8 @@ export const FALLBACKS = {
   'billboards.moon': 'F-canvas:cream crescent (js/sky.js drawFallback)',
   'billboards.sky_isle': 'F-none',
   'billboards.grass_cards': MESH,              // the scatter's grass tufts (js/perf/grass.js)
-  'billboards.flower_cards': 'F-none',         // flower cards come only with the grass cards
+  'billboards.deco_cards': MESH,               // fern and tallgrass
+  'billboards.flower_cards': MESH,             // scatter flowers (near grass omits them)
   'billboards.gt_foliage_card': 'F-canvas:drawn leaf tuft on a twig (js/world-mod.js)',
   'billboards.gt_foliage_card_b': 'F-canvas:round tuft of painted leaves (js/scatter.js leafFallback)',
   'billboards.fx_slash_swoosh': MESH,          // the code-built trail ribbon in its plain colour (js/fx-trail.js, js/vm/fx.js)
@@ -153,6 +155,8 @@ export const FALLBACKS = {
   'billboards.card_fx_torchflame': 'F-canvas:six frames of two layered teardrops #f2b45a / #ffe9a8 (js/props-interior.js flameStrip)',   // S-051
   'billboards.card_fx_zpuff': 'F-canvas:a soft cream z with a lilac edge (js/acorns-mod.js zTex)',   // S-086b
   'billboards.prop_sled_board': 'F-canvas:a framed slate with a chalk bunny (js/sled/models.js frame)',   // S-158a
+  'billboards.lh_window': 'F-canvas:a sail at sea (js/window-card.js)',
+  'billboards.lh_window_night': 'F-canvas:moonlight on the sea (js/window-card.js)',
   'billboards.nook_window': 'F-canvas:a day sky over a green hill (js/window-card.js)',   // S-056b
   'billboards.nook_window_night': 'F-canvas:a night sky over a hill, two stars (js/window-card.js)',
   // S-085, Duskwick's cards: home's grass and flowers grow there without the first; the others are drawn (js/realms/air-cards.js DRAWN)
@@ -172,7 +176,12 @@ export const FALLBACKS = {
 
   // ---------------------------------------------------------------- models (all code-built without their GLB)
   'models.hero': MESH,
+  'models.kit_foliage': MESH,   // the bush in Duskwick colours with coral stars
+  'models.kit_projectiles': MESH,
+  'models.kit_rollo': MESH,
   'models.kit_pip': MESH,   // original hood, code-built swords and sleeves
+  'models.kit_wardrobe': MESH,
+  'models.kit_mote': MESH,
   'models.boss_shroom': MESH,
   'models.boss_crab': MESH,
   'models.boss_frost': MESH,
@@ -183,15 +192,54 @@ export const FALLBACKS = {
   'models.npc_nell': MESH,                        // S-068a (js/models.js birdDef)
   'models.npc_puddle': MESH,                      // S-077 (js/models.js frogDef)
   'models.npc_duck': MESH,                        // S-068b (js/models.js birdDef)
+  'models.kit_cloudbell_play': MESH,
+  'models.kit_coral_shore': MESH,
+  'models.kit_wickhaven': MESH,
+  'models.kit_moths': MESH,
+  'models.kit_landmarks': MESH,
+  'models.kit_dusk_creatures': MESH,              // Coco Clonk, his coconut, the Sizzle Beetle
   'models.npc_wick': MESH,                        // S-088 (js/moth.js)
   'models.npc_flick': MESH,
   'models.npc_wickling': MESH,
   'models.npc_kinako': MESH,                      // S-092 (js/cat.js)
+  'models.kit_npc_nell': MESH,
+  'models.kit_npc_duck': MESH,
+  'models.kit_npc_puddle': MESH,
   'models.kit_npc_frog': MESH,
   'models.kit_npc_bunny': MESH,
   'models.kit_npc_owl': MESH,
   'models.kit_npc_mole': MESH,
+  'models.kit_plaza': MESH,
+  'models.kit_village_planting': MESH,
+  'models.kit_cottages': MESH,
   'models.kit_village': MESH,   // js/props.js: pedestal, lamp, pot
+  'models.kit_starters_meadow': MESH,
+  'models.kit_starters_wild': MESH,
+  'models.kit_shells': MESH,
+  'models.kit_woods': MESH,
+  'models.kit_hidden': MESH,
+  'models.kit_dusk_keepsakes': MESH,
+  'models.kit_item_gets': MESH,
+  'models.kit_hollow_prizes': MESH,
+  'models.kit_peaks': MESH,
+  'models.kit_gates': MESH,
+  'models.kit_boat': MESH,
+  'models.kit_sky_riders': MESH,
+  'models.kit_lamplighter': MESH,
+  'models.kit_lighthouse_room': MESH,
+  'models.kit_lighthouse': MESH,
+  'models.kit_sled': MESH,
+  'models.kit_cellar': MESH,
+  'models.kit_grotto': MESH,
+  'models.kit_stones': MESH,
+  'models.kit_chests_doors': MESH,
+  'models.kit_nook': MESH,
+  'models.kit_glowbud': MESH,
+  'models.kit_puzzle_pieces': MESH,
+  'models.kit_dungeon_shell': MESH,
+  'models.kit_root_rooms': MESH,
+  'models.kit_treasures': MESH,
+  'models.kit_cloudbell_isles': MESH,
   'models.kit_chests': MESH,    // js/props.js: both bodies and lids
   'models.prop_home_well': MESH,
   // commented slots in assets/manifest.js: code-built until their GLB lands
@@ -354,6 +402,9 @@ export const FALLBACKS = {
   'ui.act_lock': LABEL,
   'ui.act_map': LABEL,
   'ui.act_settings': LABEL,
+  'ui.act_tool': LABEL,
+  'ui.act_journal': LABEL,
+  'ui.sword_steel': 'F-glyph:⚔',
   'ui.pic_mouse': 'F-glyph:•',                 // the controls card's row glyph (js/hud/menus.js)
   'ui.pic_keycap': 'F-glyph:•',
   'ui.pic_controller': 'F-glyph:•',
@@ -396,9 +447,12 @@ export const FALLBACKS = {
   'ui.card_boss_frost': CARD,
   'ui.card_boss_rollo': 'F-canvas:a slate disc with two dots on the cream disc (js/hud/journal-best.js DRAWN)',   // S-062
   'ui.portrait_rollo': 'F-canvas:a #5d7391 disc with an R in Fredoka (js/hud/portraits.js)',
+  'ui.portrait_wenna': 'F-canvas:the gold leaf drawn as an inline SVG (js/hud/icons.js leafHtml)',
   'ui.load_under_roots': 'F-home:loading_bg',
   'ui.load_sailing': 'F-home:loading_bg',      // S-081
   'ui.load_duskwick': 'F-home:loading_bg',     // S-085 (js/ui.js showRealmCard)
+  'ui.map_home': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
+  'ui.minimap_home': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
   'ui.map_duskwick': 'F-canvas:the map made from the ground itself (js/terrain.js buildMapCanvas)',
   'ui.sketch_home_1': SKETCH,   // S-076
   'ui.sketch_home_2': SKETCH,

@@ -3,7 +3,15 @@
 import * as THREE from 'three';
 import { GB, U } from './toon.js';
 import { mulberry32, TAU } from './util.js';
+import { orchardCrown } from './grove.js';
 import { starShape } from './props.js';
+import { addPaintedPart } from './props.js';
+
+// The old sprays share a seeded stream with the paving and orchard.
+function skipDraws(rng, n) { for (let i = 0; i < n; i++) rng(); }
+function plantAt(x, y, z, angle = 0, scale = 1) {
+  return new THREE.Matrix4().makeRotationY(angle).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, y, z);
+}
 
 const { sin, cos, PI } = Math;
 const wood = 0x8f472b, edge = 0x5b3341, plank = 0xc5763b, oak = 0xe6a257;
@@ -49,6 +57,11 @@ function daisy(b, x, y, z, a, r, color, sunflower = false) {
 function bouquet(b, x, y, z, variant, s, rng) {
   const colors = flowers[variant];
   const n = s > 1 ? 8 : 5;
+  // The old four pots only used variants 1 and 2. Put coral at front left.
+  if (addPaintedPart(b, 'bouquet_' + 'abc'[x < 0 && z > 0 ? 0 : variant], plantAt(x, y, z, 0, s))) {
+    skipDraws(rng, 2 * n);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const a = i * 2.4, offset = Math.sqrt(i / n) * s;
     const u = x + sin(a) * offset * 0.28, v = z + cos(a) * offset * 0.23;
@@ -115,6 +128,12 @@ function awning(b, w, tint, dark) {
 
 function wheel(b, x, z, tint) {
   const y = 0.436;
+  if (addPaintedPart(b, 'cart_wheel', plantAt(x, y, z, x < 0 ? PI : 0))) {
+    // The hub alone is painted white so each cart can match its canopy.
+    const rgb = b.parts.at(-1).attributes.color, hub = new THREE.Color(tint);
+    for (let i = 0; i < rgb.count; i++) if (rgb.getZ(i) > 0.6) rgb.setXYZ(i, hub.r, hub.g, hub.b);
+    return;
+  }
   b.torus(0.37, 0.075, edge, { x, y, z, ry: PI / 2, ts: 12, rs: 4 });
   b.torus(0.341, 0.047, oak, { x: x * 1.032, y, z, ry: PI / 2, ts: 12, rs: 4, outline: false });
   for (let j = 0; j < 4; j++) b.box(0.061, 0.72, 0.053, plank, { x, y, z, rx: j * PI / 4, outline: false });
@@ -188,6 +207,15 @@ function barrow(florist, rng) {
         for (const u of [-0.31, 0.31]) b.ico(0.028, wood, { x: x + u, y: top + 0.118, z: z * 1.08, detail: 0, outline: false });
       }
       const color = j < 0 ? 0xff593b : 0xa3ce36;
+      // The skin has a full red channel. Keep stems, leaves and dimples in their own colours.
+      if (addPaintedPart(b, 'crate_fruit', plantAt(x, top, 0))) {
+        const rgb = b.parts.at(-1).attributes.color, tint = new THREE.Color(j < 0 ? 0xff7057 : 0xb5e545);
+        for (let i = 0; i < rgb.count; i++) if (rgb.getX(i) > 0.95)
+          rgb.setXYZ(i, rgb.getX(i) * tint.r, rgb.getY(i) * tint.g, rgb.getZ(i) * tint.b);
+        b.box(0.841, 0.044, 0.947, 0x5e3c28, { x, y: top + 0.181, outline: false });
+        skipDraws(rng, 18);
+        continue;
+      }
       for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++)
         fruit(b, x + 0.266 * (col - 1), top + 0.204 + rng() * 0.04, 0.244 * (row - 1.5), 0.141, color);
       for (let row = 0; row < 3; row++) for (const offset of [-0.135, 0.135])
@@ -197,51 +225,9 @@ function barrow(florist, rng) {
   return b;
 }
 
-// Espalier-like branches carry flat sprays of blossom or small, bright
-// clusters of fruit. Keep a clear band under the crown above the footpath.
+// Fruit and blossom hang from the same folded hems as the wild trees.
 function orchard(variant, rng) {
-  const b = new GB();
-  const colors = [
-    [0x9b435e, 0xd75975, 0xfc8595, 0xffabb2, 0xffccc4],
-    [0x255f47, 0x397b44, 0x68a237, 0x91bb43, 0xbdcf54],
-    [0x22605a, 0x267958, 0x50a657, 0x77bf69, 0xb0d861],
-  ][variant];
-  const bark = 0x85423c;
-  b.cyl(0.164, 0.336, 2.72, bark, { y: 1.16, seg: 8, rz: -0.081 });
-  for (let j = 0; j < 5; j++) {
-    const a = TAU * j / 5;
-    b.ico(1, j % 2 ? bark : wood, { x: sin(a) * 0.24 - 0.09, y: 0.061, z: cos(a) * 0.24,
-      sx: 0.162, sy: 0.184, sz: 0.432, ry: a, rx: 0.37, order: 'YXZ', detail: 0, outline: false });
-  }
-  for (let j = 0; j < 6; j++) {
-    const a = j * 2.4, r = 1.04 + 0.28 * rng();
-    const x = j ? sin(a) * r : 0.12, z = j ? cos(a) * r : -0.145;
-    const y = j ? 2.73 + 0.85 * rng() : 3.89 + 0.36 * rng();
-    if (j) b.tube([[0, 1.3 + j * 0.133, 0], [x * 0.7, y - 0.84, z * 0.7], [x, y, z]], 0.112,
-      bark, { tseg: 4, rs: 5, outline: false });
-    const w = j ? 0.93 + rng() * 0.38 : 1.72, h = j ? 0.69 + rng() * 0.23 : 1.05;
-    const spray = (u, v, t, k, main = true) => b.ico(1, 0, {
-      x: u, y: v, z: t, sx: w * k, sy: h * k, sz: w * k * 0.87, ry: a, detail: main ? 1 : 0,
-      jitter: 0.084, seed: j * 0.17, flat: false, outline: main, glow: variant ? 0 : 0.12,
-      colorFn: (px, py, pz) => colors[Math.min(4, Math.max(0, Math.floor(2.1 + (py - v) / (h * k) * 2.26 + sin(px * 7 + pz * 5) * 0.39)))],
-    });
-    spray(x, y, z, 1, true);
-    spray(x + w * 0.55 * cos(a), y + h * 0.53, z - w * 0.53 * sin(a), 0.615, false);
-    if (!variant) {
-      for (let i = 0; i < 5; i++) {
-        const t = a + (rng() - 0.5) * 2.44, k = (rng() - 0.5) * 1.21;
-        const u = x + sin(t) * w * 0.94 * cos(k), v = y + sin(k) * h, l = z + cos(t) * w * 0.94 * cos(k);
-        daisy(b, u, v, l, t, 0.12 + rng() * 0.11, i % 3 === 0 ? rose : 0xffdfcf);
-      }
-    } else if (j) {
-      for (let i = 0; i < 3; i++) {
-        const t = a + i * 0.96 - 0.96, k = 0.39 + 0.81 * rng(), f = 0.15 + rng() * 0.077;
-        const u = x + sin(t) * w * 0.89 * cos(k), v = y - sin(k) * h, l = z + cos(t) * w * 0.89 * cos(k);
-        fruit(b, u, v, l, f, variant === 1 ? (i % 2 ? 0xff7623 : 0xffac2f) : (i % 2 ? 0xf84937 : 0xff7454), true, false);
-      }
-    }
-  }
-  return b;
+  return orchardCrown(variant, rng);
 }
 
 function gardenBench() {
@@ -267,17 +253,43 @@ function gardenBench() {
 function bed(veg, v, rng) {
   const b = new GB(), w = veg ? 3.03 : 2.4, d = veg ? 1.61 : 0.86, h = veg ? 0.233 : 0.416;
   const color = veg ? woodSet[v] : [0x21908a, 0xba6046, 0x487ca1][v];
+  const planted = addPaintedPart(b, veg ? (v ? 'veg_turnip' : 'veg_carrot') : 'planter_fill', plantAt(0, h + (veg ? 0.124 : 0), 0));
+  // A chamfered profile along each rail. The corner posts cover the ends.
+  const board = (w, h, d, color, o) => {
+    if (veg || !planted) return b.box(w, h, d, color, o);
+    const u = Math.min(w, d) / 2, v = h / 2, bevel = 0.015;
+    const rail = new THREE.Shape();
+    rail.moveTo(-u, -v); rail.lineTo(u, -v); rail.lineTo(u, v - bevel);
+    rail.lineTo(u - bevel, v); rail.lineTo(bevel - u, v); rail.lineTo(-u, v - bevel);
+    const length = Math.max(w, d);
+    const g = new THREE.ExtrudeGeometry(rail, { depth: length, bevelEnabled: false }).translate(0, 0, -length / 2);
+    b.add(g, color, { ...o, ry: w > d ? PI / 2 : 0, outline: false });
+  };
   b.box(w, h + 0.12, d, color, { y: h / 2 - 0.06 });
-  b.box(w - 0.13, 0.062, d - 0.13, edge, { y: h });
+  b.box(w - 0.13, 0.062, d - 0.13, planted ? (veg ? 0x533426 : 0x3f6b34) : edge, { y: h });
   for (const sign of [-1, 1]) {
     const z = (d * 0.5 - 0.036) * sign, x = (w * 0.5 - 0.037) * sign;
-    b.box(w + 0.056, 0.082, 0.112, veg ? plank : oak, { y: h, z });
-    b.box(0.11, 0.082, d + 0.05, veg ? plank : oak, { y: h, x });
+    board(w + 0.056, 0.082, 0.112, veg ? plank : oak, { y: h, z });
+    board(0.11, 0.082, d + 0.05, veg ? plank : oak, { y: h, x });
     for (const s of [-1, 1]) b.box(0.128, h + 0.24, 0.128, veg ? wood : butter, { x, y: h / 2 + 0.028, z: z * s, outline: false });
     if (!veg) {
       b.box(w, 0.048, 0.02, gold, { y: 0.118, z: sign * (d / 2 + 0.008), outline: false });
       for (let j = -2; j <= 2; j++) gem(b, j * 0.411, 0.251, sign * (d / 2 + 0.009), 0.059, cream);
     }
+  }
+  if (planted) {
+    if (!veg) skipDraws(rng, 7 + 4 * 11);
+    else for (let j = -1; j <= 1; j++) {
+      b.sphere(1, 0x6b4a34, { y: h + 0.014, z: j * 0.462, sx: 1.434, sy: 0.115, sz: 0.245, ws: 14, hs: 7, glow: 0.156, outline: false });
+      for (let i = -3; i <= 3; i++) {
+        const dx = rng(), turn = rng(), dz = rng(), size = rng();
+        if (Math.abs(i) === 3 || (!i && !j)) continue; // centre already planted
+        const m = plantAt(i * 0.537 + (dx - 0.5) * 0.057, h + 0.116 - 0.012 * i * i,
+          j * 0.462 + (dz - 0.5) * 0.06, turn * TAU, 0.9 + 0.23 * size);
+        addPaintedPart(b, v ? 'veg_turnip' : 'veg_carrot', m);
+      }
+    }
+    return b;
   }
   if (veg) {
     for (let j = -1; j <= 1; j++) {
@@ -337,13 +349,27 @@ export function buildVillage(W) {
     const { x, y, z, rot: ry, variant: v, kind, s } = p;
     const part = kind === 'orchard' ? orchard(v, rng) : kind === 'bench' ? bench
       : kind === 'plot' || kind === 'box' ? bed(kind === 'plot', v, rng) : barrow(kind === 'flowers', rng);
-    (kind === 'box' || kind === 'plot' ? details : big).merge(part, { x, y, z, ry, s });
+    const target = kind === 'box' || kind === 'plot' ? details : big;
+    target.merge(part, { x, y, z, ry, s });
+    // GB.merge handles body pieces used as their own hull. Carry the kit's separate hull too.
+    for (const hull of part.ol) if (!part.parts.includes(hull)) target.ol.push(hull.clone().applyMatrix4(plantAt(x, y, z, ry, s)));
   }
   walks(W, details, rng);
   // Flowering borders follow the existing fence runs. The flowers are
   // soft, with no extra walls along either side of the gate.
   for (const h of W.houses) {
     for (const side of [-1, 1]) {
+      // Leave open ground at the gate. Stagger the tufts on opposite rails.
+      const border = 'border_' + 'abc'[h.n % 3], angle = h.rot - side * 1.09;
+      const place = (d) => {
+        const x = h.x + cos(h.rot) * 2.88 * side + sin(h.rot) * d;
+        const z = h.z - sin(h.rot) * 2.88 * side + cos(h.rot) * d;
+        return addPaintedPart(details, border, plantAt(x, W.ground(x, z), z, angle, 0.985 + 0.015 * sin(d * 8)));
+      };
+      if (place(side < 0 ? 3.29 : 3.18)) {
+        skipDraws(rng, 7 * 7);
+        continue;
+      }
       const a = 3.65 * side;
       for (let i = 0; i < 7; i++) {
         const d = 1.18 + 0.42 * i;
@@ -358,52 +384,84 @@ export function buildVillage(W) {
       }
     }
   }
-  return [big.build(), details.build()];
+  // Positive for the leaf print, negative for bark. Mark the finished batch so all other
+  // GB parts retain their standard attributes, including the fruit stalls.
+  const market = big.build();
+  if (market.geo) {
+    const mask = new Float32Array(market.geo.attributes.position.count);
+    let start = 0;
+    for (const g of big.parts) {
+      const end = start + g.attributes.position.count;
+      if (g.userData.leafPrint) mask.fill(g.userData.leafPrint, start, end);
+      start = end;
+    }
+    market.geo.setAttribute('leafMask', new THREE.BufferAttribute(mask, 1));
+  }
+  return [market, details.build()];
 }
 
-// In still weather, little curls of steam escape from the chimney caps.
-// One translucent draw for the whole village. Each puff expands and
-// dissolves as it drifts, with a sunlit top edge and a soft violet base.
+// In still weather, soft puffs of smoke climb from the chimney caps, small and close at first, wide and thin at the end.
+// One translucent draw for the whole village: a card to a puff, turned to the eye, with five overlapping discs painted on it,
+// cream where the light comes from (upper left) and lilac away from it, as on the clouds.
+const PUFFS = 6;
 export function chimneySteam(W) {
-  const geo = new THREE.IcosahedronGeometry(1, 0);
+  const geo = new THREE.PlaneGeometry(2, 2);
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: U.uTime, uNight: U.uNight },
     transparent: true, depthWrite: false,
     vertexShader: `
       uniform float uTime;
       varying float vAlpha;
-      varying float vSun;
+      varying vec3 vP;
+      flat varying vec4 vTurn;
       void main() {
         vec3 centre = instanceMatrix[3].xyz;
-        float id = float(gl_InstanceID);
-        float seed = centre.x * .39 + centre.z * .11;
-        float age = fract(uTime * (.212 + .022 * cos(seed)) + id * .125 + seed);
-        float phase = uTime * 1.5 - age * 7.3 + seed;
-        float r = (.106 + age * .735) * (.85 + .21 * cos(id * 5.3));
-        vec3 drift = vec3(age * (1.74 + .39 * sin(phase)) + .21, age * 3.89, .44 * age * cos(phase));
-        vec4 p = viewMatrix * vec4(centre + drift + position * vec3(1.24,1.,1.) * r, 1.);
-        float edge = dot(normalize(-p.xyz), mat3(viewMatrix) * normal);
-        vAlpha = smoothstep(0.,.093,age) * (1. - smoothstep(.23,1.,age)) * smoothstep(-.22,.79,edge);
-        vAlpha *= 1. - smoothstep(52.,81.,-p.z);
-        vSun = normal.y * .5 + .5;
+        float id = float(gl_InstanceID), seed = centre.x * .39 + centre.z * .11;
+        float k = uTime * (.135 + .015 * cos(seed)) + (id + .12 * sin(id * 2.4)) / ${PUFFS}. + seed, age = fract(k);
+        // each climb of a puff has its own turn, size and way round
+        float own = fract(sin(floor(k) * 12.99 + id * 78.23) * 437.58), turn = (own - .5) * 1.7 + age * (own < .5 ? -.7 : .7);
+        float r = mix(.13, .43, age * (2. - age)) * (.78 + .5 * fract(own * 7.3)) * 1.32;
+        float sway = uTime * .6 - age * 4.2 + seed;
+        vec3 drift = vec3(.12 + age * (.85 + .3 * sin(sway)), .17 + r * .75 + age * (1.25 + 1.15 * age), .4 * age * cos(sway));   // (r: a new puff clears the cap's knob)
+        vec4 p = viewMatrix * vec4(centre + drift, 1.);
+        p.xy += position.xy * r;
+        vP = vec3(position.xy * 1.32, age);
+        vTurn = vec4(cos(turn), sin(turn), own < .5 ? -1. : 1., own);
+        vAlpha = smoothstep(.03, .13, age) * (1. - smoothstep(.34, .94, age));
+        vAlpha *= 1. - smoothstep(52., 81., -p.z);
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
       uniform float uNight;
       varying float vAlpha;
-      varying float vSun;
+      varying vec3 vP;
+      flat varying vec4 vTurn;
       void main() {
-        vec3 c = mix(vec3(.69,.61,.72), vec3(1.,.974,.864), smoothstep(.06,.62,vSun));
-        gl_FragColor = vec4(mix(c,vec3(.57,.58,.78),uNight), vAlpha * (.57 - .26 * uNight));
+        // x, y, radius of the discs, the back ones first
+        const vec3 D[5] = vec3[5](vec3(-.2, .38, .5), vec3(.4, .26, .46), vec3(-.5, -.14, .44), vec3(.46, -.24, .42), vec3(-.02, -.18, .56));
+        float a = 0., sun = 0.;
+        for (int i = 0; i < 5; i++) {
+          float h = fract(vTurn.w * 5.7 + float(i) * .618), fat = .7 + .62 * h * h;   // one or two of the discs are the large ones
+          vec2 c = D[i].xy * vec2(vTurn.z, 1.) * (1.08 - .2 * h);
+          c = vec2(vTurn.x * c.x - vTurn.y * c.y, vTurn.y * c.x + vTurn.x * c.y);
+          float r = D[i].z * fat;
+          vec2 q = (vP.xy - c) / r;
+          float d = dot(q, q), rim = 1. - smoothstep(.5 - .5 * vP.z, 1.1, d);
+          sun = mix(sun, dot(q, vec2(-.3, .36)) + dot(vP.xy, vec2(-.2, .24)), 1. - smoothstep(.7, 1., d));
+          a = max(a, rim);
+        }
+        float lit = smoothstep(-.34, .2, sun);
+        vec3 c = mix(vec3(.812, .769, .886), vec3(1., .965, .902), lit);
+        gl_FragColor = vec4(mix(c, vec3(.57, .58, .78) * mix(.8, 1.12, lit), uNight), a * vAlpha * (.6 - .24 * uNight));
       }`,
   });
-  const im = new THREE.InstancedMesh(geo, mat, W.houses.length * 8);
+  const im = new THREE.InstancedMesh(geo, mat, W.houses.length * PUFFS);
   const m = new THREE.Matrix4();
   for (const [k, h] of W.houses.entries()) {
     const [u, y, v] = h.type === 'house_a' ? [1.3, 4.93, -0.9] : [-1.02, 4.57, -0.98];
     const x = h.x + u * cos(h.rot) + v * sin(h.rot), z = h.z - u * sin(h.rot) + v * cos(h.rot);
     m.makeTranslation(x, h.y + y + 0.092, z);
-    for (let i = 0; i < 8; i++) im.setMatrixAt(k * 8 + i, m);
+    for (let i = 0; i < PUFFS; i++) im.setMatrixAt(k * PUFFS + i, m);
   }
   im.name = 'Chimney smoke';
   im.computeBoundingSphere();

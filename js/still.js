@@ -10,7 +10,7 @@ const sameKind = (a, b) => !!a.index === !!b.index && Object.keys(a.attributes).
 
 /** the still of the rig `root` as it stands now, hidden, beside it in its parent; `key`: whose shape it is (the same rig for the same key). null where it would save nothing (a model of one mesh)
  *  or cannot be made (skins, parts that differ in what their vertices carry) */
-export function stillOf(root, key) {
+export function stillOf(root, key, paint) {
   const by = new Map(), space = new THREE.Matrix4(), to = new THREE.Matrix4();
   let n = 0, fits = true;
   root.parent.updateWorldMatrix(true, true);
@@ -22,7 +22,18 @@ export function stillOf(root, key) {
     l.push(o); by.set(o.material, l); n++;
   });
   if (!fits || n <= by.size) return null;
-  if (!shapes.has(key)) shapes.set(key, [...by.values()].map((l) => mergeGeometries(l.map((o) => o.geometry.clone().applyMatrix4(to.multiplyMatrices(space, o.matrixWorld))), false)));
+  // Keep painted newcomers at the same two distant draws as their code rigs.
+  // Only the combined copy samples the white corner of the face map for the cloth.
+  if (paint) {
+    by.get(paint.face).push(...by.get(paint.cloth));
+    by.delete(paint.cloth);
+    key += ':paint';
+  }
+  if (!shapes.has(key)) shapes.set(key, [...by.values()].map((l) => mergeGeometries(l.map((o) => {
+    const g = o.geometry.clone().applyMatrix4(to.multiplyMatrices(space, o.matrixWorld));
+    if (paint && o.material === paint.cloth) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(2 * g.attributes.position.count).fill(0.055), 2));
+    return g;
+  }), false)));
   const still = new THREE.Group();
   [...by].forEach(([mat, l], i) => {
     const m = new THREE.Mesh(shapes.get(key)[i], mat);

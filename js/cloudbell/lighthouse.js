@@ -1,6 +1,7 @@
 // A little island carried by Luma. A painted saddle and paired chains
 // follow her shoulders. They meet at a tuning bell beneath her throat.
 import * as THREE from 'three';
+import { addPaintedPart } from '../props.js';
 import { GB } from '../toon.js';
 import { TAU } from '../util.js';
 import { C, around, bead, finial, gem, hoop, line, star, trim } from './art.js';
@@ -109,16 +110,22 @@ function harness(b) {
 
 export function lighthouse(art, root) {
   const b = new GB(), top = new GB(), garden = new GB();
-  harness(b); grove(garden); tower(top);
-  b.merge(garden, { y: 3.805, z: 0.42 });
+  harness(b); tower(top);
+  if (!addPaintedPart(b, 'grove', new THREE.Matrix4().makeTranslation(0, 3.805, 0.42))) {
+    grove(garden);
+    b.merge(garden, { y: 3.805, z: 0.42 });
+  }
   b.merge(top, { x: -0.36, y: 3.81, z: 0.54, s: 0.9 });
-  const mill = new GB();
-  mill.cyl(0.49, 0.717, 1.62, C.chalk, { y: 0.75, seg: 10 });
-  mill.cone(0.8, 1.31, sea, { y: 2.09, seg: 10 });
-  mill.torus(0.79, 0.065, C.gold, { ...hoop, y: 1.48 });
-  mill.cyl(0.117, 0.131, 0.62, C.cocoa, { ...trim, y: 1.59, z: 0.54, rx: PI / 2 });
   const angle = 1.23;
-  b.merge(mill, { x: 1.46, y: 3.81, z: -0.16, ry: angle });
+  const stand = new THREE.Matrix4().makeRotationY(angle).setPosition(1.46, 3.81, -0.16);
+  if (!addPaintedPart(b, 'mill_body', stand)) {
+    const mill = new GB();
+    mill.cyl(0.49, 0.717, 1.62, C.chalk, { y: 0.75, seg: 10 });
+    mill.cone(0.8, 1.31, sea, { y: 2.09, seg: 10 });
+    mill.torus(0.79, 0.065, C.gold, { ...hoop, y: 1.48 });
+    mill.cyl(0.117, 0.131, 0.62, C.cocoa, { ...trim, y: 1.59, z: 0.54, rx: PI / 2 });
+    b.merge(mill, { x: 1.46, y: 3.81, z: -0.16, ry: angle });
+  }
   const wheel = art.paint(sails(), false);
   wheel.position.set(1.46 + 0.82 * sin(angle), 5.4, -0.16 + 0.82 * cos(angle));
   wheel.rotation.y = angle;

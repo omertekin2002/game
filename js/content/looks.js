@@ -20,7 +20,7 @@ export const NPC_LOOKS = {
     },
   },
   // bible/cast.md#puddle: the tiny frog in the village well, Mayor Ribbit's nephew
-  puddle: { rig: 'frog', h: 0.12, pal: { skin: '#9bd46a', belly: '#f4e8b0', cap: '#8a5a30', pad: '#3f8f5a', flower: '#f7b6c8' }, acc: ['acornCap', 'lilyPad'] },
+  puddle: { rig: 'frog', h: 0.12, scale: 0.1, pal: { skin: '#9bd46a', belly: '#f4e8b0', cap: '#8a5a30', pad: '#3f8f5a', flower: '#f7b6c8' }, acc: ['acornCap', 'lilyPad'] },
   // the five Quackenbush ducks (S-136 names them; until then they are scene actors, S-068b)
   duck: { rig: 'bird', h: 0.5, beak: 'flat', tall: 0.6, pal: { body: '#f6f1e4', bill: '#f2b45a', feet: '#f2b45a' }, acc: [] },
   // ---- Wickhaven's moon moths (S-088). bible/cast.md#granny-wick: the last Lamplighter

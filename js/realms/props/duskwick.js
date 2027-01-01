@@ -6,15 +6,15 @@
 //   SOLID    what a body bumps into, by type (addProp's `collider`)
 //   SKINS    the shipped props in this land's colours: the palm, the rocks, the bush, the tufts of grass and flowers. The shape and the
 //            type stay (a rock still flips a beetle, a bush is still cut), only the vertex colours are laid again
-//   EXTRAS   what a shipped prop wears here besides (the bush's coral blossoms)
+//   EXTRAS   what a shipped prop wears here besides its own shape
 //   CARDS    the tufts as painted cards, once the land's atlas is loaded (js/scatter.js; the skinned tufts stand in for them)
 // No assets.js here: the world worker loads this file through props.js.
 import * as THREE from 'three';
 import { GB } from '../../toon.js';
 import { clamp, TAU } from '../../util.js';
 
-/** the bible's colours for this kit, and the coral's three */
-export const DUSK = { trunk: 0x7a5a3e, leaf: 0x3fa79a, basalt: 0x3b3540, coral: 0xff8f7a, peach: 0xffb38a, rose: 0xe8708a, drift: 0xc8b8a0, coconut: 0x7a5a3e, brass: 0xb08a45, brassDark: 0x6e5530, stone: 0xd9cdb4, stoneDark: 0xa89a80, gold: 0xf2b45a, cream: 0xfff1e6 };
+/** the bible's colours for this kit, the coral's three, and `violet`: the basalt as kit_stones paints it, light enough for the ink to show on */
+export const DUSK = { trunk: 0x7a5a3e, leaf: 0x3fa79a, basalt: 0x3b3540, violet: 0x6a5e78, coral: 0xff8f7a, peach: 0xffb38a, rose: 0xe8708a, drift: 0xc8b8a0, coconut: 0x7a5a3e, brass: 0xb08a45, brassDark: 0x6e5530, stone: 0xd9cdb4, stoneDark: 0xa89a80, gold: 0xf2b45a, cream: 0xfff1e6 };
 const D = DUSK;
 const _a = new THREE.Color(), _b = new THREE.Color(), _c = new THREE.Color();
 /** a → b by k, as a hex */
@@ -172,28 +172,19 @@ export const SKINS = {
   grass: ramp(0x5e7438, 0x9aab50, 0xd6cf78, 0.2, 0.62),
   flowers: (c) => (isBark(c) ? (c.b > 0.2 ? D.coral : D.gold) : lum(c) > 0.9 ? D.cream : 0x6f9a50),
 };
-/** the bush's blossoms: ten coral stars with a gold middle, on the outside of its lobes */
-function bushBlossoms() {
-  const b = new GB(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion();
-  const put = (c, r, a, e, s, i) => {
-    dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
-    q.setFromUnitVectors(up, dir);
-    const P = [], rim = (k) => { const t = (k / 10) * TAU + i, w = (k % 2 ? 0.5 : 1) * s; return [Math.sin(t) * w, 0.012, Math.cos(t) * w]; };
-    for (let k = 0; k < 10; k++) P.push(0, 0.05, 0, ...rim(k), ...rim(k + 1));
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    g.computeVertexNormals();
-    const x = c[0] + dir.x * r, y = c[1] + dir.y * r, z = c[2] + dir.z * r;
-    b.add(g.applyQuaternion(q), 0, { x, y, z, outline: false, colorFn: (px, py, pz) => mix(D.coral, 0xffc3ae, 1 - Math.hypot(px - x, py - y, pz - z) / s) });
-    b.add(new THREE.OctahedronGeometry(s * 0.26, 0), D.gold, { x: x + dir.x * 0.055, y: y + dir.y * 0.055, z: z + dir.z * 0.055, outline: false });
-  };
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3; put([Math.sin(a) * 0.48, 0.36, Math.cos(a) * 0.48], 0.41, a + 0.35 * Math.sin(i * 2.1), 0.35 + 0.3 * Math.sin(i * 1.7), 0.12 + 0.015 * (i % 3), i); }
-  for (const [i, a, e] of [[5, 0.9, 0.7], [6, 3.1, 0.55], [7, 5.2, 0.8]]) put([0.1, 0.86, 0], 0.39, a, e, 0.125, i);
-  for (const [i, a, e] of [[8, 1.95, 0.62], [9, 4.4, 0.6]]) put([0, 0.5, 0], 0.585, a, e, 0.12, i);
-  return b.build();
+/** the bush's blossom without kit_foliage: a coral star with a gold middle, facing +z, put on the leaves by m (js/grove.js bushCrown) */
+export function bushStar(b, m) {
+  const P = [], rim = (k) => { const a = (k / 10) * TAU, w = k % 2 ? 0.0625 : 0.125; return [Math.sin(a) * w, Math.cos(a) * w, 0.012]; };
+  for (let k = 0; k < 10; k++) P.push(0, 0, 0.05, ...rim(k + 1), ...rim(k));
+  const g = new THREE.BufferGeometry(), star = new GB();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.computeVertexNormals();
+  star.add(g, 0, { colorFn: (x, y) => mix(D.coral, 0xffc3ae, 1 - Math.hypot(x, y) / 0.125) });
+  star.add(new THREE.OctahedronGeometry(0.0325, 0), D.gold, { z: 0.055 });
+  for (const q of star.parts) b.parts.push(q.applyMatrix4(m));
 }
 /** shipped type → what it wears here on top of its own shape ({ geo }) */
-export const EXTRAS = { bush: bushBlossoms };
+export const EXTRAS = {};
 /** shipped deco type → its painted cards: an atlas of `billboards`, the crossed quads of one tuft ([cell, height, x, z, yaw]; a cell is twice as
  *  wide as high) and the colour laid over them (linear), which makes the gold painting the green of this ground, as the near grass is */
 export const CARDS = {

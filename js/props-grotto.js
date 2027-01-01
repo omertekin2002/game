@@ -24,14 +24,23 @@ function pad(b, r, c, o = {}) {
   b.add(g, 0, { ...o, colorFn: (x, y, z) => mix(c, G.padLight, Math.min(1, Math.hypot(x - (o.x || 0), z - (o.z || 0)) / r * 0.55)) });
   for (let i = 0; i < 5; i++) { const a = 0.75 + i * 1.18 + (o.ry || 0); b.box(r * 0.03, r * 0.02, r * 0.7, mix(c, 0xd8f0a0, 0.45), { x: (o.x || 0) + Math.sin(a) * r * 0.45, y: (o.y || 0) + r * 0.05, z: (o.z || 0) + Math.cos(a) * r * 0.45, ry: a, ...plain }); }
 }
+/** the painted mesh `name` of kit_grotto; its ink goes with it when the dressing is merged (js/props-interior.js merged) */
+function painted(b, name, matrix) {
+  if (!b.painted(name, matrix)) return false;
+  b.parts.at(-1).userData.ink = b.ol.at(-1);
+  return true;
+}
 /** a water lily of radius r at (x, y, z) */
 function flower(b, r, x, y, z, o = {}) {
+  const k = r * (o.big || 1.25);   // (the painted lily: its petals reach as far out as the shapes below, or further)
+  if (painted(b, 'lily_flower', new THREE.Matrix4().makeRotationY(o.turn || 0).scale(new THREE.Vector3(k, k, k)).setPosition(x, y + r * 0.2, z))) return;
   for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; b.ico(r * 0.62, i % 2 ? G.pink : mix(G.pink, 0xffffff, 0.35), { x: x + Math.sin(a) * r * 0.62, y: y + r * 0.35, z: z + Math.cos(a) * r * 0.62, sx: 0.62, sy: 0.9, sz: 0.5, ry: a, glow: o.glow || 0, outline: o.outline }); }
   b.ico(r * 0.34, 0xf2c94c, { x, y: y + r * 0.42, z, sy: 0.7, glow: 0.15, ...plain });
 }
 
 function budCurtain(P, half) {
   const o = parts(), b = o.prop, side = half === 'r' ? 1 : -1;
+  if (b.painted(half === 'r' ? 'bud_curtain_r' : 'bud_curtain_l')) return o;
   for (let i = 0; i < 4; i++) {
     const x = side * (0.12 + i * 0.235), top = 2.56 - 0.62 * (1 - Math.sqrt(Math.max(0, 1 - x * x))), foot = 0.2 + rnd(i * 7 + side) * 0.28, z = (i % 2 ? 0.07 : -0.07);
     const sway = 0.03 * (i % 2 ? 1 : -1), n = i % 2 ? 4 : 3;
@@ -69,7 +78,7 @@ function shyStone(P) {
 function lilyPad() {
   const o = parts(), b = o.prop;
   pad(b, 0.2, G.pad, { y: 0.03 });
-  flower(b, 0.062, -0.1, 0.04, -0.07, { glow: 0.12 });
+  flower(b, 0.062, -0.1, 0.04, -0.07, { glow: 0.12, big: 1.65 });
   return o;
 }
 
@@ -86,6 +95,7 @@ function mushroomStool() {
 
 function treasureBox(P) {
   const o = parts(), b = o.prop, w = 0.46, d = 0.3, h = 0.2;
+  if (b.painted('int_treasure_box')) return o;
   b.box(w, 0.03, d, KIT.woodDark, { y: 0.015 });
   for (const s of [-1, 1]) { b.box(0.03, h, d, KIT.wood, { x: s * (w / 2 - 0.015), y: h / 2 }); b.box(w, h, 0.03, KIT.wood, { y: h / 2, z: s * (d / 2 - 0.015) }); }
   b.box(w + 0.03, 0.04, d + 0.03, KIT.woodDark, { y: h + 0.1, z: -d / 2 - 0.02, rx: -1.15 });   // the lid, open
@@ -100,6 +110,7 @@ function treasureBox(P) {
 
 function bucketRope() {
   const o = parts(), b = o.prop, lit = (y) => Math.max(0, Math.min(1, (y - 2.2) / 2.6));
+  if (b.painted('int_bucket_rope')) { o.lamp.painted('int_bucket_rope_light'); return o; }   // (the daylight in the shaft is a lamp's glass: the dark does not grey it)
   b.cyl(0.03, 0.03, 3.9, 0xd8c49a, { seg: 5, y: 2.95 });
   b.torus(0.05, 0.03, 0xc2a878, { rs: 4, ts: 8, y: 1.24, rx: Math.PI / 2, ...plain });
   b.lathe([[0.001, 0.52], [0.2, 0.52], [0.26, 0.92], [0.22, 0.92], [0.18, 0.6], [0.001, 0.6]], 0x9a6438, { seg: 10 });
@@ -122,6 +133,7 @@ function glowcaps() {
 }
 function caveFern() {
   const o = parts(), b = o.prop;
+  if (painted(b, 'cave_fern')) return o;
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU + 0.3, l = 0.34 + rnd(i) * 0.16, c = i % 2 ? 0x5d9a5a : 0x4a8456;
     const g = new THREE.PlaneGeometry(0.13, 1, 2, 4), p = g.attributes.position;
