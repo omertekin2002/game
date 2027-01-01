@@ -686,8 +686,169 @@ def fern():
     shell(rows_of(rows) + [[rows[-1][i - 1], rows[-1][i], (0, 0.036, 0)] for i in range(16)], lambda p, q: mix("2f4c33", "4f7644", smooth(0.0, 0.03, p[1])), ink=0, facing=Y, crease=180, glow=0.02)
 
 
+# ---------------------------------------------------------------- the mushrooms
+CREAM, CREAM_LOW, GILL, GILL_LOW = "f6e6c8", "8f7462", "f3ddb4", "c79b78"
+RED, RED_TOP, RED_LOW = "d63a2c", "f0694a", "8f2028"
+
+
+def leaning(x, z):
+    """the axes of something that leans by x to the right and z to the front (rad, small)"""
+    up = norm((x, 1, z))
+    side = norm(cross(up, Z))
+    return side, up, cross(side, up)
+
+
+def dome(at, axes, profile, seg, color, turn=0, wave=0.0, seed=0, **o):
+    """a cap: (radius, height) from the middle of its underside, round the rim, to its top, no rounder than a grown thing is. color(a, k, r, h): the angle,
+    the row, the radius and the height there. -> on(a, k, lift): the point `lift` over its skin at angle a, row k (any number between two rows)"""
+    def spot(a, k, lift=0.0):
+        j = min(len(profile) - 2, int(k))
+        f = k - j
+        (r0, h0), (r1, h1) = profile[j : j + 2]
+        r, h = lerp(r0, r1, f), lerp(h0, h1, f)
+        l = hypot(r1 - r0, h1 - h0)
+        r, h = r + (h1 - h0) / l * lift, h - (r1 - r0) / l * lift
+        w = 1 + wave * (sin(2 * a + seed) + 0.6 * sin(3 * a + 2.1 * seed + 1))
+        big = max(q[0] for q in profile)
+        return frame(at, axes, sin(a) * r * w, h + wave * 0.5 * big * sin(3 * a + seed) * (r / big) ** 2 * (k < len(profile) - 3), cos(a) * r * w)
+
+    look, rows = {}, []
+    for k in range(len(profile)):
+        rows.append([])
+        for i in range(seg):
+            a = turn + tau * i / seg
+            p = tuple(round(c, 5) for c in spot(a, k))
+            look[p] = color(a, k, *profile[k])
+            rows[-1].append(p)
+    glow = o.pop("glow", None)
+    shell(rows_of(rows), lambda p, n: look[p], crease=180, glow=(lambda p, n: glow(*look[p])) if glow else 0, **o)
+    return spot
+
+
+def wart(on, a, k, size, r, rise, seed, seg=10, steep=1.0, tint=CREAM):
+    """a raised patch of a cap's old veil, no two of one shape: `size` its half width, `r` the cap's radius there, `steep` metres a row"""
+    def ring(q, lift):
+        out = []
+        for i in range(seg):
+            t = tau * i / seg
+            w = size * q * (1 + 0.1 * sin(2 * t + seed) + 0.025 * sin(3 * t + seed * 1.7))
+            out.append(on(a + sin(t) * w / r, k + cos(t) * w / steep, lift))
+        return out
+
+    low, high, mid = ring(1.0, -0.0012), ring(0.78, rise * 0.84), on(a, k, rise)
+    F = rows_of([low, high]) + [[high[i - 1], high[i], mid] for i in range(seg)]
+    lows = {tuple(round(c, 5) for c in p) for p in low}
+    c = on(a, k, -size)
+    shell(F, lambda p, n: mix(tint, "a8593f", 0.55) if p in lows else tint, ink=0, facing=lambda m: sub(m, c), crease=180, glow=0.04)
+
+
+def tuft(x, z, r, wide, seed, seg=8):
+    """a flat cushion of moss at a mushroom's foot, dark: the lamp's light falls right on it"""
+    ring = lambda q, y: [(x + sin(a) * r * q * wide * (1 + 0.14 * sin(3 * a + seed)), y, z + cos(a) * r * q * (1 + 0.14 * sin(3 * a + seed))) for a in (tau * i / seg for i in range(seg))]
+    low, high, mid = ring(1, -0.002), ring(0.72, r * 0.42), (x, r * 0.55, z)
+    shell(rows_of([low, high]) + [[high[i - 1], high[i], mid] for i in range(seg)], lambda p, n: mix("2c3f24", "5c7a34", p[1] / (r * 0.55)), ink=0, facing=Y, crease=180)
+
+
+def toadstool(x, z, h, r, lean, seg, seed, warts):
+    """one of the two little ones: its cap's rim at the height h"""
+    axes = leaning(*lean)
+    at = (x + lean[0] * h * 0.6, h, z + lean[1] * h * 0.6)
+    P = spline([(x, -0.002, z, r * 0.46), (x, h * 0.3, z, r * 0.38), (*add(at, mul(axes[1], r * 0.12)), r * 0.26)], 3)
+    tube(P, 8, lambda p, n: mix(CREAM_LOW, CREAM, smooth(-0.01, h * 0.7, p[1])), crease=180, glow=0.03, ends=(False, False))
+    def paint(a, k, q, y):
+        return mix(GILL_LOW, GILL, 0.5) if k < 1 else mix(RED_LOW, RED, 0.25) if k == 1 else mix(mix(RED_LOW, RED, 0.75), RED_TOP, smooth(0.1, 0.95, y / r) * 0.9) if k > 2 else mix(RED_LOW, RED, 0.7)
+    prof = [(0, 0.05 * r), (0.9 * r, -0.16 * r), (r, 0.02 * r), (0.9 * r, 0.3 * r), (0.64 * r, 0.58 * r), (0.3 * r, 0.75 * r), (0, 0.79 * r)]
+    on = dome(at, axes, prof, seg, paint, turn=seed, wave=0.02, seed=seed)
+    for a, k, s in warts:
+        wart(on, a, k, s, r * 0.8, 0.0035, seed + a, 7, steep=0.4 * r)
+
+
+def mushroom_stool():
+    """Puddle's seat: a fat cap with a hollow in its top, two young ones at its foot, and the one he reads by"""
+    start("int_mushroom_stool")
+    # the stem: a pear on a wide foot, a frill round its neck
+    def stem(p, n):
+        c = mix(CREAM_LOW, CREAM, smooth(0.0, 0.07, p[1]))
+        return mix(c, "a87c68", 0.75 * smooth(0.09, 0.128, p[1]))   # (in the shade of its frill, and of the cap)
+    prof = [(0.092, -0.002), (0.101, 0.014), (0.09, 0.042), (0.083, 0.078), (0.074, 0.118), (0.057, 0.165), (0.05, 0.21), (0.056, 0.292)]
+    rows = [[((r * (1 + (0.05 if k < 3 else 0.02) * sin(3 * a + 0.8))) * sin(a), y, (r * (1 + (0.05 if k < 3 else 0.02) * sin(3 * a + 0.8))) * cos(a)) for a in (tau * i / 18 for i in range(18))] for k, (r, y) in enumerate(prof)]
+    shell(rows_of(rows, True, (True, True)), stem, crease=180)
+    n = 22
+    frill = [[(r * (1 + 4 * e * sin(7 * a)) * sin(a), y + e * sin(7 * a), r * (1 + 4 * e * sin(7 * a)) * cos(a)) for a in (tau * i / n for i in range(n))] for r, y, e in ((0.05, 0.178, 0), (0.08, 0.168, 0.001), (0.101, 0.138, 0.007))]
+    shell(rows_of(frill), lambda p, q: mix("fff6e0", "dcb98e", smooth(0.15, 0.178, p[1])), ink=0, facing=Y, crease=180, glow=0.03)
+    # the cap
+    def cap(a, k, r, h):
+        if k < 2:
+            return mix(GILL_LOW, GILL, (round(a / tau * 28) % 2) * 0.9)
+        if k == 2:
+            return mix(RED_LOW, "d98a62", 0.35)
+        c = mix("c4503a", RED, 0.3) if k in (3, 4) else mix(RED_LOW, RED, smooth(0.26, 0.335, h))
+        c = mix(c, RED_TOP, 0.85 * smooth(0.33, 0.395, h) * (0.85 + 0.15 * sin(a + 0.6)))
+        return mix(c, RED_LOW, 0.5 * (1 - smooth(0.02, 0.075, r)))   # (the hollow he sits in)
+    prof = [(0, 0.3), (0.155, 0.284), (0.176, 0.266), (0.194, 0.27), (0.199, 0.286), (0.191, 0.312), (0.177, 0.342), (0.152, 0.37), (0.117, 0.39), (0.078, 0.3994), (0.034, 0.3977), (0, 0.3974)]
+    on = dome((0, 0, 0), (X, Y, Z), prof, 28, cap, wave=0.012, seed=0.7)
+    for i, (a, k, s) in enumerate(((0.35, 6.75, 0.03), (1.3, 6.1, 0.022), (2.05, 6.9, 0.026), (2.95, 6.3, 0.03), (3.95, 6.8, 0.022), (4.75, 6.3, 0.031), (5.55, 6.85, 0.023), (6.05, 5.35, 0.018), (0.85, 5.1, 0.016), (4.3, 5.0, 0.015))):
+        wart(on, a, k, s, 0.16, 0.0062, i * 1.9, 12 if s > 0.028 else 10, steep=0.036)
+    # the young ones, each its own way up
+    toadstool(0.19, 0.09, 0.145, 0.062, (0.17, -0.14), 16, 0.4, ((0.5, 3.6, 0.0125), (2.6, 3.9, 0.011), (4.6, 3.5, 0.012)))
+    toadstool(0.128, 0.19, 0.09, 0.049, (-0.2, -0.06), 14, 2.2, ((0.2, 3.7, 0.011), (2.3, 3.5, 0.009), (4.4, 4.0, 0.01)))
+    # his lamp: a bell on a stem that bends to it
+    at, axes, r = (-0.24, 0.24, 0.1), leaning(-0.1, 0.1), 0.072
+    P = spline([(-0.198, -0.002, 0.135, 0.024), (-0.222, 0.055, 0.128, 0.018), (-0.256, 0.14, 0.108, 0.0145), (*add(at, mul(axes[1], 0.03)), 0.0135)], 6)
+    tube(P, 7, lambda p, q: mix("7d6a4c", mix("eadfbe", "ffc76a", smooth(0.13, 0.24, p[1])), smooth(-0.01, 0.1, p[1])), crease=180, glow=lambda p, q: 0.3 * smooth(0.08, 0.24, p[1]), ends=(False, False))
+    def bell(a, k, q, y):
+        return ("ffe9a6", 0.75) if k < 2 else ("ffd877", 0.66) if k == 2 else (mix("ffc24e", "f59a2c", smooth(0.1, 0.8, y / r)), 0.56 - 0.16 * smooth(0.0, 0.9, y / r))
+    prof = [(0, 0.1 * r), (0.9 * r, -0.22 * r), (1.04 * r, -0.24 * r), (0.9 * r, 0.05 * r), (0.8 * r, 0.42 * r), (0.6 * r, 0.76 * r), (0.3 * r, 0.96 * r), (0, 1.01 * r)]
+    glowing(at, axes, prof, 18, bell, 0.01, 1.0)
+    # moss: three uneven swells of it creep up the foot (between them it is under the stem), and a cushion at each of the others' feet
+    n, grown = 21, lambda a: max(0.0, 0.55 * sin(a + 0.9) + 0.6 * sin(3 * a + 0.4)) ** 0.7
+    rings = [[((r + out * g) * sin(a), y + up * g, (r + out * g) * cos(a)) for a, g in ((a, grown(a)) for a in (tau * i / n for i in range(n)))] for r, out, y, up in ((0.096, 0.046, -0.002, 0), (0.093, 0.036, 0.0, 0.022), (0.076, 0.012, 0.004, 0.046))]
+    shell(rows_of(rings), lambda p, q: mix("1d2b18", "4f6e2c", smooth(0.0, 0.04, p[1])), ink=0, facing=lambda m: (m[0], 0.1, m[2]), crease=180)
+    for i, (x, z, r, wide) in enumerate(((0.178, 0.125, 0.036, 1.2), (-0.198, 0.137, 0.036, 1.15))):
+        tuft(x, z, r, wide, i * 2.1)
+
+
+def glowing(at, axes, prof, seg, paint, wave, seed):
+    """a cap with light in it. paint -> (colour, glow)"""
+    light = {}
+
+    def color(a, k, r, h):
+        c, g = paint(a, k, r, h)
+        light[rgb_of(c)] = g
+        return rgb_of(c)
+
+    return dome(at, axes, prof, seg, color, turn=seed, wave=wave, seed=seed, glow=lambda *c: light[c])
+
+
+def rgb_of(c):
+    return mix(c, c, 0)
+
+
+def glowcaps():
+    """four bells of his secret garden: light from inside, strongest at the rim and in the gills, which show through the skin as faint ribs"""
+    start("grotto_glowcaps")
+    for i, (x, z, h, r, seg, foot, lean) in enumerate((
+        (0, 0, 0.3, 0.12, 20, (0.035, -0.015), (-0.1, 0.1)), (0.17, 0.08, 0.19, 0.085, 14, (0.11, 0.05), (0.18, 0.06)),
+        (-0.13, 0.14, 0.15, 0.075, 14, (-0.085, 0.09), (-0.16, 0.16)), (0.04, -0.17, 0.12, 0.06, 14, (0.03, -0.12), (0.06, -0.12)))):  # fmt: skip
+        big = i == 0
+        axes = leaning(*lean)
+        top = add((x, h, z), mul(axes[1], 0.25 * r))
+        P = spline([(foot[0], -0.002, foot[1], 0.3 * r), (lerp(foot[0], x, 0.22), h * 0.42, lerp(foot[1], z, 0.22), 0.2 * r), (*top, 0.16 * r)], 4 if big else 2)
+        tube(P, 8 if big else 5, lambda p, q: mix("3c7478", "cdeee0", smooth(-0.02, h * 0.6, p[1])), crease=180, glow=lambda p, q: 0.04 + 0.18 * smooth(h * 0.3, h, p[1]), ends=(False, False))
+
+        def paint(a, k, q, y):
+            if q > 0 and y < 0:
+                return ("a8f4de", 0.5) if k == 1 else ("b4f5e2", 0.4)
+            rib = round((a - i * 1.3) / tau * seg) % 2
+            d = smooth(0.05, 0.85, y / r)
+            return mix(mix("46d2ba", "2bb5a4", rib), "178e8a", d), 0.33 - 0.16 * d
+        prof = [(0, 0.05), (0.88, -0.2), (1.02, -0.22), (0.88, 0.1), (0.75, 0.46), (0.45, 0.76), (0, 0.87)] if big else [(0, 0.05), (1.02, -0.2), (0.88, 0.12), (0.7, 0.52), (0.38, 0.79), (0, 0.87)]
+        glowing((x, h, z), axes, [(q * r, y * r) for q, y in prof], seg, paint, 0.015, i * 1.3)
+
+
 LIMITS = {   # (1.6 times the brief's budgets, which its contract allows a piece a player stands next to; the five ferns are counted so too)
     "int_bucket_rope": 4180, "int_bucket_rope_light": 300, "int_treasure_box": 2400, "lily_flower": 512, "cave_fern": 960,
+    "int_mushroom_stool": 2240, "grotto_glowcaps": 700,
 }  # fmt: skip
 
 if __name__ == "__main__":
@@ -696,6 +857,8 @@ if __name__ == "__main__":
     treasure_box()
     lily_flower()
     fern()
+    mushroom_stool()
+    glowcaps()
     count = {k: len(m["indices"]) // 3 for k, m in meshes.items()}
     for name, m in meshes.items():
         bad, loose = check(name, m)

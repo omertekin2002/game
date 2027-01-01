@@ -84,6 +84,7 @@ function lilyPad() {
 
 function mushroomStool() {
   const o = parts(), b = o.prop;
+  if (b.painted('int_mushroom_stool')) return o;
   b.lathe([[0.1, 0], [0.066, 0.08], [0.055, 0.22], [0.08, 0.32]], G.cream, { seg: 8 });
   b.lathe([[0.001, 0.29], [0.17, 0.28], [0.19, 0.32], [0.15, 0.375], [0.09, 0.4], [0.001, 0.4]], G.cap, { seg: 12 });
   for (const [a, r, s] of [[0.4, 0.15, 0.03], [1.9, 0.16, 0.024], [3.3, 0.145, 0.032], [4.7, 0.16, 0.024], [5.6, 0.14, 0.02]]) b.ico(s, G.cream, { x: Math.sin(a) * r, y: 0.372, z: Math.cos(a) * r, sy: 0.45, ...plain });
@@ -124,6 +125,7 @@ function bucketRope() {
 
 function glowcaps() {
   const o = parts(), b = o.prop;
+  if (painted(b, 'grotto_glowcaps')) return o;
   for (const [x, z, h, r] of [[0, 0, 0.3, 0.12], [0.17, 0.08, 0.19, 0.085], [-0.13, 0.14, 0.15, 0.075], [0.04, -0.17, 0.12, 0.06]]) {
     b.cyl(r * 0.22, r * 0.34, h, 0xe6f0e0, { seg: 5, x, y: h / 2, z, glow: 0.12, ...plain });
     b.lathe([[r, h - r * 0.12], [r * 0.86, h + r * 0.4], [r * 0.4, h + r * 0.72], [0.001, h + r * 0.78]], 0, { x, z, seg: 8, colorFn: (px, y) => mix(G.glow, 0xffffff, Math.max(0, (y - h) / r) * 0.2), glow: 0.5 });
