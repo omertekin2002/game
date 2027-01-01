@@ -181,6 +181,7 @@ export const FALLBACKS = {
   'models.kit_rollo': MESH,
   'models.kit_pip': MESH,   // original hood, code-built swords and sleeves
   'models.kit_wardrobe': MESH,
+  'models.kit_mote': MESH,
   'models.boss_shroom': MESH,
   'models.boss_crab': MESH,
   'models.boss_frost': MESH,

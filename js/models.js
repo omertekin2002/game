@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GB, toonMat, sharedOutline, outlineGeometry } from './toon.js';
-import { starShape, heartShape, CHEST, chestParts, paintedPart, addPaintedPart } from './props.js';
+import { starShape, heartShape, CHEST, chestParts, paintedPart, paintedSteps, addPaintedPart } from './props.js';
 import { TAU, clamp, inSteps } from './util.js';
 import { ENEMY, SEEDS } from './data.js';
 import { NPC_LOOKS } from './content/looks.js';
@@ -42,7 +42,7 @@ function paintedRig(kit, spec) {
 
 /** S-087b: buildRig(spec), a generator that lets go between its parts */
 function* rigSteps(spec) {
-  for (const p of spec) { yield; p.made = yield* p.b.buildSteps(); }
+  for (const p of spec) { yield; p.made = p.made || (yield* p.b.buildSteps()); }
   return buildRig(spec);
 }
 
@@ -1157,6 +1157,8 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
   if (!defCache[key]) {
     const C = Object.fromEntries(Object.entries(look.pal).map(([k, c]) => [k, Array.isArray(c) ? c.map((x) => new THREE.Color(x).getHex()) : new THREE.Color(c).getHex()]));
     const wears = (x) => look.acc.includes(x), G = {}, part = (name) => (G[name] = new GB()), mix = new THREE.Color(), mix2 = new THREE.Color();
+    // the painted pieces (tools/art/mote) are Mote's own, who wears the cloak: a plain little light keeps its shapes in its own colours
+    const made = {}, painted = function* (name) { const p = wears('cloak') ? yield* paintedSteps('mote_' + name) : null; if (p) { made[name] = p; yield; } return !!p; };
     const blend = (a, b, k) => mix.set(a).lerp(mix2.set(b), clamp(k, 0, 1)).getHex();
     const HY = 0.765, NECK = 0.6;                          // the head's middle, and where it turns
     const EDGE = 0x3d2416, BRASS = 0xb9833f;
@@ -1165,6 +1167,8 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
     const wisp = (u, v) => [wispX(v) + Math.sin(u * TAU) * wispR(v), 0.32 * (1 - v), Math.cos(u * TAU) * wispR(v) - 0.05 * v * v];
     layOver(part('wisp'), wisp, 0, { nu: 7, nv: 7, glow: 1, colorFn: (x, y) => blend(C.core, C.glow, 0.25 + (y - 0.06) / 0.14) });
     part('light').add(new THREE.CapsuleGeometry(0.125, 0.16, 2, 8), C.core, { y: 0.44, glow: 1, outline: false });
+    yield;
+    if (!(yield* painted('skull'))) {
     const round = new THREE.SphereGeometry(0.192, 13, 9), RP = round.attributes.position, tip = new THREE.Vector3(-0.42, 0.88, -0.22).normalize(), q = new THREE.Vector3();
     for (let i = 0; i < RP.count; i++) {
       q.fromBufferAttribute(RP, i);
@@ -1174,6 +1178,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
     }
     round.computeVertexNormals();
     part('skull').add(round, 0, { y: HY, glow: 1, colorFn: (x, y, z) => blend(C.core, C.glow, 0.95 - z * 4.2 + (0.72 - y) * 1.2) });
+    }
     // the face: a soft disc with two dot eyes, brows up in the middle (worried) and a small mouth; in the hood's shade only its glints
     dome(part('face'), 0.142, C.face, { y: HY - 0.005, z: 0.148, deep: 0.05, ws: 12, glow: 1 });
     const eyes = part('eyes'), glints = part('glints'), on = (x, y) => 0.148 + 0.05 * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.142 ** 2));
@@ -1187,7 +1192,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
     for (const sd of [-1, 1]) brows.box(0.036, 0.0075, 0.006, C.mouth, { x: sd * 0.064, y: HY + 0.064, z: on(0.064, 0.064) + 0.002, rz: -sd * 0.42, outline: false });
     mouth.torus(0.021, 0.0052, C.mouth, { y: HY - 0.052, z: on(0, 0.05) + 0.001, arc: Math.PI, ts: 6, rs: 3, outline: false });
     yield;
-    if (wears('cloak')) {
+    if (wears('cloak') && !(yield* painted('cloak'))) {
       const cloak = part('cloak');
       // a bell of cloth, its hem in soft scallops, lifted in front where the jars hang
       const hem = (a, v) => (0.05 * Math.max(0, Math.cos(a)) ** 2 - 0.012 * Math.cos(a * 6)) * v ** 5;
@@ -1210,7 +1215,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
       cloak.torus(0.115, 0.034, light, { y: NECK + 0.015, z: 0.005, rx: Math.PI / 2, sz: 1.15, rs: 4, ts: 10, glow: 0.3 });
     }
     yield;
-    if (wears('hood')) {
+    if (wears('hood') && !((yield* painted('hood')) & (yield* painted('cowl')))) {
       // most of a ball, open to the front, its brow over his eyes and its point sagging back
       const R = 0.242, OPEN = 1.06, back = new THREE.Vector3(0.22, 0.86, -0.46).normalize(), hood = part('hood'), h = new THREE.Vector3();
       const at = (u, v) => {
@@ -1236,7 +1241,7 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
       part('cowl').torus(0.15, 0.052, light, { y: NECK + 0.045, z: -0.03, rx: Math.PI / 2 + 0.32, sz: 0.9, rs: 5, ts: 12, glow: 0.3 });
     }
     yield;
-    if (wears('jars')) {
+    if (wears('jars') && !(yield* painted('jars'))) {
       const jars = part('jars');
       for (const [a, y] of [[-0.62, 0.225], [0.1, 0.2], [0.78, 0.235]]) {
         const x = Math.sin(a) * 0.325, z = Math.cos(a) * 0.325;
@@ -1245,14 +1250,14 @@ export const starkinDef = inSteps(function* (look) {   // (S-087b: in pieces, js
         jars.box(0.006, 0.05, 0.006, BRASS, { x, y: y + 0.045, z, outline: false });
       }
     }
-    if (wears('brooch')) {
+    if (wears('brooch') && !(yield* painted('brooch'))) {
       const b = part('brooch'), at = { y: NECK + 0.002, z: 0.158, rx: Math.PI / 2 - 0.12 };
       b.cyl(0.05, 0.05, 0.016, BRASS, { ...at, seg: 10, glow: 0.25 });
       b.cyl(0.037, 0.037, 0.022, C.lens, { ...at, seg: 10, glow: 0.6, outline: false });
       for (const [a, l] of [[0.4, 0.03], [1.5, 0.022], [2.9, 0.036], [4.1, 0.024], [5.2, 0.04]]) b.box(0.0045, l, 0.005, C.crack, { x: 0.006 + Math.sin(a) * l / 2, y: at.y + 0.007 + Math.cos(a) * l / 2, z: 0.1705, rz: -a, outline: false });
     }
     if (wears('pendant')) part('pendant').shape(starShape(0.052, 0.026), 0.016, C.jar, { y: NECK - 0.005, z: 0.165, glow: 0.9, bevel: 0.004 });
-    const N = [0, NECK, 0], node = (name, parent, pivot) => (G[name] ? [{ name, parent, pivot, b: G[name], noShadow: true }] : []);
+    const N = [0, NECK, 0], node = (name, parent, pivot) => (made[name] || G[name] ? [{ name, parent, pivot, b: G[name], made: made[name], noShadow: true }] : []);
     yield;
     const def = yield* rigSteps([
       { name: 'body', pivot: [0, 0.45, 0], b: new GB(), noShadow: true },

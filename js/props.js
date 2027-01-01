@@ -319,6 +319,18 @@ export function logNicheModel() { return cache.logNiche || (cache.logNiche = log
  *  glowBase 0). `note`: a folded paper stands in it. One mesh, ≤ 220 triangles: the colours carry their own alpha, the glass last, so that all of it is one draw
  *  and what is inside shows through */
 function scrapLamp(note) {
+  const alpha = (geo, a) => {
+    const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) out.set([c.getX(i), c.getY(i), c.getZ(i), a], i * 4);
+    geo.setAttribute('color', new THREE.BufferAttribute(out, 4));
+    return geo;
+  };
+  const jar = paintedPart('scrap_lamp'), glass = paintedPart('scrap_glass'), paper = note && paintedPart('scrap_note');
+  if (jar && glass) {   // (without the paper it is whole)
+    const geo = mergeGeometries([alpha(jar.geo, 1), ...(paper ? [alpha(paper.geo, 1)] : []), alpha(glass.geo, SCRAP_GLASS)], false);
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    return { geo, ol: null };
+  }
   const b = new GB(), g = new GB(), WIRE = 0x8a8f98;
   b.cyl(0.0765, 0.0765, 0.009, WIRE, { y: 0.166, open: true, seg: 8 });                                         // the wire round its neck
   b.torus(0.072, 0.0055, WIRE, { y: 0.174, arc: Math.PI, rs: 3, ts: 6 });                                       // the handle
@@ -327,12 +339,6 @@ function scrapLamp(note) {
   if (note) b.box(0.05, 0.08, 0.01, 0xf3ead8, { x: 0.012, y: 0.062, z: 0.008, rz: -0.3, rx: -0.12, ry: 0.5 });   // the paper, folded, leaning on the glass
   g.cyl(0.072, 0.07, 0.008, 0xe8f0f2, { y: 0.006, open: true, seg: 8 });                                                    // its thick foot
   g.lathe([[0.07, 0.002], [0.087, 0.022], [0.09, 0.1], [0.07, 0.15], [0.074, 0.185]], 0xe8f0f2, { seg: 8 });
-  const alpha = (geo, a) => {
-    const c = geo.attributes.color, n = c.count, out = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) out.set([c.getX(i), c.getY(i), c.getZ(i), a], i * 4);
-    geo.setAttribute('color', new THREE.BufferAttribute(out, 4));
-    return geo;
-  };
   const geo = mergeGeometries([alpha(b.build().geo, 1), alpha(g.build().geo, SCRAP_GLASS)], false);
   geo.computeBoundingSphere(); geo.computeBoundingBox();
   return { geo, ol: null };
@@ -976,6 +982,7 @@ export function installPropModels(models) {
   models.kit_cellar?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_cloudbell_isles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_wardrobe?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_mote?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); }); delete cache.scrapLamp0; delete cache.scrapLamp1;   // Mote's pieces (js/models.js starkinDef) and his scrap lamp
   for (const name of Object.keys(cache)) if (/^(stump$|glowshroom$|nightLight|gemPouch|healMoss)/.test(name)) delete cache[name];
   installFoliage(models);
   for (const key of ['well', 'pedestal', 'fence', 'pot', 'lamp', 'chestLamplighter', ...LAMPLIGHTER, ...Object.values(LANDS).flatMap((l) => Object.keys(l.MODELS))]) delete cache[key];
@@ -1025,7 +1032,7 @@ export const hasPart = (name) => kit.has(name);
 /** the painted piece `name` as { geo, ol }, or null without its kit */
 export function paintedPart(name) { const it = paintedSteps(name); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 /** S-087b: the same, letting go between the piece and its ink (propSteps) */
-function* paintedSteps(name) {
+export function* paintedSteps(name) {
   const src = kit.get(name);
   if (!src?.index || !src.attributes.color || !src.attributes.normal || !src.attributes._glow || !src.attributes._ink) return null;
   // Match GB's non-indexed layout for LOD and welding. Make a fresh copy since
