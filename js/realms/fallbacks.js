@@ -402,6 +402,9 @@ export const FALLBACKS = {
   'ui.act_lock': LABEL,
   'ui.act_map': LABEL,
   'ui.act_settings': LABEL,
+  'ui.act_tool': LABEL,
+  'ui.act_journal': LABEL,
+  'ui.sword_steel': 'F-glyph:⚔',
   'ui.pic_mouse': 'F-glyph:•',                 // the controls card's row glyph (js/hud/menus.js)
   'ui.pic_keycap': 'F-glyph:•',
   'ui.pic_controller': 'F-glyph:•',
@@ -444,6 +447,7 @@ export const FALLBACKS = {
   'ui.card_boss_frost': CARD,
   'ui.card_boss_rollo': 'F-canvas:a slate disc with two dots on the cream disc (js/hud/journal-best.js DRAWN)',   // S-062
   'ui.portrait_rollo': 'F-canvas:a #5d7391 disc with an R in Fredoka (js/hud/portraits.js)',
+  'ui.portrait_wenna': 'F-canvas:the gold leaf drawn as an inline SVG (js/hud/icons.js leafHtml)',
   'ui.load_under_roots': 'F-home:loading_bg',
   'ui.load_sailing': 'F-home:loading_bg',      // S-081
   'ui.load_duskwick': 'F-home:loading_bg',     // S-085 (js/ui.js showRealmCard)

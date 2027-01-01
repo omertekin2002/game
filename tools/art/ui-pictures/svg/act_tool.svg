@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#dd9852"/><stop offset=".4" stop-color="#c8803f"/><stop offset="1" stop-color="#8f5228"/></linearGradient>
+    <linearGradient id="lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eeb26a"/><stop offset="1" stop-color="#d08a46"/></linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f2bd7a"/><stop offset=".45" stop-color="#e0a05a"/><stop offset="1" stop-color="#a4642f"/></linearGradient>
+    <linearGradient id="grip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2bd7a"/><stop offset=".5" stop-color="#dc9a54"/><stop offset="1" stop-color="#a4642f"/></linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9d25c"/><stop offset=".5" stop-color="#8aa83c"/><stop offset="1" stop-color="#5f7a26"/></linearGradient>
+    <clipPath id="c"><path d="M17 65Q64 80 111 65Q124 92 113 108 106 119 91 119H37Q22 119 15 108 4 92 17 65Z"/></clipPath>
+  </defs>
+  <g stroke="#4a2814" stroke-width="5.600" stroke-linejoin="round" stroke-linecap="round">
+    <!-- the flap, thrown open behind: its pale lining and the strap that closes it -->
+    <path d="M18 72Q8 38 34 35H94Q120 38 110 72Z" fill="url(#lip)"/>
+    <path d="M22 62Q20 45 36 44H92Q108 45 106 62Z" fill="#8a4f2a" stroke="none"/>
+    <!-- a stout wooden handle with a cross grip -->
+    <g transform="rotate(-15 46 60)">
+      <path d="M38 88V22H54V88Z" fill="url(#wood)"/>
+      <rect x="23" y="9" width="46" height="18" rx="9" fill="url(#grip)"/>
+      <path d="M32 15.500H45" fill="none" stroke="#fff0cf" stroke-width="4"/>
+    </g>
+    <!-- a leaf -->
+    <path d="M77 86C62 54 76 22 112 10 125 46 112 74 84 80Z" fill="url(#leaf)"/>
+    <path d="M81 82Q90 54 104 31" fill="none" stroke="#4f6a1e" stroke-width="4"/>
+    <!-- the squat bag -->
+    <path d="M17 65Q64 80 111 65Q124 92 113 108 106 119 91 119H37Q22 119 15 108 4 92 17 65Z" fill="url(#body)"/>
+    <g clip-path="url(#c)" stroke="none">
+      <path d="M8 114Q82 114 120 80V124H8Z" fill="#7a4422" opacity=".38"/>
+      <path d="M21 82Q17 94 23 104" fill="none" stroke="#f6cb92" stroke-width="4.600" stroke-linecap="round"/>
+    </g>
+    <path d="M55 74H73V95Q64 104 55 95Z" fill="#f2c868" stroke-width="4.800"/>
+  </g>
+</svg>

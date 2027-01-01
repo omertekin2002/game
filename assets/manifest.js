@@ -443,6 +443,9 @@ window.ASSET_MANIFEST = {
     act_lock: { src: 'assets/ui/act_lock.webp' },
     act_map: { src: 'assets/ui/act_map.webp' },
     act_settings: { src: 'assets/ui/act_settings.webp' },
+    act_tool: { src: 'assets/ui/act_tool.webp' },
+    act_journal: { src: 'assets/ui/act_journal.webp' },
+    sword_steel: { src: 'assets/ui/sword_steel.webp' },   // Pip's first sword (js/hud/journal-items.js); sprites.sword_shiny is the shop's
     pic_mouse: { src: 'assets/ui/pic_mouse.webp' },
     pic_keycap: { src: 'assets/ui/pic_keycap.webp' },
     pic_controller: { src: 'assets/ui/pic_controller.webp' },
@@ -492,6 +495,9 @@ window.ASSET_MANIFEST = {
     card_boss_rollo: { src: 'assets/ui/cards/card_boss_rollo.webp' },   // S-062 (fallback: a drawn slate disc with two dots)
     // S-062 the painted faces of the dialogue box (512², core; js/ui.js say; fallback: a drawn disc with the initial)
     portrait_rollo: { src: 'assets/ui/portraits/portrait_rollo.webp' },
+    // what stands for a portrait of Wenna's: her gold leaf (256²; js/hud/icons.js leafHtml). Fallback: the
+    // drawing in that module (tools/art/ui-pictures)
+    portrait_wenna: { src: 'assets/ui/portrait_wenna.webp' },
     // S-062 loading cards (js/ui.js showRealmCard; fallback: loading_bg)
     load_under_roots: { src: 'assets/realms/under_roots/load_under_roots.webp', lo: 'assets/realms/under_roots/load_under_roots_lo.webp', at: '70%', realm: 'under_roots' },
     load_sailing: { src: 'assets/ui/load_sailing.webp', lo: 'assets/ui/load_sailing_lo.webp', tall: 'assets/ui/load_sailing_tall.webp', at: '8%' },   // S-081: every crossing on the Dandelion (js/realms/manager.js)
