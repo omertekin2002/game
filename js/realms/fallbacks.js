@@ -223,6 +223,7 @@ export const FALLBACKS = {
   'models.kit_peaks': MESH,
   'models.kit_gates': MESH,
   'models.kit_boat': MESH,
+  'models.kit_sky_riders': MESH,
   'models.kit_lamplighter': MESH,
   'models.kit_lighthouse_room': MESH,
   'models.kit_lighthouse': MESH,

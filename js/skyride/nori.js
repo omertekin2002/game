@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GB, meshWithOutline, toonMat, sharedOutline, weldIndexed } from '../toon.js';
 import { TAU, clamp, smoothstep } from '../util.js';
-import { starShape } from '../props.js';
+import { addPaintedPart, starShape } from '../props.js';
 import { mantleGeometry, mantleSkin, strokeWing } from './mantle.js';
 
 const navy = 0x23365c, amber = 0xd2823b, gold = 0xffc257, sunshine = 0xffec99;
@@ -15,20 +15,29 @@ function build(b, mat, outline = true) {
   return meshWithOutline({ geo: weldIndexed(geo), ol }, mat, outline ? sharedOutline('char') : null, { cast: false });
 }
 
-// The front of the cephalic fins curls backwards, like little seal ears.
-function bridle(b) {
+// Her blush and her smile, and the soft horns at the corners of her head.
+function features(b) {
+  const painted = addPaintedPart(b, 'nori_fins');
   for (const d of [-1, 1]) {
     const a = d * 0.34;
     b.sphere(0.116, 0xff948b, { x: d * 0.625, y: -0.085, z: 1.104, ry: a, sx: 1.02, sy: 0.54, sz: 0.24, ...detail });
     b.sphere(0.035, 0xffefe5, { x: d * 0.651, y: -0.062, z: 1.131, ry: a, sx: 0.7, sy: 0.44, sz: 0.3, ...detail });
+    if (painted) continue;
+    // The front of the cephalic fins curls backwards, like little seal ears.
     b.sphere(0.14, 0x295293, { x: 0.71 * d, y: 0.27, z: 0.815, sy: 0.86, sz: 2.51, rx: 0.67, ry: -d * 0.65, order: 'YXZ', ws: 12, hs: 7 });
     b.sphere(0.095, 0x6be3cb, { x: 0.774 * d, y: 0.383, z: 0.814, sy: 0.54, sz: 2.8, rx: 0.67, ry: -d * 0.65, order: 'YXZ', ...detail, glow: 0.22 });
     b.sphere(0.081, gold, { x: 0.87 * d, y: 0.502, z: 0.616, ...detail, glow: 0.24 });
-    // brow chain and the attached clasp
+  }
+  b.tube([[-0.157, -0.054, 1.247], [-0.112, -0.104, 1.239], [0, -0.124, 1.226], [0.112, -0.104, 1.239], [0.157, -0.054, 1.247]], 0.019, ink, { ...cable, rs: 6 });
+}
+
+// The brow chain with its star medallion.
+function bridle(b) {
+  if (addPaintedPart(b, 'nori_bridle')) return;
+  for (const d of [-1, 1]) {
     b.tube([[0, 0.292, 1.107], [d * 0.34, 0.348, 0.838], [d * 0.65, 0.347, 0.39], [d * 0.765, 0.252, 0.025]], 0.035, gold, cable);
     b.sphere(0.087, gold, { x: d * 0.375, y: 0.347, z: 0.815, ...detail, glow: 0.18 });
   }
-  b.tube([[-0.157, -0.054, 1.247], [-0.112, -0.104, 1.239], [0, -0.124, 1.226], [0.112, -0.104, 1.239], [0.157, -0.054, 1.247]], 0.019, ink, { ...cable, rs: 6 });
   b.sphere(0.17, navy, { x: 0, y: 0.296, z: 1.092, sy: 1.01, sz: 0.39, rx: -0.66, ws: 10, hs: 6 });
   b.shape(starShape(0.15, 0.075), 0.041, gold, { y: 0.329, z: 1.142, rx: -0.66, bevel: 0.013, glow: 0.5, outline: false });
   b.sphere(0.052, sunshine, { y: 0.356, z: 1.173, glow: 0.43, ...detail });
@@ -49,6 +58,7 @@ function eyes(mat) {
 }
 
 function saddle(b) {
+  if (addPaintedPart(b, 'nori_saddle')) return;
   // Quilted red saddlecloth with rolled borders, polished wood and a handhold.
   b.sphere(1, leather, { sx: 0.745, sy: 0.186, sz: 0.668, y: 0.33, z: -0.236, ws: 20, hs: 9 });
   b.sphere(1, red, { sx: 0.69, sy: 0.208, sz: 0.65, y: 0.343, z: -0.208, ws: 18, hs: 9, outline: false });
@@ -109,14 +119,15 @@ export function createNori() {
   const root = new THREE.Group(), mat = toonMat({ glow: true, nightGlow: true, glowBase: 0.43, nightGlowAmt: 0.9 });
   const skin = toonMat({ map: mantleSkin(), grad: 'soft', vc: false, glow: true, glowBase: 0.32, nightGlow: true, nightGlowAmt: 1.05 });
   const body = mantleGeometry(), gear = new GB(), gaze = eyes(mat), tail = makeTail(mat);
-  bridle(gear); saddle(gear);
+  features(gear); bridle(gear); saddle(gear);
   root.name = 'Nori';
   root.add(meshWithOutline({ geo: body.geo, ol: body.geo }, skin, sharedOutline('char'), { cast: false }),
     build(gear, mat), gaze, tail.root);
   const crown = new GB();
   // A perfect circuit earns a tiny brass crown permanently.
-  crown.cyl(0.218, 0.175, 0.115, gold, { y: 0.436, z: 0.732, seg: 10, glow: 0.24 });
-  for (let i = 0; i < 5; i++) {
+  const painted = addPaintedPart(crown, 'nori_crown');
+  if (!painted) crown.cyl(0.218, 0.175, 0.115, gold, { y: 0.436, z: 0.732, seg: 10, glow: 0.24 });
+  for (let i = painted ? 5 : 0; i < 5; i++) {
     const x = 0.16 * Math.sin(i * TAU / 5), z = 0.732 + 0.16 * Math.cos(i * TAU / 5);
     crown.cone(0.11, 0.205, gold, { x, y: 0.572, z, seg: 5, glow: 0.23 });
     crown.sphere(0.042, i % 2 ? teal : 0xff6153, { x, y: 0.665, z, ...detail, glow: 0.47 });

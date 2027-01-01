@@ -975,6 +975,7 @@ export function installPropModels(models) {
   models.kit_woods?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_gates?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the root-gate and its earth, the gates of tools to come, a Lamp Log's wall
   models.kit_boat?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); }); delete cache.leaf_flag;   // the Dandelion and her rudder, a mooring pole, the leaf flag
+  models.kit_sky_riders?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // Nori's tack and crown, the koi airship
   models.kit_hidden?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_item_gets?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });   // the finds held up, and the small key on its stump
   for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];

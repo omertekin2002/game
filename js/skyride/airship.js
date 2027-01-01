@@ -2,7 +2,7 @@
 // fins, rigging and cabin form a single mesh. Only the stern screw turns.
 import * as THREE from 'three';
 import { GB, meshWithOutline, sharedOutline, toonMat, weldIndexed } from '../toon.js';
-import { starShape } from '../props.js';
+import { addPaintedPart, starShape } from '../props.js';
 import { TAU } from '../util.js';
 
 const cream = 0xffe6a7, white = 0xfff7da, coral = 0xef4e32, red = 0xb62635;
@@ -14,6 +14,7 @@ const hoop = { outline: false, rs: 5, ts: 32 };
 // A fluted silk envelope, drawn from stern to nose along +Z. Two bands
 // wrap all the way around. The fabric panels meet at a darker seam.
 function envelope(b) {
+  if (addPaintedPart(b, 'koi_body')) return;
   const profile = [[0, -9.6], [0.89, -9.35], [1.78, -8.52], [2.55, -7.38], [3.15, -6.21],
     [3.65, -5], [4.02, -3.6], [4.36, -2], [4.62, -0.46], [4.71, 1.3], [4.6, 3],
     [4.32, 4.62], [3.83, 6], [3.17, 7.47], [2.11, 8.72], [1.1, 9.32], [0, 9.55]];
@@ -56,6 +57,7 @@ function envelope(b) {
 // The fins fan out from a wooden spar. Their raised centre seams catch
 // sunlight even when the airship is a small silhouette from the beach.
 function fins(b) {
+  if (addPaintedPart(b, 'koi_fins')) return;
   for (const d of [-1, 1]) {
     // Forked tail with pleated orange lobes and a cream edge.
     for (let i = 0; i < 3; i++) {
@@ -76,6 +78,7 @@ function fins(b) {
 }
 
 function cabin(b) {
+  if (addPaintedPart(b, 'koi_gondola')) return;
   // Cables fan in to a timber rail, with golden joints on the corners.
   for (const d of [-1, 1]) {
     for (const [r, z, end] of [[3.65, -5, -2.78], [4.32, 4.62, 2.76]]) {
