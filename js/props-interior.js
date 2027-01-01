@@ -1303,6 +1303,7 @@ export class InteriorKit {
           acc[k].push(g);
           if (k === 'prop' && o.prop.ol.includes(g0)) ol.push(g);
           else if (k === 'prop' && base === 'oil_pipe' && o.prop.ol.length) ol.push(o.prop.ol[0].clone().applyMatrix4(_m));
+          else if (k === 'prop' && g0.userData.ink) ol.push(g0.userData.ink.clone().applyMatrix4(_m));   // (a painted piece that brings its own ink: js/props-grotto.js)
           if (cut && k === 'prop') {
             // Each painted root has one body and its own selective ink hull.
             if (o.prop.ol.length) ol.push(o.prop.ol[0].clone().applyMatrix4(_m));

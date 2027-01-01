@@ -981,6 +981,7 @@ export function installPropModels(models) {
   for (const key of ['thornRing', 'gemBag', 'bottleAfloat', 'secret_bottle', 'secret_acorn', 'secret_pouch', 'secret_stone']) delete cache[key];
   models.kit_sled?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_cellar?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
+  models.kit_grotto?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_cloudbell_isles?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_wardrobe?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); });
   models.kit_mote?.scene?.traverse((o) => { if (o.isMesh) kit.set(o.name, o.geometry); }); delete cache.scrapLamp0; delete cache.scrapLamp1;   // Mote's pieces (js/models.js starkinDef) and his scrap lamp

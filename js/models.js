@@ -488,12 +488,12 @@ export function villagerRig(def, scene) {
   const line = sharedOutline(look?.h < 0.5 ? 'tiny' : 'char');
   const cloth = toonMat({ glow: true }), face = toonMat({ map, glow: true });
   for (const [i, src] of parts.entries()) {
-    const geo = src.geometry;
-    geo.setAttribute('glow', geo.attributes._glow);
+    const lily = names[i] === 'pad' && cached('pad_lily', () => paintedPart('puddle_pad_lily')), geo = lily ? lily.geo : src.geometry;   // (his pad, the grotto's own flower on it: kit_grotto)
+    if (!lily) geo.setAttribute('glow', geo.attributes._glow);
     const joint = new THREE.Mesh(geo, names[i] === 'head' ? face : cloth);
     joint.position.copy(src.position);
     joint.castShadow = true;
-    const outline = new THREE.Mesh(kitHull(geo), line);
+    const outline = new THREE.Mesh(lily ? lily.ol : kitHull(geo), line);
     outline.raycast = () => {};
     joint.add(outline);
     joint.name = names[i];
@@ -1342,7 +1342,7 @@ export function heartContainerBuilt() {
 /** Puddle's lily pad held up (S-077): the one under him, big enough to see, tipped toward whoever looks */
 export function lilyPadBuilt() {
   return cached('lily_pad', () => {
-    const { geo, ol } = paintedPart('puddle_pad') || npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
+    const { geo, ol } = paintedPart('puddle_pad_lily') || paintedPart('puddle_pad') || npcDef('puddle').byName.pad.built, up = (g) => g.clone().scale(0.13, 0.13, 0.13).rotateY(2.54).rotateX(1.05).translate(0, 0.18, 0), leaf = up(geo);   // (its notch up)
     leaf.attributes.glow.array.fill(0.12);
     return { geo: leaf, ol: ol && up(ol) };
   });
